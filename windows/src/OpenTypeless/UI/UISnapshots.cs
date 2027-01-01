@@ -232,10 +232,7 @@ public static class UISnapshots
                     sizes.Add($"{file}: window {onboarding.AppWindow.Size.Width} × {onboarding.AppWindow.Size.Height} px, "
                               + $"client {onboarding.AppWindow.ClientSize.Width} × {onboarding.AppWindow.ClientSize.Height} px, "
                               + $"content {guide.ActualWidth:0} × {guide.ActualHeight:0} DIP");
-                    // The guide's root has no background of its own (Mica is behind it), and a render of one without
-                    // pixels ends at the last thing drawn: the pictures stopped at Continue's lower edge, 32 px short of
-                    // the window, as if the footer had no margin (round-4 visual note 5). Filled, it's the whole window.
-                    await Capture(guide, Path.Combine(directory, file), fill: true);
+                    await Capture(guide, Path.Combine(directory, file));
                     onboarding.CloseForExit();
                 }
 

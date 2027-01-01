@@ -122,13 +122,6 @@ public sealed class OnboardingWindow : Window
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly Action _onClose;
     private readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center };
-    /// <summary>
-    /// The stage behind every step (round 9): the amber wash at the top, clear by 45 % of the way down, from the window's
-    /// top edge (it spans the title bar's row too). The mark's watermark that stood behind the top-right is gone (round 9b
-    /// judge, must-fix 1): no size or place of it cleared the centred title, tagline and hints, and it stood out past the
-    /// window's top edge, which the snapshots drew as a 16-px unwashed band above the wash (must-fix 10).
-    /// </summary>
-    private readonly Border _wash = new() { IsHitTestVisible = false };
     private readonly ContentControl _stepHost = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -178,7 +171,6 @@ public sealed class OnboardingWindow : Window
         _step = step;
         Title = "OpenTypeless";
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
@@ -193,6 +185,8 @@ public sealed class OnboardingWindow : Window
         var titleBar = new Grid { Height = 40, Background = new SolidColorBrush(Colors.Transparent) };
         var root = new Grid
         {
+            // The page's ground, as in the app's own window: the white of a tile, a field and a panel stands off it.
+            Background = Sheet.PageBrush,
             RowDefinitions =
             {
                 new RowDefinition { Height = GridLength.Auto },
@@ -201,8 +195,6 @@ public sealed class OnboardingWindow : Window
                 new RowDefinition { Height = GridLength.Auto },
             },
         };
-        Grid.SetRowSpan(_wash, 4);
-        root.Children.Add(_wash);
         root.Children.Add(titleBar);
         foreach (var _ in Enum.GetValues<OnboardingStep>())
         {
@@ -217,7 +209,11 @@ public sealed class OnboardingWindow : Window
         Content = root;
         SetTitleBar(titleBar);
         // The Brand brushes are resolved as they're drawn: drawn again when the theme changes.
-        root.ActualThemeChanged += (_, _) => Render(animated: false);
+        root.ActualThemeChanged += (_, _) =>
+        {
+            root.Background = Sheet.PageBrush;
+            Render(animated: false);
+        };
 
         _permissionTimer = DispatcherQueue.CreateTimer();
         _permissionTimer.Interval = TimeSpan.FromSeconds(1.5);
@@ -268,7 +264,6 @@ public sealed class OnboardingWindow : Window
 
     private void Render(bool animated)
     {
-        RenderWash();
         // The current step an ink capsule, the others small dots.
         foreach (var step in Enum.GetValues<OnboardingStep>())
         {
@@ -294,9 +289,6 @@ public sealed class OnboardingWindow : Window
         if (!animated) _stepHost.ContentTransitions = transitions;
         RenderFooter();
     }
-
-    /// <summary>Behind the steps: the window's plain background (4.1; the amber wash at the top is gone, as on macOS).</summary>
-    private void RenderWash() => _wash.Background = null;
 
     /// <summary>A step dot's new width, animated (Motion.Standard, decelerating) unless animation effects are off.</summary>
     private static void ResizeDot(Border dot, double width, bool animated)
@@ -392,7 +384,11 @@ public sealed class OnboardingWindow : Window
     private const double StepSide = 44;
     private const double TitleTop = 20;
 
-    private static StackPanel Header(string title, string subtitle) => new()
+    /// <summary>
+    /// A step's title and the line under it. One that may take two lines is at most 460 wide, so the second has more than a
+    /// word or two; the provider step's, always two, has all the room (<paramref name="wide"/>).
+    /// </summary>
+    private static StackPanel Header(string title, string subtitle, bool wide = false) => new()
     {
         Spacing = 8,
         HorizontalAlignment = HorizontalAlignment.Center,
@@ -400,9 +396,26 @@ public sealed class OnboardingWindow : Window
         Children =
         {
             Centered(Ui.Text(title, TextRole.Title)),
-            Centered(Ui.Text(subtitle, TextRole.Body, foreground: Ui.Secondary, wrap: true), maxWidth: 520),
+            Centered(Ui.Text(subtitle, TextRole.Body, foreground: Ui.Secondary, wrap: true), maxWidth: wide ? double.PositiveInfinity : 460),
         },
     };
+
+    /// <summary>A step with one thing to look at: <paramref name="block"/> in the middle of the room between its title and the footer.</summary>
+    private static Grid CentredStep(FrameworkElement head, FrameworkElement block)
+    {
+        block.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetRow(block, 1);
+        return new Grid
+        {
+            Padding = new Thickness(StepSide, 0, StepSide, 0),
+            RowDefinitions =
+            {
+                new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { head, block },
+        };
+    }
 
     private static TextBlock Centered(TextBlock text, double maxWidth = double.PositiveInfinity)
     {
@@ -421,7 +434,7 @@ public sealed class OnboardingWindow : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
-        // At least as tall as the room, which the welcome centres its sample in. The others start at the top.
+        // At least as tall as the room, which a step centres its block in. The provider step starts at the top.
         if (step.VerticalAlignment == VerticalAlignment.Stretch) scroller.SizeChanged += (_, e) => step.MinHeight = e.NewSize.Height;
         return scroller;
     }
@@ -464,18 +477,7 @@ public sealed class OnboardingWindow : Window
                 tagline,
             },
         };
-        var sample = new BeforeAfter { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, Space.XL, 0, Space.L) };
-        Grid.SetRow(sample, 1);
-        return new Grid
-        {
-            Padding = new Thickness(StepSide, 0, StepSide, 0),
-            RowDefinitions =
-            {
-                new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
-            },
-            Children = { head, sample },
-        };
+        return CentredStep(head, new BeforeAfter { Margin = new Thickness(0, Space.XL, 0, Space.L) });
     }
 
     // MARK: Provider
@@ -483,10 +485,10 @@ public sealed class OnboardingWindow : Window
     private FrameworkElement ProviderStep()
     {
         _key = _settings.SavedApiKey(_provider);
-        var panel = StepPanel(Space.L);
+        var panel = StepPanel(Space.XL);
         panel.Children.Add(Header(L("连接服务商", "Connect a provider"),
             L("录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。",
-              "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.")));
+              "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up."), wide: true));
 
         // The providers, recommended first, and last on-device recognition: no key at all. Five equal tiles; a name too
         // long for one line takes two, and the others grow with it. One choice of five, so a RadioButtons group: the
@@ -511,7 +513,7 @@ public sealed class OnboardingWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(choices, L("连接服务商", "Connect a provider"));
         // The group's own layout fills columns first and wraps a column that doesn't fit by a hair: in 2.9.0 that put
         // OpenAI on a row of its own, under OpenRouter (WO-18). TileRow lays the tiles out instead: one row, always, in
-        // the order above, as wide as the key card.
+        // the order above, as wide as the key's line.
         choices.Loaded += (_, _) => TileRow.Install(choices);
         // Choosing again with the keyboard keeps the focus on the group after the step is drawn anew.
         var focusChoice = _focusProviderChoice;
@@ -543,7 +545,7 @@ public sealed class OnboardingWindow : Window
             return panel;
         }
 
-        // Key
+        // Key: the field on the page itself, with no card round it.
         var key = new PasswordBox { PlaceholderText = _provider.KeyPlaceholder(), Password = _key };
         Sheet.ShapeField(key);
         key.PasswordChanged += (_, _) =>
@@ -571,8 +573,7 @@ public sealed class OnboardingWindow : Window
         };
         var keyRow = new Grid
         {
-            ColumnSpacing = 8,
-            Padding = new Thickness(Space.M),
+            ColumnSpacing = Space.S,
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
@@ -582,7 +583,7 @@ public sealed class OnboardingWindow : Window
         keyRow.Children.Add(key);
         Grid.SetColumn(paste, 1);
         keyRow.Children.Add(paste);
-        var keyCard = new StackPanel { Children = { keyRow } };
+        var keyGroup = new StackPanel { Spacing = Space.S, Children = { keyRow } };
         if (_provider.KeysUrl() is { } keysUrl)
         {
             var link = new HyperlinkButton
@@ -606,16 +607,15 @@ public sealed class OnboardingWindow : Window
             link.Click += (_, _) => Process.Start(new ProcessStartInfo(keysUrl) { UseShellExecute = true });
             var hint = Ui.Text(L("还没有 Key？", "No key yet?"), TextRole.Caption, foreground: Ui.Secondary);
             hint.VerticalAlignment = VerticalAlignment.Center;
-            keyCard.Children.Add(new CardDivider { Inset = 0 });
-            keyCard.Children.Add(new StackPanel
+            keyGroup.Children.Add(new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = Space.XS,
-                Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
+                Margin = new Thickness(Space.XS, 0, Space.XS, 0),
                 Children = { hint, link },
             });
         }
-        panel.Children.Add(Card.Make(keyCard));
+        panel.Children.Add(keyGroup);
 
         // Models
         var (stt, chat) = Onboarding.Models(_provider);
@@ -639,7 +639,8 @@ public sealed class OnboardingWindow : Window
     /// <summary>
     /// A choice on the provider step (round 9 §4.11): the provider's monogram (32, on its hue; a shield on the neutral tile for
     /// On-device), the name and a line under it (a no-break space keeps the height when there's none), on the card's
-    /// fill, about 104 × 72. Chosen, it gets a 2 px ink ring and its line turns ink; the fill stays. A radio button in a
+    /// fill, about 104 × 72. Chosen, its edge and its line turn ink and an ink disc with a tick stands at its top right, the
+    /// app's sign for "chosen"; the fill stays. A radio button in a
     /// <see cref="RadioButtons"/> group, so Narrator hears a selection ("selected, 1 of 5"); it's re-templated to the bare
     /// card (no circle, no accent slab), and the look follows <paramref name="selected"/>, as the step is drawn anew on
     /// every choice.
@@ -677,24 +678,25 @@ public sealed class OnboardingWindow : Window
         var fill = Palette.Theme("CardBackgroundFillColorDefaultBrush");
         var hover = Palette.Theme("ControlFillColorSecondaryBrush");
         var ring = selected ? Brand.InkBrush : Palette.Theme("CardStrokeColorDefaultBrush");
-        // The 2 px ring takes a pixel more of the edge, so the padding gives one back and the text doesn't move.
-        var edge = selected ? 2 : 1;
+        var words = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { mark, title, line } };
+        var content = new Grid { Children = { words } };
+        if (selected) content.Children.Add(ChosenMark());
         var tile = new RadioButton
         {
             Template = TileTemplate(),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(Space.XS + 1 - edge, Space.S + 1 - edge, Space.XS + 1 - edge, Space.S + 1 - edge),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            Padding = new Thickness(Space.XS, Space.S, Space.XS, Space.S),
             MinWidth = 0,
             MinHeight = ProviderTileMinHeight,
             CornerRadius = new CornerRadius(Radius.KeycapLarge),
             Background = fill,
             BorderBrush = ring,
-            BorderThickness = new Thickness(edge),
+            BorderThickness = new Thickness(1),
             Foreground = Ui.Primary,
-            Content = new StackPanel { Spacing = 2, Children = { mark, title, line } },
+            Content = content,
         };
         tile.PointerEntered += (_, _) => tile.Background = hover;
         tile.PointerExited += (_, _) => tile.Background = fill;
@@ -703,6 +705,28 @@ public sealed class OnboardingWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetPositionInSet(tile, index + 1);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetSizeOfSet(tile, count);
         return tile;
+    }
+
+    /// <summary>The tick on a solid ink disc (16) at the chosen tile's top right, as far from its edge at the top as at the side.</summary>
+    private static Border ChosenMark()
+    {
+        var tick = Ui.Icon(Glyphs.CheckMark, 10, Brand.HighContrast ? Palette.Theme("SystemColorHighlightTextColorBrush") : null);
+        tick.HorizontalAlignment = HorizontalAlignment.Center;
+        tick.VerticalAlignment = VerticalAlignment.Center;
+        var disc = new Border
+        {
+            Width = 16,
+            Height = 16,
+            CornerRadius = new CornerRadius(Space.S),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            // The tile's padding is 4 at the side and 8 over its mark: 6 from the edge on both.
+            Margin = new Thickness(0, -2, 2, 0),
+            Background = Brand.HighContrast ? Palette.Theme("SystemColorHighlightColorBrush") : Brand.InkBrush,
+            Child = tick,
+        };
+        if (!Brand.HighContrast) disc.Loaded += (_, _) => tick.Foreground = Brand.Brush(Brand.OnInk, Brand.ThemeOf(disc));
+        return disc;
     }
 
     /// <summary>A provider tile's monogram, and the least a tile is tall (round 9 §4.11: 104 × 72).</summary>
@@ -785,9 +809,10 @@ public sealed class OnboardingWindow : Window
                              && SpeechModel.SetupIssue(_settings) != null;
 
     /// <summary>
-    /// The first dictation (WO-183): what stands in its way first (a missing permission, the model's download), then
-    /// either the way to a key (with none, a key and a box would invite someone to try what can't work) over an example of
-    /// what will come of it (WO-210), or the shortcut as one large key and the box the words land in.
+    /// The first dictation (WO-183): what stands in its way first (a missing permission, the model's download), then, in the
+    /// middle of the room under it, either the shortcut as one large key and the field the words land in, or, with no key to
+    /// try with (a key and a field would invite someone to try what can't work), the first step's picture of what will come
+    /// of it (WO-210).
     /// </summary>
     private FrameworkElement TryStep()
     {
@@ -798,16 +823,15 @@ public sealed class OnboardingWindow : Window
         var hotkey = _settings.Hotkey;
         var needsKey = NeedsKey;
         var needsMicrophone = _permissionMissing || !_micGranted;
-        var panel = StepPanel(Space.L);
-        panel.Children.Add(Header(L("试一试", "Try it out"), needsKey
+        var head = new StackPanel { Spacing = Space.L };
+        head.Children.Add(Header(L("试一试", "Try it out"), needsKey
             ? L("先填写一个 API Key，就能在这里说一句话试试。", "Add an API key first, then say something here and watch it land.")
-            : L($"点一下下面的框，按住 {hotkey.DisplayName} 说一句话，松开后文字就会出现在这里。",
-                $"Click in the box below, hold {hotkey.DisplayName} and say something. Let go, and your words appear here.")));
+            : L($"按住 {hotkey.DisplayName}，说一句话。", $"Hold {hotkey.DisplayName} and say something.")));
         if (needsMicrophone)
         {
             var grant = new Button { Content = L("授权…", "Grant…") };
             grant.Click += (_, _) => Permissions.OpenMicrophoneSettings();
-            panel.Children.Add(Card.Make(new CardRow
+            head.Children.Add(Card.Make(new CardRow
             {
                 Glyph = Glyphs.Microphone, Title = L("麦克风", "Microphone"),
                 Subtitle = L("用来录下你的语音", "To record your voice"), Trailing = grant,
@@ -818,30 +842,29 @@ public sealed class OnboardingWindow : Window
             var downloadFailed = SpeechModel.Shared.Store.State as ModelState.Failed;
             _modelNotice = new NoticeBar(Glyphs.Download, downloadFailed != null ? Tint.Orange : Tint.Blue,
                                          downloadFailed?.Message ?? issue.Message, ModelRetryButton());
-            panel.Children.Add(_modelNotice);
+            head.Children.Add(_modelNotice);
         }
         if (needsKey)
         {
-            panel.Children.Add(KeyNotice());
-            panel.Children.Add(Example());
-            return panel;
+            head.Children.Add(KeyNotice());
+            return CentredStep(head, new BeforeAfter(still: true) { Margin = new Thickness(0, Space.L, 0, Space.L) });
         }
 
-        // The shortcut as one large key, lit amber while it's held (round 9 §4.11, as on Shortcut), and right under it,
-        // centred, the one caveat about it.
+        // The shortcut as one large key, down and lit amber while it's held (round 9 §4.11, as on Shortcut), and right under
+        // it, centred, the one caveat about it.
         _tryKey = new LargeKey(hotkey.KeyCaps) { HorizontalAlignment = HorizontalAlignment.Center };
-        var key = new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center, Children = { _tryKey } };
+        // 28 from the key's face to the field: 24, and the room its ring has.
+        var key = new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, Space.XL), Children = { _tryKey } };
         // Only where a layout has AltGr (WO-67: it showed on a US layout, where it isn't true).
         if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU && KeyboardLayouts.AnyHasAltGr())
         {
             key.Children.Add(Centered(Ui.Text(
                 L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
                   "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut."),
-                TextRole.Caption, foreground: Ui.Secondary, wrap: true), maxWidth: 520));
+                TextRole.Caption, foreground: Ui.Secondary, wrap: true), maxWidth: 460));
         }
-        panel.Children.Add(key);
 
-        // Where the first dictation lands. Body text (the TextBox's own 14 px).
+        // Where the first dictation lands, in the stage's size: the words are the one thing to look at once they're there.
         _tryBox = new TextBox
         {
             // AcceptsReturn and TextWrapping before Text (WO-131): a TextBox that is single-line when its Text is set keeps
@@ -850,10 +873,20 @@ public sealed class OnboardingWindow : Window
             TextWrapping = TextWrapping.Wrap,
             Text = _tryText,
             PlaceholderText = L("你说的话会出现在这里…", "Your words will appear here…"),
-            Height = needsMicrophone ? 88 : 120,
+            Height = needsMicrophone ? 120 : 160,
+            FontSize = StageSize(),
+            Padding = new Thickness(Space.L, Space.M, Space.L, Space.M),
         };
         ScrollViewer.SetVerticalScrollBarVisibility(_tryBox, ScrollBarVisibility.Auto);
         Sheet.ShapeField(_tryBox);
+        // It has the focus as the step opens, and keeps its edge at rest: a stronger one on a field this large was the loudest
+        // thing on the page, and the caret says it's ready (Home's "Try it here" does the same).
+        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
+        {
+            if (_tryBox.Resources.ThemeDictionaries.TryGetValue(name, out var found) && found is ResourceDictionary look)
+                look["TextControlBorderBrushFocused"] = Brand.Brush(Sheet.FieldBorder, theme);
+        }
+        if (!Brand.HighContrast) _tryBox.CornerRadius = new CornerRadius(Radius.KeycapLarge);
         var box = _tryBox;
         box.TextChanged += (_, _) =>
         {
@@ -865,21 +898,34 @@ public sealed class OnboardingWindow : Window
             box.Focus(FocusState.Programmatic);
             box.SelectionStart = box.Text.Length;
         };
-        panel.Children.Add(box);
-
         // Caption, in its medium weight: a weight variant of the role, never another size.
         _tryStatus = Ui.Text("", TextRole.Caption);
         _tryStatus.FontWeight = FontWeights.Medium;
         _tryStatus.HorizontalAlignment = HorizontalAlignment.Center;
         _tryStatus.TextTrimming = TextTrimming.CharacterEllipsis;
-        _tryStatus.MinHeight = 18;
-        panel.Children.Add(_tryStatus);
+        _tryStatus.Height = TryStatusHeight;
+        _tryStatus.Margin = new Thickness(0, Space.M, 0, 0);
         UpdateTryStatus();
-        return panel;
+        return CentredStep(head, new StackPanel
+        {
+            // As much room over the key as the status line takes under the field, so the two stand in the middle while it's empty.
+            Margin = new Thickness(0, Space.M + TryStatusHeight, 0, 0),
+            Children = { key, box, _tryStatus },
+        });
+    }
+
+    private const double TryStatusHeight = 16;
+
+    /// <summary>The stage's text size (17 px), from its role. A TextBox has no line height to set, so only the size.</summary>
+    private static double StageSize()
+    {
+        var sample = new TextBlock();
+        Ui.Style(sample, TextRole.Stage);
+        return sample.FontSize;
     }
 
     /// <summary>
-    /// In the box's place while there's no key: what's missing and the ways on (WO-183), the same as macOS'. The try on
+    /// Before the picture while there's no key: what's missing and the ways on (WO-183), the same as macOS'. The try on
     /// this PC is offered only once its model is there, and never in the snapshots, whose picture would depend on it.
     /// </summary>
     private Border KeyNotice()
@@ -894,22 +940,7 @@ public sealed class OnboardingWindow : Window
             here.Click += (_, _) => TryOnDevice();
             ways.Children.Add(here);
         }
-        return WarningNotice.Make(Glyphs.Key, L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work."), ways, below: true);
-    }
-
-    /// <summary>
-    /// Under the way to a key, what this page will do once there is one (WO-210): the clean-up's sample as a mode's page
-    /// shows one, under a heading that says it's an example. As macOS'.
-    /// </summary>
-    private static Border Example()
-    {
-        var heading = Ui.Text(L("示例", "Example"), TextRole.SectionLabel, Sheet.PrimaryBrush);
-        heading.Margin = new Thickness(0, Space.M, 0, 0);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        var sample = new FixedModeSample(UiLines.StrengthSampleRaw, UiLines.StrengthSampleStandard);
-        var card = Card.Make(new StackPanel { Children = { heading, sample } });
-        card.Padding = new Thickness(Space.L, 0, Space.L, 0);
-        return card;
+        return WarningNotice.Make(Glyphs.Key, L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work."), ways, below: ways.Children.Count > 1);
     }
 
     /// <summary>
@@ -975,10 +1006,10 @@ public sealed class OnboardingWindow : Window
         if (_tryStatus == null) return;
         (string Text, Brush? Brush) status = _controller.State switch
         {
-            SessionPhase.Recording => (L("正在听…", "Listening…"), Palette.Brush(Tint.Red)),
+            SessionPhase.Recording => (L("正在听…", "Listening…"), Ui.Secondary),
             SessionPhase.Processing => (L("正在整理…", "Writing…"), Ui.Secondary),
             _ when _tryError != null => (_tryError, Palette.Brush(Tint.Red)),
-            _ when !string.IsNullOrWhiteSpace(_tryText) => (L("成功了！在任何能打字的地方都可以这样用。", "It works! Use it anywhere you can type."), Palette.Brush(Tint.Green)),
+            _ when !string.IsNullOrWhiteSpace(_tryText) => (L("成功了！在任何能打字的地方都可以这样用。", "It works! Use it anywhere you can type."), Ui.Primary),
             _ => ("", null),
         };
         if (_tryKey != null) _tryKey.Held = _controller.State == SessionPhase.Recording;
@@ -990,70 +1021,54 @@ public sealed class OnboardingWindow : Window
     // MARK: Done
 
     /// <summary>
-    /// The last step (round 9 §4.11): the title and where the app waits, then the three gestures of the dictation key as
-    /// three rows of one card, the key at the left and what it does beside it (WO-183: as three cards side by side they
-    /// needed more of the window than the other steps, and a German or French line still wrapped into a narrow column).
-    /// Under them, one line that hands over to the other modes (WO-108): Ask, Translate and Edit selection, each by its
-    /// glyph and name, then Your modes (WO-138), a link to Modes › Your modes, and a link to Modes'
-    /// Modes.
+    /// The last step (round 9 §4.11): the title and where the app waits, then the dictation key's three gestures, open on the
+    /// page as the first step's picture is: the key at the left and what it does beside it (WO-183: side by side, a German
+    /// or French line wrapped into a narrow column). Under them the other modes by name (WO-108), a link each way on.
     /// </summary>
     private FrameworkElement DoneStep()
     {
-        var panel = StepPanel(Space.XL);
-        panel.Children.Add(Header(L("一切就绪", "You're all set"),
-            L($"OpenTypeless 在系统托盘里待命。在任何应用里按住 {_settings.Hotkey.DisplayName} 就能听写。",
-              $"OpenTypeless waits in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate.")));
+        var head = Header(L("一切就绪", "You're all set"),
+            L("OpenTypeless 在系统托盘里待命，在任何应用里都能用。", "OpenTypeless waits in the system tray, ready in any app."));
         var caps = _settings.Hotkey.KeyCaps;
+        // As wide as its longest line, so keys and words stand in the middle together.
         // Pressed once: the key in a 2-px ink ring at 30 %, where the held key has its amber one (round 9b judge: a hand
         // cursor above the cap read as a captured mouse pointer). Esc is the same component, so all three keys sit alike.
-        panel.Children.Add(Card.Make(new StackPanel
+        var gestures = new StackPanel
         {
+            Spacing = Space.L,
+            HorizontalAlignment = HorizontalAlignment.Center,
             Children =
             {
                 GestureRow(new LargeKey(caps) { Held = true }, L("按住说话", "Hold to talk"),
                            L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
-                new CardDivider { Inset = GestureTextInset },
                 GestureRow(new LargeKey(caps) { Tapped = true }, L("轻点一下：免手持", "Tap once: hands-free"),
                            L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
-                new CardDivider { Inset = GestureTextInset },
                 GestureRow(new LargeKey(["Esc"]), L("Esc 取消", "Esc to cancel"),
                            L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
             },
-        }));
-        panel.Children.Add(MoreModes());
-        return panel;
+        };
+        return CentredStep(head, new StackPanel
+        {
+            Spacing = Space.XXL,
+            Margin = new Thickness(0, Space.L, 0, Space.S),
+            Children = { gestures, MoreModes() },
+        });
     }
 
     /// <summary>
-    /// "More: Ask · Translate · Edit selection · Your modes — set them up in Modes ›" (WO-112, WO-138): one line
-    /// where it fits; where a language makes it longer than the step's text width, it wraps, centred, between whole pieces
-    /// ("More: Ask", "· Translate", "· Edit selection", "· Your modes —", the link), so it's never wider than the step
-    /// (French clipped at both ends).
-    /// The link is a link: the accent colour, underlined under the pointer, as macOS' <c>.link</c> button. It wraps inside
-    /// itself only if it alone is wider than the step, and its "›" stays with its last word.
+    /// The other modes (WO-112, WO-138): "Ask  Translate  Edit selection  Your modes", each by its glyph, quiet, and under them
+    /// "Set them up in Modes ›". Where a language makes the names longer than the step they wrap, centred, between whole
+    /// names, so they're never wider than the step (French clipped at both ends). The link wraps inside itself only if it
+    /// alone is wider, and its "›" stays with its last word.
     /// </summary>
     private FrameworkElement MoreModes()
     {
-        var line = new CenteredFlow { Spacing = Space.S, LineSpacing = Space.XS, HorizontalAlignment = HorizontalAlignment.Stretch };
-        HomeMode[] modes = [HomeMode.Ask, HomeMode.Translate, HomeMode.EditSelection];
-        for (var i = 0; i < modes.Length; i++)
+        var names = new CenteredFlow { Spacing = Space.L, LineSpacing = Space.XS, HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var mode in new[] { HomeMode.Ask, HomeMode.Translate, HomeMode.EditSelection })
         {
-            var piece = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
-            var lead = Ui.Text(i == 0 ? L("更多：", "More:") : "·", TextRole.Caption, foreground: Ui.Secondary);
-            lead.VerticalAlignment = VerticalAlignment.Center;
-            piece.Children.Add(lead);
-            var glyph = Ui.Icon(modes[i].Glyph(), IconSize.Small, Sheet.SecondaryBrush);
-            glyph.VerticalAlignment = VerticalAlignment.Center;
-            var name = Ui.Text(modes[i].Title(), TextRole.Caption);
-            name.VerticalAlignment = VerticalAlignment.Center;
-            piece.Children.Add(new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = Space.XS,
-                Children = { glyph, name },
-            });
-            line.Children.Add(piece);
+            names.Children.Add(ModeName(mode.Glyph(), mode.Title(), out _));
         }
-        line.Children.Add(YourModes());
+        names.Children.Add(YourModes());
         // A no-break space before "›", so it never starts a line on its own.
         var label = Ui.Text(L("在「模式」中设置 ›", "Set them up in Modes ›").Replace(" ›", "\u00A0›"), TextRole.Caption, wrap: true);
         label.TextAlignment = TextAlignment.Center;
@@ -1062,65 +1077,60 @@ public sealed class OnboardingWindow : Window
             Padding = new Thickness(0),
             MinHeight = 0,
             Content = label,
-            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
         LinkColours(link);
-        link.PointerEntered += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
-        link.PointerExited += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
-        link.PointerCaptureLost += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
-        link.Click += (_, _) =>
-        {
-            // The guide closes, as Start dictating closes it, and Settings opens on Modes' Modes: after the window
-            // that closing opens (Home, or the page with a setup issue), so it's the one shown.
-            var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-            Close();
-            queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                             () => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle));
-        };
-        line.Children.Add(link);
-        return line;
+        Underlined(link, label);
+        // The guide closes, as Start dictating closes it, and Settings opens on Modes' Modes: after the window that
+        // closing opens (Home, or the page with a setup issue), so it's the one shown.
+        link.Click += (_, _) => CloseAndLand(() => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle));
+        return new StackPanel { Spacing = Space.S, Children = { names, link } };
+    }
+
+    /// <summary>A mode's glyph and its name, as quiet as a caption.</summary>
+    private static StackPanel ModeName(string glyph, string title, out TextBlock name)
+    {
+        var icon = Ui.Icon(glyph, IconSize.Small, Sheet.SecondaryBrush);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        name = Ui.Text(title, TextRole.Caption, foreground: Ui.Secondary);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { icon, name } };
     }
 
     /// <summary>
-    /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkle of their rows, a link (in ink, as the
-    /// line's last link) that closes the guide and lands on Modes › Your modes, as the panel's row lands.
+    /// Your own modes (WO-138), a link among the names, which closes the guide and lands on Modes › Your modes, as the
+    /// panel's row lands.
     /// </summary>
-    private StackPanel YourModes()
+    private HyperlinkButton YourModes()
     {
-        var piece = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
-        var lead = Ui.Text("·", TextRole.Caption, foreground: Ui.Secondary);
-        lead.VerticalAlignment = VerticalAlignment.Center;
-        piece.Children.Add(lead);
         var title = L("你的模式", "Your modes");
-        var glyph = Ui.Icon(Glyphs.Compose, IconSize.Small, Sheet.SecondaryBrush);
-        glyph.VerticalAlignment = VerticalAlignment.Center;
-        var name = Ui.Text(title, TextRole.Caption);
-        name.VerticalAlignment = VerticalAlignment.Center;
         var link = new HyperlinkButton
         {
             Padding = new Thickness(0),
             MinHeight = 0,
             VerticalAlignment = VerticalAlignment.Center,
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { glyph, name } },
+            Content = ModeName(Glyphs.Compose, title, out var name),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, title);
-        LinkColours(link);
-        link.PointerEntered += (_, _) => name.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
-        link.PointerExited += (_, _) => name.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
-        link.PointerCaptureLost += (_, _) => name.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
-        link.Click += (_, _) =>
-        {
-            // As the line's last link: the guide closes, then Settings lands, after the window that closing opens.
-            var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-            Close();
-            queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                             () => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle, L("你的模式", "Your modes")));
-        };
-        piece.Children.Add(link);
-        var dash = Ui.Text("—", TextRole.Caption, foreground: Ui.Secondary);
-        dash.VerticalAlignment = VerticalAlignment.Center;
-        piece.Children.Add(dash);
-        return piece;
+        Underlined(link, name);
+        link.Click += (_, _) => CloseAndLand(() => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle, title));
+        return link;
+    }
+
+    /// <summary>Closes the guide, then lands in Settings, after the window that closing opens.</summary>
+    private void CloseAndLand(Action land)
+    {
+        var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        Close();
+        queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => land());
+    }
+
+    /// <summary>A line under a link's <paramref name="text"/> while the pointer is on it.</summary>
+    private static void Underlined(HyperlinkButton link, TextBlock text)
+    {
+        link.PointerEntered += (_, _) => text.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
+        link.PointerExited += (_, _) => text.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
+        link.PointerCaptureLost += (_, _) => text.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
     }
 
     /// <summary>
@@ -1139,8 +1149,8 @@ public sealed class OnboardingWindow : Window
     /// key's right edge off.
     /// </summary>
     private const double GestureKeySide = KeyCapLarge.KeyWidth + 2 * LargeKey.Outset;
-    /// <summary>Where a gesture's text, and the hairline over it, start.</summary>
-    private const double GestureTextInset = Space.L + GestureKeySide + Space.L;
+    /// <summary>The most a gesture's words are wide: what the step has beside the key, so a longer line wraps.</summary>
+    private const double GestureTextWidth = 640 - 16 - 2 * StepSide - GestureKeySide - Space.L;
 
     /// <summary>
     /// One gesture of the dictation key (WO-183): the key as it's used, and its name with a line under it beside the key.
@@ -1154,6 +1164,7 @@ public sealed class OnboardingWindow : Window
         var words = new StackPanel
         {
             Spacing = 2,
+            MaxWidth = GestureTextWidth,
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
@@ -1164,12 +1175,10 @@ public sealed class OnboardingWindow : Window
         var row = new Grid
         {
             ColumnSpacing = Space.L,
-            Padding = new Thickness(Space.L, Space.S, Space.L, Space.S),
-            MinHeight = KeyCapLarge.KeyHeight + 4 * Space.XS,
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(GestureKeySide) },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
             },
             Children = { key, words },
         };
@@ -1180,7 +1189,7 @@ public sealed class OnboardingWindow : Window
 
 /// <summary>
 /// The provider tiles' layout, in place of the <see cref="RadioButtons"/> group's own: every tile on one row, in order, the
-/// row as wide as the group (the key card under it). The group keeps everything else: one tab stop, the arrow keys,
+/// row as wide as the group (the key's line under it). The group keeps everything else: one tab stop, the arrow keys,
 /// "selected, 1 of 5". Each tile is a whole number of physical pixels wide, and they differ by a pixel at most (see
 /// <see cref="Widths"/>), so the row can neither run past the card's edge nor stop short of it. The tiles are all as tall
 /// as the tallest, so a name that takes two lines makes the whole row grow.
@@ -1295,11 +1304,14 @@ internal sealed class BeforeAfter : UserControl
     private readonly Grid _cleaned;
     private readonly TranslateTransform _slide = new();
     private readonly int _steps;
+    private readonly bool _still;
     private DispatcherQueueTimer? _timer;
     private int _struck;
 
-    public BeforeAfter()
+    /// <param name="still">Drawn finished: the picture has played on the first step already.</param>
+    public BeforeAfter(bool still = false)
     {
+        _still = still;
         var raw = UiLines.StrengthSampleRaw;
         var cleaned = UiLines.StrengthSampleStandard;
         var line = new TextBlock { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
@@ -1379,7 +1391,7 @@ internal sealed class BeforeAfter : UserControl
     private void Play()
     {
         _timer?.Stop();
-        if (Motion.Reduced || UISnapshots.Active || _steps == 0)
+        if (_still || Motion.Reduced || UISnapshots.Active || _steps == 0)
         {
             Strike(_steps);
             _cleaned.Opacity = 1;

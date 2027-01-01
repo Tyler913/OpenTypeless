@@ -1293,7 +1293,7 @@ extension Translations {
     "de": "Halten zum Sprechen"
   },
   "Hold the shortcut while you speak; release to clean up and insert": {
-    "ja": "話している間ショートカットを押し続け、離すと整形して挿入します",
+    "ja": "話す間ショートカットを押し続け、離すと整形して挿入します",
     "ko": "말하는 동안 단축키를 누르고 있다가 떼면 다듬어서 삽입합니다",
     "es": "Mantén el atajo mientras hablas; suéltalo para limpiar e insertar",
     "pt": "Segure o atalho enquanto fala; solte para limpar e inserir",
@@ -3092,14 +3092,14 @@ extension Translations {
     "fr": "Essayez",
     "de": "Probier es aus"
   },
-  "Click in the box below, hold {0} and say something. Let go, and your words appear here.": {
-    "ja": "下の欄をクリックし、{0} を押したまま何か話してください。離すと、話した内容がここに表示されます。",
-    "ko": "아래 칸을 클릭한 뒤 {0} 키를 누른 채 말해 보세요. 손을 떼면 말한 내용이 여기에 나타납니다.",
-    "es": "Haz clic en el cuadro de abajo, mantén {0} y di algo. Al soltar, tus palabras aparecerán aquí.",
-    "pt": "Clique na caixa abaixo, segure {0} e diga algo. Ao soltar, suas palavras aparecem aqui.",
-    "ru": "Щёлкните в поле ниже, удерживайте {0} и скажите что-нибудь. Отпустите — и ваши слова появятся здесь.",
-    "fr": "Cliquez dans le champ ci-dessous, maintenez {0} et dites quelque chose. Relâchez : vos mots apparaissent ici.",
-    "de": "Klicke in das Feld unten, halte {0} gedrückt und sag etwas. Lass los, und deine Worte erscheinen hier."
+  "Hold {0} and say something.": {
+    "ja": "{0} を押したまま、何か話してみてください。",
+    "ko": "{0} 키를 누른 채 아무 말이나 해 보세요.",
+    "es": "Mantén {0} y di algo.",
+    "pt": "Segure {0} e diga algo.",
+    "ru": "Удерживайте {0} и скажите что-нибудь.",
+    "fr": "Maintenez {0} et dites quelque chose.",
+    "de": "Halte {0} gedrückt und sag etwas."
   },
   "There's no API key yet, so dictation can't work.": {
     "ja": "API キーがまだないため、音声入力は使えません。",
@@ -3182,23 +3182,23 @@ extension Translations {
     "fr": "Tout est prêt",
     "de": "Alles bereit"
   },
-  "OpenTypeless waits in the menu bar. Hold {0} in any app to dictate.": {
-    "ja": "OpenTypeless はメニューバーで待機しています。どのアプリでも {0} を押したまま話すと入力できます。",
-    "ko": "OpenTypeless는 메뉴 막대에서 대기합니다. 어떤 앱에서든 {0} 키를 누른 채 말하면 받아쓰기가 됩니다.",
-    "es": "OpenTypeless espera en la barra de menús. Mantén {0} en cualquier app para dictar.",
-    "pt": "O OpenTypeless fica na barra de menus. Segure {0} em qualquer app para ditar.",
-    "ru": "OpenTypeless ждёт в строке меню. Удерживайте {0} в любом приложении, чтобы диктовать.",
-    "fr": "OpenTypeless vous attend dans la barre des menus. Maintenez {0} dans n’importe quelle app pour dicter.",
-    "de": "OpenTypeless wartet in der Menüleiste. Halte {0} in einer beliebigen App gedrückt, um zu diktieren."
+  "OpenTypeless waits in the menu bar, ready in any app.": {
+    "ja": "OpenTypeless はメニューバーで待機し、どのアプリでも使えます。",
+    "ko": "OpenTypeless는 메뉴 막대에서 대기하며, 어떤 앱에서든 쓸 수 있습니다.",
+    "es": "OpenTypeless espera en la barra de menús, listo en cualquier app.",
+    "pt": "O OpenTypeless fica na barra de menus, pronto em qualquer app.",
+    "ru": "OpenTypeless ждёт в строке меню и готов работать везде.",
+    "fr": "OpenTypeless attend dans la barre des menus, prêt partout.",
+    "de": "OpenTypeless wartet in der Menüleiste, bereit in jeder App."
   },
-  "OpenTypeless waits in the system tray. Hold {0} in any app to dictate.": {
-    "ja": "OpenTypeless は通知領域で待機しています。どのアプリでも {0} を押したまま話すと入力できます。",
-    "ko": "OpenTypeless는 시스템 트레이에서 대기합니다. 어떤 앱에서든 {0} 키를 누른 채 말하면 받아쓰기가 됩니다.",
-    "es": "OpenTypeless espera en la bandeja del sistema. Mantén {0} en cualquier app para dictar.",
-    "pt": "O OpenTypeless fica na bandeja do sistema. Segure {0} em qualquer app para ditar.",
-    "ru": "OpenTypeless ждёт в области уведомлений. Удерживайте {0} в любом приложении, чтобы диктовать.",
-    "fr": "OpenTypeless vous attend dans la zone de notification. Maintenez {0} dans n’importe quelle app pour dicter.",
-    "de": "OpenTypeless wartet im Infobereich der Taskleiste. Halte {0} in einer beliebigen App gedrückt, um zu diktieren."
+  "OpenTypeless waits in the system tray, ready in any app.": {
+    "ja": "OpenTypeless は通知領域で待機し、どのアプリでも使えます。",
+    "ko": "OpenTypeless는 트레이에서 대기하며, 어떤 앱에서든 쓸 수 있습니다.",
+    "es": "OpenTypeless espera en la bandeja, listo en cualquier app.",
+    "pt": "O OpenTypeless fica na bandeja, pronto em qualquer app.",
+    "ru": "OpenTypeless ждёт в области уведомлений, готов работать везде.",
+    "fr": "OpenTypeless attend dans la zone de notification, prêt partout.",
+    "de": "OpenTypeless wartet im Infobereich, bereit in jeder App."
   },
   "Start dictating": {
     "ja": "音声入力を始める",
@@ -9751,15 +9751,6 @@ extension Translations {
     "ru": "Бета: слова в капсуле, пока вы говорите",
     "fr": "Bêta : affiche les mots dans la capsule pendant que vous parlez",
     "de": "Beta: zeigt die Wörter in der Kapsel, während du sprichst"
-  },
-  "More:": {
-    "ja": "ほかにも：",
-    "ko": "더 보기:",
-    "es": "Más:",
-    "pt": "Mais:",
-    "ru": "Ещё:",
-    "fr": "Plus :",
-    "de": "Mehr:"
   },
   "Set them up in Modes ›": {
     "ja": "「モード」で設定 ›",

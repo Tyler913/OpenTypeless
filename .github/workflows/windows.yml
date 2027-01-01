@@ -103,8 +103,9 @@ jobs:
       # Real pastes into another app's window, with and without a clipboard monitor running: each is told as what it was, and
       # the clipboard put back or left with the text (scripts/ci/run_paste_check.py, 4.9.1). Under a minute. Not for a release
       # tag, as with the timings below: the pull request met it, and a window that won't come to the front mustn't block one.
+      # On the x64 runner: the Windows 11 ARM64 one keeps a shell window of its own in front (a CoreWindow), over any app's.
       - name: Paste with a clipboard monitor running
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
         timeout-minutes: 5
         shell: pwsh
         run: |

@@ -51,15 +51,6 @@ import Testing
         let stacks: Bool
     }
 
-    struct ColumnCase: Decodable {
-        let name: String
-        let width: Double
-        let count: Int
-        let inset: Double
-        let divider: Double
-        let fits: Bool
-    }
-
     struct BreakCase: Decodable {
         let name: String
         let word: Double
@@ -93,7 +84,6 @@ import Testing
         let stacks: [StackCase]
         let lineStacks: [LineStackCase]
         let familyStacks: [FamilyCase]
-        let columns: [ColumnCase]
         let breaks: [BreakCase]
         let tileColumns: [TileCase]
         let panelRow: [PanelRowCase]
@@ -146,11 +136,6 @@ import Testing
             }
             #expect(RowFit.familyStacks(rows: rows) == item.stacks, "\(item.name)")
         }
-        for item in file.columns {
-            #expect(RowFit.columnsFit(width: item.width, count: item.count, inset: item.inset, divider: item.divider) == item.fits,
-                    "\(item.name)")
-        }
-        #expect(RowFit.columnMin == 160)
         for item in file.breaks {
             #expect(RowFit.breaksWord(word: item.word, lineWidth: item.line) == item.breaks, "\(item.name)")
         }

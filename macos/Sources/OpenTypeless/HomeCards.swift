@@ -445,6 +445,8 @@ enum SpendText {
 /// rest. As Windows' `HomePage.Recent`.
 struct RecentLog: View {
     let records: [DictationRecord]
+    /// There hasn't been a dictation yet: it says what will stand here.
+    var isFirst = false
     let openHistory: () -> Void
     @State private var copiedID: String?
 
@@ -452,11 +454,13 @@ struct RecentLog: View {
         VStack(alignment: .leading, spacing: 0) {
             PartHeading(title: L("最近", "Recent"), trailing: SettingsPage.history.title, action: openHistory)
             if records.isEmpty {
-                // Dictations were counted, but history keeps none: turned off, or cleared.
-                Text(L("还没有听写记录", "No dictations yet"))
+                // Where there has been one, History was cleared.
+                Text(isFirst ? L("你说过的话会留在这里，点一下就能复制。", "What you dictate is kept here. A click copies it.")
+                             : L("还没有听写记录", "No dictations yet"))
                     .textStyle(.rowTitle)
                     .foregroundStyle(Sheet.secondary)
-                    .padding(.vertical, Space.s)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: CGFloat(HomeLayout.entryHeight))
             } else {
                 ForEach(lines, id: \.self) { self.row($0) }
             }

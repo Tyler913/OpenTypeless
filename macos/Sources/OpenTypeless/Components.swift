@@ -479,7 +479,8 @@ enum SetupStep: CaseIterable {
 
 /// Home's first-run checklist (round 9): "Get started" with a progress ring and "1 of 4", then a row of 32 per step: a
 /// 16 pt mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the title (on
-/// up to two lines), and its small button. The items are the existing `SetupIssue`s plus the try step; Home builds them.
+/// up to two lines), and its button. The first that blocks has the page's one ink button, the others a quiet one: one thing to do
+/// next. The items are the existing `SetupIssue`s plus the try step; Home builds them.
 struct SetupChecklist: View {
     enum StepState { case done, blocking, todo }
 
@@ -494,6 +495,8 @@ struct SetupChecklist: View {
     let items: [Item]
 
     private var done: Int { items.filter { $0.state == .done }.count }
+    /// The step to take next.
+    private var next: String? { items.first { $0.state == .blocking }?.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -518,7 +521,11 @@ struct SetupChecklist: View {
                         .padding(.vertical, Space.xs)
                     Spacer(minLength: Space.s)
                     if item.state != .done, let title = item.actionTitle, let action = item.action {
-                        Button(title, action: action).controlSize(.small)
+                        if item.id == next {
+                            Button(title, action: action).buttonStyle(StageButtonStyle())
+                        } else {
+                            Button(title, action: action).controlSize(.small)
+                        }
                     }
                 }
                 .frame(minHeight: SetupChecklistMetrics.rowHeight)

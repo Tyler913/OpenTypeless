@@ -6092,23 +6092,32 @@
     "fr": "Un exemple montre ce qu’une instruction ne peut que décrire : ce que vous dites et ce qui doit être écrit. Jusqu’à 3. Ceux dont les deux champs sont remplis sont envoyés au fournisseur de nettoyage avec l’instruction, pour montrer la forme et le ton voulus.",
     "de": "Ein Beispiel zeigt, was eine Anweisung nur beschreiben kann: was du sagst und was daraus werden soll. Bis zu 3. Beispiele mit beiden Feldern gehen mit der Anweisung an deinen Bereinigungsanbieter und zeigen, welche Form und welchen Ton du möchtest."
   },
-  "Nothing here is saved": {
-    "ja": "ここの内容は保存されません",
-    "ko": "여기 내용은 저장되지 않습니다",
-    "es": "Nada de esto se guarda",
-    "pt": "Nada aqui é salvo",
-    "ru": "Здесь ничего не сохраняется",
-    "fr": "Rien n’est enregistré ici",
-    "de": "Hier wird nichts gespeichert"
+  "This field is only for trying": {
+    "ja": "ここは試すための欄です",
+    "ko": "여기는 연습용 칸입니다",
+    "es": "Este campo es solo para probar",
+    "pt": "Este campo é só para testar",
+    "ru": "Это поле только для пробы",
+    "fr": "Ce champ sert juste à essayer",
+    "de": "Dieses Feld ist nur zum Ausprobieren"
   },
-  "Click here, hold {0} and say something": {
-    "ja": "ここをクリックし、{0} を押したまま何か話してください",
-    "ko": "여기를 클릭하고 {0} 키를 누른 채 말해 보세요",
-    "es": "Haz clic aquí, mantén {0} y di algo",
-    "pt": "Clique aqui, segure {0} e diga algo",
-    "ru": "Нажмите сюда, удерживайте {0} и скажите что-нибудь",
-    "fr": "Cliquez ici, maintenez {0} et dites quelque chose",
-    "de": "Hier klicken, {0} gedrückt halten und etwas sagen"
+  "What you dictate is kept here. A click copies it.": {
+    "ja": "話した内容はここに残ります。クリックでコピーできます。",
+    "ko": "받아쓴 내용이 여기에 남습니다. 클릭하면 복사됩니다.",
+    "es": "Aquí queda lo que dictas. Un clic lo copia.",
+    "pt": "O que você dita fica aqui. Um clique copia.",
+    "ru": "Здесь остаётся всё, что вы надиктовали. Щелчок копирует.",
+    "fr": "Ce que vous dictez reste ici. Un clic le copie.",
+    "de": "Hier bleibt, was du diktierst. Ein Klick kopiert es."
+  },
+  "Click here and try it": {
+    "ja": "ここをクリックして試す",
+    "ko": "여기를 클릭해서 해 보세요",
+    "es": "Haz clic aquí y pruébalo",
+    "pt": "Clique aqui e experimente",
+    "ru": "Нажмите здесь и попробуйте",
+    "fr": "Cliquez ici et essayez",
+    "de": "Klick hier und probier es aus"
   },
   "Speech is recognised on this Mac; your recordings never leave it. Clean-up still needs a provider; without one, your words go in as spoken.": {
     "ja": "音声はこの Mac 上で認識され、録音が Mac の外に出ることはありません。整形にはプロバイダが必要です。なければ、話したとおりに入力されます。",

@@ -7,20 +7,21 @@ import TypelessCore
 /// The first page. In use it's three parts: the band (`InUseStage`), the one card, with how to dictate, the time dictating
 /// saved, the last 30 days drawn as the voice they were, and four figures; Recent, the log of the last dictations, open on the
 /// page (`RecentLog`); and Modes, each with the key that starts it (`ModeStrip`). At the size the window opens at all of it is
-/// in sight. Before the first dictation the band holds the setup checklist instead of figures, and a box to try the key in, how
-/// the key works and the modes follow.
+/// in sight. Before the first dictation it's the same page, waiting (`FirstDayStage`): the card has somewhere to try the key and
+/// the setup checklist, and Recent says what will stand there.
 struct HomePage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
-    /// The dictation session, whose state the Try-it card's mark shows (amber while recording, the crimson caret while
-    /// processing). Without one the mark stays at rest.
+    /// The dictation session, whose state the bars over the box to try the key in show (breathing while recording, the crimson
+    /// caret while processing). Without one they stay at rest.
     var controller: SessionController? = nil
     @ObservedObject var usage = UsageStore.shared
     @ObservedObject var prices = PriceStore.shared
     @ObservedObject var history = HistoryStore.shared
     @ObservedObject private var permissions = PermissionsMonitor.shared
-    /// Whether the page opened before the first dictation. The box to try the key in then stays while the page is up,
-    /// so the words of a first dictation into it stay in sight as the figures appear under it.
+    /// Whether the page opened before the first dictation. Its first card then stays while the page is up, so the words of a
+    /// first dictation stay where they were said, and all that comes is their row under Recent. The figures wait for the next
+    /// visit.
     @State private var openedEmpty: Bool?
 
     var body: some View {
@@ -30,19 +31,12 @@ struct HomePage: View {
 
         // One page frame with History (WO-39): the same centred column, the same width.
         PageScaffold(page: .home, maxWidth: PageFrame.maxWidth, showsTitle: false) {
-            VStack(alignment: .leading, spacing: ledger.isEmpty ? Space.l : Sheet.partGap) {
-                if ledger.isEmpty {
-                    StageBand {
-                        FirstRunStage(settings: settings, items: checklist(ledger: ledger))
-                    }
-                }
-                // Before the first dictation: somewhere to try the key right here, and what it does. It stays as the page
-                // turns into the one in use.
+            VStack(alignment: .leading, spacing: Sheet.partGap) {
                 if ledger.isEmpty || openedEmpty == true {
-                    TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
-                }
-                if ledger.isEmpty {
-                    DictationTips(layout: .columns)
+                    StageBand {
+                        FirstDayStage(settings: settings, controller: controller, items: checklist(ledger: ledger))
+                    }
+                    recent(isFirst: ledger.isEmpty)
                 } else {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
@@ -63,11 +57,16 @@ struct HomePage: View {
         }
     }
 
+    /// The log of the last dictations. `isFirst`: there hasn't been one.
+    private func recent(isFirst: Bool) -> some View {
+        let records = Array(history.records.lazy.filter { !$0.outputText.isEmpty }.prefix(HomeLayout.mostEntries))
+        return RecentLog(records: records, isFirst: isFirst) { self.navigation.page = .history }
+    }
+
     /// The page in use: the band with what has to be seen first, the log, and once the offer to teach a mode. The modes follow.
     @ViewBuilder
     private func inUse(ledger: UsageLedger, today: CalendarDay, wpm: Int) -> some View {
         let all = ledger.totals()
-        let recent = Array(history.records.lazy.filter { !$0.outputText.isEmpty }.prefix(HomeLayout.mostEntries))
         VStack(alignment: .leading, spacing: Space.l) {
             // What still stands in the way of a dictation, each with the page that fixes it (before the first dictation the
             // checklist says it).
@@ -88,7 +87,7 @@ struct HomePage: View {
                 }
             }
         }
-        RecentLog(records: recent) { self.navigation.page = .history }
+        recent(isFirst: false)
         if offersMode(dictations: all.dictations, unpriced: all.unpriced) {
             TeachModeRow { takeUpMode() } close: { settleMode() }
         }
@@ -239,14 +238,17 @@ private struct StageBand<Content: View>: View {
 }
 
 /// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard: in `title` with the large cap
-/// before the first dictation (`leads`), and in use a quiet line over the figures, where the time saved leads. The hands-free
-/// and Esc hint is its tooltip and VoiceOver hint (WO-33).
+/// before the first dictation (`leads`), and in use a quiet line over the figures, where the time saved leads, with the
+/// hands-free and Esc hint as its tooltip and VoiceOver hint (WO-33).
 private struct HotkeyLine: View {
     @ObservedObject var settings: AppSettings
     var leads = false
 
+    /// What else the key does. The first card says it at its foot.
+    static var also: String { L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel") }
+
     var body: some View {
-        let hint = L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel")
+        let hint = leads ? "" : Self.also
         HStack(spacing: Space.s) {
             Text(L("按住", "Hold"))
             KeyCaps(caps: settings.hotkey.keyCaps, large: leads)
@@ -275,6 +277,21 @@ private struct ScratchpadButton: View {
     }
 }
 
+/// How to dictate, with Open Scratchpad at its end: the top of the card, before the first dictation (`leads`) and after.
+private struct HeadLine: View {
+    @ObservedObject var settings: AppSettings
+    var leads = false
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            HotkeyLine(settings: settings, leads: leads)
+            Spacer(minLength: 0)
+            ScratchpadButton()
+        }
+        .frame(minHeight: 28)
+    }
+}
+
 /// The band in use. Everything in it stands on four columns (`BandColumns`): how to dictate across the top with Open Scratchpad
 /// at its end; the time saved in the first column and the chart over the other three; then, under a hairline, a figure to a
 /// column. On a narrow page the time saved keeps its own width and the figures stand two and two; narrower still, the chart
@@ -289,12 +306,7 @@ private struct InUseStage: View {
     var body: some View {
         let all = ledger.totals()
         VStack(alignment: .leading, spacing: Space.l) {
-            HStack(spacing: Space.m) {
-                HotkeyLine(settings: settings)
-                Spacer(minLength: 0)
-                ScratchpadButton()
-            }
-            .frame(height: 28)
+            HeadLine(settings: settings)
             BandColumns {
                 saved(all)
                 BandChart(settings: settings, ledger: ledger, today: today)
@@ -335,45 +347,80 @@ private struct InUseStage: View {
     }
 }
 
-/// The band before the first dictation: the hotkey line in `title`, what happens when you let go, Open Scratchpad; the
-/// setup checklist on the right (under it when narrow).
-private struct FirstRunStage: View {
+/// The card before the first dictation, with the used one's outline, so that nothing has to go away later: how to dictate across
+/// the top, with Open Scratchpad at its end; then where the key is tried (`TryField`, no box of its own: the words land on the
+/// card, under the voice's bars) with the setup checklist beside it past a hairline, or over it where the used card's figures
+/// stand two and two; and at the foot what else the key does.
+private struct FirstDayStage: View {
     @ObservedObject var settings: AppSettings
+    let controller: SessionController?
     let items: [SetupChecklist.Item]
 
     var body: some View {
-        // Side by side wherever the hotkey line and a 300 wide intro fit beside the checklist (round 9b: the line on one
-        // long row stacked the checklist under it even at the default size); stacked otherwise, the line full width.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Space.xl) {
-                intro(lineWidth: Self.lineWidth)
-                    .fixedSize(horizontal: true, vertical: false)
+        VStack(alignment: .leading, spacing: Space.xl) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                HeadLine(settings: settings, leads: true)
+                Text(UiLines.firstRunLine)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            FirstDayColumns {
+                TryField(controller: controller)
+                Rectangle().fill(Sheet.hairline)
+                SetupChecklist(items: items)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: Space.l) {
+                Text(HotkeyLine.also)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(L("适合长段口述，说完再按一次结束", "For long dictation — press again when done") + "\n"
+                          + L("录音或处理过程中随时取消", "Cancel any time while recording or processing"))
                 Spacer(minLength: 0)
-                SetupChecklist(items: items)
-                    .frame(width: Self.checklistWidth)
+                Text(L("这里只用来试一试", "This field is only for trying"))
+                    .lineLimit(1)
+                    .fixedSize()
             }
-            VStack(alignment: .leading, spacing: Space.l) {
-                intro(lineWidth: nil)
-                SetupChecklist(items: items)
-            }
+            .textStyle(.caption)
+            .foregroundStyle(Sheet.secondary)
         }
     }
+}
 
-    static let checklistWidth: CGFloat = 300
-    /// The intro's line beside the checklist: it wraps at this width.
-    static let lineWidth: CGFloat = 300
+/// The first card's middle, for three views in this order: where the key is tried, a hairline, and the checklist. Side by side, or
+/// the checklist over the other where the used card's figures stand two and two (`HomeLayout.isAbreast`). A layout rather than
+/// two stacks to choose from, so the box keeps its words and its caret while the window is made narrower.
+private struct FirstDayColumns: Layout {
+    private static let checklist: CGFloat = 280
 
-    /// The hotkey line, the line under it (wrapping at `lineWidth` when one is given) and Open Scratchpad.
-    private func intro(lineWidth: CGFloat?) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HotkeyLine(settings: settings, leads: true)
-            Text(UiLines.firstRunLine)
-                .textStyle(.body)
-                .foregroundStyle(Sheet.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: lineWidth, alignment: .leading)
-            ScratchpadButton()
-                .padding(.top, Space.s)
+    private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        guard subviews.count == 3 else { return [] }
+        func height(_ index: Int, _ width: CGFloat) -> CGFloat {
+            subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        }
+        if HomeLayout.isAbreast(width: Double(width + 2 * Sheet.panelInset)) {
+            let list = width - Self.checklist
+            let rule = list - Space.xl - 1
+            let field = rule - Space.xxl
+            let tall = max(height(0, field), height(2, Self.checklist))
+            return [CGRect(x: 0, y: 0, width: field, height: tall), CGRect(x: rule, y: 0, width: 1, height: tall),
+                    CGRect(x: list, y: 0, width: Self.checklist, height: tall)]
+        }
+        let list = height(2, width)
+        let rule = list + Space.l
+        let field = rule + 1 + Space.xl
+        return [CGRect(x: 0, y: field, width: width, height: height(0, width)), CGRect(x: 0, y: rule, width: width, height: 1),
+                CGRect(x: 0, y: 0, width: width, height: list)]
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PageFrame.maxWidth
+        return CGSize(width: width, height: frames(subviews, width: width).map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
         }
     }
 }
@@ -390,7 +437,7 @@ private struct TeachModeRow: View {
         let title = L("教一个你自己的模式", "Teach a mode")
         let line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
                      "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.")
-        HomeCard {
+        Card {
             HStack(spacing: Space.m) {
                 Button(action: open) {
                     HStack(spacing: Space.m) {
@@ -445,64 +492,56 @@ extension HomeMode {
     }
 }
 
-/// Before the first dictation, a box to try the key in, right on Home: click in it, hold the key and speak, and the
-/// words land here. What's typed or said in it lives only as long as the page. The brand mark before its title shows what the
-/// key is doing.
-private struct TryItCard: View {
-    /// The shortcut's name, for the hint inside the empty box.
-    let hotkey: String
-    /// The session whose state the mark shows; nil keeps it at rest.
+/// Where the key is tried before the first dictation: click in it, hold the key and speak, and the words land here, at the stage's
+/// size. It has no box of its own (as `StageField`): the card is the box, and the whole of this part of it takes the click, with a
+/// faint fill while it's pointed at or typed in. What's in it lives only as long as the page.
+private struct TryField: View {
+    /// The session whose state the bars show; nil keeps them at rest.
     let controller: SessionController?
     @State private var text = ""
     @State private var offeredFocus = false
+    @State private var hovering = false
     @FocusState private var focused: Bool
     @Environment(\.controlActiveState) private var activeState
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// The least height, its fill's reach past the text left out.
+    private static let least: CGFloat = 132
 
     var body: some View {
-        let field = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-        HomeCard {
-            VStack(alignment: .leading, spacing: Space.m) {
-                HStack(alignment: .center, spacing: Space.s) {
-                    if let controller {
-                        LiveTryItMark(controller: controller)
-                    } else {
-                        TryItMark(state: .idle)
-                    }
-                    Text(L("在这里试试", "Try it here"))
-                        .textStyle(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: Space.s)
-                    Text(L("这里的内容不会保存", "Nothing here is saved"))
-                        .textStyle(.caption)
-                        .foregroundStyle(Sheet.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                // No scroller: a mouse user's always-visible one drew an empty track in the empty box. Text longer
-                // than the box still scrolls with the wheel or trackpad, and with the caret.
-                TextEditor(text: $text)
-                    .textStyle(.reading)
-                    .scrollContentBackground(.hidden)
-                    .scrollIndicators(.never)
-                    .focused($focused)
-                    .padding(Space.s)
-                    // The text view sets its first character 5 pt in from its edge (the line fragment padding).
-                    .modifier(FieldPrompt(prompt: L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"),
-                                          isEmpty: text.isEmpty, alignment: .topLeading,
-                                          insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
-                                          style: .reading, wraps: true))
-                    .accessibilityLabel(L("在这里试试", "Try it here"))
-                    .frame(height: 120)
-                    .background(field.fill(Sheet.field))
-                    // A field's edge, focused or not: it has the focus as the page opens, and a dark ring round a field this
-                    // large was the loudest thing on it. The caret says it's ready.
-                    .overlay(field.strokeBorder(Sheet.fieldBorder, lineWidth: 1))
+        let field = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+        VStack(alignment: .leading, spacing: Space.m) {
+            if let controller {
+                LiveTryMark(controller: controller)
+            } else {
+                TryMark(state: .idle)
             }
-            .padding(Space.l)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            // No scroller: a mouse user's always-visible one drew an empty track in the empty box. Text longer than the box still
+            // scrolls with the wheel or trackpad, and with the caret.
+            TextEditor(text: $text)
+                .textStyle(.stage)
+                .foregroundStyle(Sheet.primary)
+                .scrollContentBackground(.hidden)
+                .scrollIndicators(.never)
+                .focused($focused)
+                .modifier(EditorEdgeFade())
+                .modifier(EditorHeight(height: 0, fitLines: 3...8, text: text, style: .stage, inset: 0))
+                // The text view sets its first character 5 pt in from its edge (the line fragment padding).
+                .modifier(FieldPrompt(prompt: L("点这里试一试", "Click here and try it"), isEmpty: text.isEmpty, alignment: .topLeading,
+                                      insets: EdgeInsets(top: 0, leading: 5, bottom: 0, trailing: 0), style: .stage, wraps: true))
+                .accessibilityLabel(L("在这里试试", "Try it here"))
+                .padding(.horizontal, -5) // spacing-exempt: the text view's line fragment padding
         }
+        .frame(maxWidth: .infinity, minHeight: Self.least, maxHeight: .infinity, alignment: .topLeading)
+        // Its text on the card's edges, the fill round it past them.
+        .background {
+            field.fill(Brand.ink.opacity(hovering || focused ? 0.05 : 0))
+                .overlay { if contrast == .increased { field.strokeBorder(Sheet.secondary, lineWidth: 1) } }
+                .padding(-Space.s)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { self.focused = true }
+        .onHover { self.hovering = $0 }
         // Ready to speak into as Home first appears, but only in a window the user is working in: focus is never taken
         // from another app.
         .onAppear(perform: focusIfKey)
@@ -516,187 +555,56 @@ private struct TryItCard: View {
     }
 }
 
-/// The Try-it card's mark, following the session as it changes.
-private struct LiveTryItMark: View {
+/// The bars over the box, following the session as it changes.
+private struct LiveTryMark: View {
     @ObservedObject var controller: SessionController
 
     var body: some View {
-        TryItMark(state: controller.state)
+        TryMark(state: controller.state)
     }
 }
 
-/// The brand mark (`VoiceBars`, 24 pt) in a 32 pt neutral circle, as the menu-bar panel's status mark draws it but
-/// without its ring: ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while
-/// it's processed. With Reduce Motion nothing moves.
-private struct TryItMark: View {
+/// The voice's three bars in its amber, half the size the onboarding opens with: still at rest, breathing while a dictation is
+/// recording, and with the crimson caret after them while it's processed. With Reduce Motion nothing moves.
+private struct TryMark: View {
     let state: SessionController.State
 
     var body: some View {
         // A fresh view per state, so the breathing starts (and stops) with the recording.
         Group {
             switch state {
-            case .idle: Face(bars: Brand.ink, caret: Brand.ink, breathing: false)
-            case .recording: Face(bars: Brand.voiceFill, caret: Brand.ink, breathing: true)
-            case .processing: Face(bars: Brand.ink, caret: Brand.caret, breathing: false)
+            case .idle: Face(breathing: false, waits: false)
+            case .recording: Face(breathing: true, waits: false)
+            case .processing: Face(breathing: false, waits: true)
             }
         }
-        .frame(width: Space.xxl, height: Space.xxl)
         .accessibilityHidden(true)
     }
 
     private struct Face: View {
-        let bars: Color
-        let caret: Color
         let breathing: Bool
+        /// The text is being made: the caret stands where it will come.
+        let waits: Bool
         @State private var dimmed = false
 
+        private static let bars: [CGFloat] = [11, 21, 15]
+
         var body: some View {
-            ZStack {
-                Circle().fill(Color.primary.opacity(0.07))
-                VoiceBars(size: IconSize.hero, barColor: bars, caretColor: caret)
-                    .opacity(breathing && dimmed ? 0.55 : 1)
+            HStack(spacing: 3) { // spacing-exempt: a glyph, not a layout
+                ForEach(Self.bars, id: \.self) { height in
+                    Capsule().fill(Brand.voiceFill).frame(width: 5, height: height)
+                }
+                if waits {
+                    Capsule().fill(Brand.caret).frame(width: CGFloat(HomeLayout.caretWidth), height: 21)
+                }
             }
+            .frame(height: 21)
+            .opacity(breathing && dimmed ? 0.55 : 1)
             .onAppear {
                 guard breathing, !Motion.reduced else { return }
                 withAnimation(Motion.standard.repeatForever(autoreverses: true)) { dimmed = true }
             }
         }
-    }
-}
-
-/// What the dictation key does: hold it, tap it, and Esc. As three rows (the onboarding ends on this card), or as three
-/// columns side by side (Home's first run).
-struct DictationTips: View {
-    enum Layout {
-        case rows
-        case columns
-    }
-
-    var layout: Layout = .rows
-
-    /// The columns' titles as measured, by index: each title stands as tall as the tallest, so a title that wraps to two
-    /// lines (a narrow window, a long language) doesn't drop its caption below the others' (WO-54).
-    @State private var titleHeights: [Int: CGFloat] = [:]
-    /// The card's width as laid out, for `columnsFit`.
-    @State private var width: CGFloat = 0
-
-    private struct Tip {
-        let symbol: String
-        /// The outline symbol, for the columns.
-        let outline: String
-        let title: String
-        let subtitle: String
-    }
-
-    private var tips: [Tip] {
-        [
-            Tip(symbol: "mic.fill", outline: "mic", title: L("按住说话", "Hold to talk"),
-                subtitle: L("按住快捷键说话，松开后自动整理并插入到光标处",
-                            "Hold the shortcut while you speak; release to clean up and insert")),
-            Tip(symbol: "hand.tap.fill", outline: "hand.tap", title: L("轻点一下：免手持", "Tap once: hands-free"),
-                subtitle: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
-            Tip(symbol: "escape", outline: "escape", title: L("Esc 取消", "Esc to cancel"),
-                subtitle: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
-        ]
-    }
-
-    var body: some View {
-        switch layout {
-        case .rows:
-            Card {
-                ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
-                    if index > 0 { CardDivider(inset: 50) }
-                    CardRow(icon: tip.symbol, title: tip.title, subtitle: tip.subtitle) { EmptyView() }
-                }
-            }
-        case .columns:
-            // On the page itself (4.10): a card for each of Home's parts was boxes all the way down.
-            Group {
-                if self.columnsFit {
-                    self.columns
-                } else {
-                    self.stacked
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
-            // The columns' own insets reach past the page's edges, so the first tip stands at the edge as the modes under it do.
-            .padding(.horizontal, -Sheet.panelInset)
-        }
-    }
-
-    /// Whether the three tips stand side by side: each column keeps `RowFit.columnMin` for its text after its padding
-    /// and the hairlines (3.17.0: at the minimum, a German line four lines deep in a 130-wide column). Where they don't,
-    /// they stack. The same rule as Windows' `TipsPanel`. Not yet measured, side by side.
-    private var columnsFit: Bool {
-        RowFit.columnsFit(width: Double(self.width), count: self.tips.count, inset: Double(Sheet.panelInset), divider: 1)
-    }
-
-    /// Side by side, with no lines between them; the titles as tall as the tallest, so the lines start level (WO-54).
-    private var columns: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(self.tips.enumerated()), id: \.offset) { index, tip in
-                self.tipView(tip, index: index, level: true)
-                    .padding(.vertical, Space.s)
-                    .padding(.horizontal, Sheet.panelInset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// One under another, the full width, between hairlines (as Windows' `TipsPanel` stacks them).
-    private var stacked: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(self.tips.enumerated()), id: \.offset) { index, tip in
-                if index > 0 {
-                    Rectangle()
-                        .fill(Theme.hairline)
-                        .frame(height: 1)
-                        .padding(.vertical, Space.m)
-                        .padding(.horizontal, Sheet.panelInset)
-                }
-                self.tipView(tip, index: index, level: false)
-                    .padding(.horizontal, Sheet.panelInset)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .padding(.vertical, Space.s)
-    }
-
-    /// A tip: the outline icon in ink, the title and the line under it. `level`: the title as tall as the tallest
-    /// (side by side).
-    private func tipView(_ tip: Tip, index: Int, level: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Image(systemName: tip.outline)
-                .font(.icon(IconSize.large))
-                .foregroundStyle(Brand.ink)
-                .frame(height: IconSize.hero, alignment: .leading)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tip.title)
-                    .textStyle(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { self.titleHeights[index] = $0 }
-                    .frame(minHeight: level ? (self.titleHeights.values.max() ?? 0) : 0, alignment: .topLeading)
-                Text(tip.subtitle)
-                    .textStyle(.caption)
-                    .foregroundStyle(Sheet.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Home's own look: the settings cards' radius (round 9).
-/// A card on Home: the raised settings card (round 9: `surface.card` with a hairline and, in Light, `shadow.card`, on the
-/// canvas).
-private struct HomeCard<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        Card { content }
     }
 }
 

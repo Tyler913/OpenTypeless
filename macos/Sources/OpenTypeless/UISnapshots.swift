@@ -767,8 +767,8 @@ enum UISnapshots {
     nonisolated(unsafe) static var historySelection: String?
 
     /// `history-long-<lang>.png` and `history-long-end-<lang>.png` (WO-64): History wide on the longest dictation that
-    /// clean-up changed, its first screen, then its detail (the largest scroll view with more to show) at its end, where
-    /// "What clean-up changed" is open (as every snapshot opens it) and compared at once.
+    /// clean-up changed, its first screen, then its detail (the largest scroll view with more to show) at its end. What was
+    /// said is open (as every snapshot opens it) and compared at once.
     private static func captureHistoryLong(language: AppLanguage, controller: SessionController, dir: URL) throws {
         guard let long = longDictation() else {
             // check_snapshots.py reports the pictures missing.
@@ -782,7 +782,7 @@ enum UISnapshots {
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)),
                  sizes: [(settingsWide, dir.appendingPathComponent("history-long-\(language.rawValue).png"))],
                  scrolledToEnd: (settingsWide, dir.appendingPathComponent("history-long-end-\(language.rawValue).png")))
-        // WO-85: "What clean-up changed" after Next, scrolled to the change it lights. Laid out once to let the
+        // WO-85: "You said" after Next, scrolled to the change it lights. Laid out once to let the
         // comparison appear and go to the change (0.15 s after), then captured.
         historyNext = true
         defer { historyNext = false }
@@ -796,7 +796,7 @@ enum UISnapshots {
     /// (`history-long-next-<lang>.png`, WO-85).
     nonisolated(unsafe) static var historyNext = false
 
-    /// A long comparison scrolls its summary line to the top of the detail (`narrow-de-history-long.png`, WO-93).
+    /// A long comparison scrolls what was said, from its line on, to the top of the detail (`narrow-de-history-long.png`, WO-93).
     nonisolated(unsafe) static var historySummary = false
 
     /// The longest dictation of 2,000 characters or more that clean-up changed (`--history-long`'s), if there is one.
@@ -810,8 +810,8 @@ enum UISnapshots {
     }
 
     /// `narrow-de-history-long.png` (WO-93, with `--history-long`, en-light-used): History at the window's minimum on the
-    /// long dictation, in German, its comparison's summary line scrolled to the top: the longest summary wraps under
-    /// itself, and the floating bar holds "‹ 1 of 5 ›". Laid out once to let the comparison appear and scroll, then
+    /// long dictation, in German, "You said" scrolled to the top: its line holds "‹ 1 of 5 ›", and the longest summary wraps
+    /// under it. Laid out once to let the comparison appear and scroll, then
     /// captured. The language is put back after. As Windows.
     private static func captureHistoryLongNarrow(controller: SessionController, dir: URL) throws {
         guard let long = longDictation() else {
@@ -892,7 +892,7 @@ enum UISnapshots {
     nonisolated(unsafe) static var historyDeleted = false
 
     /// `history-deleted-<lang>.png` (WO-69, with `--history-long`, en-light-used): History wide with the Undo note a
-    /// delete shows over the detail's bar. As Windows.
+    /// delete shows at the detail's foot. As Windows.
     private static func captureHistoryDeleted(language: AppLanguage, controller: SessionController, dir: URL) throws {
         historyDeleted = true
         defer { historyDeleted = false }

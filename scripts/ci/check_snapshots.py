@@ -54,11 +54,11 @@ display and the snapshot run lets the window grow past the screen (WO-55), so Wi
 Windows run also writes `trimmed.txt`, every text cut off with "…" in each picture (see run_snapshots.py).
 
 The seeded light scenario (en-light-used) also has a dictation of about 3,000 characters that clean-up rewrote, and
-captures History wide on it (`history-long-en`), its detail scrolled to the comparison (`history-long-end-en`;
-WO-64), and the comparison after Next, scrolled to a change and highlighting it (`history-long-next-en`, WO-85): all the
+captures History wide on it (`history-long-en`), its detail scrolled to its end (`history-long-end-en`;
+WO-64), and what was said after Next, scrolled to a change and highlighting it (`history-long-next-en`, WO-85): all the
 size of `wide-en-history`, the end and the Next different from the first screen. Then History with the Undo a delete
-shows (`history-deleted-en`, WO-69), and History at the minimum on the long dictation in German, its comparison's
-summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`. Last, History wide on a made-up
+shows (`history-deleted-en`, WO-69), and History at the minimum on the long dictation in German, "You said"
+and the summary under it at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`. Last, History wide on a made-up
 three-turn Ask conversation (`history-conversation-en`) and with its Questions chip on (`history-filter-questions-en`,
 WO-99), and on a made-up dictation redone twice with its earlier versions open (`history-redone-en`, WO-146): the size
 of `wide-en-history`. The same scenario has the Apps page with a mode chosen in the open fold (`apps-mode-en`, WO-146) and with every app
@@ -225,16 +225,16 @@ PROVIDERS_REMOVED_PAGE = "settings-ai"
 PROVIDERS_REMOVED_PICTURE = "providers-removed"
 
 # History wide on a dictation of about 3,000 characters that clean-up rewrote (round 13b SF-11, WO-64): its first screen
-# (`history-long-<lang>.png`) and its detail scrolled to the end, where the comparison is (`history-long-end-<lang>.png`),
-# then "What clean-up changed" after Next, scrolled to a change it highlights (`history-long-next-<lang>.png`, WO-85),
+# (`history-long-<lang>.png`) and its detail scrolled to the end (`history-long-end-<lang>.png`), then its "You said"
+# after Next, scrolled to a change it highlights (`history-long-next-<lang>.png`, WO-85),
 # right after History's `wide-*` picture. Only in en-light-used (`used`), whose data has that dictation; not live. All
 # must be the size of `wide-*-history`, and the end and the Next must differ from the first screen as `bottom-*` does.
 HISTORY_LONG_LANGUAGES = ("en",)
 HISTORY_LONG_PICTURES = ("history-long", "history-long-end", "history-long-next")
-# Then History wide with "Deleted dictation · Undo" over the detail's bar (WO-69), in the same scenario.
+# Then History wide with "Deleted dictation · Undo" at the detail's foot (WO-69), in the same scenario.
 HISTORY_DELETED_PICTURE = "history-deleted"
 # Then History at the minimum on the long dictation, in German (the longest summary line, "20 Änderungen in 5 von 14
-# Absätzen", which must wrap) with the comparison's summary at the top and the floating bar's "‹ 1 of 5 ›" (WO-93): the
+# Absätzen", which must wrap) with "You said", its "‹ 1 of 5 ›" and the summary at the top (WO-93): the
 # size of `narrow-<lang>-history`.
 HISTORY_LONG_NARROW_PICTURE = "narrow-de-history-long.png"
 # Then History wide on a made-up three-turn Ask conversation, its "Conversation" under the answer, and with the
@@ -709,7 +709,7 @@ def crowded_errors(sizes, language, live=False):
 def history_long_errors(directory, language, live=False, used=False):
     """`history-long-*` (WO-64, WO-85) not History wide on the long dictation: another size than `wide-*-history`, or
     the end or the Next differing from the first screen by less than BOTTOM_DIFFERENCE (a detail that wasn't scrolled
-    to its comparison, or a Next that didn't move to a change). A picture that is missing or can't be read is left to
+    to its end, or a Next that didn't move to a change). A picture that is missing or can't be read is left to
     `check`."""
     if not has_history_long(language, live, used):
         return []
@@ -750,7 +750,7 @@ def history_long_errors(directory, language, live=False, used=False):
         difference = ImageStat.Stat(ImageChops.difference(top, image)).mean[0]
         if difference < BOTTOM_DIFFERENCE:
             what = ("Next didn't scroll to a change" if name.startswith("history-long-next-")
-                    else "the detail wasn't scrolled to the comparison")
+                    else "the detail wasn't scrolled to its end")
             errors.append(f"{name}: differs from {first} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
                           f"{what} before the capture")
     return errors

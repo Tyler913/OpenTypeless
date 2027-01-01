@@ -912,10 +912,19 @@ public sealed class HistoryPage : PageBase
                 Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(TranscribeTitle, TextRole.RowTitle) },
             },
             Margin = new Thickness(0, Space.L, 0, 0),
+            // Its own edge, not its words, on the edge the key and the text stand on.
+            HorizontalAlignment = HorizontalAlignment.Left,
         };
         ToolTipService.SetToolTip(action, TranscribeHelp);
         action.Click += async (_, _) => await PickFiles();
         Sheet.Shape(action);
+        // White with a fine edge: the grey fill all but vanishes on the page's grey, and this is the one action here.
+        if (!Brand.HighContrast)
+        {
+            action.Background = Sheet.PanelBrush;
+            action.BorderBrush = Sheet.FieldBorderBrush;
+            action.BorderThickness = new Thickness(1);
+        }
         var head = Head(actions: false);
         head.VerticalAlignment = VerticalAlignment.Top;
         head.Margin = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, 0);
@@ -2689,7 +2698,7 @@ public sealed class HistoryPage : PageBase
                 L($"已取消，没有插入。这条会保留到 {until}，之前可以复制或重新转写。",
                   $"Cancelled, so nothing was inserted. It's kept until {until} to copy or re-transcribe.")));
         }
-        if (record.Error is { } error) Add(Notice(Glyphs.Warning, Brand.WarningBrush, error));
+        if (record.Error is { } error) Add(Notice(Glyphs.Warning, Brand.WarningFillBrush, error));
         // WO-205: what the capsule said when it went in, quieter than an error.
         else if (ModeAnswerCheck.Parse(record.ModeFault) is { } fault) Add(Notice(Glyphs.Warning, Sheet.SecondaryBrush, fault.Note(record.ModeMissing)));
         var textGap = Space.XL;

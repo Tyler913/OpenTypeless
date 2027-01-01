@@ -6143,24 +6143,6 @@ extension Translations {
     "fr": "Intégré à macOS ; téléchargé la première fois que vous l’utilisez.",
     "de": "In macOS integriert; wird beim ersten Gebrauch geladen."
   },
-  "What clean-up changed": {
-    "ja": "整形で変わった箇所",
-    "ko": "정리로 바뀐 부분",
-    "es": "Qué cambió la limpieza",
-    "pt": "O que a limpeza mudou",
-    "ru": "Что изменила обработка",
-    "fr": "Ce que le nettoyage a changé",
-    "de": "Was die Bereinigung geändert hat"
-  },
-  "Changes": {
-    "ja": "変更点",
-    "ko": "변경 사항",
-    "es": "Cambios",
-    "pt": "Alterações",
-    "ru": "Изменения",
-    "fr": "Modifications",
-    "de": "Änderungen"
-  },
   "Removed {0} words · added {1}": {
     "ja": "{0} 語を削除 · {1} 語を追加",
     "ko": "{0}단어 삭제 · {1}단어 추가",
@@ -6187,15 +6169,6 @@ extension Translations {
     "ru": "Слова не изменились, только пунктуация и регистр",
     "fr": "Aucun mot modifié, seulement la ponctuation et les majuscules",
     "de": "Keine Wörter geändert, nur Satzzeichen und Großschreibung"
-  },
-  "Too long to compare. See the raw transcript.": {
-    "ja": "長すぎて比較できません。元の文字起こしを見てください。",
-    "ko": "너무 길어서 비교할 수 없습니다. 원본 변환 결과를 확인하세요.",
-    "es": "Demasiado largo para comparar. Consulta la transcripción original.",
-    "pt": "Longo demais para comparar. Veja a transcrição bruta.",
-    "ru": "Слишком длинный текст для сравнения. Смотрите исходную расшифровку.",
-    "fr": "Trop long pour être comparé. Consultez la transcription brute.",
-    "de": "Zu lang zum Vergleichen. Siehe Rohtranskript."
   },
   "Removed 1 word · added {0}": {
     "ja": "1 語を削除 · {0} 語を追加",
@@ -10354,15 +10327,6 @@ extension Translations {
     "ru": "Этот режим удалён или выключен — запись не изменилась",
     "fr": "Ce mode a été supprimé ou est désactivé — l’entrée est inchangée",
     "de": "Dieser Modus wurde gelöscht oder ist aus – der Eintrag bleibt unverändert"
-  },
-  "What “{0}” changed": {
-    "ja": "「{0}」で変わった箇所",
-    "ko": "“{0}”(으)로 바뀐 부분",
-    "es": "Qué cambió «{0}»",
-    "pt": "O que “{0}” mudou",
-    "ru": "Что изменил «{0}»",
-    "fr": "Ce que « {0} » a changé",
-    "de": "Was „{0}“ geändert hat"
   },
   "Redo the last dictation as “{0}”": {
     "ja": "前回の音声入力を「{0}」でやり直す",

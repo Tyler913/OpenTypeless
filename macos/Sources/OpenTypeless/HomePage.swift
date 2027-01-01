@@ -77,7 +77,7 @@ struct HomePage: View {
                 }
             }
             StageBand {
-                InUseStage(settings: settings, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
+                InUseStage(settings: settings, navigation: navigation, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
             }
             if all.unpriced > 0 {
                 Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
@@ -298,6 +298,7 @@ private struct HeadLine: View {
 /// stands under the time saved.
 private struct InUseStage: View {
     @ObservedObject var settings: AppSettings
+    let navigation: SettingsNavigation
     let ledger: UsageLedger
     let today: CalendarDay
     let wpm: Int
@@ -309,7 +310,7 @@ private struct InUseStage: View {
             HeadLine(settings: settings)
             BandColumns {
                 saved(all)
-                BandChart(settings: settings, ledger: ledger, today: today)
+                BandChart(settings: settings, navigation: navigation, ledger: ledger, today: today)
                 SheetHairline()
                 WordsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
                 SpeedFigure(all: all, month: ledger.month(today))

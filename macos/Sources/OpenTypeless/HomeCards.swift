@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import TypelessCore
 
@@ -87,6 +88,7 @@ struct BandColumns: Layout {
 /// tall. As Windows' `BandChart`.
 struct BandChart: View {
     @ObservedObject var settings: AppSettings
+    let navigation: SettingsNavigation
     let ledger: UsageLedger
     let today: CalendarDay
 
@@ -98,7 +100,7 @@ struct BandChart: View {
             if settings.homeChart == .weeks {
                 ActivityHeatmap(ledger: ledger, today: today)
             } else {
-                VoiceChart(month: month)
+                VoiceChart(month: month, navigation: navigation)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -171,19 +173,50 @@ struct VoiceMonth {
 /// line, in the voice's amber, running up to the caret, which is now. It's the app's own mark with the speaker's month in it. A
 /// day without words is a grey dot. The day under the pointer says its date, dictations and words in a bubble, as the weeks'
 /// squares do; VoiceOver reads it as one picture.
+///
+/// Its one motion: as the window's Home is first seen, every bar grows out of its dot, left to right, and the caret comes last;
+/// after a dictation only today's grows. Each frame draws where the clock is, so a window hidden in the middle comes back to bars
+/// at their height. None with Reduce Motion, nor in the pictures.
 struct VoiceChart: View {
     let month: VoiceMonth
+    let navigation: SettingsNavigation
     /// The day under the pointer, by its place.
     @State private var hovered: Int?
+    /// The motion while it runs; without one the bars are at their height.
+    @State private var growth: Growth?
+
+    private struct Growth: Equatable {
+        let began: Date
+        /// Only today's bar grows, from so many words; nil: all of them, from their dots.
+        var todayFrom: Int?
+    }
 
     private static let bar = CGFloat(HomeLayout.barWidth)
     private static let middle = CGFloat(HomeLayout.chartHeight) / 2
 
     var body: some View {
         GeometryReader { proxy in
-            self.chart(width: proxy.size.width)
+            if let growth {
+                TimelineView(.animation) { context in
+                    self.chart(width: proxy.size.width, growth: growth, elapsed: context.date.timeIntervalSince(growth.began) * 1000)
+                }
+            } else {
+                self.chart(width: proxy.size.width, growth: nil, elapsed: 0)
+            }
         }
         .frame(height: CGFloat(HomeLayout.chartHeight))
+        .onAppear {
+            if HomeGreeting.isFirst(in: navigation) { self.grow(from: nil) }
+        }
+        .onChange(of: month.days.last?.words ?? 0) { before, now in
+            if now > before { self.grow(from: before) }
+        }
+        // Over: back to the still picture.
+        .task(id: growth) {
+            guard growth != nil else { return }
+            try? await Task.sleep(for: .milliseconds(Int(HomeLayout.growthLength(places: VoiceMonth.count + 1)) + 50))
+            if !Task.isCancelled { self.growth = nil }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(month.summary)
     }
@@ -192,18 +225,38 @@ struct VoiceChart: View {
         CGFloat(HomeLayout.bar(words: day.words, busiest: month.busiest))
     }
 
-    private func chart(width: CGFloat) -> some View {
+    private func grow(from words: Int?) {
+        guard !Motion.reduced, !UISnapshots.active else { return }
+        growth = Growth(began: Date(), todayFrom: words)
+    }
+
+    /// A day's bar as it's drawn now: its height, or while the chart moves, on its way there.
+    private func drawn(_ day: VoiceMonth.Day, at index: Int, growth: Growth?, elapsed: Double) -> CGFloat {
+        let whole = height(day)
+        guard let growth else { return whole }
+        if let before = growth.todayFrom {
+            guard index == month.days.count - 1 else { return whole }
+            let from = CGFloat(HomeLayout.bar(words: before, busiest: month.busiest))
+            return from + (whole - from) * CGFloat(HomeLayout.grown(elapsed: elapsed, place: 0))
+        }
+        return Self.bar + (whole - Self.bar) * CGFloat(HomeLayout.grown(elapsed: elapsed, place: index))
+    }
+
+    private func chart(width: CGFloat, growth: Growth?, elapsed: Double) -> some View {
+        let caret: Double = growth != nil && growth?.todayFrom == nil
+            ? HomeLayout.grown(elapsed: elapsed, place: month.days.count) : 1
         let step = CGFloat(HomeLayout.barStep(width: Double(width), days: month.days.count))
         return ZStack(alignment: .topLeading) {
             ForEach(Array(month.days.enumerated()), id: \.offset) { index, day in
                 Capsule()
                     .fill(day.words > 0 ? Brand.voiceFill : Color.primary.opacity(0.09))
-                    .frame(width: Self.bar, height: self.height(day))
+                    .frame(width: Self.bar, height: self.drawn(day, at: index, growth: growth, elapsed: elapsed))
                     .position(x: CGFloat(index) * step + Self.bar / 2, y: Self.middle)
             }
             Capsule()
                 .fill(Brand.caret)
                 .frame(width: CGFloat(HomeLayout.caretWidth), height: CGFloat(HomeLayout.caretHeight))
+                .opacity(caret)
                 .position(x: (width - CGFloat(HomeLayout.caretWidth)).rounded(.down) + CGFloat(HomeLayout.caretWidth) / 2, y: Self.middle)
             if let hovered, month.days.indices.contains(hovered) {
                 self.bubble(hovered, step: step, width: width)
@@ -233,6 +286,22 @@ struct VoiceChart: View {
         let text = ActivityHeatmap.tooltip(day.date, words: day.words, dictations: day.dictations, labels: DayLabels(AppLanguage.resolved))
         return DayBubble(text: text, x: CGFloat(index) * step + Self.bar / 2, width: width,
                          top: Self.middle - half, bottom: Self.middle + half, below: false)
+    }
+}
+
+/// Whether the window's Home has shown its bars since it was opened: they come in once an opening, not with each visit.
+@MainActor private enum HomeGreeting {
+    private static var seen = false
+    private static var closing: AnyCancellable?
+
+    static func isFirst(in navigation: SettingsNavigation) -> Bool {
+        if seen { return false }
+        seen = true
+        // The settings window's navigation outlives the window; it says when that closes.
+        if closing == nil {
+            closing = navigation.$isWindowOpen.sink { open in if !open { seen = false } }
+        }
+        return true
     }
 }
 
@@ -449,6 +518,8 @@ struct RecentLog: View {
     var isFirst = false
     let openHistory: () -> Void
     @State private var copiedID: String?
+    /// Counts the dictations that ended while the page was open: each brings its line in.
+    @State private var arrivals = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -464,6 +535,10 @@ struct RecentLog: View {
             } else {
                 ForEach(lines, id: \.self) { self.row($0) }
             }
+        }
+        // One that comes back to the top because a newer one was deleted isn't new.
+        .onChange(of: records.first?.date ?? .distantPast) { before, now in
+            if now > before, !Motion.reduced, !UISnapshots.active { self.arrivals += 1 }
         }
     }
 
@@ -489,9 +564,29 @@ struct RecentLog: View {
                     .frame(height: CGFloat(HomeLayout.dayHeight), alignment: .bottomLeading)
             } else {
                 RecentRow(record: record, copied: copiedID == record.id) { self.copy(record) }
+                    // A new line comes down 8 into its place and fades in. At rest, and once it's there, it is where it belongs.
+                    .keyframeAnimator(initialValue: Arrival(), trigger: line.index == 0 ? arrivals : 0) { row, arrival in
+                        row.opacity(arrival.opacity).offset(y: arrival.drop)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.opacity) {
+                            MoveKeyframe(0.0)
+                            CubicKeyframe(1.0, duration: Self.arrival)
+                        }
+                        KeyframeTrack(\.drop) {
+                            MoveKeyframe(-Space.s)
+                            CubicKeyframe(0.0, duration: Self.arrival)
+                        }
+                    }
             }
         }
     }
+
+    private struct Arrival {
+        var opacity: Double = 1
+        var drop: CGFloat = 0
+    }
+
+    private static let arrival: TimeInterval = 0.2
 
     private func copy(_ record: DictationRecord) {
         TextInserter.copyToClipboard(record.outputText)

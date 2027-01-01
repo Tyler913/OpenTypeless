@@ -69,6 +69,11 @@ public sealed class HomePage : PageBase
     private (string Recent, string Others)? _shownKey;
     /// <summary>A change came while the window was minimised: looked at again when it's back on screen.</summary>
     private bool _stale;
+    /// <summary>The window whose Home has shown its bars since it was opened: they come in once an opening, not with each visit.</summary>
+    private static WeakReference<SettingsWindow>? _greeted;
+    /// <summary>Today's words as the chart last drew them, and when the newest line of Recent was said: what's more has just come.</summary>
+    private (DateOnly Day, int Words)? _drawnToday;
+    private DateTimeOffset? _newest;
     /// <summary>Recent as drawn, to replace alone when only it changed; null when there's none.</summary>
     private StackPanel? _recent;
     /// <summary>The modes as drawn, their heading over the strip, drawn again in their place when a mode or a key changes.</summary>
@@ -422,7 +427,7 @@ public sealed class HomePage : PageBase
     {
         var head = HeadLine(leads: false);
         var saved = TimeSaved(all);
-        var chart = new BandChart(ledger, _settings);
+        var chart = new BandChart(ledger, _settings, Growth(ledger));
         // The time saved's own width isn't one of the four columns on a narrow page, so the two have a grid of their own.
         var savedColumn = new ColumnDefinition();
         var lead = new Grid
@@ -476,6 +481,28 @@ public sealed class HomePage : PageBase
         Lay(Body.ActualWidth > 0 ? Body.ActualWidth - 2 * Sheet.PanelInset : NarrowWidth);
         grid.SizeChanged += (_, e) => Lay(e.NewSize.Width);
         return grid;
+    }
+
+    /// <summary>How the chart's bars come in: all of them as the window's Home is first seen, today's after a dictation, else not at all.</summary>
+    private VoiceGrowth? Growth(UsageLedger ledger)
+    {
+        var day = UsageStore.Today;
+        var now = ledger.Day(day)?.Words ?? 0;
+        var before = _drawnToday;
+        _drawnToday = (day, now);
+        if (_greeted?.TryGetTarget(out var seen) != true || seen != _window)
+        {
+            var window = _window;
+            _greeted = new WeakReference<SettingsWindow>(window);
+            void Forget()
+            {
+                window.Hidden -= Forget;
+                _greeted = null;
+            }
+            window.Hidden += Forget;
+            return new VoiceGrowth();
+        }
+        return before is { } drawn && drawn.Day == day && now > drawn.Words ? new VoiceGrowth(drawn.Words) : null;
     }
 
     /// <summary>"Time saved" with its "?" over the hero figure, scaled down whole where its column is narrower than it.</summary>
@@ -977,6 +1004,10 @@ public sealed class HomePage : PageBase
             Children = { new PartHeading(L("最近", "Recent"), SettingsPage.History.Title(), () => _window.Navigate(SettingsPage.History)) },
         };
         var records = _history.Records.Where(r => r.OutputText.Length > 0).Take(HomeLayout.MostEntries).ToList();
+        // A dictation that ended while Home is open comes in; what was there already, or comes back once one is deleted, doesn't.
+        var newest = records.Count > 0 ? records[0].Date : DateTimeOffset.MinValue;
+        var comesIn = _newest is { } last && newest > last;
+        _newest = newest;
         if (records.Count == 0)
         {
             // Before the first dictation, what will stand here. Later, dictations were counted and History was cleared.
@@ -993,7 +1024,9 @@ public sealed class HomePage : PageBase
         {
             if (!line.IsDay)
             {
-                part.Children.Add(RecentRow(records[line.Index]));
+                var row = RecentRow(records[line.Index]);
+                if (comesIn && line.Index == 0) ComeIn(row);
+                part.Children.Add(row);
                 continue;
             }
             var day = Ui.Text(PopoverWindow.Stamp(records[line.Index].Date), TextRole.Caption, Ui.Secondary);
@@ -1092,6 +1125,37 @@ public sealed class HomePage : PageBase
         });
         card.Padding = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0);
         return card;
+    }
+
+    /// <summary>
+    /// A new line comes down 8 into its place and fades in, over <see cref="Motion.Standard"/>. The element itself is where it
+    /// belongs all the time, so whatever cuts the motion short leaves it there.
+    /// </summary>
+    private static void ComeIn(FrameworkElement row)
+    {
+        if (UISnapshots.Active || Motion.Reduced) return;
+        var shift = new TranslateTransform();
+        row.RenderTransform = shift;
+        void Start(object sender, RoutedEventArgs e)
+        {
+            row.Loaded -= Start;
+            var board = new Microsoft.UI.Xaml.Media.Animation.Storyboard { FillBehavior = Microsoft.UI.Xaml.Media.Animation.FillBehavior.Stop };
+            void Run(DependencyObject target, string property, double from, double to)
+            {
+                var run = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+                {
+                    From = from, To = to, Duration = Motion.Standard,
+                    EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+                };
+                Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(run, target);
+                Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(run, property);
+                board.Children.Add(run);
+            }
+            Run(shift, "Y", -Space.S, 0);
+            Run(row, "Opacity", 0, 1);
+            board.Begin();
+        }
+        row.Loaded += Start;
     }
 
     /// <summary>When it was said, in a column of its own: the longest time of any language ("上午10:50", "12:58 AM") fits.</summary>

@@ -58,6 +58,21 @@ public static class HomeLayout
     public static double BarStep(double width, int days) =>
         days <= 1 ? 0 : Math.Max(0, width - CaretWidth - CaretGap - BarWidth) / (days - 1);
 
+    /// <summary>How long a bar takes to grow, and how much later than the one before it each starts, in milliseconds.</summary>
+    public const double GrowthTime = 333;
+    public const double GrowthStep = 10;
+
+    /// <summary>
+    /// How much of its way from a dot to its height the bar at <paramref name="place"/> has gone, <paramref name="elapsed"/>
+    /// milliseconds after the first one started: fast at first, never past its height. It's all of it from
+    /// <see cref="GrowthLength"/> on, however late anyone asks, so no bar can stay a dot.
+    /// </summary>
+    public static double Grown(double elapsed, int place) =>
+        1 - Math.Pow(1 - Math.Clamp((elapsed - place * GrowthStep) / GrowthTime, 0, 1), 4);
+
+    /// <summary>When the last of <paramref name="places"/> has grown.</summary>
+    public static double GrowthLength(int places) => Math.Max(0, places - 1) * GrowthStep + GrowthTime;
+
     /// <summary>The weekday names' column, the gap after it included.</summary>
     public const double LabelWidth = 32;
     /// <summary>The months' line over the squares, the gap under it included.</summary>

@@ -40,6 +40,17 @@ public class HomeLayoutTests
     }
 
     [Fact]
+    public void TheBarsGrowToTheirHeightAndStayThere()
+    {
+        foreach (var item in Cases()["growth"]!.AsArray())
+        {
+            Assert.Equal((double)item!["grown"]!, HomeLayout.Grown((double)item["elapsed"]!, (int)item["place"]!), 4);
+        }
+        Assert.Equal(633, HomeLayout.GrowthLength(31));
+        Assert.Equal(1, HomeLayout.Grown(HomeLayout.GrowthLength(31), 30));
+    }
+
+    [Fact]
     public void TheGridShowsSixteenWeeksOrMore()
     {
         foreach (var item in Cases()["activity"]!.AsArray())

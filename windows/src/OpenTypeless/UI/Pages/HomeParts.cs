@@ -31,7 +31,8 @@ internal sealed class BandChart : UserControl
         HorizontalAlignment = HorizontalAlignment.Stretch,
     };
 
-    public BandChart(UsageLedger ledger, AppSettings settings)
+    /// <param name="growth">How its bars come in, if they do (<see cref="VoiceGrowth"/>).</param>
+    public BandChart(UsageLedger ledger, AppSettings settings, VoiceGrowth? growth = null)
     {
         _ledger = ledger;
         _settings = settings;
@@ -69,10 +70,10 @@ internal sealed class BandChart : UserControl
             menu.ShowAt(_choice);
         };
         Content = new StackPanel { Children = { _choice, _picture } };
-        Show();
+        Show(growth);
     }
 
-    private void Show()
+    private void Show(VoiceGrowth? growth = null)
     {
         var chart = _settings.HomeChart;
         _title.Text = chart.Title();
@@ -83,11 +84,17 @@ internal sealed class BandChart : UserControl
             ToolTipService.SetToolTip(_choice, null);
             return;
         }
-        var voice = new VoiceChart(_ledger);
+        var voice = new VoiceChart(_ledger, growth);
         _picture.Content = voice;
         ToolTipService.SetToolTip(_choice, voice.Average);
     }
 }
+
+/// <summary>
+/// The chart's one motion: with no <paramref name="TodayFrom"/> every bar grows out of its dot, left to right, and the caret
+/// last; with it only today's grows, from so many words, after a dictation.
+/// </summary>
+internal sealed record VoiceGrowth(int? TodayFrom = null);
 
 /// <summary>
 /// The last 30 days drawn as the app draws a voice: a bar a day, as tall as its words against the busiest day's, on one
@@ -104,11 +111,14 @@ internal sealed class VoiceChart : UserControl
     private readonly DayBubble _bubble = new();
     private readonly string _summary;
     private int? _hovered;
+    /// <summary>The motion while it runs, and since when. Without one the bars are at their height.</summary>
+    private VoiceGrowth? _growth;
+    private readonly System.Diagnostics.Stopwatch _clock = new();
 
     /// <summary>"Average on days you dictated: 512 words"; null before there's one.</summary>
     public string? Average { get; }
 
-    public VoiceChart(UsageLedger ledger)
+    public VoiceChart(UsageLedger ledger, VoiceGrowth? growth = null)
     {
         IsTabStop = false;
         var today = UsageStore.Today;
@@ -139,6 +149,32 @@ internal sealed class VoiceChart : UserControl
         ActualThemeChanged += (_, _) => Render();
         PointerMoved += (_, e) => Hover(DayAt(e.GetCurrentPoint(this).Position.X));
         PointerExited += (_, _) => Hover(null);
+        if (growth is null || UISnapshots.Active || Motion.Reduced) return;
+        Loaded += (_, _) =>
+        {
+            if (_growth != null || _clock.IsRunning) return;
+            _growth = growth;
+            _clock.Start();
+            CompositionTarget.Rendering += OnFrame;
+        };
+        Unloaded += (_, _) => Settle();
+    }
+
+    /// <summary>
+    /// Each frame draws where the clock is, not one step more: a window hidden in the middle comes back to bars at their height.
+    /// </summary>
+    private void OnFrame(object? sender, object e)
+    {
+        if (_clock.Elapsed.TotalMilliseconds >= HomeLayout.GrowthLength(Days + 1)) Settle();
+        else Render();
+    }
+
+    private void Settle()
+    {
+        if (_growth is null) return;
+        _growth = null;
+        CompositionTarget.Rendering -= OnFrame;
+        Render();
     }
 
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
@@ -152,6 +188,18 @@ internal sealed class VoiceChart : UserControl
 
     private double Height(int day) => HomeLayout.Bar(_days[day].Words, _busiest);
 
+    /// <summary>A day's bar as it's drawn now: its height, or while the chart moves, on its way there.</summary>
+    private double Drawn(int day)
+    {
+        var height = Height(day);
+        if (_growth is not { } growth) return height;
+        var elapsed = _clock.Elapsed.TotalMilliseconds;
+        if (growth.TodayFrom is not { } before) return HomeLayout.BarWidth + (height - HomeLayout.BarWidth) * HomeLayout.Grown(elapsed, day);
+        if (day != Days - 1) return height;
+        var from = HomeLayout.Bar(before, _busiest);
+        return from + (height - from) * HomeLayout.Grown(elapsed, 0);
+    }
+
     private void Render()
     {
         // Out of the window there's nothing to draw into (see ActivityHeatmap).
@@ -164,7 +212,8 @@ internal sealed class VoiceChart : UserControl
         void Draw(bool spoken, Brush fill)
         {
             var bars = Enumerable.Range(0, Days).Where(day => _days[day].Words > 0 == spoken)
-                .Select(day => new Windows.Foundation.Rect(day * Step, middle - Height(day) / 2, HomeLayout.BarWidth, Height(day)));
+                .Select(day => (At: day, Height: Drawn(day)))
+                .Select(day => new Windows.Foundation.Rect(day.At * Step, middle - day.Height / 2, HomeLayout.BarWidth, day.Height));
             if (ShapeRun.Rounded(bars, HomeLayout.BarWidth / 2, fill) is { } shape) _bars.Children.Add(shape);
         }
         Draw(false, ActivityHeatmap.Faded(Ui.Primary, 0.09));
@@ -173,6 +222,7 @@ internal sealed class VoiceChart : UserControl
         {
             Width = HomeLayout.CaretWidth, Height = HomeLayout.CaretHeight, RadiusX = HomeLayout.CaretWidth / 2, RadiusY = HomeLayout.CaretWidth / 2,
             Fill = Brand.HighContrast ? Ui.Primary : Brand.CaretBrush, IsHitTestVisible = false,
+            Opacity = _growth is { TodayFrom: null } ? HomeLayout.Grown(_clock.Elapsed.TotalMilliseconds, Days) : 1,
         };
         // On whole pixels: it's a line, and a blurred one reads as grey.
         Canvas.SetLeft(caret, Math.Floor(ActualWidth - HomeLayout.CaretWidth));

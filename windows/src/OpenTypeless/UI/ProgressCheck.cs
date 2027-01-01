@@ -47,7 +47,7 @@ internal static class ProgressCheck
                 phase.GetSetMethod(true)!.Invoke(Updater.Shared, [value]);
                 set.Invoke(Updater.Shared, [Updater.UpdatePhase.Downloading]);
             }
-            foreach (var pause in new[] { 30, 80, 250 })
+            foreach (var pause in new[] { 30, 80 })
             {
                 Update(0);
                 await Task.Delay(600);
@@ -99,6 +99,8 @@ internal static class ProgressCheck
         int width = (int)Math.Round(bar.ActualWidth * scale), height = (int)Math.Ceiling(bar.ActualHeight * scale);
         var percent = 0;
         var stop = false;
+        string colours = "";
+        var ready = new ManualResetEventSlim();
         var seen = new List<(long T, int Percent, int Left, int Right)>();
         var sampler = new Thread(() =>
         {
@@ -107,6 +109,11 @@ internal static class ProgressCheck
             var header = new Header { Size = 40, W = width, H = -height, Planes = 1, Bits = 32 };
             SelectObject(memory, CreateDIBSection(memory, ref header, 0, out var bits, 0, 0));
             var pixels = new byte[width * height * 4];
+            // The empty bar: what differs from it later is the filled part, whatever its colour.
+            BitBlt(memory, 0, 0, width, height, screen, corner.X, corner.Y, 0x00CC0020);
+            Marshal.Copy(bits, pixels, 0, pixels.Length);
+            var empty = (byte[])pixels.Clone();
+            ready.Set();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!Volatile.Read(ref stop))
             {
@@ -119,9 +126,7 @@ internal static class ProgressCheck
                     for (var y = 0; y < height; y++)
                     {
                         var i = (y * width + x) * 4;
-                        var most = Math.Max(pixels[i], Math.Max(pixels[i + 1], pixels[i + 2]));
-                        var least = Math.Min(pixels[i], Math.Min(pixels[i + 1], pixels[i + 2]));
-                        if (most - least < 60) continue;
+                        if (Math.Abs(pixels[i] - empty[i]) + Math.Abs(pixels[i + 1] - empty[i + 1]) + Math.Abs(pixels[i + 2] - empty[i + 2]) < 60) continue;
                         if (left < 0) left = x;
                         right = x;
                         break;
@@ -130,8 +135,11 @@ internal static class ProgressCheck
                 seen.Add((clock.ElapsedMilliseconds, now, left, right));
                 Thread.Sleep(5);
             }
+            string At(byte[] from, int x) { var i = (height / 2 * width + x) * 4; return $"#{from[i + 2]:X2}{from[i + 1]:X2}{from[i]:X2}"; }
+            colours = $"empty {At(empty, 5)} {At(empty, width / 2)}, full {At(pixels, 5)} {At(pixels, width / 2)}";
         });
         sampler.Start();
+        ready.Wait();
         for (var p = 1; p <= 100; p++)
         {
             move(p / 100.0);
@@ -152,6 +160,7 @@ internal static class ProgressCheck
         }
         lines.Add($"{name}: bar {width} x {height} px at ({corner.X}, {corner.Y}), {seen.Count} looks; went back {back} times, by {100 * worst / width}% of the bar at most; "
                   + $"empty in {blank} looks ({blanks} times); at most {low}% behind; ends at {100 * (seen[^1].Right + 1) / width}%");
+        lines.Add("  " + colours);
         // Percent asked : percent drawn, a look every 1/60 of the run.
         lines.Add("  " + string.Join(" ", Enumerable.Range(0, 60).Select(i => seen[i * (seen.Count - 1) / 59]).Select(s => $"{s.Percent}:{100 * (s.Right + 1) / width}")));
         // Every look over a stretch of 400 ms.

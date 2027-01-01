@@ -348,11 +348,6 @@ struct ScratchpadSidebar: View {
     @ObservedObject var model: ScratchpadModel
     @AppStorage(AppLanguage.defaultsKey) private var appLanguage: AppLanguage = .system
 
-    /// The selected note's fill: ink at 8 % in light, white at 16 % in dark (on the dark sidebar's #141414 that comes
-    /// out at about 58), the same whether or not the list has focus: the settings sidebar's (WO-17). The system's own
-    /// selection would be the accent, a near-black slab with white text.
-    private static let selectionFill = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.16)
-
     /// The keyboard is in the search field, or in the list.
     @FocusState private var searchFocused: Bool
     @FocusState private var listFocused: Bool
@@ -394,9 +389,12 @@ struct ScratchpadSidebar: View {
                         row(note, in: group.day, match: lines[note.id] ?? nil, selected: note.id == model.selection)
                     }
                 } header: {
+                    // A day's name, small and ink, on the titles' edge, as History's. The system's own section gap is over it.
                     Text(group.day.title)
-                        .font(TextStyle.caption.font().weight(.semibold))
-                        .foregroundStyle(Sheet.secondary)
+                        .font(TextStyle.detail.font().weight(.semibold))
+                        .foregroundStyle(Sheet.primary)
+                        .padding(.leading, 2)
+                        .padding(.vertical, Space.xs)
                 }
             }
         }
@@ -432,7 +430,7 @@ struct ScratchpadSidebar: View {
         .font(TextStyle.body.font())
         .padding(.horizontal, Space.s)
         .frame(height: Sheet.controlHeight)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Self.selectionFill))
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Brand.selection))
         .padding(.horizontal, 10) // spacing-exempt: on the selection's edges (DESIGN.md, Scratchpad)
         .padding(.vertical, Space.s)
     }
@@ -482,35 +480,37 @@ struct ScratchpadSidebar: View {
         listFocused = true
     }
 
-    /// A note in the list, at least 56 tall (round 9 §4.12): its first line in `headline`, on up to two lines; under it
-    /// when it was last edited (under Yesterday only the time) and the first words of its next line, or of the line a
-    /// search found (`match`), in `caption`. The selected one is drawn
+    /// A note in the list, at least 56 tall (round 9 §4.12): its first line on up to two lines, semibold only while it's
+    /// the selected one; under it when it was last edited (`stamp`) and the first words of its next line, or of the line a
+    /// search found (`match`), in `caption`. What's typed in the search is heavier in both. The selected one is drawn
     /// as the settings sidebar draws its page (WO-17): a pill of radius 8, 10 pt in from the row's edges and the row's
     /// full height, behind the title in the text colour.
     private func row(_ note: ScratchpadNote, in day: ScratchpadDay, match: String?, selected: Bool) -> some View {
         // The selected title stays in the text colour, like the other rows' (ink is a shade lighter in dark mode).
         let titleStyle: AnyShapeStyle = note.isBlank && !selected
             ? AnyShapeStyle(Sheet.secondary) : AnyShapeStyle(HierarchicalShapeStyle.primary)
+        let titleSize: TextStyle = selected ? .headline : .body
+        let query = model.query
         return Button {
             model.selection = note.id
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(note.isBlank ? L("新笔记", "New note") : note.title)
-                    .textStyle(.headline)
+                (note.isBlank ? Text(L("新笔记", "New note")) : Text(note.title, found: query, heavy: TextStyle.headline.font()))
+                    .textStyle(titleSize)
                     .foregroundStyle(titleStyle)
                     // Up to two lines, the row growing with them (WO-70): a note's title is all there is to find it by.
                     // It's the note's whole first line, which can be a paragraph, so past two lines it's meant to be
                     // cut: a preview, listed apart in trimmed.txt (WO-91), as on Windows.
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(note.isBlank ? L("新笔记", "New note") : note.title, .headline, expected: true)
+                    .fitProbe(note.isBlank ? L("新笔记", "New note") : note.title, titleSize, expected: true)
                 HStack(spacing: Space.s) {
-                    Text(day == .yesterday ? note.modified.appFormatted(time: .shortened) : note.modified.shortStamp)
+                    Text(Self.stamp(note.modified, in: day))
                         .textStyle(.caption)
                         .foregroundStyle(Sheet.secondary)
                         .fixedSize()
                     if let preview = match.map(ScratchpadPreview.withoutListMarker) ?? ScratchpadPreview.of(note.text) {
-                        Text(preview)
+                        Text(preview, found: query, heavy: TextStyle.caption.font().weight(.semibold))
                             .textStyle(.caption)
                             .foregroundStyle(Sheet.secondary)
                             .lineLimit(1)
@@ -526,10 +526,23 @@ struct ScratchpadSidebar: View {
         .buttonStyle(.plain)
         .listRowBackground(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(selected ? Self.selectionFill : Color.clear)
+                // The soft selection, as the settings sidebar's and History's, whether or not the list has the focus: the
+                // system's own would be the accent, a near-black slab with white text.
+                .fill(selected ? Brand.selection : Color.clear)
                 .padding(.horizontal, 10) // spacing-exempt: the settings sidebar's selection inset (DESIGN.md, Scratchpad)
         )
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// When a note was last edited, as short as its day group lets it be: the time under Today and Yesterday, else the
+    /// date, with its year only where that's another ("5:28 PM", "Dec 30", "Nov 4, 2025"). The window's subtitle says the
+    /// time too.
+    private static func stamp(_ modified: Date, in day: ScratchpadDay) -> String {
+        switch day {
+        case .today, .yesterday: return modified.appFormatted(time: .shortened)
+        case .week: return modified.formatted(.dateTime.month(.abbreviated).day().locale(.app))
+        case .earlier: return RecentStamp.text(of: modified)
+        }
     }
 
     /// ↑ and ↓ move the selection to the note above or below, among those listed.
@@ -554,33 +567,35 @@ struct ScratchpadDetail: View {
     var body: some View {
         Group {
             if let id = model.selection, let note = store.notes.note(id), note.deleted == nil {
-                // The note on the card surface, the text 32 in from the sides and 24 from the top; when it was edited is the
-                // window's subtitle and Copy and Delete are in the toolbar (round 9 §4.12).
+                // The note on white paper, as History's entry, the text under the toolbar's title on one edge with it and 24
+                // from the top; when it was edited is the window's subtitle and Copy and Delete are in the toolbar (round 9
+                // §4.12).
                 ScratchpadEditor(noteID: note.id, text: note.text, store: store, model: model)
                     .overlay(alignment: .topLeading) {
                         if note.text.isEmpty {
-                            // Where the cursor is: the column's inset and the line fragment's own 5 pt padding.
-                            GeometryReader { geometry in
-                                let inset = ScratchpadEditor.inset(forWidth: geometry.size.width)
-                                Text(L("按住 \(AppSettings.shared.hotkey.displayName) 听写",
-                                       "Hold \(AppSettings.shared.hotkey.displayName) to dictate"))
-                                    .textStyle(.reading)
-                                    .foregroundStyle(.tertiary)
-                                    .padding(.leading, inset + 5) // spacing-exempt: the text view's 5 pt line fragment padding
-                                    .padding(.top, ScratchpadEditor.top)
-                            }
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                            // Where the cursor is.
+                            Text(L("按住 \(AppSettings.shared.hotkey.displayName) 听写",
+                                   "Hold \(AppSettings.shared.hotkey.displayName) to dictate"))
+                                .textStyle(.reading)
+                                .foregroundStyle(.tertiary)
+                                .padding(.leading, ScratchpadEditor.margin)
+                                .padding(.top, ScratchpadEditor.top)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
                         }
                     }
-                    .background(Surface.card)
+                    .background(Sheet.panel)
             } else {
-                VStack(spacing: Space.m) {
-                    Image(systemName: "note.text").font(.icon(IconSize.hero)).foregroundStyle(.tertiary)
+                // No note: two lines from one left edge in the middle of the paper, as History's empty page.
+                VStack(alignment: .leading, spacing: Space.m) {
                     Text(L("没有选中的笔记", "No note selected")).textStyle(.body).foregroundStyle(Sheet.secondary)
-                    Button(L("新建笔记", "New note")) { model.startNote(in: store) }
+                    Button { model.startNote(in: store) } label: {
+                        Label(L("新建笔记", "New note"), systemImage: "square.and.pencil")
+                    }
+                    .buttonStyle(SheetButtonStyle())
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Sheet.panel)
             }
         }
         .id(appLanguage)
@@ -607,12 +622,12 @@ struct ScratchpadEditor: NSViewRepresentable {
         textView.drawsBackground = false
         Self.applyReadingStyle(to: textView)
         textView.textContainerInset = NSSize(width: Self.margin, height: Self.top)
-        // The text in a column of at most 720, centred: the inset follows the pane's width, the scroll bar stays at
-        // the pane's edge.
+        // The margin is the whole of it: without the 5 pt the text view adds to each line, the text stands on the title's edge.
+        textView.textContainer?.lineFragmentPadding = 0
+        // The text in a column of at most 720 from that edge, whatever the pane's width; the scroll bar stays at the pane's edge.
         textView.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.frameDidChange(_:)),
                                                name: NSView.frameDidChangeNotification, object: textView)
-        Self.centreColumn(of: textView)
         textView.delegate = context.coordinator
         textView.string = text
         Self.applyReadingStyle(to: textView)
@@ -645,19 +660,22 @@ struct ScratchpadEditor: NSViewRepresentable {
         if model.wantsFocus { DispatchQueue.main.async { model.focusEditor() } }
     }
 
-    /// The text's margin in a pane narrower than the column (round 9 §4.12: 32), and its inset from the top (24).
-    static let margin: CGFloat = Space.xxl
+    /// The text's margin: where the toolbar puts the window's title over it, 20 in from the sidebar. And its inset from the
+    /// top (24).
+    static let margin: CGFloat = 20
     static let top: CGFloat = Space.xl
 
     /// The space between the editor's lines: `TextStyle.reading`'s 6 pt, as SwiftUI's `.lineSpacing(6)` gives a `Text`.
     static let readingLineSpacing: CGFloat = 6
 
     /// The reading style on the editor: `TextStyle.reading`'s 15 pt with 6 pt between lines, on the text there and on
-    /// what's typed or dictated next. Setting `string` keeps neither, so it's applied again after each.
+    /// what's typed or dictated next. Setting `string` keeps neither, so it's applied again after each. In a pane wider
+    /// than the column its lines end at the column's width, so the text stays under the title rather than in the middle.
     static func applyReadingStyle(to textView: NSTextView) {
         let font = NSFont.systemFont(ofSize: TextStyle.reading.size)
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = readingLineSpacing
+        paragraph.tailIndent = lineEnd(in: textView)
         textView.font = font
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes[.font] = font
@@ -669,18 +687,11 @@ struct ScratchpadEditor: NSViewRepresentable {
         }
     }
 
-    /// The text's horizontal inset in a pane `width` wide: the column centred, never under `margin`.
-    static func inset(forWidth width: CGFloat) -> CGFloat {
-        CGFloat(WindowLayout.centringInset(paneWidth: Double(width), column: WindowLayout.scratchpadColumn,
-                                           minimum: Double(margin)))
-    }
-
-    /// Sets the horizontal inset so the text is at most `WindowLayout.scratchpadColumn` wide, centred in the text
-    /// view's width (the pane's, less the scroll bar), and never closer to its edges than `margin`.
-    static func centreColumn(of textView: NSTextView) {
-        let inset = Self.inset(forWidth: textView.frame.width)
-        guard abs(textView.textContainerInset.width - inset) >= 0.5 else { return }
-        textView.textContainerInset = NSSize(width: inset, height: textView.textContainerInset.height)
+    /// Where a line ends, from its start: at the column's width (`WindowLayout.scratchpadColumn`) where there's more room
+    /// than that; 0, the text view's own edge, where there isn't.
+    static func lineEnd(in textView: NSTextView) -> CGFloat {
+        let column = CGFloat(WindowLayout.scratchpadColumn)
+        return textView.frame.width - 2 * margin > column ? column : 0
     }
 
     @MainActor
@@ -690,7 +701,9 @@ struct ScratchpadEditor: NSViewRepresentable {
 
         @objc func frameDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
-            ScratchpadEditor.centreColumn(of: textView)
+            // Only as the pane gets wider or narrower than the column: every other width wraps by itself.
+            guard textView.defaultParagraphStyle?.tailIndent != ScratchpadEditor.lineEnd(in: textView) else { return }
+            ScratchpadEditor.applyReadingStyle(to: textView)
         }
 
         func textDidChange(_ notification: Notification) {

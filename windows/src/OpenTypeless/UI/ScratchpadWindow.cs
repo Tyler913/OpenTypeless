@@ -312,6 +312,7 @@ public sealed class ScratchpadWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Text = _query,
         };
+        Sheet.ShapeField(_search);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_search, L("搜索笔记", "Search notes"));
         _search.TextChanged += (_, _) =>
         {

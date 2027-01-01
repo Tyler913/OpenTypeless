@@ -347,9 +347,10 @@ internal class Stage : UserControl
 
     /// <summary>
     /// A field that looks like the text in it, <paramref name="ink"/> its colour: a fill only while it's pointed at or typed in (what's
-    /// said on the stage, a mode's name and instruction). High contrast keeps the system's own edge and colours.
+    /// said on the stage, a mode's name and instruction), and with <paramref name="large"/> only while it's pointed at, as a fill
+    /// that size reads as a grey slab and the caret says enough. High contrast keeps the system's own edge and colours.
     /// </summary>
-    internal static void Bare(TextBox field, (uint Light, uint Dark) ink)
+    internal static void Bare(TextBox field, (uint Light, uint Dark) ink, bool large = false)
     {
         if (Brand.HighContrast)
         {
@@ -366,7 +367,10 @@ internal class Stage : UserControl
             {
                 ["TextControlBackground"] = clear,
                 ["TextControlBackgroundPointerOver"] = touched,
-                ["TextControlBackgroundFocused"] = touched,
+                ["TextControlBackgroundFocused"] = large ? clear : touched,
+                // The focused state sets an edge of its own, over the field's.
+                ["TextControlBorderBrushFocused"] = clear,
+                ["TextControlBorderThemeThicknessFocused"] = new Thickness(0),
                 ["TextControlForeground"] = text,
                 ["TextControlForegroundPointerOver"] = text,
                 ["TextControlForegroundFocused"] = text,

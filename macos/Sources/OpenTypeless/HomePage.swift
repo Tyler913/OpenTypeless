@@ -534,9 +534,10 @@ private struct TryField: View {
                 .padding(.horizontal, -5) // spacing-exempt: the text view's line fragment padding
         }
         .frame(maxWidth: .infinity, minHeight: Self.least, maxHeight: .infinity, alignment: .topLeading)
-        // Its text on the card's edges, the fill round it past them.
+        // Its text on the card's edges, the fill round it past them. None while it's typed in: a fill this size reads as a grey
+        // slab, and the caret says enough.
         .background {
-            field.fill(Brand.ink.opacity(hovering || focused ? 0.05 : 0))
+            field.fill(Brand.ink.opacity(hovering && !focused ? 0.05 : 0))
                 .overlay { if contrast == .increased { field.strokeBorder(Sheet.secondary, lineWidth: 1) } }
                 .padding(-Space.s)
         }

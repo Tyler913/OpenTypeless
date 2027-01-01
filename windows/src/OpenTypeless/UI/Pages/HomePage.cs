@@ -933,7 +933,7 @@ public sealed class HomePage : PageBase
     /// <summary>
     /// Where the key is tried, made once for the page's life: click in it, hold the key and speak, and the words land here, at
     /// the stage's size. It has no box of its own (<see cref="Stage.Bare"/>): the card is the box, and the whole of this part of
-    /// it takes the click, with a faint fill while it's pointed at or typed in. Its words start under the bars. What's in it
+    /// it takes the click, with a faint fill while it's pointed at. Its words start under the bars. What's in it
     /// lives only as long as the page.
     /// </summary>
     private static TextBox BareBox()
@@ -952,7 +952,7 @@ public sealed class HomePage : PageBase
             MinHeight = TryLeast + 2 * Space.S,
             MaxHeight = TryMost + 2 * Space.S,
         };
-        Stage.Bare(box, Sheet.Primary);
+        Stage.Bare(box, Sheet.Primary, large: true);
         return box;
     }
 

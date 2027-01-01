@@ -9,16 +9,30 @@ public static class HomeLayout
     // The band
 
     /// <summary>
-    /// The narrowest page whose band has the time saved beside its chart, over four figures in a row: the chart takes the
-    /// columns of the last three, so everything in the band stands on the same four lines. Under it the chart stands under
-    /// the time saved, and the figures two and two.
+    /// The narrowest page whose band has its four figures in a row: the chart over them takes the columns of the last three,
+    /// so everything in the band stands on the same four lines. Under it the figures stand two and two.
     /// </summary>
     public const double AbreastFrom = 720;
+    /// <summary>
+    /// The narrowest page whose band has the chart beside the time saved, which then keeps <see cref="SavedWidth"/>; under it the
+    /// chart stands under the time saved.
+    /// </summary>
+    public const double ChartBesideFrom = 560;
+    /// <summary>The time saved's column where the figures stand two and two: "8 Std. 58 Min." fits.</summary>
+    public const double SavedWidth = 168;
     /// <summary>Between two of the band's columns.</summary>
     public const double FigureGap = 16;
 
-    /// <summary>Whether the band of a page <paramref name="width"/> wide has its chart beside the time saved.</summary>
+    /// <summary>Whether the band of a page <paramref name="width"/> wide has its four figures in a row.</summary>
     public static bool IsAbreast(double width) => width >= AbreastFrom;
+
+    /// <summary>
+    /// How wide the time saved is, in the band of a page <paramref name="width"/> wide whose padding is
+    /// <paramref name="inset"/>: the first of the four columns, or its own width, with the chart beside it; 0 where the chart
+    /// stands under it.
+    /// </summary>
+    public static double SavedColumn(double width, double inset) =>
+        IsAbreast(width) ? Math.Max(0, width - 2 * inset - 3 * FigureGap) / 4 : width >= ChartBesideFrom ? SavedWidth : 0;
 
     // The chart
 
@@ -43,6 +57,21 @@ public static class HomeLayout
     /// <summary>From one day's bar to the next, for <paramref name="days"/> of them that run up to the caret in <paramref name="width"/>.</summary>
     public static double BarStep(double width, int days) =>
         days <= 1 ? 0 : Math.Max(0, width - CaretWidth - CaretGap - BarWidth) / (days - 1);
+
+    /// <summary>How long a bar takes to grow, and how much later than the one before it each starts, in milliseconds.</summary>
+    public const double GrowthTime = 333;
+    public const double GrowthStep = 10;
+
+    /// <summary>
+    /// How much of its way from a dot to its height the bar at <paramref name="place"/> has gone, <paramref name="elapsed"/>
+    /// milliseconds after the first one started: fast at first, never past its height. It's all of it from
+    /// <see cref="GrowthLength"/> on, however late anyone asks, so no bar can stay a dot.
+    /// </summary>
+    public static double Grown(double elapsed, int place) =>
+        1 - Math.Pow(1 - Math.Clamp((elapsed - place * GrowthStep) / GrowthTime, 0, 1), 4);
+
+    /// <summary>When the last of <paramref name="places"/> has grown.</summary>
+    public static double GrowthLength(int places) => Math.Max(0, places - 1) * GrowthStep + GrowthTime;
 
     /// <summary>The weekday names' column, the gap after it included.</summary>
     public const double LabelWidth = 32;

@@ -5,15 +5,26 @@ import Foundation
 public enum HomeLayout {
     // The band
 
-    /// The narrowest page whose band has the time saved beside its chart, over four figures in a row: the chart takes the
-    /// columns of the last three, so everything in the band stands on the same four lines. Under it the chart stands under
-    /// the time saved, and the figures two and two.
+    /// The narrowest page whose band has its four figures in a row: the chart over them takes the columns of the last three,
+    /// so everything in the band stands on the same four lines. Under it the figures stand two and two.
     public static let abreastFrom: Double = 720
+    /// The narrowest page whose band has the chart beside the time saved, which then keeps `savedWidth`; under it the chart
+    /// stands under the time saved.
+    public static let chartBesideFrom: Double = 560
+    /// The time saved's column where the figures stand two and two: "8 Std. 58 Min." fits.
+    public static let savedWidth: Double = 168
     /// Between two of the band's columns.
     public static let figureGap: Double = 16
 
-    /// Whether the band of a page `width` wide has its chart beside the time saved.
+    /// Whether the band of a page `width` wide has its four figures in a row.
     public static func isAbreast(width: Double) -> Bool { width >= abreastFrom }
+
+    /// How wide the time saved is, in the band of a page `width` wide whose padding is `inset`: the first of the four columns,
+    /// or its own width, with the chart beside it; 0 where the chart stands under it.
+    public static func savedColumn(width: Double, inset: Double) -> Double {
+        if isAbreast(width: width) { return max(0, width - 2 * inset - 3 * figureGap) / 4 }
+        return width >= chartBesideFrom ? savedWidth : 0
+    }
 
     // The chart
 
@@ -39,6 +50,20 @@ public enum HomeLayout {
         guard days > 1 else { return 0 }
         return max(0, width - caretWidth - caretGap - barWidth) / Double(days - 1)
     }
+
+    /// How long a bar takes to grow, and how much later than the one before it each starts, in milliseconds.
+    public static let growthTime: Double = 333
+    public static let growthStep: Double = 10
+
+    /// How much of its way from a dot to its height the bar at `place` has gone, `elapsed` milliseconds after the first one
+    /// started: fast at first, never past its height. It's all of it from `growthLength` on, however late anyone asks, so no bar
+    /// can stay a dot.
+    public static func grown(elapsed: Double, place: Int) -> Double {
+        1 - pow(1 - min(1, max(0, (elapsed - Double(place) * growthStep) / growthTime)), 4)
+    }
+
+    /// When the last of `places` has grown.
+    public static func growthLength(places: Int) -> Double { Double(max(0, places - 1)) * growthStep + growthTime }
 
     /// The weekday names' column, the gap after it included.
     public static let labelWidth: Double = 32

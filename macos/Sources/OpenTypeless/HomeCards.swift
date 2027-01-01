@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import TypelessCore
 
@@ -11,8 +12,9 @@ import TypelessCore
 // MARK: - The band's columns
 
 /// The band's four columns, for seven views in this order: the time saved, the chart, the rule under them, and four figures.
-/// Abreast, the time saved has the first column, level with the chart's middle, the chart the other three, and each figure one.
-/// On a narrow page (`HomeLayout.isAbreast`) all stand under one another, the figures two and two.
+/// Abreast (`HomeLayout.isAbreast`), the time saved has the first column, level with the chart's middle, the chart the other
+/// three, and each figure one. On a narrow page the time saved keeps its own width (`HomeLayout.savedColumn`) and the figures
+/// stand two and two; narrower still, the chart stands under the time saved.
 struct BandColumns: Layout {
     private struct Place {
         var frames: [CGRect] = []
@@ -26,34 +28,37 @@ struct BandColumns: Layout {
     private func place(_ subviews: Subviews, width: CGFloat) -> Place {
         guard subviews.count == 7 else { return Place() }
         let gap = CGFloat(HomeLayout.figureGap)
-        let abreast = HomeLayout.isAbreast(width: Double(width + 2 * Sheet.panelInset))
+        let page = Double(width + 2 * Sheet.panelInset)
+        let abreast = HomeLayout.isAbreast(width: page)
+        let first = CGFloat(HomeLayout.savedColumn(width: page, inset: Double(Sheet.panelInset)))
         var place = Place()
         var y: CGFloat = 0
         let column = max(0, (width - 3 * gap) / 4)
-        if abreast {
-            let chartWidth = 3 * column + 2 * gap
-            let saved = height(subviews[0], column)
+        if first > 0 {
+            let chartWidth = max(0, width - first - gap)
+            let saved = height(subviews[0], first)
             let chart = height(subviews[1], chartWidth)
             let tall = max(saved, chart)
-            place.frames.append(CGRect(x: 0, y: (tall - saved) / 2, width: column, height: saved))
-            place.frames.append(CGRect(x: column + gap, y: 0, width: chartWidth, height: chart))
+            place.frames.append(CGRect(x: 0, y: (tall - saved) / 2, width: first, height: saved))
+            place.frames.append(CGRect(x: first + gap, y: 0, width: chartWidth, height: chart))
             y = tall
         } else {
             let saved = height(subviews[0], width)
             let chart = height(subviews[1], width)
-            place.frames.append(CGRect(x: 0, y: Space.s, width: width, height: saved))
-            place.frames.append(CGRect(x: 0, y: Space.s + saved + Space.m, width: width, height: chart))
-            y = Space.s + saved + Space.m + chart
+            place.frames.append(CGRect(x: 0, y: 0, width: width, height: saved))
+            place.frames.append(CGRect(x: 0, y: saved + Space.m, width: width, height: chart))
+            y = saved + Space.m + chart
         }
-        y += Space.l
+        // The bars stand 6 in from the chart's own edges, so it's as far to the rule as to the words over them.
+        y += Space.s
         place.frames.append(CGRect(x: 0, y: y, width: width, height: 1))
         y += 1 + Space.m
         let perRow = abreast ? 4 : 2
         let figure = abreast ? column : max(0, (width - gap) / 2)
-        for first in stride(from: 0, to: 4, by: perRow) {
-            let row = Array(first..<(first + perRow))
+        for start in stride(from: 0, to: 4, by: perRow) {
+            let row = Array(start..<(start + perRow))
             let heights = row.map { self.height(subviews[3 + $0], figure) }
-            if first > 0 { y += Space.l }
+            if start > 0 { y += Space.l }
             for (index, tall) in heights.enumerated() {
                 place.frames.append(CGRect(x: CGFloat(index) * (figure + gap), y: y, width: figure, height: tall))
             }
@@ -83,18 +88,19 @@ struct BandColumns: Layout {
 /// tall. As Windows' `BandChart`.
 struct BandChart: View {
     @ObservedObject var settings: AppSettings
+    let navigation: SettingsNavigation
     let ledger: UsageLedger
     let today: CalendarDay
 
     var body: some View {
         let month = VoiceMonth(ledger: ledger, today: today)
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.s) {
             choice
                 .help(settings.homeChart == .days ? month.average ?? "" : "")
             if settings.homeChart == .weeks {
                 ActivityHeatmap(ledger: ledger, today: today)
             } else {
-                VoiceChart(month: month)
+                VoiceChart(month: month, navigation: navigation)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,19 +173,50 @@ struct VoiceMonth {
 /// line, in the voice's amber, running up to the caret, which is now. It's the app's own mark with the speaker's month in it. A
 /// day without words is a grey dot. The day under the pointer says its date, dictations and words in a bubble, as the weeks'
 /// squares do; VoiceOver reads it as one picture.
+///
+/// Its one motion: as the window's Home is first seen, every bar grows out of its dot, left to right, and the caret comes last;
+/// after a dictation only today's grows. Each frame draws where the clock is, so a window hidden in the middle comes back to bars
+/// at their height. None with Reduce Motion, nor in the pictures.
 struct VoiceChart: View {
     let month: VoiceMonth
+    let navigation: SettingsNavigation
     /// The day under the pointer, by its place.
     @State private var hovered: Int?
+    /// The motion while it runs; without one the bars are at their height.
+    @State private var growth: Growth?
+
+    private struct Growth: Equatable {
+        let began: Date
+        /// Only today's bar grows, from so many words; nil: all of them, from their dots.
+        var todayFrom: Int?
+    }
 
     private static let bar = CGFloat(HomeLayout.barWidth)
     private static let middle = CGFloat(HomeLayout.chartHeight) / 2
 
     var body: some View {
         GeometryReader { proxy in
-            self.chart(width: proxy.size.width)
+            if let growth {
+                TimelineView(.animation) { context in
+                    self.chart(width: proxy.size.width, growth: growth, elapsed: context.date.timeIntervalSince(growth.began) * 1000)
+                }
+            } else {
+                self.chart(width: proxy.size.width, growth: nil, elapsed: 0)
+            }
         }
         .frame(height: CGFloat(HomeLayout.chartHeight))
+        .onAppear {
+            if HomeGreeting.isFirst(in: navigation) { self.grow(from: nil) }
+        }
+        .onChange(of: month.days.last?.words ?? 0) { before, now in
+            if now > before { self.grow(from: before) }
+        }
+        // Over: back to the still picture.
+        .task(id: growth) {
+            guard growth != nil else { return }
+            try? await Task.sleep(for: .milliseconds(Int(HomeLayout.growthLength(places: VoiceMonth.count + 1)) + 50))
+            if !Task.isCancelled { self.growth = nil }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(month.summary)
     }
@@ -188,18 +225,38 @@ struct VoiceChart: View {
         CGFloat(HomeLayout.bar(words: day.words, busiest: month.busiest))
     }
 
-    private func chart(width: CGFloat) -> some View {
+    private func grow(from words: Int?) {
+        guard !Motion.reduced, !UISnapshots.active else { return }
+        growth = Growth(began: Date(), todayFrom: words)
+    }
+
+    /// A day's bar as it's drawn now: its height, or while the chart moves, on its way there.
+    private func drawn(_ day: VoiceMonth.Day, at index: Int, growth: Growth?, elapsed: Double) -> CGFloat {
+        let whole = height(day)
+        guard let growth else { return whole }
+        if let before = growth.todayFrom {
+            guard index == month.days.count - 1 else { return whole }
+            let from = CGFloat(HomeLayout.bar(words: before, busiest: month.busiest))
+            return from + (whole - from) * CGFloat(HomeLayout.grown(elapsed: elapsed, place: 0))
+        }
+        return Self.bar + (whole - Self.bar) * CGFloat(HomeLayout.grown(elapsed: elapsed, place: index))
+    }
+
+    private func chart(width: CGFloat, growth: Growth?, elapsed: Double) -> some View {
+        let caret: Double = growth != nil && growth?.todayFrom == nil
+            ? HomeLayout.grown(elapsed: elapsed, place: month.days.count) : 1
         let step = CGFloat(HomeLayout.barStep(width: Double(width), days: month.days.count))
         return ZStack(alignment: .topLeading) {
             ForEach(Array(month.days.enumerated()), id: \.offset) { index, day in
                 Capsule()
                     .fill(day.words > 0 ? Brand.voiceFill : Color.primary.opacity(0.09))
-                    .frame(width: Self.bar, height: self.height(day))
+                    .frame(width: Self.bar, height: self.drawn(day, at: index, growth: growth, elapsed: elapsed))
                     .position(x: CGFloat(index) * step + Self.bar / 2, y: Self.middle)
             }
             Capsule()
                 .fill(Brand.caret)
                 .frame(width: CGFloat(HomeLayout.caretWidth), height: CGFloat(HomeLayout.caretHeight))
+                .opacity(caret)
                 .position(x: (width - CGFloat(HomeLayout.caretWidth)).rounded(.down) + CGFloat(HomeLayout.caretWidth) / 2, y: Self.middle)
             if let hovered, month.days.indices.contains(hovered) {
                 self.bubble(hovered, step: step, width: width)
@@ -229,6 +286,22 @@ struct VoiceChart: View {
         let text = ActivityHeatmap.tooltip(day.date, words: day.words, dictations: day.dictations, labels: DayLabels(AppLanguage.resolved))
         return DayBubble(text: text, x: CGFloat(index) * step + Self.bar / 2, width: width,
                          top: Self.middle - half, bottom: Self.middle + half, below: false)
+    }
+}
+
+/// Whether the window's Home has shown its bars since it was opened: they come in once an opening, not with each visit.
+@MainActor private enum HomeGreeting {
+    private static var seen = false
+    private static var closing: AnyCancellable?
+
+    static func isFirst(in navigation: SettingsNavigation) -> Bool {
+        if seen { return false }
+        seen = true
+        // The settings window's navigation outlives the window; it says when that closes.
+        if closing == nil {
+            closing = navigation.$isWindowOpen.sink { open in if !open { seen = false } }
+        }
+        return true
     }
 }
 
@@ -268,7 +341,8 @@ struct DayBubble: View {
 // MARK: - The figures
 
 /// A figure of the band: what it counts, the figure with its unit small beside it, and a line under it. `accessory` stands after
-/// the title, `under` below the line.
+/// the title, `under` below the line. A `line` too long for its column is its first part ("Speech $0.19" of "Speech $0.19 ·
+/// Clean-up $0.10"), so the four figures keep one height; all of it is the tooltip.
 private struct BandFigure<Accessory: View, Under: View>: View {
     let title: String
     let value: String
@@ -286,21 +360,38 @@ private struct BandFigure<Accessory: View, Under: View>: View {
                     .fitProbe(title, .detail)
                 accessory
             }
+            // One height for all four: the spend's has buttons in it, and its figure stood a point lower than the others.
+            .frame(height: Space.l)
             FigureText(value: value, style: .title2)
                 .fixedSize()
             if let line, !line.isEmpty {
-                Text(line)
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(line, .detail)
+                let first = line.components(separatedBy: " · ")[0]
+                if first == line {
+                    caption(line, lines: 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        caption(line)
+                        caption(first)
+                    }
+                    .help(line)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(line)
+                }
             }
             under
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
+    }
+
+    private func caption(_ line: String, lines: Int = 1) -> some View {
+        Text(line)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(lines)
+            .fitProbe(line, .detail)
     }
 }
 
@@ -374,8 +465,6 @@ struct SpendFigure: View {
                 SpendPeriodMenu(period: $period)
                 HelpTip(text: help, topic: L("花费", "Spend"))
             }
-            // A line of text's height, as the other figures' titles.
-            .frame(height: Space.l)
         } under: {
             if let limit {
                 LimitBar(spent: totals.cost, limit: limit)
@@ -425,21 +514,31 @@ enum SpendText {
 /// rest. As Windows' `HomePage.Recent`.
 struct RecentLog: View {
     let records: [DictationRecord]
+    /// There hasn't been a dictation yet: it says what will stand here.
+    var isFirst = false
     let openHistory: () -> Void
     @State private var copiedID: String?
+    /// Counts the dictations that ended while the page was open: each brings its line in.
+    @State private var arrivals = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             PartHeading(title: L("最近", "Recent"), trailing: SettingsPage.history.title, action: openHistory)
             if records.isEmpty {
-                // Dictations were counted, but history keeps none: turned off, or cleared.
-                Text(L("还没有听写记录", "No dictations yet"))
+                // Where there has been one, History was cleared.
+                Text(isFirst ? L("你说过的话会留在这里，点一下就能复制。", "What you dictate is kept here. A click copies it.")
+                             : L("还没有听写记录", "No dictations yet"))
                     .textStyle(.rowTitle)
                     .foregroundStyle(Sheet.secondary)
-                    .padding(.vertical, Space.s)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: CGFloat(HomeLayout.entryHeight))
             } else {
                 ForEach(lines, id: \.self) { self.row($0) }
             }
+        }
+        // One that comes back to the top because a newer one was deleted isn't new.
+        .onChange(of: records.first?.date ?? .distantPast) { before, now in
+            if now > before, !Motion.reduced, !UISnapshots.active { self.arrivals += 1 }
         }
     }
 
@@ -465,9 +564,29 @@ struct RecentLog: View {
                     .frame(height: CGFloat(HomeLayout.dayHeight), alignment: .bottomLeading)
             } else {
                 RecentRow(record: record, copied: copiedID == record.id) { self.copy(record) }
+                    // A new line comes down 8 into its place and fades in. At rest, and once it's there, it is where it belongs.
+                    .keyframeAnimator(initialValue: Arrival(), trigger: line.index == 0 ? arrivals : 0) { row, arrival in
+                        row.opacity(arrival.opacity).offset(y: arrival.drop)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.opacity) {
+                            MoveKeyframe(0.0)
+                            CubicKeyframe(1.0, duration: Self.arrival)
+                        }
+                        KeyframeTrack(\.drop) {
+                            MoveKeyframe(-Space.s)
+                            CubicKeyframe(0.0, duration: Self.arrival)
+                        }
+                    }
             }
         }
     }
+
+    private struct Arrival {
+        var opacity: Double = 1
+        var drop: CGFloat = 0
+    }
+
+    private static let arrival: TimeInterval = 0.2
 
     private func copy(_ record: DictationRecord) {
         TextInserter.copyToClipboard(record.outputText)

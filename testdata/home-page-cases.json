@@ -1,10 +1,17 @@
 {
-  "about": "Home's layout (HomeLayout on both platforms). abreast: whether the band of a page so wide has its chart beside the time saved. bars: a day's bar for its words and the busiest day's, and steps: from one of 30 bars to the next, both to 0.01. activity: how many weeks the grid shows and a day's square, to 0.01. log: the lines for dictations made so many days ago, newest first, 'day 3' the day the fourth opens. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
+  "about": "Home's layout (HomeLayout on both platforms). abreast: whether the band of a page so wide has its four figures in a row. saved: how wide the time saved is in such a band with so much padding, the chart beside it; 0 with the chart under it. bars: a day's bar for its words and the busiest day's, and steps: from one of 30 bars to the next, both to 0.01. growth: how much of its way to its height the bar at a place has gone so many milliseconds after the first one started. activity: how many weeks the grid shows and a day's square, to 0.01. log: the lines for dictations made so many days ago, newest first, 'day 3' the day the fourth opens. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
   "abreast": [
     {"width": 890, "abreast": true},
     {"width": 720, "abreast": true},
     {"width": 719, "abreast": false},
     {"width": 596, "abreast": false}
+  ],
+  "saved": [
+    {"width": 890, "inset": 20, "saved": 200.5},
+    {"width": 720, "inset": 20, "saved": 158},
+    {"width": 719, "inset": 20, "saved": 168},
+    {"width": 560, "inset": 20, "saved": 168},
+    {"width": 559, "inset": 20, "saved": 0}
   ],
   "bars": [
     {"words": 1200, "busiest": 1200, "height": 88},
@@ -17,6 +24,14 @@
     {"width": 634, "step": 21.07},
     {"width": 596, "step": 19.76},
     {"width": 320, "step": 10.24}
+  ],
+  "growth": [
+    {"elapsed": 0, "place": 0, "grown": 0},
+    {"elapsed": 166.5, "place": 0, "grown": 0.9375},
+    {"elapsed": 333, "place": 0, "grown": 1},
+    {"elapsed": 300, "place": 30, "grown": 0},
+    {"elapsed": 633, "place": 30, "grown": 1},
+    {"elapsed": 86400000, "place": 30, "grown": 1}
   ],
   "activity": [
     {"width": 634, "weeks": 51, "square": 9.84},

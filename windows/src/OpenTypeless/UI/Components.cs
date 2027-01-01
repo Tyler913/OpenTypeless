@@ -548,7 +548,8 @@ public static class SetupSteps
 /// <summary>
 /// Home's first-run checklist (round 9): "Get started" with "1 of 4" and a 20 px progress ring, then a row of 32 per
 /// step: a 16 px mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the
-/// title (on up to two lines), and its button. The items are the existing setup issues plus the try step; Home builds them.
+/// title (on up to two lines), and its button. The first that blocks has the page's one ink button, the others a quiet one: one
+/// thing to do next. The items are the existing setup issues plus the try step; Home builds them.
 /// </summary>
 public sealed class SetupChecklist : UserControl
 {
@@ -611,14 +612,15 @@ public sealed class SetupChecklist : UserControl
         head.Children.Add(count);
         head.Children.Add(rings);
         var stack = new StackPanel { Children = { head } };
-        foreach (var item in items) stack.Children.Add(Row(item));
+        var next = items.FirstOrDefault(i => i.State == StepState.Blocking);
+        foreach (var item in items) stack.Children.Add(Row(item, item == next));
         Content = stack;
     }
 
     /// <summary>"1 of 4".</summary>
     public static string ProgressText(int done, int total) => L($"{done}/{total}", $"{done} of {total}");
 
-    private static Grid Row(Item item)
+    private static Grid Row(Item item, bool isNext)
     {
         var mark = Mark(item.State);
         var title = Ui.Text(item.Title, TextRole.Body, item.State == StepState.Done ? Ui.Secondary : Ui.Primary);
@@ -644,9 +646,12 @@ public sealed class SetupChecklist : UserControl
         row.Children.Add(title);
         if (item.State != StepState.Done && item.ActionTitle is { } label && item.Action is { } action)
         {
-            var button = new Button { Content = label, VerticalAlignment = VerticalAlignment.Center };
-            Sheet.Shape(button);
-            button.Click += (_, _) => action();
+            var button = isNext ? Stage.InkButton(label, action) : new Button { Content = label, VerticalAlignment = VerticalAlignment.Center };
+            if (!isNext)
+            {
+                Sheet.Shape(button);
+                button.Click += (_, _) => action();
+            }
             AutomationProperties.SetName(button, $"{label}, {item.Title}");
             Grid.SetColumn(button, 2);
             row.Children.Add(button);

@@ -14,11 +14,15 @@ public class HomeLayoutTests
     }
 
     [Fact]
-    public void TheChartStandsBesideTheTimeSavedWhereThereIsRoom()
+    public void TheFiguresAndTheChartStandAbreastWhereThereIsRoom()
     {
         foreach (var item in Cases()["abreast"]!.AsArray())
         {
             Assert.Equal((bool)item!["abreast"]!, HomeLayout.IsAbreast((double)item["width"]!));
+        }
+        foreach (var item in Cases()["saved"]!.AsArray())
+        {
+            Assert.Equal((double)item!["saved"]!, HomeLayout.SavedColumn((double)item["width"]!, (double)item["inset"]!), 2);
         }
     }
 
@@ -33,6 +37,17 @@ public class HomeLayoutTests
         {
             Assert.InRange(HomeLayout.BarStep((double)item!["width"]!, 30), (double)item["step"]! - 0.01, (double)item["step"]! + 0.01);
         }
+    }
+
+    [Fact]
+    public void TheBarsGrowToTheirHeightAndStayThere()
+    {
+        foreach (var item in Cases()["growth"]!.AsArray())
+        {
+            Assert.Equal((double)item!["grown"]!, HomeLayout.Grown((double)item["elapsed"]!, (int)item["place"]!), 4);
+        }
+        Assert.Equal(633, HomeLayout.GrowthLength(31));
+        Assert.Equal(1, HomeLayout.Grown(HomeLayout.GrowthLength(31), 30));
     }
 
     [Fact]

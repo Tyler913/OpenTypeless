@@ -1,5 +1,5 @@
 {
-  "comment": "WO-63: the words a row title never breaks inside, and when a row's control goes under its title. WO-110 (lineStacks): or under its title and line, when the line would get less than RowFit.lineMin; WO-123 (familyStacks): one answer for the rows of a family, stacked if any one would; 3.17.0 (columns): whether texts side by side keep RowFit.columnMin each; WO-132 (tileColumns): how many of Home's tiles stand side by side in a width (at most RowFit.tileMostColumns, full rows first, a short last row only at the most that fit), and each tile's width, so the grid spans the whole width; the WO-110 rows are as measured in the 3.16.0 pictures (pr-119), to a few points. Shared by macos/Tests/TypelessCoreTests/RowFitTests.swift and windows/tests/TypelessCore.Tests/RowFitTests.cs.",
+  "comment": "WO-63: the words a row title never breaks inside, and when a row's control goes under its title. WO-110 (lineStacks): or under its title and line, when the line would get less than RowFit.lineMin; WO-123 (familyStacks): one answer for the rows of a family, stacked if any one would; WO-132 (tileColumns): how many of Home's tiles stand side by side in a width (at most RowFit.tileMostColumns, full rows first, a short last row only at the most that fit), and each tile's width, so the grid spans the whole width; the WO-110 rows are as measured in the 3.16.0 pictures (pr-119), to a few points. Shared by macos/Tests/TypelessCoreTests/RowFitTests.swift and windows/tests/TypelessCore.Tests/RowFitTests.cs.",
   "words": [
     {"text": "Send key", "words": ["Send", "key"], "widest": "Send"},
     {"text": "Nettoyer avec l'IA", "words": ["Nettoyer", "avec", "l'IA"], "widest": "Nettoyer"},
@@ -72,14 +72,6 @@
     {"name": "WO-194 macOS de default: Dictate over Edit selection, Translate and a mode of one's own, all inline", "rows": [{"width": 351, "lead": 0, "trailing": 62, "need": 60, "lineNeed": 130}, {"width": 351, "lead": 0, "trailing": 142, "need": 120, "lineNeed": 0}, {"width": 351, "lead": 0, "trailing": 143, "need": 70, "lineNeed": 62}, {"width": 351, "lead": 0, "trailing": 163, "need": 120, "lineNeed": 0}], "stacks": false},
     {"name": "WO-194 macOS fr default: Dictate over Edit selection, Translate and a mode of one's own, all inline", "rows": [{"width": 351, "lead": 0, "trailing": 62, "need": 42, "lineNeed": 126}, {"width": 351, "lead": 0, "trailing": 142, "need": 120, "lineNeed": 0}, {"width": 351, "lead": 0, "trailing": 143, "need": 52, "lineNeed": 54}, {"width": 351, "lead": 0, "trailing": 163, "need": 120, "lineNeed": 0}], "stacks": false},
     {"name": "no rows", "rows": [], "stacks": false}
-  ],
-  "columns": [
-    {"name": "3.17.0 Windows en minimum: Home's three tips, 145 a line", "width": 538, "count": 3, "inset": 16, "divider": 1, "fits": false},
-    {"name": "Home's tips at the size the app opens at", "width": 760, "count": 3, "inset": 16, "divider": 1, "fits": true},
-    {"name": "just the column's minimum", "width": 578, "count": 3, "inset": 16, "divider": 1, "fits": true},
-    {"name": "one short", "width": 577, "count": 3, "inset": 16, "divider": 1, "fits": false},
-    {"name": "one text always fits", "width": 100, "count": 1, "inset": 16, "divider": 1, "fits": true},
-    {"name": "no width given", "width": -1, "count": 3, "inset": 16, "divider": 1, "fits": true}
   ],
   "breaks": [
     {"name": "a word wider than its line", "word": 64, "line": 30, "breaks": true},

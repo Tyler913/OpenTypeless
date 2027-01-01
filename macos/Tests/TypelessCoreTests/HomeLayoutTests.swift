@@ -9,6 +9,12 @@ import Testing
         let abreast: Bool
     }
 
+    struct SavedCase: Decodable {
+        let width: Double
+        let inset: Double
+        let saved: Double
+    }
+
     struct BarCase: Decodable {
         let words: Int
         let busiest: Int
@@ -18,6 +24,12 @@ import Testing
     struct StepCase: Decodable {
         let width: Double
         let step: Double
+    }
+
+    struct GrowthCase: Decodable {
+        let elapsed: Double
+        let place: Int
+        let grown: Double
     }
 
     struct LogCase: Decodable {
@@ -55,8 +67,10 @@ import Testing
 
     struct File: Decodable {
         let abreast: [AbreastCase]
+        let saved: [SavedCase]
         let bars: [BarCase]
         let steps: [StepCase]
+        let growth: [GrowthCase]
         let activity: [ActivityCase]
         let log: [LogCase]
         let strip: [StripCase]
@@ -69,9 +83,13 @@ import Testing
         return try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
     }
 
-    @Test func theChartStandsBesideTheTimeSavedWhereThereIsRoom() throws {
-        for item in try Self.file().abreast {
+    @Test func theFiguresAndTheChartStandAbreastWhereThereIsRoom() throws {
+        let file = try Self.file()
+        for item in file.abreast {
             #expect(HomeLayout.isAbreast(width: item.width) == item.abreast, "\(item.width)")
+        }
+        for item in file.saved {
+            #expect(abs(HomeLayout.savedColumn(width: item.width, inset: item.inset) - item.saved) < 0.01, "\(item.width)")
         }
     }
 
@@ -83,6 +101,14 @@ import Testing
         for item in file.steps {
             #expect(abs(HomeLayout.barStep(width: item.width, days: 30) - item.step) < 0.01, "\(item.width)")
         }
+    }
+
+    @Test func theBarsGrowToTheirHeightAndStayThere() throws {
+        for item in try Self.file().growth {
+            #expect(abs(HomeLayout.grown(elapsed: item.elapsed, place: item.place) - item.grown) < 0.0001, "\(item.elapsed)")
+        }
+        #expect(HomeLayout.growthLength(places: 31) == 633)
+        #expect(HomeLayout.grown(elapsed: HomeLayout.growthLength(places: 31), place: 30) == 1)
     }
 
     @Test func theGridShowsSixteenWeeksOrMore() throws {

@@ -14,14 +14,8 @@ public enum WindowLayout {
     /// The longest a line of reading text gets in History's detail, its padding included, from the pane's leading edge.
     public static let readingWidth: Double = 680
 
-    /// The longest a line gets in the Scratchpad editor: its text column, centred in the pane.
+    /// The longest a line gets in the Scratchpad editor: its text column, from the pane's leading edge.
     public static let scratchpadColumn: Double = 720
-
-    /// The horizontal inset that centres a column of at most `column` in a pane `paneWidth` wide, never under `minimum`
-    /// (the pane's own margin when it is narrower than the column).
-    public static func centringInset(paneWidth: Double, column: Double, minimum: Double) -> Double {
-        max(minimum, (paneWidth - column) / 2)
-    }
 
     /// A text field beside a row's title: today's width (`maximum`) from the default page width up, and narrower by
     /// every point the page loses below it, down to `minimum`. The title keeps the room it has at the default size.

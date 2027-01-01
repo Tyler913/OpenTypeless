@@ -217,7 +217,9 @@ enum UISnapshots {
                 captureLiveSearch(language: language, controller: controller, dir: dir)
                 captureLiveLanded(language: language, controller: controller, dir: dir)
             } else {
-                try captureSearch(language: language, controller: controller, dir: dir)
+                try captureSearch(searchQuery(language), as: "search-\(language.rawValue).png", controller: controller, dir: dir)
+                // A search no setting matches: what it says, and the way on to History.
+                if language == .en { try captureSearch(settingsIndexMiss, as: "search-none-en.png", controller: controller, dir: dir) }
                 try captureLanded(language: language, controller: controller, dir: dir)
                 try captureModelsWarning(language: language, controller: controller, dir: dir)
             }
@@ -259,6 +261,9 @@ enum UISnapshots {
                 searching.query = ScratchpadStore.sampleQuery
                 searching.selection = many.notes.notes[2].id
                 try captureScratchpad(store: many, model: searching, to: dir.appendingPathComponent("scratchpad-search-en.png"))
+                // And without a note.
+                try captureScratchpad(store: ScratchpadStore(file: nil), model: ScratchpadModel(),
+                                      to: dir.appendingPathComponent("scratchpad-empty-en.png"))
             }
 
             let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
@@ -450,20 +455,23 @@ enum UISnapshots {
         String(L("麦克风", "Microphone").prefix([.zh, .ja, .ko].contains(language) ? 2 : 3))
     }
 
+    /// A word of someone's dictations that no setting is found by; the same on Windows.
+    private static let settingsIndexMiss = "invoice"
+
     /// The landing the `landed-*` pictures show: Microphone › Input device, in the middle of Recording & text (WO-100;
     /// General's Preferences › Language before, now at the top of a short page).
     private static var landedAnchor: SettingsAnchor {
         SettingsAnchor(page: .recording, section: L("麦克风", "Microphone"), row: L("输入设备", "Input device"))
     }
 
-    /// `search-<lang>.png` (WO-22): Recording & text behind, the sidebar's search field holding the start of the
-    /// Microphone section's title, its results in place of the pages.
-    private static func captureSearch(language: AppLanguage, controller: SessionController, dir: URL) throws {
+    /// `search-<lang>.png` (WO-22) and `search-none-en.png`: Recording & text behind, the sidebar's search field holding
+    /// `query`, its results in place of the pages.
+    private static func captureSearch(_ query: String, as name: String, controller: SessionController, dir: URL) throws {
         let navigation = SettingsNavigation()
         navigation.page = .recording
-        navigation.search.query = searchQuery(language)
+        navigation.search.query = query
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
-                 to: dir.appendingPathComponent("search-\(language.rawValue).png"))
+                 to: dir.appendingPathComponent(name))
     }
 
     /// The provider clean-up is moved to for `warning-<lang>-settings-ai.png`: one the snapshots never have a key for (the

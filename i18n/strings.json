@@ -6974,6 +6974,15 @@
     "fr": "Aucun réglage ne correspond à « {0} »",
     "de": "Keine Einstellung passt zu „{0}“"
   },
+  "Search History for “{0}”": {
+    "ja": "履歴で「{0}」を検索",
+    "ko": "기록에서 ‘{0}’ 검색",
+    "es": "Buscar «{0}» en el historial",
+    "pt": "Buscar “{0}” no histórico",
+    "ru": "Искать «{0}» в истории",
+    "fr": "Rechercher « {0} » dans l’historique",
+    "de": "Im Verlauf nach „{0}“ suchen"
+  },
   "1 setting found": {
     "ja": "1 件の設定が見つかりました",
     "ko": "설정 1개를 찾았습니다",

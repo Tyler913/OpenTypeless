@@ -287,6 +287,8 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(batch_c <= expected_files("en"))
         # Round 27, batch C: the panel with six modes (`popover-en-modes.png`, WO-193).
         batch_c.add("popover-en-modes.png")
+        # The sidebar's search with no hits, and the Scratchpad without a note.
+        batch_c |= {"search-none-en.png", "scratchpad-empty-en.png"}
         self.assertIn("popover-en-modes.png", expected_files("en"))
         self.assertEqual(len(expected_files("en") - batch_c), 85)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",

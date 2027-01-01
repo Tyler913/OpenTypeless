@@ -88,7 +88,7 @@ public struct CalendarDay: Hashable, Comparable, Sendable, CustomStringConvertib
     public var weekday: Int { ((daysSince1970 + 4) % 7 + 7) % 7 }
 
     /// Days since 1 January 1970 in the Gregorian calendar, as plain arithmetic (Howard Hinnant's days_from_civil,
-    /// the way .NET's DateOnly counts): the Home page steps through every day of a streak and every square of the
+    /// the way .NET's DateOnly counts): the Home page steps through every day of the month and every square of the
     /// activity grid each time it's drawn, and asking Calendar for each step made that take tens of milliseconds.
     private var daysSince1970: Int {
         let y = month <= 2 ? year - 1 : year

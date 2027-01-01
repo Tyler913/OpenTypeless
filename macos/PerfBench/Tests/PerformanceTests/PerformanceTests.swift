@@ -164,7 +164,6 @@ struct PerformanceTests {
             _ = ledger.totals()
             _ = ledger.today(today)
             _ = ledger.month(today)
-            _ = ledger.streaks(today: today)
             cells = ledger.heatmap(today: today, weeks: 53, firstWeekday: 0).count * 7
         }
         XCTAssertEqual(cells, 53 * 7)

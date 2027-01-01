@@ -303,8 +303,8 @@ enum KeyCapLargeMetrics {
 }
 
 /// A large keyboard key (round 9): 72 × 64, radius 10, the key's name in `title3` and, if given, a second line in
-/// `caption` (which side: "Right"); the face, hairline and lip of `KeyCap`. The Shortcut page's picker and the
-/// onboarding use it.
+/// `caption` (which side: "Right"); the face, hairline and lip of `KeyCap`. The Shortcut page's picker uses it,
+/// and `LargeKey`.
 struct KeyCapLarge: View {
     let text: String
     var detail: String? = nil
@@ -339,6 +339,32 @@ struct KeyCapLarge: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(state == .selected ? .isSelected : [])
+    }
+}
+
+/// The dictation shortcut as one `KeyCapLarge` (`Onboarding.largeKey`). Held, the key sits down on its lip inside an
+/// amber ring with an amber glow: the voice colour, as the capsule shows it while recording. Tapped ("pressed once"),
+/// the key stays up inside a 2-pt ink ring at 30 %. The ring takes no room: the key's own face stands on the
+/// edge it's given. The onboarding shows it, and a page that says how to dictate.
+struct LargeKey: View {
+    let caps: [String]
+    var held = false
+    var tapped = false
+
+    var body: some View {
+        let key = Onboarding.largeKey(caps)
+        KeyCapLarge(text: key.text, detail: key.detail, state: held ? .pressed : .idle)
+            .overlay {
+                if held || tapped {
+                    RoundedRectangle(cornerRadius: Radius.keycapLarge + Space.xs, style: .continuous)
+                        .strokeBorder(held ? Brand.voiceFill : Brand.ink.opacity(0.3), lineWidth: 2)
+                        .padding(-Space.xs)
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(Motion.reduced ? nil : Motion.standard, value: held)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(caps.joined(separator: " "))
     }
 }
 

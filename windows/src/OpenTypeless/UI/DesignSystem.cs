@@ -236,9 +236,12 @@ public static class Sheet
     public static readonly (uint Light, uint Dark) PanelBorder = (0xEBEBEE, 0x28282B); // token: sheet.panelBorder
     /// <summary>The 1 px line on top of every row (and under a section's label, the first row's line).</summary>
     public static readonly (uint Light, uint Dark) Hairline = (0xECECEF, 0x2B2B2F); // token: sheet.hairline
-    /// <summary>A row's title, a control's value.</summary>
+    /// <summary>The 1 px line under an open part's heading (<see cref="PartHeading"/>): it stands on the page, where <see cref="Hairline"/>,
+    /// drawn for a white panel, all but vanishes.</summary>
+    public static readonly (uint Light, uint Dark) Rule = (0xE2E2E6, 0x2F2F34); // token: sheet.rule
+    /// <summary>A section's label, a row's title, a control's value.</summary>
     public static readonly (uint Light, uint Dark) Primary = (0x1C1C1E, 0xEDEDEF); // token: sheet.primary
-    /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
+    /// <summary>A row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
     /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
     public static readonly (uint Light, uint Dark) Secondary = (0x626267, 0xA9A9AE); // token: sheet.secondary
     /// <summary>What an empty field says: as <see cref="Secondary"/>, a step quieter on the fields' deep grey in Dark, so it doesn't read as typed.</summary>
@@ -280,7 +283,9 @@ public static class Sheet
     /// <summary>The title: 8 under the title bar, 28 above the first section. Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
     public const double TitleTop = 12; // metric: sheet.titleTop
     public const double TitleBottom = 24; // metric: sheet.titleBottom
-    /// <summary>Between a section's label and its first row's hairline.</summary>
+    /// <summary>Between two parts of a page that stand open on it (<see cref="PartHeading"/>), more than any gap inside one.</summary>
+    public const double PartGap = 28; // metric: sheet.partGap
+    /// <summary>Between a section's label and its panel; above and below an open part's rule.</summary>
     public const double LabelGap = 8; // metric: sheet.labelGap
     /// <summary>How far a folded group's rows are set in.</summary>
     public const double FoldIndent = 16; // metric: sheet.foldIndent
@@ -303,6 +308,7 @@ public static class Sheet
     /// <summary>The theme brushes (App.xaml); in high contrast, where App.xaml has none, the system's own.</summary>
     public static Brush PageBrush => Brand.Theme("SheetPageBrush", "SolidBackgroundFillColorBaseBrush");
     public static Brush HairlineBrush => Brand.Theme("SheetHairlineBrush", "DividerStrokeColorDefaultBrush");
+    public static Brush RuleBrush => Brand.Theme("SheetRuleBrush", "DividerStrokeColorDefaultBrush");
     public static Brush PrimaryBrush => Brand.Theme("SheetPrimaryBrush", "TextFillColorPrimaryBrush");
     public static Brush SecondaryBrush => Brand.Theme("SheetSecondaryBrush", "TextFillColorSecondaryBrush");
     public static Brush PromptBrush => Brand.Theme("SheetPromptBrush", "TextFillColorSecondaryBrush");
@@ -773,7 +779,7 @@ public enum TextRole
     Hero,
     /// <summary>28 px semibold Display: a stat tile's number (<see cref="StatTile"/>).</summary>
     Stat,
-    /// <summary>16 px semibold: a card's title (<see cref="Card.Feature"/>), a provider's or an app's name.</summary>
+    /// <summary>16 px semibold: an open part's heading (<see cref="PartHeading"/>), a card's title (<see cref="Card.Feature"/>), a provider's or an app's name.</summary>
     Title3,
     /// <summary>14 px semibold: section titles, row titles that need weight, buttons in cards.</summary>
     Headline,
@@ -787,7 +793,7 @@ public enum TextRole
     Stage,
     /// <summary>24 px semibold, tracked −0.015 em: a settings page's plain title on its sheet (round 11, <see cref="Sheet"/>).</summary>
     PageTitle,
-    /// <summary>13 px medium: a section's label on a sheet, in the secondary colour (round 11).</summary>
+    /// <summary>14 px semibold: a section's label over its panel, in ink: it leads the rows under it.</summary>
     SectionLabel,
     /// <summary>13 px: a row's title on a sheet (round 11; macOS' body is 13 pt already, so this one is Windows' own).</summary>
     RowTitle,
@@ -1172,7 +1178,7 @@ public static class Ui
             TextRole.Caption => 12, // metric: text.caption
             TextRole.Stage => 17, // metric: text.stage
             TextRole.PageTitle => 28, // metric: text.pageTitle
-            TextRole.SectionLabel => 13, // metric: text.sectionLabel
+            TextRole.SectionLabel => 14, // metric: text.sectionLabel
             TextRole.RowTitle => 14, // metric: text.rowTitle
             TextRole.Detail => 12, // metric: text.detail
             _ => 15, // metric: text.reading
@@ -1196,8 +1202,6 @@ public static class Ui
             _ => FontWeights.Normal,
         };
         if (font.Family is { } family) block.FontFamily = new FontFamily(family);
-        // A section's label is medium (round 11). The CJK faces have no medium, so there it keeps their regular.
-        if (role == TextRole.SectionLabel && font.Weight == TypelessCore.UiFontWeight.Normal) block.FontWeight = FontWeights.SemiBold;
     }
 
     private static TypelessCore.UiFontRole FontRoleOf(TextRole role) => role switch
@@ -1207,11 +1211,11 @@ public static class Ui
         TextRole.Title3 => TypelessCore.UiFontRole.Title2,
         TextRole.Title => TypelessCore.UiFontRole.Title,
         TextRole.Title2 => TypelessCore.UiFontRole.Title2,
-        TextRole.Headline => TypelessCore.UiFontRole.Headline,
+        TextRole.Headline or TextRole.SectionLabel => TypelessCore.UiFontRole.Headline,
         TextRole.Body => TypelessCore.UiFontRole.Body,
         TextRole.Caption or TextRole.Detail => TypelessCore.UiFontRole.Caption,
         TextRole.PageTitle => TypelessCore.UiFontRole.Title,
-        TextRole.SectionLabel or TextRole.RowTitle => TypelessCore.UiFontRole.Body,
+        TextRole.RowTitle => TypelessCore.UiFontRole.Body,
         _ => TypelessCore.UiFontRole.Reading,
     };
 
@@ -1728,26 +1732,25 @@ internal sealed class TitleLinePanel : Panel
 }
 
 /// <summary>
-/// A group of settings under a label (round 11, the quiet sheet; <see cref="Sheet"/>): the label in
-/// <see cref="TextRole.SectionLabel"/> and the secondary colour, <see cref="Sheet.LabelGap"/> above the section's rows,
-/// each with a hairline on top (the first row's sits under the label). No card: no fill, no border, no corners. Used on
-/// the settings pages only (Home has cards of its own). <see cref="Help"/> explains the section; the footer is for what
-/// needs noticing now, such as a warning.
+/// A group of settings under a label (<see cref="Sheet"/>): the label in <see cref="TextRole.SectionLabel"/> and ink,
+/// <see cref="Sheet.LabelGap"/> above the panel its rows stand in. Label, panel and footer start at one edge, the page
+/// title's. What isn't operated but read stands open on the page instead, under a <see cref="PartHeading"/>.
+/// <see cref="Help"/> explains the section; the footer is for what needs noticing now, such as a warning.
 /// </summary>
 public sealed class CardSection : UserControl
 {
-    private readonly TitleLine _title = new(Ui.Text("", TextRole.SectionLabel, Sheet.SecondaryBrush));
+    private readonly TitleLine _title = new(Ui.Text("", TextRole.SectionLabel, Sheet.PrimaryBrush));
     private readonly TextBlock _footer = Ui.Text("", TextRole.Detail, foreground: Sheet.SecondaryBrush, wrap: true);
     /// <summary>The soft fill behind the title while the section is landed on (<see cref="Land"/>), made by the first landing.</summary>
     private LandingHighlight? _highlight;
 
     public CardSection()
     {
-        _footer.Margin = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, 0);
+        _footer.Margin = new Thickness(0, Space.XS, 0, 0);
         _footer.Visibility = Visibility.Collapsed;
         // 3.0: the rows stand in a rounded panel (Sheet.Panel, a 1 px edge), PanelInset in from its sides, a hairline
-        // between two of them and none above the first or under the last; the label over it at the rows' inset. The same
-        // as macOS' CardSection.
+        // between two of them and none above the first or under the last; the label over it on the panel's edge, which
+        // is the page's. The same as macOS' CardSection.
         var card = new Border
         {
             Background = Sheet.PanelBrush,
@@ -1759,7 +1762,8 @@ public sealed class CardSection : UserControl
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
         // As tall with a "?" as without, so two sections side by side start on one line (4.10: Words' stood 1 px apart).
-        Heading = new Grid { Children = { _title }, MinHeight = HeadingHeight, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
+        Heading = new Grid { Children = { _title }, MinHeight = HeadingHeight };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(_title.Label, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         _title.VerticalAlignment = VerticalAlignment.Center;
         _stack = new StackPanel { Spacing = Sheet.LabelGap, Children = { Heading, card, _footer } };
         Content = _stack;
@@ -1781,7 +1785,7 @@ public sealed class CardSection : UserControl
         }
     }
 
-    /// <summary>What stands at the end of the title's line, over the rows' trailing edge (4.0: the vocabulary's Import and Export). Set once.</summary>
+    /// <summary>What stands at the end of the title's line, over the panel's trailing edge (4.0: the vocabulary's Import and Export). Set once.</summary>
     internal FrameworkElement Accessory
     {
         set
@@ -1829,6 +1833,85 @@ public sealed class CardSection : UserControl
 
     /// <summary>The rows, all on the section's one card.</summary>
     public SectionBody Body { get; }
+}
+
+/// <summary>
+/// The heading of a part that stands open on the page, with no panel: <see cref="Title"/> in <see cref="TextRole.Title3"/>
+/// and ink at the page's edge, and under it a rule the whole width (<see cref="Sheet.Rule"/>), <see cref="Sheet.LabelGap"/>
+/// above and below it, so what follows needs no gap of its own. At the line's end, on the title's baseline, what
+/// <c>trailing</c> says: with an <c>action</c>, the way to all of it ("History ›": the "›" is drawn
+/// here, the words come without); with none, a quiet fact. Between two parts stand <see cref="Sheet.PartGap"/>. What's
+/// operated stands in a <see cref="CardSection"/>. The same as macOS' <c>PartHeading</c>.
+/// </summary>
+public sealed class PartHeading : UserControl
+{
+    private readonly TextBlock _title = Ui.Text("", TextRole.Title3, Sheet.PrimaryBrush);
+    private readonly TextBlock? _end;
+    private readonly Button? _link;
+
+    public PartHeading(string title, string? trailing = null, Action? action = null)
+    {
+        IsTabStop = false;
+        Title = title;
+        _title.TextTrimming = TextTrimming.CharacterEllipsis;
+        _title.VerticalAlignment = VerticalAlignment.Top;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(_title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        var line = new Grid
+        {
+            ColumnSpacing = Space.L,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+            Children = { _title },
+        };
+        if (trailing != null)
+        {
+            FrameworkElement end;
+            if (action != null)
+            {
+                _link = Sheet.Link(trailing + "\u00A0›", action);
+                // The line's height is the title's; what can be hit is more, by the link's own padding.
+                _link.MinHeight = 0;
+                _link.Height = double.NaN;
+                _link.VerticalAlignment = VerticalAlignment.Stretch;
+                _link.VerticalContentAlignment = VerticalAlignment.Top;
+                _link.Margin = new Thickness(-Space.XS);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_link, trailing);
+                _end = (TextBlock)_link.Content;
+                end = _link;
+            }
+            else
+            {
+                _end = Ui.Text(trailing, TextRole.Detail, Sheet.SecondaryBrush);
+                _end.VerticalAlignment = VerticalAlignment.Top;
+                end = _end;
+            }
+            Grid.SetColumn(end, 1);
+            line.Children.Add(end);
+            _title.SizeChanged += (_, _) => AlignEnd();
+            _end.SizeChanged += (_, _) => AlignEnd();
+        }
+        var rule = new Rectangle { Height = 1, Fill = Sheet.RuleBrush, Margin = new Thickness(0, Sheet.LabelGap, 0, Sheet.LabelGap) };
+        Content = new StackPanel { Children = { line, rule } };
+    }
+
+    public string Title { get => _title.Text; set => _title.Text = value; }
+
+    /// <summary>Sets what stands at the end down to the title's baseline, once both are laid out: the link by its padding.</summary>
+    private void AlignEnd()
+    {
+        if (_end is not { } end) return;
+        if (_link is not { } link)
+        {
+            Ui.AlignFirstBaseline(end, _title);
+            return;
+        }
+        if (end.ActualHeight <= 0 || _title.ActualHeight <= 0) return;
+        var top = Space.XS + Math.Max(0, Math.Round(_title.BaselineOffset - end.BaselineOffset));
+        if (Math.Abs(link.Padding.Top - top) > 0.5) link.Padding = new Thickness(Space.XS, top, Space.XS, 0);
+    }
 }
 
 /// <summary>

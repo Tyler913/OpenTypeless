@@ -101,7 +101,7 @@ REQUIRED_TOKENS = {
 # system's card brushes on Mica) and its own switch (WO-37; Windows' ToggleSwitch draws from the accent ramp).
 # Round 11 (design-direction-round11.md §3): the quiet sheet's colours on the settings pages, the same names and values on
 # both (macOS' `Sheet`, Windows' `Sheet` and App.xaml's `Sheet…Brush` brushes).
-SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.prompt", "sheet.controlFill",
+SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.rule", "sheet.primary", "sheet.secondary", "sheet.prompt", "sheet.controlFill",
                 "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob",
                 "sheet.panel", "sheet.panelBorder", "sheet.field", "sheet.fieldBorder", "sheet.track", "sheet.thumb"}
 REQUIRED_TOKENS |= SHEET_TOKENS
@@ -127,7 +127,7 @@ XAML_BRAND_BRUSHES = {
     "BrandVoiceFillBrush": "voiceFill", "BrandCaretBrush": "caret", "BrandWarningBrush": "warning",
     "BrandWarningFillBrush": "warningFill",
     # Round 11: the quiet sheet's colours, as brushes for the settings pages' controls (SheetToggleSwitchStyle, Sheet.*Brush).
-    "SheetPageBrush": "sheet.page", "SheetHairlineBrush": "sheet.hairline", "SheetPrimaryBrush": "sheet.primary",
+    "SheetPageBrush": "sheet.page", "SheetHairlineBrush": "sheet.hairline", "SheetRuleBrush": "sheet.rule", "SheetPrimaryBrush": "sheet.primary",
     "SheetSecondaryBrush": "sheet.secondary", "SheetControlFillBrush": "sheet.controlFill",
     "SheetControlFillHoverBrush": "sheet.controlFillHover", "SheetAccentBrush": "sheet.accent",
     "SheetOnAccentBrush": "sheet.onAccent", "SheetSwitchOffBrush": "sheet.switchOff", "SheetSwitchOffKnobBrush": "sheet.switchOffKnob",
@@ -161,6 +161,8 @@ SHEET_METRICS = (
     "row.sheetMinHeight", "row.sheetVerticalPadding", "text.pageTitle", "text.sectionLabel", "text.detail",
     # 3.0: a section's rows stand in a rounded panel; a row's title is 14 on both.
     "sheet.panelRadius", "sheet.panelInset", "text.rowTitle",
+    # Between two parts of a page that stand open on it.
+    "sheet.partGap",
     # 4.0: what you get on the stage, and the one motion of a choice.
     "text.stage", "motion.choice",
 )

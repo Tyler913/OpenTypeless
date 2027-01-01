@@ -156,7 +156,7 @@ public sealed class OnboardingWindow : Window
     private TextBox? _tryBox;
     private TextBlock? _tryStatus;
     /// <summary>The shortcut's large key, lit while it's held.</summary>
-    private HeldKey? _tryKey;
+    private LargeKey? _tryKey;
     /// <summary>
     /// The try step dictates with the recognition on this PC, without a key and without changing the setting (WO-183).
     /// </summary>
@@ -808,7 +808,7 @@ public sealed class OnboardingWindow : Window
 
         // The shortcut as one large key, lit amber while it's held (round 9 §4.11, as on Shortcut), and right under it,
         // centred, the one caveat about it.
-        _tryKey = new HeldKey(hotkey.KeyCaps) { HorizontalAlignment = HorizontalAlignment.Center };
+        _tryKey = new LargeKey(hotkey.KeyCaps) { HorizontalAlignment = HorizontalAlignment.Center };
         var key = new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center, Children = { _tryKey } };
         // Only where a layout has AltGr (WO-67: it showed on a US layout, where it isn't true).
         if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU && KeyboardLayouts.AnyHasAltGr())
@@ -882,7 +882,7 @@ public sealed class OnboardingWindow : Window
     /// </summary>
     private static Border Example()
     {
-        var heading = Ui.Text(L("示例", "Example"), TextRole.SectionLabel, Sheet.SecondaryBrush);
+        var heading = Ui.Text(L("示例", "Example"), TextRole.SectionLabel, Sheet.PrimaryBrush);
         heading.Margin = new Thickness(0, Space.M, 0, 0);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         var sample = new FixedModeSample(UiLines.StrengthSampleRaw, UiLines.StrengthSampleStandard);
@@ -989,13 +989,13 @@ public sealed class OnboardingWindow : Window
         {
             Children =
             {
-                GestureRow(new HeldKey(caps) { Held = true }, L("按住说话", "Hold to talk"),
+                GestureRow(new LargeKey(caps) { Held = true }, L("按住说话", "Hold to talk"),
                            L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
                 new CardDivider { Inset = GestureTextInset },
-                GestureRow(new HeldKey(caps) { Tapped = true }, L("轻点一下：免手持", "Tap once: hands-free"),
+                GestureRow(new LargeKey(caps) { Tapped = true }, L("轻点一下：免手持", "Tap once: hands-free"),
                            L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
                 new CardDivider { Inset = GestureTextInset },
-                GestureRow(new HeldKey(["Esc"]), L("Esc 取消", "Esc to cancel"),
+                GestureRow(new LargeKey(["Esc"]), L("Esc 取消", "Esc to cancel"),
                            L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
             },
         }));
@@ -1117,7 +1117,7 @@ public sealed class OnboardingWindow : Window
     /// The key's column in a gesture's row: a key, the room round it and its 2-px ring. Any narrower and WinUI cuts the
     /// key's right edge off.
     /// </summary>
-    private const double GestureKeySide = KeyCapLarge.KeyWidth + 2 * (Space.XS + 2);
+    private const double GestureKeySide = KeyCapLarge.KeyWidth + 2 * LargeKey.Outset;
     /// <summary>Where a gesture's text, and the hairline over it, start.</summary>
     private const double GestureTextInset = Space.L + GestureKeySide + Space.L;
 
@@ -1125,7 +1125,7 @@ public sealed class OnboardingWindow : Window
     /// One gesture of the dictation key (WO-183): the key as it's used, and its name with a line under it beside the key.
     /// The same as macOS' <c>GestureRow</c>.
     /// </summary>
-    private static Grid GestureRow(HeldKey key, string title, string detail)
+    private static Grid GestureRow(LargeKey key, string title, string detail)
     {
         key.HorizontalAlignment = HorizontalAlignment.Center;
         key.VerticalAlignment = VerticalAlignment.Center;
@@ -1154,70 +1154,6 @@ public sealed class OnboardingWindow : Window
         };
         Grid.SetColumn(words, 1);
         return row;
-    }
-}
-
-/// <summary>
-/// The dictation shortcut as one <see cref="KeyCapLarge"/> (<see cref="Onboarding.LargeKey"/>). Held, the key sits down on
-/// its lip inside an amber ring on the stage's amber: the voice colour, as the capsule shows it while recording. Tapped
-/// ("pressed once"), the key stays up inside a 2-px ink ring at 30 %. The same key as macOS' <c>LargeKey</c>.
-/// </summary>
-internal sealed class HeldKey : UserControl
-{
-    private readonly KeyCapLarge _key;
-    private readonly Border _ring;
-    private bool _held;
-    private bool _tapped;
-
-    public HeldKey(IReadOnlyList<string> caps)
-    {
-        var face = Ui.Text("", TextRole.Title3);
-        var (text, detail) = Onboarding.LargeKey(caps, label => TextFit.Width(face, label));
-        _key = new KeyCapLarge(text, detail);
-        _ring = new Border
-        {
-            CornerRadius = new CornerRadius(Radius.KeycapLarge + Space.XS),
-            BorderThickness = new Thickness(2),
-            Child = _key,
-        };
-        Content = _ring;
-        IsTabStop = false;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, string.Join(" ", caps));
-        // The stage's amber is the theme's: drawn again once the key knows its theme, and when it changes.
-        Loaded += (_, _) => Render();
-        ActualThemeChanged += (_, _) => Render();
-        Render();
-    }
-
-    public bool Held
-    {
-        get => _held;
-        set
-        {
-            if (_held == value) return;
-            _held = value;
-            Render();
-        }
-    }
-
-    public bool Tapped
-    {
-        get => _tapped;
-        set
-        {
-            if (_tapped == value) return;
-            _tapped = value;
-            Render();
-        }
-    }
-
-    private void Render()
-    {
-        _key.State = _held ? KeyCapState.Pressed : KeyCapState.Idle;
-        _ring.BorderBrush = _held ? Brand.VoiceFillBrush
-            : _tapped ? (Brand.HighContrast ? Ui.Primary : Brand.Brush(Brand.Ink, Brand.ThemeOf(this), 0.3))
-            : new SolidColorBrush(Colors.Transparent);
-        _ring.Background = _held && !Brand.HighContrast ? Brand.StageTintBrush(Brand.ThemeOf(this)) : null;
     }
 }
 

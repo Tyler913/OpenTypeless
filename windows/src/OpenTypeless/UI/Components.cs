@@ -220,7 +220,7 @@ public enum KeyCapState { Idle, Selected, Pressed }
 /// <summary>
 /// A large keyboard key (round 9): 72 × 64, <see cref="Radius.KeycapLarge"/>, the key's name in Title3 and, if given, a
 /// second line in Caption (which side: "Right"); the face, hairline and lip of <see cref="KeyCaps"/>. The Shortcut page's
-/// picker and the onboarding use it.
+/// picker uses it, and <see cref="LargeKey"/>.
 /// </summary>
 public sealed class KeyCapLarge : UserControl
 {
@@ -289,6 +289,77 @@ public sealed class KeyCapLarge : UserControl
             Child = key,
         };
         AutomationProperties.SetName(this, _detail == null ? _text : $"{_text}, {_detail}");
+    }
+}
+
+/// <summary>
+/// The dictation shortcut as one <see cref="KeyCapLarge"/> (<see cref="Onboarding.LargeKey"/>). Held, the key sits down on
+/// its lip inside an amber ring on the stage's amber: the voice colour, as the capsule shows it while recording. Tapped
+/// ("pressed once"), the key stays up inside a 2-px ink ring at 30 %. The same key as macOS' <c>LargeKey</c>.
+/// The onboarding shows it, and a page that says how to dictate.
+/// </summary>
+internal sealed class LargeKey : UserControl
+{
+    /// <summary>
+    /// How far the ring and the room round the key reach past its face on every side: a negative margin of this much puts
+    /// the face itself on an edge that text stands on.
+    /// </summary>
+    public const double Outset = Space.XS + 2;
+
+    private readonly KeyCapLarge _key;
+    private readonly Border _ring;
+    private bool _held;
+    private bool _tapped;
+
+    public LargeKey(IReadOnlyList<string> caps)
+    {
+        var face = Ui.Text("", TextRole.Title3);
+        var (text, detail) = Onboarding.LargeKey(caps, label => TextFit.Width(face, label));
+        _key = new KeyCapLarge(text, detail);
+        _ring = new Border
+        {
+            CornerRadius = new CornerRadius(Radius.KeycapLarge + Space.XS),
+            BorderThickness = new Thickness(2),
+            Child = _key,
+        };
+        Content = _ring;
+        IsTabStop = false;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, string.Join(" ", caps));
+        // The stage's amber is the theme's: drawn again once the key knows its theme, and when it changes.
+        Loaded += (_, _) => Render();
+        ActualThemeChanged += (_, _) => Render();
+        Render();
+    }
+
+    public bool Held
+    {
+        get => _held;
+        set
+        {
+            if (_held == value) return;
+            _held = value;
+            Render();
+        }
+    }
+
+    public bool Tapped
+    {
+        get => _tapped;
+        set
+        {
+            if (_tapped == value) return;
+            _tapped = value;
+            Render();
+        }
+    }
+
+    private void Render()
+    {
+        _key.State = _held ? KeyCapState.Pressed : KeyCapState.Idle;
+        _ring.BorderBrush = _held ? Brand.VoiceFillBrush
+            : _tapped ? (Brand.HighContrast ? Ui.Primary : Brand.Brush(Brand.Ink, Brand.ThemeOf(this), 0.3))
+            : new SolidColorBrush(Colors.Transparent);
+        _ring.Background = _held && !Brand.HighContrast ? Brand.StageTintBrush(Brand.ThemeOf(this)) : null;
     }
 }
 

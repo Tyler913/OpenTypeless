@@ -847,7 +847,7 @@ private struct TryStep: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("示例", "Example"))
                     .textStyle(.sectionLabel)
-                    .foregroundStyle(Sheet.secondary)
+                    .foregroundStyle(Sheet.primary)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, Space.m)
                 FixedModeSample(sample: ModeSample(said: UiLines.strengthSampleRaw, got: UiLines.strengthSampleStandard))
@@ -1099,31 +1099,6 @@ private struct GestureRow<Illustration: View>: View {
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// The dictation shortcut as one `KeyCapLarge` (`Onboarding.largeKey`). Held, the key sits down on its lip inside an
-/// amber ring with an amber glow: the voice colour, as the capsule shows it while recording. Tapped ("pressed once"),
-/// the key stays up inside a 2-pt ink ring at 30 %.
-private struct LargeKey: View {
-    let caps: [String]
-    let held: Bool
-    var tapped = false
-
-    var body: some View {
-        let key = Onboarding.largeKey(caps)
-        KeyCapLarge(text: key.text, detail: key.detail, state: held ? .pressed : .idle)
-            .overlay {
-                if held || tapped {
-                    RoundedRectangle(cornerRadius: Radius.keycapLarge + Space.xs, style: .continuous)
-                        .strokeBorder(held ? Brand.voiceFill : Brand.ink.opacity(0.3), lineWidth: 2)
-                        .padding(-Space.xs)
-                        .allowsHitTesting(false)
-                }
-            }
-            .animation(Motion.reduced ? nil : Motion.standard, value: held)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(caps.joined(separator: " "))
     }
 }
 

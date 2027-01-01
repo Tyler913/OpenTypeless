@@ -190,6 +190,8 @@ enum Sheet {
     /// (test_design_tokens.py). `.secondary` is this one too on a sheet page and in History, which set it as theirs.
     /// `.tertiary` is for glyphs, separators and placeholders only.
     static let secondary = Color.dynamic(light: 0x626267, dark: 0xA9A9AE) // token: sheet.secondary
+    /// What an empty field says: as `secondary`, a step quieter on the fields' deep grey in Dark, so it doesn't read as typed.
+    static let prompt = Color.dynamic(light: 0x626267, dark: 0x96969C) // token: sheet.prompt
     /// The fill of what is pressed: a pop-up and a button (no border). What is typed in has an edge instead (`field`).
     static let controlFill = Color.dynamic(light: 0xF0F0F3, dark: 0x2D2D31) // token: sheet.controlFill
     static let controlFillHover = Color.dynamic(light: 0xE6E6EA, dark: 0x38383D) // token: sheet.controlFillHover
@@ -2499,7 +2501,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     }
 }
 
-/// What an empty field says, in the secondary colour (WO-223): a text of ours over the field, since SwiftUI draws a field's own
+/// What an empty field says, in `Sheet.prompt` (WO-223): a text of ours over the field, since SwiftUI draws a field's own
 /// `prompt:` as dark as something typed, whatever colour it's given (9.7:1 beside 5.3:1). Every field's goes through here, a
 /// `TextEditor`'s too, and `check_snapshots.py` measures it in the pictures. The field itself gets neither a title nor a
 /// prompt (`TextField("", …)`), which it would draw under this one.
@@ -2549,7 +2551,7 @@ struct FieldPrompt: ViewModifier {
 
     private var text: some View {
         Text(prompt)
-            .foregroundStyle(Sheet.secondary)
+            .foregroundStyle(Sheet.prompt)
             .lineLimit(wraps ? nil : 1)
             .textRect(prompt, measured: .prompt)
             .allowsHitTesting(false)

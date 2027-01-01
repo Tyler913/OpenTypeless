@@ -27,8 +27,8 @@ internal sealed class ModeEditor : UserControl
     /// <summary>What was typed in the modes' editors and couldn't be kept (WO-177), for as long as the app runs.</summary>
     internal static ModeDrafts Drafts { get; } = new();
 
-    /// <summary>The instruction's field: three lines of its text at least, with its padding, then as tall as the text.</summary>
-    private const double InstructionMinHeight = 3 * 20 + 2 * Space.S;
+    /// <summary>The instruction's field: two lines of its text at least, as on macOS, with its padding, then as tall as the text.</summary>
+    private const double InstructionMinHeight = 2 * 20 + 2 * Space.S;
     /// <summary>The name's field, however short the name.</summary>
     private const double NameMinWidth = 120;
     /// <summary>The widest the model's name gets in its button; a longer one is cut at its end, whole in the tooltip and the line under it.</summary>

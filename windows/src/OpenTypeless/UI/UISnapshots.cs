@@ -1343,7 +1343,7 @@ public static class UISnapshots
         try
         {
             var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
-            await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"modes-custom-mode-context-{language.RawValue()}.png", log);
+            await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"modes-custom-mode-context-{language.RawValue()}.png", log, down: 48);
         }
         finally
         {

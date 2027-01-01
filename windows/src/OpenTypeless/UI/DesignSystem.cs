@@ -241,6 +241,8 @@ public static class Sheet
     /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
     /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
     public static readonly (uint Light, uint Dark) Secondary = (0x626267, 0xA9A9AE); // token: sheet.secondary
+    /// <summary>What an empty field says: as <see cref="Secondary"/>, a step quieter on the fields' deep grey in Dark, so it doesn't read as typed.</summary>
+    public static readonly (uint Light, uint Dark) Prompt = (0x626267, 0x96969C); // token: sheet.prompt
     /// <summary>The fill of a pop-up and a button: what's pressed is filled and has no edge, what's typed in
     /// (<see cref="Field"/>) has an edge, so a form doesn't read as a stack of grey blocks (4.10).</summary>
     public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0F3, 0x2D2D31); // token: sheet.controlFill
@@ -303,6 +305,7 @@ public static class Sheet
     public static Brush HairlineBrush => Brand.Theme("SheetHairlineBrush", "DividerStrokeColorDefaultBrush");
     public static Brush PrimaryBrush => Brand.Theme("SheetPrimaryBrush", "TextFillColorPrimaryBrush");
     public static Brush SecondaryBrush => Brand.Theme("SheetSecondaryBrush", "TextFillColorSecondaryBrush");
+    public static Brush PromptBrush => Brand.Theme("SheetPromptBrush", "TextFillColorSecondaryBrush");
     public static Brush ControlFillBrush => Brand.Theme("SheetControlFillBrush", "ControlFillColorDefaultBrush");
     public static Brush FieldBrush => Brand.Theme("SheetFieldBrush", "ControlFillColorDefaultBrush");
     public static Brush FieldBorderBrush => Brand.Theme("SheetFieldBorderBrush", "ControlStrongStrokeColorDefaultBrush");
@@ -316,7 +319,7 @@ public static class Sheet
     /// <summary>
     /// The system controls' own brushes re-keyed to the sheet's (WinUI's lightweight styling), for a sheet page's
     /// resources: buttons and pop-ups filled with <see cref="ControlFill"/> and no border, fields the same, the text in
-    /// <see cref="Primary"/> and their placeholders in <see cref="Secondary"/>, and a message bar (InfoBar) flat, a hairline box with no fill. Controls with a style of
+    /// <see cref="Primary"/> and their placeholders in <see cref="Prompt"/>, and a message bar (InfoBar) flat, a hairline box with no fill. Controls with a style of
     /// their own (the accent button) keep it. Null in high contrast, which keeps the system's colours.
     /// </summary>
     public static ResourceDictionary? PageResources()
@@ -345,8 +348,8 @@ public static class Sheet
                 "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed", "ComboBoxForegroundFocused", "ToggleButtonForeground",
                 "ToggleButtonForegroundPointerOver", "ToggleButtonForegroundPressed");
             Set(Of(Secondary), "ComboBoxDropDownGlyphForeground", "ComboBoxDropDownGlyphForegroundFocused");
-            // A field's placeholder in the secondary colour, as macOS draws a prompt, so an empty field doesn't read as typed.
-            Set(Of(Secondary), "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver",
+            // A field's placeholder in its own colour, as macOS draws a prompt, so an empty field doesn't read as typed.
+            Set(Of(Prompt), "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver",
                 "TextControlPlaceholderForegroundFocused", "TextControlPlaceholderForegroundDisabled");
             Set(Of(Hairline), "InfoBarBorderBrush");
             SetFieldKeys(dictionary, theme);
@@ -360,7 +363,7 @@ public static class Sheet
             resources[typeof(TextBox)] = new Style(typeof(TextBox))
             {
                 BasedOn = basedOn,
-                Setters = { new Setter(TextBox.PlaceholderForegroundProperty, SecondaryBrush) },
+                Setters = { new Setter(TextBox.PlaceholderForegroundProperty, PromptBrush) },
             };
         }
         return resources;

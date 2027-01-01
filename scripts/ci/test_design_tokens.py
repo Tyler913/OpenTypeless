@@ -101,7 +101,7 @@ REQUIRED_TOKENS = {
 # system's card brushes on Mica) and its own switch (WO-37; Windows' ToggleSwitch draws from the accent ramp).
 # Round 11 (design-direction-round11.md §3): the quiet sheet's colours on the settings pages, the same names and values on
 # both (macOS' `Sheet`, Windows' `Sheet` and App.xaml's `Sheet…Brush` brushes).
-SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.controlFill",
+SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.prompt", "sheet.controlFill",
                 "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob",
                 "sheet.panel", "sheet.panelBorder", "sheet.field", "sheet.fieldBorder", "sheet.track", "sheet.thumb"}
 REQUIRED_TOKENS |= SHEET_TOKENS
@@ -134,7 +134,7 @@ XAML_BRAND_BRUSHES = {
     # 3.0: a section's panel.
     "SheetPanelBrush": "sheet.panel", "SheetPanelBorderBrush": "sheet.panelBorder",
     # 4.10: what is typed in, and a row of segments.
-    "SheetFieldBrush": "sheet.field", "SheetFieldBorderBrush": "sheet.fieldBorder",
+    "SheetPromptBrush": "sheet.prompt", "SheetFieldBrush": "sheet.field", "SheetFieldBorderBrush": "sheet.fieldBorder",
     "SheetTrackBrush": "sheet.track", "SheetThumbBrush": "sheet.thumb",
 }
 

@@ -701,7 +701,7 @@ struct ShortcutPage: View {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(name)
                     .textStyle(.sectionLabel)
-                    .foregroundStyle(Sheet.secondary)
+                    .foregroundStyle(Sheet.primary)
                     .accessibilityAddTraits(.isHeader)
                 HelpTip(text: L("你自己的模式按你写的指令改写你说的话：按住它的按键说话，松开后结果插入到光标处。指令会和你说的话一起发给整理模型。",
                                 "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model."),
@@ -1065,7 +1065,7 @@ struct ShortcutPage: View {
         }
     }
 
-    /// Dictate: its stage at the strength chosen, the strengths, and how it runs: its key, the model that cleans up, set on AI
+    /// Dictate: its stage at the strength chosen, and how it runs: the strength, its key, the model that cleans up, set on AI
     /// providers, and the way to About me and the writing style.
     private var dictatePane: some View {
         let key = settings.hotkey.displayName
@@ -1075,7 +1075,6 @@ struct ShortcutPage: View {
                             "Hold \(key) and speak; let go, and the text goes in at the cursor, cleaned up."),
                      controls: { self.builtInMenu { trial.fill(TrialModel.lastDictation) } }) {
                 ModeStage(.dictate, trial: trial)
-                DictateStrength(settings: settings)
                 dictateRuns
             }
         }
@@ -1083,18 +1082,14 @@ struct ShortcutPage: View {
 
     private var dictateRuns: some View {
         RunsCard(landingSection: HomeMode.dictate.title) {
+            RunsRow { DictateStrength(settings: settings) }
             RunsRow {
                 CardRow(title: L("按键", "Key"), help: Self.dictationKeyHelp) { dictationKeyControls }
                 keyNote(recorder.message ?? (settings.hotkey.shadowsCommonShortcut ? Self.shadowsText : nil))
             }
             RunsRow { modelRow(L("整理模型", "Clean-up model"), isAsked: settings.polishStrength != .off) }
-            RunsRow(wide: true) {
-                HStack(spacing: 0) {
-                    Button(L("你的偏好和风格", "Your preferences and style") + " ›") { self.navigation.page = .you }
-                        .buttonStyle(SheetLinkButtonStyle())
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: RowMetrics.sheetMinHeight)
+            RunsRow {
+                RunsValueRow(title: L("你的偏好和风格", "Your preferences and style")) { self.navigation.page = .you }
             }
         }
     }
@@ -1105,11 +1100,8 @@ struct ShortcutPage: View {
         let provider = settings.polishProvider
         let model = ModelsPage.shortName(settings.polishModel, provider)
         let line = isAsked ? "\(model) · \(provider.displayName)" : L("关闭整理时不使用", "Not used while clean-up is off")
-        return CardRow(title: title, subtitle: line, detailBelow: true) {
-            Button(SettingsPage.ai.title + " ›") {
-                self.navigation.land(on: SettingsAnchor(page: .ai, section: ModelsPage.cleanUpTitle, row: ModelsPage.modelTitle))
-            }
-            .buttonStyle(SheetLinkButtonStyle())
+        return RunsValueRow(title: title, value: line, isName: isAsked, tip: SettingsPage.ai.title) {
+            self.navigation.land(on: SettingsAnchor(page: .ai, section: ModelsPage.cleanUpTitle, row: ModelsPage.modelTitle))
         }
     }
 
@@ -1134,35 +1126,25 @@ struct ShortcutPage: View {
                 keyNote(refusal(of: .ask))
             }
             RunsRow { modelRow() }
-            RunsRow {
-                CardRow(title: AboutMeText.heading) { aboutMeLink }
-            }
+            RunsRow { aboutMeRow }
             RunsRow {
                 CardRow(title: L("选中的文字", "Selected text"),
                         help: L("提问时如果选中了文字，问题就是关于它的；选中的文字会一起发给整理服务商，不会被替换。",
                                 "When some text is selected as you ask, the question is about it: it goes to the clean-up provider with the question, and is never replaced.")) {
-                    Text(L("有选中就一起问", "Goes with the question")).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                    Text(L("有选中就一起问", "Goes with the question")).textStyle(.rowTitle).foregroundStyle(Sheet.secondary)
                 }
             }
         }
     }
 
-    /// Who is asking, as much of it as half a card has room for, and the way to where it's set.
-    private var aboutMeLink: some View {
+    /// Who is asking, and the way to where it's set.
+    private var aboutMeRow: some View {
         let about = settings.aboutMe
         let who = [about.name, about.work].filter { !$0.isEmpty }.joined(separator: " · ")
         let value = !who.isEmpty ? who : about.signs ? L("已填写", "Filled in") : L("填写你的名字", "Add your name")
-        return Button { self.navigation.land(on: AboutMeText.anchor) } label: {
-            Text(value + " ›")
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .fitProbe(value + " ›", .detail, expected: !who.isEmpty)
+        return RunsValueRow(title: AboutMeText.heading, value: value, isName: !who.isEmpty, tip: AboutMeText.link(about).help) {
+            self.navigation.land(on: AboutMeText.anchor)
         }
-        .buttonStyle(SheetLinkButtonStyle())
-        .frame(maxWidth: 160, alignment: .trailing)
-        .help(who.isEmpty ? AboutMeText.link(about).help : who)
-        .accessibilityLabel(AboutMeText.heading)
-        .accessibilityValue(value)
     }
 
     /// How Ask is used, with its key while it has one.

@@ -37,8 +37,8 @@ internal sealed class ModesList : UserControl
     private const double RowHeight = 50;
     private const double ShortRowHeight = 40;
     private const double HeadingHeight = 40;
-    /// <summary>How far a row's content is set in: 12 from its fill, which the item draws 4 inside itself.</summary>
-    private const double RowInset = Space.L;
+    /// <summary>How far a row's content is set in: 8 from its fill, which the item draws 4 inside itself, so the fill reaches past the page's edge, where the title and the icons stand.</summary>
+    private const double RowInset = Space.M;
     /// <summary>The room at the list's top and foot, inside it.</summary>
     private const double Ends = Space.S;
 
@@ -59,7 +59,7 @@ internal sealed class ModesList : UserControl
     private readonly Rectangle _mark = new()
     {
         Height = 2, Fill = Brand.InkBrush, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed,
-        Margin = new Thickness(Space.L, 0, Space.L, 0),
+        Margin = new Thickness(RowInset, 0, RowInset, 0),
     };
     private string _chosen = "";
     private string? _dragged;
@@ -132,7 +132,7 @@ internal sealed class ModesList : UserControl
         var body = new Grid { Children = { _list, _mark } };
         Grid.SetRow(body, 1);
         Grid.SetRow(foot, 2);
-        foot.Margin = new Thickness(Space.M, 0, Space.S, 0);
+        foot.Margin = new Thickness(Space.S, 0, Space.S, 0);
         Content = new Grid
         {
             RowDefinitions =
@@ -142,7 +142,7 @@ internal sealed class ModesList : UserControl
             },
             Children =
             {
-                new Grid { Height = ModePage.HeadHeight, Margin = new Thickness(Space.M, 0, Space.M, Space.S), Children = { title } },
+                new Grid { Height = ModePage.HeadHeight, Margin = new Thickness(Space.S, 0, Space.S, Space.S), Children = { title } },
                 body, foot,
             },
         };
@@ -222,7 +222,7 @@ internal sealed class ModesList : UserControl
     /// <summary>"Your modes · 3 / 6", no choice and no stop for the keyboard.</summary>
     private ListViewItem Heading()
     {
-        var name = Ui.Text(L("你的模式", "Your modes"), TextRole.SectionLabel, Sheet.SecondaryBrush);
+        var name = Ui.Text(L("你的模式", "Your modes"), TextRole.SectionLabel, Sheet.PrimaryBrush);
         // A new one each time: the last is still the old heading's child, though its Parent is null once that's out of the list.
         _count = Ui.Text(_count.Text, TextRole.Detail, Sheet.SecondaryBrush);
         name.VerticalAlignment = _count.VerticalAlignment = VerticalAlignment.Bottom;
@@ -481,7 +481,7 @@ internal sealed class ModesList : UserControl
         e.DragUIOverride.IsCaptionVisible = false;
         e.DragUIOverride.IsGlyphVisible = false;
         e.Handled = true;
-        _mark.Margin = new Thickness(Space.L, Math.Max(0, Math.Round(target.Line) - 1), Space.L, 0);
+        _mark.Margin = new Thickness(RowInset, Math.Max(0, Math.Round(target.Line) - 1), RowInset, 0);
         _mark.Visibility = Visibility.Visible;
     }
 

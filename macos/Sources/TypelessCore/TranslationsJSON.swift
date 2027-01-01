@@ -347,15 +347,6 @@ extension Translations {
     "fr": "Dictées",
     "de": "Diktate"
   },
-  "Longest streak {0} days": {
-    "ja": "最長 {0} 日連続",
-    "ko": "최장 {0}일 연속",
-    "es": "Racha máxima: {0} días",
-    "pt": "Maior sequência: {0} dias",
-    "ru": "Рекордная серия: {0} дн.",
-    "fr": "Record : {0} jours d’affilée",
-    "de": "Längste Serie: {0} Tage"
-  },
   "The stronger the colour, the more you dictated.": {
     "ja": "色が濃いほど、たくさん話した日です。",
     "ko": "색이 진할수록 많이 말한 날입니다.",
@@ -6431,6 +6422,24 @@ extension Translations {
     "fr": "30 derniers jours",
     "de": "Letzte 30 Tage"
   },
+  "By week": {
+    "ja": "週ごと",
+    "ko": "주별",
+    "es": "Por semana",
+    "pt": "Por semana",
+    "ru": "По неделям",
+    "fr": "Par semaine",
+    "de": "Nach Wochen"
+  },
+  "Average on days you dictated: {0} words": {
+    "ja": "話した日の平均：{0} 語",
+    "ko": "받아쓴 날 평균: {0}단어",
+    "es": "Media de los días en que dictaste: {0} palabras",
+    "pt": "Média dos dias em que você ditou: {0} palavras",
+    "ru": "В среднем за день с диктовкой, слов: {0}",
+    "fr": "Moyenne des jours où vous avez dicté : {0} mots",
+    "de": "Im Schnitt an Tagen mit Diktat: {0} Wörter"
+  },
   "Last 30 days: {0} words, {1} today": {
     "ja": "過去 30 日間：{0} 語、今日 {1} 語",
     "ko": "최근 30일: {0}단어, 오늘 {1}단어",
@@ -7150,15 +7159,6 @@ extension Translations {
     "ru": "Речь",
     "fr": "Voix",
     "de": "Sprache"
-  },
-  "{0}-day streak": {
-    "ja": "{0} 日連続",
-    "ko": "{0}일 연속",
-    "es": "Racha de {0} días",
-    "pt": "Sequência de {0} dias",
-    "ru": "Серия: {0} дн.",
-    "fr": "{0} jours d’affilée",
-    "de": "{0} Tage in Folge"
   },
   "1 term": {
     "ja": "1 語句",

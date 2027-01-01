@@ -10,41 +10,31 @@ enum ModePageText {
     static var runs: String { L("怎么运行", "How it runs") }
 }
 
-/// The clean-up strength, on Dictate's pane where a mode of the speaker's own has its instruction: the four side by side, and
-/// what the chosen one does in a line; the stage over it shows it on a sentence. The strength's one home (WO-98): Style, AI
-/// providers and this mode's row show it, and Apps can override it. Windows: `DictateStrength`.
+/// The clean-up strength, the first row of how Dictate runs: its name with its "?", the four strengths side by side at the end
+/// (under the name where there's no room), and under them what the chosen one does in a line; the stage over it shows it on a
+/// sentence. The strength's one home (WO-98): Style, AI providers and this mode's row show it, and Apps can override it. Search's
+/// "Clean-up strength", and the ways here from Style and AI providers, land on it as on any row. Windows: `DictateStrength`.
 struct DictateStrength: View {
     @ObservedObject var settings: AppSettings
-    @Environment(\.settingsLanding) private var landing
 
     var body: some View {
-        CardSection(title: UiLines.strengthTitle, help: StrengthText.help, landingSection: HomeMode.dictate.title) {
-            strength(settings.polishStrength)
-                .padding(.vertical, Space.m)
-                .modifier(LandingTarget(landing: landsHere, scrollID: SettingsLanding.rowScrollID))
-        }
-    }
-
-    /// Search's "Clean-up strength", and the ways here from Style and AI providers.
-    private var landsHere: SettingsLanding? {
-        guard let landing, landing.anchor.section == HomeMode.dictate.title,
-              landing.anchor.row == UiLines.strengthTitle else { return nil }
-        return landing
-    }
-
-    private func strength(_ strength: PolishStrength) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            // The sheet's neutral segments (round 11a), not the system's green-filled ones.
-            SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength, options: PolishStrength.allCases) { $0.displayName }
-            // As tall as the tallest of the four, so the card keeps its height as the strength changes (WO-180).
+        VStack(alignment: .leading, spacing: 0) {
+            CardRow(title: UiLines.strengthTitle, help: StrengthText.help, showsHelp: true) {
+                // The sheet's neutral segments (round 11a), not the system's green-filled ones.
+                SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength, options: PolishStrength.allCases) { $0.displayName }
+            }
+            // As tall as the tallest of the four, so the row keeps its height as the strength changes (WO-180).
             ZStack(alignment: .topLeading) {
                 ForEach(PolishStrength.allCases) { other in
                     line(other).hidden().accessibilityHidden(true)
                 }
-                line(strength)
+                line(settings.polishStrength)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Closer to the title than a row's own foot.
+            .padding(.top, -Space.xs)
+            .padding(.bottom, Space.s)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func line(_ strength: PolishStrength) -> some View {

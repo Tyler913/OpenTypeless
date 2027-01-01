@@ -34,15 +34,4 @@ public class PageFramesTests
             Assert.Equal(new StageLayout.Sides((double)item["said"]!, (double)item["got"]!, (bool)item["sideBySide"]!), sides);
         }
     }
-
-    [Fact]
-    public void RowsShareALineTwoAndTwo()
-    {
-        foreach (var item in Cases("runs"))
-        {
-            var wide = item!["wide"]!.AsArray().Select(w => (bool)w!).ToList();
-            var lines = item["lines"]!.AsArray().Select(line => line!.AsArray().Select(i => (int)i!).ToArray()).ToList();
-            Assert.Equal(lines, RunsLayout.Lines(wide, (double)item["content"]!));
-        }
-    }
 }

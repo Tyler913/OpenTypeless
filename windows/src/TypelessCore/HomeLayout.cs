@@ -1,38 +1,60 @@
 namespace TypelessCore;
 
 /// <summary>
-/// Home as 4.0 draws it (WO-218): Recent beside Activity and its four figures, the grid of weeks in that card, and the strip of
-/// modes at the page's foot. The same as macOS (<c>HomeLayout</c>), with shared cases in <c>testdata/home-page-cases.json</c>.
+/// Home's measures: the band with its chart and figures, the log of the last dictations, and the strip of modes at the page's
+/// foot. The same as macOS (<c>HomeLayout</c>), with shared cases in <c>testdata/home-page-cases.json</c>.
 /// </summary>
 public static class HomeLayout
 {
-    /// <summary>Between the page's cards, across and down.</summary>
-    public const double Gap = 16;
-    /// <summary>Activity's card beside Recent, whatever the page's width: 16 weeks and a line of figures.</summary>
-    public const double ActivityWidth = 340;
-    /// <summary>The narrowest page with the two beside each other; under it Activity stands under Recent, as wide as the page.</summary>
-    public const double SideBySideFrom = 720;
-    /// <summary>How many dictations Recent lists.</summary>
-    public const int RecentRows = 6;
+    // The band
 
-    public readonly record struct Columns(double Recent, double Activity, bool SideBySide);
+    /// <summary>
+    /// The narrowest page whose band has the time saved beside its chart, over four figures in a row: the chart takes the
+    /// columns of the last three, so everything in the band stands on the same four lines. Under it the chart stands under
+    /// the time saved, and the figures two and two.
+    /// </summary>
+    public const double AbreastFrom = 720;
+    /// <summary>Between two of the band's columns.</summary>
+    public const double FigureGap = 16;
 
-    /// <summary>Recent's and Activity's widths on a page <paramref name="width"/> wide.</summary>
-    public static Columns ColumnsFor(double width) => width >= SideBySideFrom
-        ? new Columns(width - Gap - ActivityWidth, ActivityWidth, true)
-        : new Columns(width, width, false);
+    /// <summary>Whether the band of a page <paramref name="width"/> wide has its chart beside the time saved.</summary>
+    public static bool IsAbreast(double width) => width >= AbreastFrom;
 
-    // The grid of weeks
+    // The chart
+
+    /// <summary>The chart's height, the same for both of its pictures, so that choosing the other moves nothing under it.</summary>
+    public const double ChartHeight = 100;
+    /// <summary>The busiest day's bar.</summary>
+    public const double MostBar = 88;
+    /// <summary>A day's bar is this wide, and a day without words a dot of it.</summary>
+    public const double BarWidth = 7;
+    /// <summary>The caret the bars run up to, and the room before it.</summary>
+    public const double CaretWidth = 2;
+    public const double CaretHeight = 52;
+    public const double CaretGap = 14;
+
+    /// <summary>
+    /// A day's bar, for <paramref name="words"/> of the <paramref name="busiest"/> day's: never shorter than it's wide, so the
+    /// quietest day is a dot.
+    /// </summary>
+    public static double Bar(int words, int busiest) =>
+        words <= 0 || busiest <= 0 ? BarWidth : Math.Max(BarWidth, MostBar * Math.Min(1, (double)words / busiest));
+
+    /// <summary>From one day's bar to the next, for <paramref name="days"/> of them that run up to the caret in <paramref name="width"/>.</summary>
+    public static double BarStep(double width, int days) =>
+        days <= 1 ? 0 : Math.Max(0, width - CaretWidth - CaretGap - BarWidth) / (days - 1);
 
     /// <summary>The weekday names' column, the gap after it included.</summary>
-    public const double LabelWidth = 28;
-    /// <summary>The least weeks shown, what the card beside Recent has room for, and the most.</summary>
+    public const double LabelWidth = 32;
+    /// <summary>The months' line over the squares, the gap under it included.</summary>
+    public const double MonthRow = 18;
+    /// <summary>The least weeks shown, and the most.</summary>
     public const int Weeks = 16;
     public const int MostWeeks = 53;
-    /// <summary>The largest a day's square gets: a wider card shows more weeks instead.</summary>
-    public const double MostSquare = 16;
-    /// <summary>Between two squares, as in <see cref="RowFit"/>.</summary>
-    public const double SquareGap = RowFit.ActivityGap;
+    /// <summary>The largest a day's square gets: a wider band shows more weeks instead.</summary>
+    public const double MostSquare = 10;
+    /// <summary>Between two squares.</summary>
+    public const double SquareGap = 2;
 
     /// <summary>How many weeks a grid <paramref name="width"/> wide shows, and a day's square with which they fill it.</summary>
     public static (int Weeks, double Square) Activity(double width)
@@ -44,13 +66,65 @@ public static class HomeLayout
         return (weeks, Math.Max(4, Math.Min(MostSquare, square)));
     }
 
+    /// <summary>
+    /// <paramref name="count"/> squares of <paramref name="cell"/> in a row, each with its gap, on whole pixels at
+    /// <paramref name="scale"/>: a track is a square and the gap after it (the last has none). WinUI rounds every track of
+    /// a grid by itself, so a row of squares came out some pixels wider than its card and today's was cut off; here a track is
+    /// what's left between two rounded edges, so squares differ by a pixel at most and the row ends where it should.
+    /// </summary>
+    public static (double Track, double Square)[] Tracks(int count, double cell, double scale)
+    {
+        double Edge(double at) => Math.Round(at * scale, MidpointRounding.AwayFromZero) / scale;
+        var tracks = new (double, double)[count];
+        for (var i = 0; i < count; i++)
+        {
+            var start = Edge(i * (cell + SquareGap));
+            var square = Edge(i * (cell + SquareGap) + cell) - start;
+            tracks[i] = (i == count - 1 ? square : Edge((i + 1) * (cell + SquareGap)) - start, square);
+        }
+        return tracks;
+    }
+
+    // The log
+
+    /// <summary>A dictation's line, and the line that names another day than today over its first.</summary>
+    public const double EntryHeight = 36;
+    public const double DayHeight = 28;
+    /// <summary>The most dictations listed, and the room they and their days have: about five lines, whatever the days.</summary>
+    public const int MostEntries = 5;
+    public const double LogRoom = 192;
+
+    /// <summary>A line of the log: a dictation, by its place in the list, or the day that it opens.</summary>
+    public readonly record struct LogLine(int Index, bool IsDay);
+
+    /// <summary>
+    /// The log's lines for dictations made <paramref name="daysAgo"/>, the newest first: each in turn, and before the first
+    /// of a day that isn't today that day, as many as <see cref="LogRoom"/> has room for.
+    /// </summary>
+    public static List<LogLine> Log(IReadOnlyList<int> daysAgo)
+    {
+        var lines = new List<LogLine>();
+        var day = 0;
+        double height = 0;
+        for (var i = 0; i < daysAgo.Count && i < MostEntries; i++)
+        {
+            var opens = daysAgo[i] > 0 && daysAgo[i] != day;
+            height += EntryHeight + (opens ? DayHeight : 0);
+            if (height > LogRoom) break;
+            if (opens) lines.Add(new LogLine(i, true));
+            lines.Add(new LogLine(i, false));
+            day = Math.Max(0, daysAgo[i]);
+        }
+        return lines;
+    }
+
     // The strip of modes
 
     /// <summary>How many cells a line has, and how wide each is.</summary>
     public readonly record struct StripFit(int PerRow, double Cell);
 
     /// <summary>
-    /// The strip for <paramref name="modes"/> modes in a card <paramref name="width"/> wide, where the longest name needs a cell
+    /// The strip for <paramref name="modes"/> modes on a page <paramref name="width"/> wide, where the longest name needs a cell
     /// of <paramref name="need"/>: all in one line where they fit, else the fewest lines of nearly the same length (seven in
     /// four and three), so none is out of sight.
     /// </summary>
@@ -65,7 +139,24 @@ public static class HomeLayout
     }
 }
 
-/// <summary>The time Home's spend row and AI providers' Spending count (4.0): this month unless another is chosen.</summary>
+/// <summary>What the chart in Home's band shows: the last 30 days, a bar each, or the weeks of the last year, a square a day.</summary>
+public enum HomeChart { Days, Weeks }
+
+public static class HomeCharts
+{
+    public static string Title(this HomeChart chart) => chart switch
+    {
+        HomeChart.Weeks => L("按周", "By week"),
+        _ => L("最近 30 天", "Last 30 days"),
+    };
+
+    /// <summary>As it's kept in the settings; the days for anything else.</summary>
+    public static string Stored(this HomeChart chart) => chart == HomeChart.Weeks ? "weeks" : "days";
+
+    public static HomeChart Parse(string? stored) => stored == "weeks" ? HomeChart.Weeks : HomeChart.Days;
+}
+
+/// <summary>The time Home's spend and AI providers' Spending count (4.0): this month unless another is chosen.</summary>
 public enum SpendPeriod { Today, Month, All }
 
 /// <summary>A <see cref="SpendPeriod"/>'s name and what was used in it.</summary>

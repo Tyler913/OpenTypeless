@@ -1,46 +1,56 @@
 import Foundation
 
-/// Home as 4.0 draws it (WO-218): Recent beside Activity and its four figures, the grid of weeks in that card, and the strip of
-/// modes at the page's foot. The same as Windows (`HomeLayout`), with shared cases in `testdata/home-page-cases.json`.
+/// Home's measures: the band with its chart and figures, the log of the last dictations, and the strip of modes at the page's
+/// foot. The same as Windows (`HomeLayout`), with shared cases in `testdata/home-page-cases.json`.
 public enum HomeLayout {
-    /// Between the page's cards, across and down.
-    public static let gap: Double = 16
-    /// Activity's card beside Recent, whatever the page's width: 16 weeks and a line of figures.
-    public static let activityWidth: Double = 340
-    /// The narrowest page with the two beside each other; under it Activity stands under Recent, as wide as the page.
-    public static let sideBySideFrom: Double = 720
-    /// How many dictations Recent lists.
-    public static let recentRows = 6
+    // The band
 
-    public struct Columns: Equatable, Sendable {
-        public let recent: Double
-        public let activity: Double
-        public let sideBySide: Bool
+    /// The narrowest page whose band has the time saved beside its chart, over four figures in a row: the chart takes the
+    /// columns of the last three, so everything in the band stands on the same four lines. Under it the chart stands under
+    /// the time saved, and the figures two and two.
+    public static let abreastFrom: Double = 720
+    /// Between two of the band's columns.
+    public static let figureGap: Double = 16
 
-        public init(recent: Double, activity: Double, sideBySide: Bool) {
-            self.recent = recent
-            self.activity = activity
-            self.sideBySide = sideBySide
-        }
+    /// Whether the band of a page `width` wide has its chart beside the time saved.
+    public static func isAbreast(width: Double) -> Bool { width >= abreastFrom }
+
+    // The chart
+
+    /// The chart's height, the same for both of its pictures, so that choosing the other moves nothing under it.
+    public static let chartHeight: Double = 100
+    /// The busiest day's bar.
+    public static let mostBar: Double = 88
+    /// A day's bar is this wide, and a day without words a dot of it.
+    public static let barWidth: Double = 7
+    /// The caret the bars run up to, and the room before it.
+    public static let caretWidth: Double = 2
+    public static let caretHeight: Double = 52
+    public static let caretGap: Double = 14
+
+    /// A day's bar, for `words` of the `busiest` day's: never shorter than it's wide, so the quietest day is a dot.
+    public static func bar(words: Int, busiest: Int) -> Double {
+        guard words > 0, busiest > 0 else { return barWidth }
+        return max(barWidth, mostBar * min(1, Double(words) / Double(busiest)))
     }
 
-    /// Recent's and Activity's widths on a page `width` wide.
-    public static func columns(width: Double) -> Columns {
-        guard width >= sideBySideFrom else { return Columns(recent: width, activity: width, sideBySide: false) }
-        return Columns(recent: width - gap - activityWidth, activity: activityWidth, sideBySide: true)
+    /// From one day's bar to the next, for `days` of them that run up to the caret in `width`.
+    public static func barStep(width: Double, days: Int) -> Double {
+        guard days > 1 else { return 0 }
+        return max(0, width - caretWidth - caretGap - barWidth) / Double(days - 1)
     }
-
-    // The grid of weeks
 
     /// The weekday names' column, the gap after it included.
-    public static let labelWidth: Double = 28
-    /// The least weeks shown, what the card beside Recent has room for, and the most.
+    public static let labelWidth: Double = 32
+    /// The months' line over the squares, the gap under it included.
+    public static let monthRow: Double = 18
+    /// The least weeks shown, and the most.
     public static let weeks = 16
     public static let mostWeeks = 53
-    /// The largest a day's square gets: a wider card shows more weeks instead.
-    public static let mostSquare: Double = 16
-    /// Between two squares, as in `RowFit`.
-    public static var squareGap: Double { RowFit.activityGap }
+    /// The largest a day's square gets: a wider band shows more weeks instead.
+    public static let mostSquare: Double = 10
+    /// Between two squares.
+    public static let squareGap: Double = 2
 
     /// How many weeks a grid `width` wide shows, and a day's square with which they fill it.
     public static func activity(width: Double) -> (weeks: Int, square: Double) {
@@ -49,6 +59,43 @@ public enum HomeLayout {
         let weeks = min(mostWeeks, max(Self.weeks, fits))
         let square = (room - squareGap * Double(weeks - 1)) / Double(weeks)
         return (weeks, max(4, min(mostSquare, square)))
+    }
+
+    // The log
+
+    /// A dictation's line, and the line that names another day than today over its first.
+    public static let entryHeight: Double = 36
+    public static let dayHeight: Double = 28
+    /// The most dictations listed, and the room they and their days have: about five lines, whatever the days.
+    public static let mostEntries = 5
+    public static let logRoom: Double = 192
+
+    /// A line of the log: a dictation, by its place in the list, or the day that it opens.
+    public struct LogLine: Equatable, Hashable, Sendable {
+        public let index: Int
+        public let isDay: Bool
+
+        public init(index: Int, isDay: Bool) {
+            self.index = index
+            self.isDay = isDay
+        }
+    }
+
+    /// The log's lines for dictations made `daysAgo`, the newest first: each in turn, and before the first of a day that
+    /// isn't today that day, as many as `logRoom` has room for.
+    public static func log(daysAgo: [Int]) -> [LogLine] {
+        var lines: [LogLine] = []
+        var day = 0
+        var height = 0.0
+        for (index, ago) in daysAgo.prefix(mostEntries).enumerated() {
+            let opens = ago > 0 && ago != day
+            height += entryHeight + (opens ? dayHeight : 0)
+            if height > logRoom { break }
+            if opens { lines.append(LogLine(index: index, isDay: true)) }
+            lines.append(LogLine(index: index, isDay: false))
+            day = max(0, ago)
+        }
+        return lines
     }
 
     // The strip of modes
@@ -64,7 +111,7 @@ public enum HomeLayout {
         }
     }
 
-    /// The strip for `modes` modes in a card `width` wide, where the longest name needs a cell of `need`: all in one line where
+    /// The strip for `modes` modes on a page `width` wide, where the longest name needs a cell of `need`: all in one line where
     /// they fit, else the fewest lines of nearly the same length (seven in four and three), so none is out of sight.
     public static func strip(width: Double, modes: Int, need: Double) -> Strip {
         guard modes > 1, width > 0 else { return Strip(perRow: 1, cell: max(0, width)) }
@@ -76,7 +123,20 @@ public enum HomeLayout {
     }
 }
 
-/// The time Home's spend row and AI providers' Spending count (4.0): this month unless another is chosen.
+/// What the chart in Home's band shows: the last 30 days, a bar each, or the weeks of the last year, a square a day. Its raw
+/// value is what the settings keep.
+public enum HomeChart: String, CaseIterable, Sendable {
+    case days, weeks
+
+    public var title: String {
+        switch self {
+        case .days: return L("最近 30 天", "Last 30 days")
+        case .weeks: return L("按周", "By week")
+        }
+    }
+}
+
+/// The time Home's spend and AI providers' Spending count (4.0): this month unless another is chosen.
 public enum SpendPeriod: String, CaseIterable, Sendable {
     case today, month, all
 

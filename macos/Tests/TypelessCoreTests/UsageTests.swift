@@ -236,18 +236,6 @@ import Testing
         #expect(try String(contentsOf: url, encoding: .utf8).contains("\"2026-01-02\""))
     }
 
-    @Test func streaks() {
-        var ledger = UsageLedger()
-        let today = CalendarDay(year: 2026, month: 9, day: 28)
-        #expect(ledger.streaks(today: today) == (0, 0))
-        for offset in [1, 2, 3, 10, 11, 12, 13, 14] { ledger.addDictation(on: today.adding(days: -offset), words: 10, seconds: 5) }
-        // Today has nothing yet, so the run up to yesterday still counts.
-        #expect(ledger.streaks(today: today) == (3, 5))
-        ledger.addDictation(on: today, words: 1, seconds: 1)
-        #expect(ledger.streaks(today: today) == (4, 5))
-        #expect(ledger.streaks(today: today.adding(days: 2)) == (0, 5))
-    }
-
     @Test func heatmapEndsWithThisWeekAndShadesByQuartile() {
         var ledger = UsageLedger()
         let today = CalendarDay(year: 2026, month: 9, day: 30) // a Wednesday

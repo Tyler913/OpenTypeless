@@ -1036,7 +1036,7 @@ class SnapshotChecks(unittest.TestCase):
 
     def test_homes_offer_to_teach_a_mode_is_pictured_by_both_apps(self):
         # WO-210: Home with "Teach a mode", in English and at the minimum in German, in en-light-used only.
-        pages = ["default-en-home-teach.png", "narrow-de-home-teach.png"]
+        pages = ["default-en-home-teach.png", "default-en-home-weeks.png", "narrow-de-home-teach.png"]
         self.assertTrue(set(pages) <= expected_files("en", used=True))
         self.assertFalse(set(pages) & expected_files("en"))
         self.assertFalse(set(pages) & expected_files("de", used=True))

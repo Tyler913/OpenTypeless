@@ -4,11 +4,11 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
-/// The first page (4.0, WO-218). In use it opens on the stage: how to dictate, the time dictating saved and the last 30 days.
-/// Under it stand the last few dictations beside the activity of the last weeks with the four figures (`HomeColumns`), and
-/// at the foot the strip of modes, each with its key, which open in Modes (`ModeStrip`). At the size the window opens at
-/// all of it is in sight. Before the first dictation the stage holds the setup checklist, and a box to try the key in, how
-/// the key works and the strip follow.
+/// The first page. In use it's three parts: the band (`InUseStage`), the one card, with how to dictate, the time dictating
+/// saved, the last 30 days drawn as the voice they were, and four figures; Recent, the log of the last dictations, open on the
+/// page (`RecentLog`); and Modes, each with the key that starts it (`ModeStrip`). At the size the window opens at all of it is
+/// in sight. Before the first dictation the band holds the setup checklist instead of figures, and a box to try the key in, how
+/// the key works and the modes follow.
 struct HomePage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -22,34 +22,22 @@ struct HomePage: View {
     /// Whether the page opened before the first dictation. The box to try the key in then stays while the page is up,
     /// so the words of a first dictation into it stay in sight as the figures appear under it.
     @State private var openedEmpty: Bool?
-    /// Whether the window is wide (`HistoryWidth.wideWindow`, WO-106): Home then drops its 960 column.
-    @State private var wide = false
 
     var body: some View {
         let ledger = usage.ledger
         let today = CalendarDay(Date())
         let wpm = min(300, max(10, settings.typingWordsPerMinute))
 
-        // One page frame with History (WO-39): the same centred column, the same width. In a window wider than History's
-        // `HistoryWidth.wideWindow` (WO-106) the column grows to `PageFrame.wideMaxWidth`. Measured as a flag that changes
-        // only across the threshold, so a live resize doesn't work out the figures again on every frame (WO-109's lesson).
-        PageScaffold(page: .home, maxWidth: wide ? nil : PageFrame.maxWidth, showsTitle: false) {
-            VStack(alignment: .leading, spacing: Space.l) {
+        // One page frame with History (WO-39): the same centred column, the same width.
+        PageScaffold(page: .home, maxWidth: PageFrame.maxWidth, showsTitle: false) {
+            VStack(alignment: .leading, spacing: ledger.isEmpty ? Space.l : Sheet.partGap) {
                 if ledger.isEmpty {
                     StageBand {
                         FirstRunStage(settings: settings, items: checklist(ledger: ledger))
                     }
-                } else {
-                    // What still stands in the way of a dictation, each with the page that fixes it (before the first
-                    // dictation the checklist says it).
-                    ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
-                        Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
-                            Button(L("设置", "Fix")) { fix(issue) }
-                                .controlSize(.small)
-                        }
-                    }
                 }
-                // Before the first dictation: somewhere to try the key right here, and what it does.
+                // Before the first dictation: somewhere to try the key right here, and what it does. It stays as the page
+                // turns into the one in use.
                 if ledger.isEmpty || openedEmpty == true {
                     TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
                 }
@@ -58,41 +46,49 @@ struct HomePage: View {
                 } else {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
-                ModeStrip(settings: settings, navigation: navigation)
+                modes
             }
-            // Filling the column, its content on the leading edge as before; centred in a wide window.
+            // Filling the column, its content on the leading edge as before.
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(maxWidth: wide ? PageFrame.wideMaxWidth : .infinity)
-            .frame(maxWidth: .infinity)
         }
-        .onGeometryChange(for: Bool.self) { HistoryWidth.isWide(page: $0.size.width) } action: { self.wide = $0 }
         .onAppear { if openedEmpty == nil { openedEmpty = usage.ledger.isEmpty } }
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
 
-    /// The page in use: the stage, a notice of requests no price covers, the recent dictations beside the activity, and once
-    /// the offer to teach a mode. The strip of modes follows.
+    /// The modes under their heading, whose link opens Modes.
+    private var modes: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PartHeading(title: HomeMode.sectionTitle, trailing: L("全部模式", "All modes")) { self.navigation.page = .modes }
+            ModeStrip(settings: settings, navigation: navigation)
+        }
+    }
+
+    /// The page in use: the band with what has to be seen first, the log, and once the offer to teach a mode. The modes follow.
     @ViewBuilder
     private func inUse(ledger: UsageLedger, today: CalendarDay, wpm: Int) -> some View {
         let all = ledger.totals()
-        // Words per day over the last 30 days, oldest first: the last is today.
-        let trend = (0..<TrendChart.days).map { ledger.day(today.adding(days: $0 - (TrendChart.days - 1)))?.words ?? 0 }
-        let recent = Array(history.records.lazy.filter { !$0.outputText.isEmpty }.prefix(HomeLayout.recentRows))
-        StageBand {
-            InUseStage(settings: settings, all: all, wpm: wpm, trend: trend)
-        }
-        if all.unpriced > 0 {
-            Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
-                   text: L("有 \(all.unpriced) 次请求的模型没有价格，没有计入花费。",
-                           "\(all.unpriced) requests used a model with no price, so they aren't in the spend.")) {
-                Button(L("设置价格", "Set prices")) { navigation.page = .ai }.controlSize(.small)
+        let recent = Array(history.records.lazy.filter { !$0.outputText.isEmpty }.prefix(HomeLayout.mostEntries))
+        VStack(alignment: .leading, spacing: Space.l) {
+            // What still stands in the way of a dictation, each with the page that fixes it (before the first dictation the
+            // checklist says it).
+            ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
+                Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
+                    Button(L("设置", "Fix")) { fix(issue) }
+                        .controlSize(.small)
+                }
+            }
+            StageBand {
+                InUseStage(settings: settings, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
+            }
+            if all.unpriced > 0 {
+                Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
+                       text: L("有 \(all.unpriced) 次请求的模型没有价格，没有计入花费。",
+                               "\(all.unpriced) requests used a model with no price, so they aren't in the spend.")) {
+                    Button(L("设置价格", "Set prices")) { navigation.page = .ai }.controlSize(.small)
+                }
             }
         }
-        // With nothing in History (it's off, or was cleared) the activity has the page's width.
-        HomeColumns {
-            if !recent.isEmpty { RecentCard(records: recent) { self.navigation.page = .history } }
-            ActivityCard(settings: settings, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
-        }
+        RecentLog(records: recent) { self.navigation.page = .history }
         if offersMode(dictations: all.dictations, unpriced: all.unpriced) {
             TeachModeRow { takeUpMode() } close: { settleMode() }
         }
@@ -155,8 +151,6 @@ struct HomePage: View {
 /// pages doesn't move it.
 enum PageFrame {
     static let maxWidth: CGFloat = 960
-    /// Home's column in a wide window (WO-106): at most this wide, centred.
-    static let wideMaxWidth: CGFloat = 1200
 }
 
 extension HomeMode {
@@ -227,8 +221,7 @@ struct SetupIssue: Identifiable {
 
 // MARK: - Stage band
 
-/// Home's stage: the first card, at least 172 tall, with the voice colour's wash from its top-leading corner
-/// (`StageWash`).
+/// Home's one card, at least 172 tall, with the stage's ground (`StageWash`).
 private struct StageBand<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -276,54 +269,44 @@ private struct ScratchpadButton: View {
                 .lineLimit(1)
         }
         .buttonStyle(.borderless)
+        .foregroundStyle(Sheet.secondary)
         .fixedSize()
     }
 }
 
-/// The band in use: the hotkey line, "Time saved" with its "?" over the hero figure; the last 30 days
-/// as bars on the right (under the figure when the band is narrow), Open Scratchpad above them.
+/// The band in use. Everything in it stands on four columns (`BandColumns`): how to dictate across the top with Open Scratchpad
+/// at its end; the time saved in the first column and the chart over the other three; then, under a hairline, a figure to a
+/// column. On a narrow page the chart stands under the time saved, and the figures two and two.
 private struct InUseStage: View {
     @ObservedObject var settings: AppSettings
-    let all: UsageTotals
+    let ledger: UsageLedger
+    let today: CalendarDay
     let wpm: Int
-    let trend: [Int]
+    let spendHelp: String
 
     var body: some View {
-        // Wide: the figure and the bars side by side; narrow (the window near its minimum, a long figure): the bars under
-        // the figure.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Space.xl) {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    HotkeyLine(settings: settings)
-                    hero
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                // The bars take the room the figure leaves, 320 to 560 wide (round 9b: at 1600 the band had 420 pt of
-                // nothing between them), against the trailing edge.
-                VStack(alignment: .trailing, spacing: Space.s) {
-                    ScratchpadButton()
-                    Spacer(minLength: 0)
-                    TrendChart(words: trend)
-                        .frame(minWidth: TrendChart.width, maxWidth: TrendChart.maxWidth)
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
+        let all = ledger.totals()
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.m) {
+                HotkeyLine(settings: settings)
+                Spacer(minLength: 0)
+                ScratchpadButton()
             }
-            VStack(alignment: .leading, spacing: Space.m) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    HotkeyLine(settings: settings)
-                    Spacer(minLength: Space.s)
-                    ScratchpadButton()
-                }
-                hero
-                // Narrow: as wide as the band, up to 560.
-                TrendChart(words: trend)
-                    .frame(maxWidth: TrendChart.maxWidth)
+            BandColumns {
+                saved(all)
+                BandChart(settings: settings, ledger: ledger, today: today)
+                SheetHairline()
+                WordsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
+                SpeedFigure(all: all, month: ledger.month(today))
+                DictationsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
+                SpendFigure(settings: settings, ledger: ledger, today: today, help: spendHelp)
             }
         }
     }
 
-    /// "Time saved" and its "?" (the rule it's counted by, WO-30) over the figure in `hero`.
-    private var hero: some View {
+    /// "Time saved" and its "?" (the rule it's counted by, WO-30) over the figure in `hero`, a size smaller where its column is
+    /// narrower than it.
+    private func saved(_ all: UsageTotals) -> some View {
         let words = UsageFormat.count(all.words)
         let typing = UsageFormat.duration(all.typingSeconds(wordsPerMinute: Double(wpm)))
         let help: String? = all.words > 0
@@ -331,16 +314,21 @@ private struct InUseStage: View {
                 "Typing these \(words) words at \(wpm) wpm would take \(typing); time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.")
             : nil
         let title = L("节省的时间", "Time saved")
-        return VStack(alignment: .leading, spacing: Space.xs) {
+        let value = UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm)))
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.xs) {
                 Text(title)
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)
+                    .fitProbe(title, .detail)
                 if let help { HelpTip(text: help, topic: title) }
             }
-            FigureText(value: UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm))), style: .hero)
-                .minimumScaleFactor(0.5)
+            ViewThatFits(in: .horizontal) {
+                FigureText(value: value, style: .hero)
+                FigureText(value: value, style: .title)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -455,8 +443,8 @@ extension HomeMode {
 }
 
 /// Before the first dictation, a box to try the key in, right on Home: click in it, hold the key and speak, and the
-/// words land here. What's typed or said in it lives only as long as the page. The page's hero until then: the
-/// onboarding's amber wash over its top, and the brand mark before its title showing what the key is doing.
+/// words land here. What's typed or said in it lives only as long as the page. The brand mark before its title shows what the
+/// key is doing.
 private struct TryItCard: View {
     /// The shortcut's name, for the hint inside the empty box.
     let hotkey: String
@@ -504,18 +492,9 @@ private struct TryItCard: View {
                     .accessibilityLabel(L("在这里试试", "Try it here"))
                     .frame(height: 120)
                     .background(field.fill(Sheet.field))
-                    // The text-field look: a 1 pt hairline at rest; focused, a 1.5 pt ink ring at 35 % and a 3 pt halo of ink
-                    // at 8 % outside it, an invitation rather than the grey border that read as disabled.
-                    .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10),
-                                                lineWidth: focused ? 1.5 : 1))
-                    .background {
-                        if focused {
-                            RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous)
-                                .fill(Brand.ink.opacity(0.08))
-                                .padding(-3) // spacing-exempt: the halo's 3 pt stroke, just outside the field
-                        }
-                    }
-                    .animation(Motion.quick, value: focused)
+                    // A field's edge, focused or not: it has the focus as the page opens, and a dark ring round a field this
+                    // large was the loudest thing on it. The caret says it's ready.
+                    .overlay(field.strokeBorder(Sheet.fieldBorder, lineWidth: 1))
             }
             .padding(Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -638,6 +617,8 @@ struct DictationTips: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
+            // The columns' own insets reach past the page's edges, so the first tip stands at the edge as the modes under it do.
+            .padding(.horizontal, -Sheet.panelInset)
         }
     }
 
@@ -716,98 +697,6 @@ private struct HomeCard<Content: View>: View {
     }
 }
 
-/// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in the heatmap's middle amber (`heat2`), today in full amber (its top shade), a day without a 2 pt stub so
-/// the baseline reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days"
-/// under it. The numbers are written here rather than as design tokens (WO-16): 72 pt tall in a column of 320 to 560 pt
-/// (round 9's stage band; round 9b lets it take the room the hero figure leaves), 3 pt gaps, bars at most 16 pt wide
-/// with a 1.5 pt radius.
-private struct TrendChart: View {
-    /// Words per day, oldest first; the last is today.
-    let words: [Int]
-
-    static let days = 30
-    /// The chart's least column in the stage band, beside the figure.
-    static let width: CGFloat = 320
-    /// The widest it grows, beside the figure in a wide band or under it in a narrow one.
-    static let maxWidth: CGFloat = 560
-    private static let height: CGFloat = 72
-    private static let gap: CGFloat = 3
-    private static let maxBar: CGFloat = 16
-    private static let radius: CGFloat = 1.5
-    private static let stub: CGFloat = 2
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: Space.xs) {
-            GeometryReader { proxy in
-                bars(width: proxy.size.width)
-            }
-            .frame(height: Self.height)
-            Text(L("最近 30 天", "Last 30 days"))
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
-        }
-        // One element for VoiceOver, as the heatmap speaks its summary.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary)
-    }
-
-    /// "Last 30 days: 18,240 words, 412 today".
-    private var summary: String {
-        let total = UsageFormat.count(words.reduce(0, +))
-        let today = UsageFormat.count(words.last ?? 0)
-        return L("最近 30 天：\(total) 字，今天 \(today) 字", "Last 30 days: \(total) words, \(today) today")
-    }
-
-    /// The bars, each (width − 29 × 3) / 30 wide up to 16 pt and then set against the trailing edge, with the average
-    /// line across them.
-    private func bars(width: CGFloat) -> some View {
-        let count = max(1, words.count)
-        let bar = max(1, min(Self.maxBar, (width - Self.gap * CGFloat(count - 1)) / CGFloat(count)))
-        let span = bar * CGFloat(count) + Self.gap * CGFloat(count - 1)
-        let busiest = max(1, words.max() ?? 0)
-        let active = words.filter { $0 > 0 }
-        let average = active.isEmpty ? 0 : CGFloat(active.reduce(0, +)) / CGFloat(active.count)
-        let averageHeight = Self.height * average / CGFloat(busiest)
-        return ZStack(alignment: .bottomTrailing) {
-            HStack(alignment: .bottom, spacing: Self.gap) {
-                ForEach(Array(words.enumerated()), id: \.offset) { index, value in
-                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                        .fill(Self.fill(value, today: index == words.count - 1))
-                        .frame(width: bar, height: Self.barHeight(value, busiest: busiest))
-                }
-            }
-            if average > 0 {
-                AverageLine()
-                    .stroke(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .frame(width: span, height: 1)
-                    .offset(y: 0.5 - averageHeight)
-            }
-        }
-        .frame(width: max(0, width), height: Self.height, alignment: .bottomTrailing)
-    }
-
-    private static func barHeight(_ words: Int, busiest: Int) -> CGFloat {
-        words > 0 ? max(stub, (height * CGFloat(words) / CGFloat(busiest)).rounded()) : stub
-    }
-
-    private static func fill(_ words: Int, today: Bool) -> Color {
-        if words <= 0 { return Color(nsColor: .quaternarySystemFill) }
-        return today ? Brand.voiceFill : ActivityHeatmap.shade(2)
-    }
-
-    /// A horizontal line through the middle of its frame.
-    private struct AverageLine: Shape {
-        func path(in rect: CGRect) -> Path {
-            var path = Path()
-            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-            return path
-        }
-    }
-}
-
 /// This month's spend against the monthly limit: a bar in ink that turns orange at the reminder's share and red at the
 /// limit (attention colours, not the brand's), and how much of the limit that is. The menu-bar panel shows the same.
 struct LimitBar: View {
@@ -833,17 +722,16 @@ struct LimitBar: View {
     }
 }
 
-/// The activity of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by how much
-/// was dictated, today's square ringed in ink. The width it's given chooses the weeks, 16 or more, and the squares fill it
-/// (`HomeLayout.activity`).
+/// The weeks of the last year as the band's chart draws them: one column per week, one square per day, shaded in ink by how much
+/// was dictated, today's square ringed. The width chooses the weeks, 16 or more, and the squares fill it
+/// (`HomeLayout.activity`); the height is always the chart's.
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
-    /// The square under the pointer, whose day is shown in a bubble right away (tooltips take a second and are
-    /// easy to miss on squares this small).
+    /// The square under the pointer, whose day is shown in a bubble right away (`DayBubble`).
     @State private var hovered: Spot?
-    /// The width the grid has, weekday labels included; until it's measured, what the card beside Recent gives it.
-    @State private var width = CGFloat(HomeLayout.activityWidth) - 2 * Sheet.panelInset
+    /// The width the grid has, weekday labels included; until it's measured, about what the default window gives it.
+    @State private var width: CGFloat = 640
     /// Whether the pointer is over the grid, which shows its "?".
     @State private var pointerInside = false
 
@@ -855,7 +743,7 @@ struct ActivityHeatmap: View {
     private let gap = CGFloat(HomeLayout.squareGap)
     /// The weekday labels' column, the gap after it included.
     private let labelWidth = CGFloat(HomeLayout.labelWidth)
-    private let monthRow: CGFloat = 20
+    private let monthRow = CGFloat(HomeLayout.monthRow)
 
     var body: some View {
         let fit = HomeLayout.activity(width: Double(width))
@@ -864,11 +752,11 @@ struct ActivityHeatmap: View {
         let columns = ledger.heatmap(today: today, weeks: fit.weeks, firstWeekday: firstWeekday)
         let labels = DayLabels(AppLanguage.resolved)
         let summary = Self.summary(ActivitySummary(columns))
-        // minWidth 0: the grid never widens its frame, so the width measured below is the card's, not the grid's. Clipped,
-        // so the one frame before the recount stays in the card.
+        // minWidth 0: the grid never widens its frame, so the width measured below is the band's, not the grid's. Clipped,
+        // so the one frame before the recount stays in the band.
         grid(columns, cell: cell, firstWeekday: firstWeekday, labels: labels)
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            .frame(height: monthRow + 7 * cell + 6 * gap, alignment: .top)
+            .frame(height: CGFloat(HomeLayout.chartHeight), alignment: .top)
             .clipped()
             .overlay(alignment: .topLeading) {
                 if let hovered, columns.indices.contains(hovered.week) {
@@ -962,18 +850,9 @@ struct ActivityHeatmap: View {
     /// The hovered day's date, dictations and words, above the square (below it in the top rows).
     private func bubble(for item: HeatmapCell, at spot: Spot, cell: CGFloat, labels: DayLabels) -> some View {
         let x = labelWidth + CGFloat(spot.week) * (cell + gap) + cell / 2
-        let y = monthRow + CGFloat(spot.day) * (cell + gap) + cell / 2
-        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-        return Text(Self.tooltip(item, labels: labels))
-            .font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, never another size
-            .padding(.horizontal, Space.s)
-            .padding(.vertical, Space.xs)
-            .background(shape.fill(.regularMaterial))
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
-            .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
-            .fixedSize()
-            .position(x: min(max(x, 95), max(95, width - 95)), y: spot.day < 3 ? y + 22 : y - 22)
-            .allowsHitTesting(false)
+        let y = monthRow + CGFloat(spot.day) * (cell + gap)
+        let text = Self.tooltip(item.date, words: item.words, dictations: item.dictations, labels: labels)
+        return DayBubble(text: text, x: x, width: width, top: y, bottom: y + cell, below: spot.day < 3)
     }
 
     /// Month names above the first week that starts in that month, the current month's too once it has two columns
@@ -990,13 +869,12 @@ struct ActivityHeatmap: View {
         return labels
     }
 
-    /// Empty days a faint neutral, busier days the amber ramp (`heat1`…`heat3`, opaque so they stay amber in Dark mode)
-    /// up to the voice colour itself. The legend draws the same five.
+    /// Empty days a faint neutral, busier days a ramp of ink.
     static func shade(_ level: Int) -> Color {
         switch level {
         case 0: return Color.primary.opacity(0.07)
-        // 4.1: a grey ramp in ink, not amber; a wall of orange squares was one of the app's loudest generated tells.
-        // Amber stays for the voice itself (today's bar in the 30-day chart, recording).
+        // 4.1: a grey ramp in ink, not amber: a wall of orange squares shouted. Amber stays for the voice itself (the bars of
+        // the last 30 days, recording).
         case 1: return Brand.ink.opacity(0.14)
         case 2: return Brand.ink.opacity(0.28)
         case 3: return Brand.ink.opacity(0.48)
@@ -1004,13 +882,14 @@ struct ActivityHeatmap: View {
         }
     }
 
-    static func tooltip(_ item: HeatmapCell, labels: DayLabels) -> String {
-        let date = labels.date(item.date)
-        guard item.dictations > 0 else { return L("\(date)：没有听写", "\(date): no dictation") }
-        let words = UsageFormat.count(item.words)
-        return item.dictations == 1
+    /// "Dec 4: 3 dictations · 512 words", for a day in either of the band's charts.
+    static func tooltip(_ day: CalendarDay, words count: Int, dictations: Int, labels: DayLabels) -> String {
+        let date = labels.date(day)
+        guard dictations > 0 else { return L("\(date)：没有听写", "\(date): no dictation") }
+        let words = UsageFormat.count(count)
+        return dictations == 1
             ? L("\(date)：1 次听写 · \(words) 字", "\(date): 1 dictation · \(words) words")
-            : L("\(date)：\(item.dictations) 次听写 · \(words) 字", "\(date): \(item.dictations) dictations · \(words) words")
+            : L("\(date)：\(dictations) 次听写 · \(words) 字", "\(date): \(dictations) dictations · \(words) words")
     }
 }
 

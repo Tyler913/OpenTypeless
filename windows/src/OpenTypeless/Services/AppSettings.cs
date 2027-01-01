@@ -655,6 +655,13 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("teachModeSettled", value);
     }
 
+    /// <summary>What the chart in Home's band shows, as it was last chosen.</summary>
+    public HomeChart HomeChart
+    {
+        get => HomeCharts.Parse(GetString("homeChart", ""));
+        set => SetValue("homeChart", value.Stored());
+    }
+
     public bool DidEnableLaunchAtLoginByDefault
     {
         get => GetBool("didEnableLaunchAtLoginByDefault", false);

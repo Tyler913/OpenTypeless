@@ -85,27 +85,3 @@ public enum StageLayout {
         return Sides(said: said, got: content - gap - said, sideBySide: true)
     }
 }
-
-/// Which rows of a "How it runs" card share a line (4.0, `RunsCard`): two and two in a card at least
-/// `StageLayout.sideBySideFrom` wide, a row marked wide on a line of its own; under that each has its own. A row left without
-/// a second one takes the whole line. The same as Windows (`RunsLayout`), with shared cases in
-/// `testdata/page-frame-cases.json`.
-public enum RunsLayout {
-    /// The lines, each one or two of the rows' indices, for rows that are wide or not in a card whose content is `content`
-    /// wide.
-    public static func lines(wide: [Bool], content: Double) -> [[Int]] {
-        let paired = content + 2 * StageLayout.inset >= StageLayout.sideBySideFrom
-        var lines: [[Int]] = []
-        var index = 0
-        while index < wide.count {
-            if paired, !wide[index], index + 1 < wide.count, !wide[index + 1] {
-                lines.append([index, index + 1])
-                index += 2
-            } else {
-                lines.append([index])
-                index += 1
-            }
-        }
-        return lines
-    }
-}

@@ -31,8 +31,6 @@ internal sealed class ModeEditor : UserControl
     private const double InstructionMinHeight = 2 * 20 + 2 * Space.S;
     /// <summary>The name's field, however short the name.</summary>
     private const double NameMinWidth = 120;
-    /// <summary>The widest the model's name gets in its button; a longer one is cut at its end, whole in the tooltip and the line under it.</summary>
-    private const double ModelMax = 180;
 
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
@@ -57,9 +55,7 @@ internal sealed class ModeEditor : UserControl
     /// <summary>The apps drawn last, so they're drawn again only when they change.</summary>
     private IReadOnlyList<ModeApps.App>? _shownApps;
     private readonly ComboBox _context;
-    private readonly CardRow _modelRow;
-    private readonly DropDownButton _modelButton;
-    private readonly TextBlock _modelName = Ui.Text("", TextRole.RowTitle);
+    private readonly RunsValueRow _modelRow = new(L("模型", "Model"));
     private readonly TextBlock _modelNote = ModePage.Note(Sheet.SecondaryBrush);
     private readonly ModelPicker _picker;
     private readonly PickerChoice _sameAsCleanUp = new();
@@ -184,12 +180,6 @@ internal sealed class ModeEditor : UserControl
         runs.Add(_digitCard);
         _context = ContextBox();
         runs.Add(new CardRow { Title = L("上下文", "Context"), Help = ContextHelp, Trailing = _context });
-        _modelName.MaxWidth = ModelMax;
-        _modelName.MaxLines = 1;
-        _modelName.TextWrapping = TextWrapping.NoWrap;
-        _modelName.TextTrimming = TextTrimming.CharacterEllipsis;
-        _modelButton = new DropDownButton { Content = _modelName };
-        _modelRow = new CardRow { Title = L("模型", "Model"), Help = ModelHelp, DetailBelow = true, Trailing = _modelButton };
         runs.Add(new StackPanel { Children = { _modelRow, _modelNote } });
         _addApp = new DropDownButton { Content = L("添加应用", "Add app") };
         _addApp.Flyout = AddAppMenu();
@@ -202,7 +192,7 @@ internal sealed class ModeEditor : UserControl
         Sheet.Shape(_addApp);
         Sheet.Shape(_digits);
         CardRow.AlignSwitchEdge(_digits);
-        runs.Add(new StackPanel { Children = { _appsRow, _chips } }, wide: true);
+        runs.Add(new StackPanel { Children = { _appsRow, _chips } });
 
         var pane = ModePage.Pane(head, _use, new LandingBlock(_trial, TryIt.Title), new StackPanel { Children = { instruction, examples } }, runs);
         _picker = new ModelPicker(_sameAsCleanUp.Button);
@@ -225,7 +215,7 @@ internal sealed class ModeEditor : UserControl
                 Choose(null);
             };
             flyout.Opened += (_, _) => _ = OpenPicker();
-            _modelButton.Flyout = flyout;
+            _modelRow.Flyout = flyout;
         }
         Content = page;
         Count();
@@ -495,16 +485,14 @@ internal sealed class ModeEditor : UserControl
         L("这个模式的请求用的模型。它必须是整理服务商提供的模型。",
           "The model this mode's requests use. It must be one the clean-up provider has.");
 
-    /// <summary>What the mode uses, short, and under it the whole ID, the clean-up's model, or whose model it is when the clean-up's provider is another now (WO-166).</summary>
+    /// <summary>What the mode uses, short, its whole ID in the tooltip, and under it whose model it is when the clean-up's provider is another now (WO-166).</summary>
     private void ShowModel(CustomMode mode)
     {
         var choice = ModeModel.Of(mode, _settings.PolishModel, _settings.PolishProvider);
-        _modelName.Text = choice.Value;
-        _modelRow.Subtitle = choice.Detail;
+        // While it's the clean-up's, which that is too.
+        _modelRow.Show(CustomModes.KeptModel(mode.Model) is null && choice.Detail is { } cleanUp ? $"{choice.Value} · {cleanUp}" : choice.Value,
+                       (choice.Id == choice.Value ? "" : choice.Id + "\n") + ModelHelp, isName: true);
         ModePage.Show(_modelNote, choice.Note);
-        ToolTipService.SetToolTip(_modelButton, choice.Id);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_modelButton, L("模型", "Model"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_modelButton, choice.Value);
         _sameAsCleanUp.Show(ModeModel.SameAsCleanUp, ModelsPage.ShortName(_settings.PolishModel, _settings.PolishProvider), !choice.Applies);
     }
 
@@ -596,12 +584,12 @@ internal sealed class ModeEditor : UserControl
 }
 
 /// <summary>
-/// What a mode's Model row says (WO-171): the model it uses, short, the whole of it or the clean-up's under it, and, when its
+/// What a mode's Model row says (WO-171): the model it uses, short, the whole of it or the clean-up's, and, when its
 /// model is another provider's than the clean-up's now (WO-166), that it runs on the clean-up's. As macOS' <c>ModeModel</c>.
 /// </summary>
 /// <param name="Id">The mode's own model's ID, or the clean-up's while it has none.</param>
 /// <param name="Value">The row's value: "Same as clean-up", or the model's name without its provider.</param>
-/// <param name="Detail">The line under it: the clean-up's model, or the whole ID when the value leaves something out.</param>
+/// <param name="Detail">What it leaves out: the clean-up's model, or the whole ID when the value leaves something out.</param>
 /// <param name="Note">Why the mode's own model isn't used now; null when it is.</param>
 /// <param name="Applies">
 /// The mode's own model is the clean-up provider's, so its requests ask for it; otherwise the clean-up's model runs, and the

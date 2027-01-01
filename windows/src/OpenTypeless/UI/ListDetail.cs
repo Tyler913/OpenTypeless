@@ -76,6 +76,9 @@ internal sealed class ListDetail : Grid
     /// <summary>Told as the panes become compact, or are no longer (History's bar then docks under its text).</summary>
     public Action<bool>? CompactChanged { get; set; }
 
+    /// <summary>How far the way back stands in from the detail's side, on its text's edge.</summary>
+    public double BackInset { init => _back.Margin = new Thickness(value, Space.S, Space.L, 0); }
+
     /// <summary>Whether there's something to show in the detail: with nothing chosen the list stays.</summary>
     public Func<bool> HasChoice { get; set; } = () => true;
 

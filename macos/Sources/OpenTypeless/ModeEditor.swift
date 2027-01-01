@@ -212,7 +212,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                 }
             }
             RunsRow { modelRow }
-            RunsRow(wide: true) { ModeAppsRow(settings: settings, mode: mode) { self.navigation.page = .apps } }
+            RunsRow { ModeAppsRow(settings: settings, mode: mode) { self.navigation.page = .apps } }
         }
         .overlay(alignment: .topTrailing) { samplePicker }
     }
@@ -249,24 +249,20 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
 
     // MARK: The model (WO-171)
 
-    /// The model's row: what the mode uses, short, and under it the whole ID, the clean-up's model, or whose model it is
-    /// when the clean-up's provider is another now (WO-166).
+    /// The model's row: what the mode uses, short, its whole ID in the tooltip, and under it whose model it is when the clean-up's
+    /// provider is another now (WO-166).
     private var modelRow: some View {
         let choice = ModeModel(mode: mode, cleanUp: settings.polishModel, provider: settings.polishProvider)
+        let isOwn = CustomModes.keptModel(mode.model) != nil
+        // While it's the clean-up's, which that is too.
+        let value = isOwn ? choice.value : [choice.value, choice.detail].compactMap { $0 }.joined(separator: " · ")
+        let whole = choice.id == choice.value ? nil : choice.id
         return VStack(alignment: .leading, spacing: 0) {
-            CardRow(title: L("模型", "Model"), subtitle: choice.detail, help: CustomModeText.modelHelp, detailBelow: true) {
-                Button { self.picksModel = true } label: {
-                    Text(choice.value)
-                        .truncationMode(.tail)
-                        .fitProbe(choice.value, .body)
-                }
-                .buttonStyle(SheetButtonStyle(popUp: true))
-                .frame(maxWidth: ModeEditorMetrics.modelMax, alignment: .trailing)
-                .help(choice.id)
-                .accessibilityLabel(L("模型", "Model"))
-                .accessibilityValue(choice.value)
-                .popover(isPresented: $picksModel, arrowEdge: .bottom) { modelPicker }
+            RunsValueRow(title: L("模型", "Model"), value: value, isName: true,
+                         tip: [whole, CustomModeText.modelHelp].compactMap { $0 }.joined(separator: "\n"), opensList: true) {
+                self.picksModel = true
             }
+            .popover(isPresented: $picksModel, attachmentAnchor: .point(.bottomTrailing), arrowEdge: .bottom) { modelPicker }
             if let note = choice.note {
                 Text(note)
                     .textStyle(.detail)
@@ -350,9 +346,6 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
 enum ModeEditorMetrics {
     /// The instruction is as tall as its text from two lines to twelve, then it scrolls.
     static let instructionLines: ClosedRange<Int> = 2...12
-    /// The widest the model's button gets; a longer name is cut at its end, whole in the tooltip and the line under it.
-    static let modelMax: CGFloat = 220
-
     /// The pictures open the model's picker (`modes-mode-model-picker-en.png`).
     nonisolated(unsafe) static var showsPickerInSnapshots = false
     /// What was typed in the modes' editors and couldn't be kept (WO-177), for as long as the app runs. Main thread only.
@@ -476,14 +469,14 @@ private struct ModeAppChip: View {
 
 // MARK: Its model
 
-/// What a mode's Model row says (WO-171): the model it uses, short, the whole of it or the clean-up's under it, and, when
+/// What a mode's Model row says (WO-171): the model it uses, short, the whole of it or the clean-up's, and, when
 /// its model is another provider's than the clean-up's now (WO-166), that it runs on the clean-up's. Windows: `ModeModel`.
 struct ModeModel {
     /// The mode's own model's ID, or the clean-up's while it has none.
     let id: String
     /// The row's value: "Same as clean-up", or the model's name without its provider.
     let value: String
-    /// The line under it: the clean-up's model, or the whole ID when the value leaves something out.
+    /// What it leaves out: the clean-up's model, or the whole ID when the value leaves something out.
     let detail: String?
     /// Why the mode's own model isn't used now; nil when it is.
     let note: String?

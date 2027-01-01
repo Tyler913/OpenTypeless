@@ -19,16 +19,9 @@ import Testing
         let sideBySide: Bool
     }
 
-    struct RunsCase: Decodable {
-        let wide: [Bool]
-        let content: Double
-        let lines: [[Int]]
-    }
-
     struct File: Decodable {
         let modes: [PaneCase]
         let stage: [StageCase]
-        let runs: [RunsCase]
     }
 
     static func file() throws -> File {
@@ -52,14 +45,6 @@ import Testing
         for item in cases {
             let sides = StageLayout.sides(content: item.content)
             #expect(sides == StageLayout.Sides(said: item.said, got: item.got, sideBySide: item.sideBySide), "\(item.content)")
-        }
-    }
-
-    @Test func rowsShareALineTwoAndTwo() throws {
-        let cases = try Self.file().runs
-        #expect(!cases.isEmpty)
-        for item in cases {
-            #expect(RunsLayout.lines(wide: item.wide, content: item.content) == item.lines, "\(item.wide) in \(item.content)")
         }
     }
 }

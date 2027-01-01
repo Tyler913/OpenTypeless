@@ -24,8 +24,8 @@ namespace OpenTypeless.UI;
 /// </summary>
 public sealed class ShortcutPage : PageBase
 {
-    /// <summary>How far the list stands in from the page's edge, with the 12 its rows are set in their text on 24.</summary>
-    private const double ListSide = Space.M;
+    /// <summary>How far the list stands in from the window's side: with the 8 its rows are set in, their icons and the title are on the edge every page's title has.</summary>
+    private const double ListSide = Sheet.Padding - Space.S;
 
     private readonly SettingsWindow _window;
     /// <summary>The built-in modes, in the list's order.</summary>
@@ -103,6 +103,7 @@ public sealed class ShortcutPage : PageBase
         _panes = new ListDetail(_list, _scroller, SettingsPage.Modes.Title(), ListDetailLayout.Modes)
         {
             FocusList = () => _list.FocusChosen(FocusState.Keyboard),
+            BackInset = Space.S,
             TakesEscape = () => _recorder.IsRecording || _actionRecorder.IsRecording,
             Returning = () =>
             {
@@ -148,11 +149,11 @@ public sealed class ShortcutPage : PageBase
         if (UISnapshots.Active && ChoosesInSnapshots) ShowSampleChooser(page);
     }
 
-    /// <summary>The pane's own margins: the sheet's in from the hairline beside the list, less where it's alone, under the way back.</summary>
+    /// <summary>The pane's own margins: the sheet's in from the hairline beside the list, on the page's edge where it's alone, under the way back.</summary>
     private void FitPane()
     {
         var margin = _panes.Panes.OneAtATime
-            ? new Thickness(Space.L, Space.S, Sheet.Padding, Sheet.Padding)
+            ? new Thickness(Space.S, Space.S, Sheet.Padding, Sheet.Padding)
             : new Thickness(Space.XL, Sheet.TitleTop, Sheet.Padding, Sheet.Padding);
         if (_paneHost.Margin != margin) _paneHost.Margin = margin;
     }
@@ -247,14 +248,14 @@ public sealed class ShortcutPage : PageBase
         string Chord(TranslationChord chord) => $"{hold} + {chord.KeyCap()}";
         string Short(TranslationChord chord) => "+ " + chord.KeyCap();
         var isOff = mode == HomeMode.EditSelection ? !_settings.CommandModeEnabled : mode == HomeMode.Translate && !_settings.TranslationEnabled;
-        return new ModeEntry(RowKey(mode), mode.Glyph(), mode.Title(), line, isOff ? L("关闭", "Off") : end, isOff ? null : shortEnd, IsOff: isOff);
+        return new ModeEntry(RowKey(mode), mode.Glyph(), mode.Title(), line, isOff ? L("关", "Off") : end, isOff ? null : shortEnd, IsOff: isOff);
     }
 
     /// <summary>One of the speaker's own: its icon is its starter's (<see cref="ModeIcons"/>), its keys the digit while a dictation runs, or its own.</summary>
     private ModeEntry Entry(CustomMode mode, IReadOnlyList<CustomMode> modes)
     {
         var (end, shortEnd) = ("", (string?)null);
-        if (!mode.IsOn) end = L("关闭", "Off");
+        if (!mode.IsOn) end = L("关", "Off");
         else if (_settings.ModeDigits && ModeDigits.DigitFor(mode.Id, modes) is { } digit) (end, shortEnd) = (string.Join(" + ", _settings.Hotkey.DigitCaps(digit)), $"+ {digit}");
         else if (_settings.SlotOf(mode.Id) is { } slot && ShortcutActions.CustomMode(slot) is { } action) end = _settings.Shortcut(action)?.DisplayName ?? "";
         return new ModeEntry(mode.Id, ModeIcons.Of(mode).Glyph(), mode.Name, ModeList.LineOf(mode), end, shortEnd, IsOwn: true, Tip: AppsLine(mode), IsOff: !mode.IsOn);

@@ -5,19 +5,18 @@ import SwiftUI
 import TypelessCore
 import UniformTypeIdentifiers
 
-/// Every dictation, on the quiet sheet's page (round 11 §4: its colours, its plain title and type, hairlines for cards).
-/// The head: the title with its "?", Export and Transcribe File… at its end (also by dropping files on the page). Under
-/// it two panes: the list, newest first and grouped by day under quiet day labels, each entry its text over a line of its
-/// time and length, a hairline on top of each, under a search field, with how many dictations there are, how much room
-/// they take and how long recordings are kept at its foot; and, past a hairline, the selected dictation: its date and
-/// facts, its text, and its actions on a bar floating over the text. The page keeps the sheets' column (round 11a) but in
-/// a wide window (WO-99), and filter chips under the search show one kind (WO-99).
+/// Every dictation. Left, on the page's grey, the list: the title with its "?", Export and Transcribe file… at its end (also
+/// by dropping files on the page), the search and the filter chips (WO-99), the entries newest first under their days, and at
+/// the foot how many there are, how much room they take and how long recordings are kept. Right, the chosen one as a sheet of
+/// white paper that runs to the window's edges: its head, which stays (when it was, its facts, what can be done with it), and
+/// under it the words: what came of them, the largest text on the page, then what was said. Nothing on the paper stands in a
+/// box. As Windows.
 struct HistoryPage: View {
     @ObservedObject var history: HistoryStore
     @ObservedObject var settings: AppSettings
     let controller: SessionController
     @ObservedObject var files: FileTranscriber
-    /// The dictation to open on (WO-219), and what tells that the page has: selected, with its comparison open.
+    /// The dictation to open on (WO-219), and what tells that the page has: selected, with what was said open.
     let wanted: HistoryEntryRequest?
     let taken: () -> Void
     @State private var selection: DictationRecord.ID?
@@ -55,26 +54,10 @@ struct HistoryPage: View {
         let counts = shown.counts
         let kind = shown.kind
         let records = shown.records
-        // The sheets' frame (round 11a): `Sheet.columnMax` wide at most, centred, so History's title stands where every
-        // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Space.xxl`; the column below adds
-        // the rest of `Sheet.padding`. In a window wider than `HistoryWidth.wideWindow` (WO-99) History drops that
-        // column, as Mail does: the list gets its `wide` width (`ListDetailLayout.history`) and the detail the rest.
         GeometryReader { proxy in
-        let wide = HistoryWidth.isWide(page: proxy.size.width)
-        PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax + 2 * (Sheet.padding - Space.xxl),
-                     showsTitle: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                head(records)
-                    .padding(.bottom, Sheet.titleBottom)
+            ZStack(alignment: .topLeading) {
                 if history.records.isEmpty {
-                    emptyState
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // The last dictation deleted can still come back (WO-69).
-                        .overlay(alignment: .bottom) {
-                            undoNote
-                                .padding(.bottom, Space.l)
-                                .animation(Motion.reduced ? nil : Motion.quick, value: history.undoable?.id)
-                        }
+                    emptyPage
                 } else {
                     let selected = selectedID(in: shown)
                     // WO-114: the list narrowed where the detail would be under 360, or the two one at a time.
@@ -82,25 +65,26 @@ struct HistoryPage: View {
                     // late, so opening the page and each step of a resize laid a long dictation out at two widths.
                     let panes = ListDetailFrame.panes(page: proxy.size.width, list: ListDetailLayout.history)
                     ListDetail(panes: panes, title: SettingsPage.history.title, hasChoice: selected != nil,
-                               detailAlone: $detailAlone) {
+                               detailAlone: $detailAlone, plane: true) {
                         listPane(records, shown: shown, counts: counts, kind: kind, selected: selected,
                                  oneAtATime: panes.oneAtATime)
                     } detail: {
-                        detailPane(shown, records: records, selected: selected, docked: panes.compact)
+                        detailPane(shown, records: records, selected: selected,
+                                   narrow: HistoryWidth.plane(page: proxy.size.width, panes: panes) < HistoryWidth.narrowPlane)
                     }
-                    .frame(maxHeight: .infinity)
                 }
             }
-            // The sheet's measures (round 11 §1): 40 in from the sides, the title 8 under the toolbar.
-            .padding(.horizontal, Sheet.padding - Space.xxl)
-            .padding(.top, Sheet.titleTop - Space.xl)
-            .frame(maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(Sheet.primary, Sheet.secondary)
             .tint(Sheet.accent)
         }
-        }
         // The sheet's page under the toolbar too (a colour as a background fills past the safe area by itself).
         .background(Sheet.page)
+        // ⌘F on this page (the settings window's Find…): the list first, when the detail is the one shown.
+        .onReceive(NotificationCenter.default.publisher(for: .historySearchFocus)) { _ in
+            self.detailAlone = false
+            DispatchQueue.main.async { self.searchFocused = true }
+        }
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -161,11 +145,16 @@ struct HistoryPage: View {
         }
     }
 
-    /// Shows the dictation `request` asks for, its comparison open (WO-219): the search and the chip that may hide it go. One
-    /// that has gone meanwhile leaves the page as it is.
+    /// Shows the dictation `request` asks for, what was said open (WO-219): the search and the chip that may hide it go. One
+    /// that has gone meanwhile leaves the page as it is. Asked for a text, it finds that, with no chip on, on the list.
     private func openEntry(_ request: HistoryEntryRequest?) {
         guard let request else { return }
-        if history.records.contains(where: { $0.id == request.record }) {
+        if let search = request.search {
+            query = search
+            kindFilter = nil
+            opened = nil
+            detailAlone = false
+        } else if history.records.contains(where: { $0.id == request.record }) {
             query = ""
             kindFilter = nil
             opened = request
@@ -177,23 +166,36 @@ struct HistoryPage: View {
 
     // MARK: Panes (WO-114)
 
-    /// The list's pane: the search field, the chips, the list and its foot. One at a time, a click on a row shows the
+    /// The list's pane: the title, the search field, the chips, the list and its foot. One at a time, a click on a row shows the
     /// row's detail alone.
     private func listPane(_ records: [DictationRecord], shown: HistoryListMemo<DictationRecord>.Shown,
                           counts: [HistoryKind: Int], kind: HistoryKind?, selected: DictationRecord.ID?,
                           oneAtATime: Bool) -> some View {
         VStack(spacing: 0) {
+            head(exporting: records)
+                .padding(.bottom, Sheet.titleBottom)
             searchField
             kindChips(counts, selected: kind)
             list(records, selected: selected, opens: oneAtATime)
             storageFooter(shown)
         }
+        // The title where every page's is, and the foot on the line of the sidebar's.
+        .padding(.top, Sheet.titleTop)
+        .padding(.bottom, Space.s)
+        // Over the list's foot while the list is shown alone; else the paper has it (`detailPane`).
+        .overlay(alignment: .bottom) {
+            if oneAtATime {
+                undoNote
+                    .padding(.bottom, Self.footerHeight + Space.l)
+                    .animation(Motion.reduced ? nil : Motion.quick, value: history.undoable?.id)
+            }
+        }
     }
 
     /// The selected dictation's pane. One dictation's detail crossfades into the next's (WO-20, `Motion.choice`); with Reduce
-    /// Motion it swaps. No card round it (round 11). `docked`: its action bar under its text.
+    /// Motion it swaps. `narrow`: its actions on a line of their own.
     private func detailPane(_ shown: HistoryListMemo<DictationRecord>.Shown, records: [DictationRecord],
-                            selected: DictationRecord.ID?, docked: Bool) -> some View {
+                            selected: DictationRecord.ID?, narrow: Bool) -> some View {
         ZStack {
             if let selected, let record = shown.record(selected) {
                 HistoryDetail(record: record, controller: controller, history: history, files: files,
@@ -207,7 +209,7 @@ struct HistoryPage: View {
                                   }
                                   self.selection = id
                               },
-                              docked: docked,
+                              narrow: narrow,
                               opening: opened?.record == record.id ? opened : nil)
                     .id(record.id)
                     .transition(.opacity)
@@ -217,16 +219,13 @@ struct HistoryPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(Motion.choice, value: selected)
-        // "Deleted dictation · Undo" just above the detail's floating bar (its 40 and the 16 under it),
-        // while the delete can be undone (WO-69).
+        // "Deleted dictation · Undo" at the paper's foot while the delete can be undone (WO-69).
         .overlay(alignment: .bottom) {
             self.undoNote
-                .padding(.bottom, Space.l + FloatingActionBarMetrics.item + 2 * Space.xs + Space.s)
+                .padding(Space.l)
                 .animation(Motion.reduced ? nil : Motion.quick, value: self.history.undoable?.id)
         }
         .clipped()
-        // The detail's building blocks as the sheet draws them: its banners outlined, its divider a hairline.
-        .environment(\.settingsCards, true)
     }
 
     // MARK: Toolbar
@@ -234,23 +233,32 @@ struct HistoryPage: View {
     /// What the page is for, behind the title's "?".
     private static var help: String { L("每次听写都会保存，失败的可以重试", "Every dictation is saved; failed ones can be retried") }
 
-    /// The head, as a sheet's title row (round 11 §1): the title in `pageTitle` with its "?", Export and Transcribe File…
-    /// at its end as the sheet's filled buttons. While History is empty neither shows: there's nothing to export, and the
-    /// empty state holds Transcribe File…. How many dictations there are is at the list's foot.
-    private func head(_ records: [DictationRecord]) -> some View {
+    /// The title in `pageTitle` with its "?", where every page has it, and at its end over the list what's done with all of it:
+    /// Export and Transcribe file…, as quiet icons. An empty History has the title alone (`records` nil): there's nothing to
+    /// export, and its one action stands under its words.
+    private func head(exporting records: [DictationRecord]?) -> some View {
         HStack(alignment: .center, spacing: Space.s) {
             Text(SettingsPage.history.title)
                 .textStyle(.pageTitle)
                 .foregroundStyle(Sheet.primary)
                 .lineLimit(1)
+                // Should a longer word ever come.
+                .minimumScaleFactor(0.85)
+                .fitProbe(SettingsPage.history.title, .pageTitle)
                 .accessibilityAddTraits(.isHeader)
             HelpTip(text: Self.help, topic: SettingsPage.history.title)
-            Spacer(minLength: Space.m)
-            // While History is empty the empty state's own Transcribe File… is the page's one action (round 11a).
-            if !history.records.isEmpty {
-                exportMenu(records)
-                transcribeButton
-                    .buttonStyle(SheetButtonStyle())
+            // The row's own gap on both sides is enough, and "Historique" needs the room in the narrowest list.
+            Spacer(minLength: 0)
+            if let records {
+                HStack(spacing: Space.xs) {
+                    exportMenu(records)
+                    Button { picking = true } label: { QuietIcon("doc.badge.plus") }
+                        .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
+                        .help(Self.transcribeTitle + "\n" + Self.transcribeHelp)
+                        .accessibilityLabel(Self.transcribeTitle)
+                }
+                // The last icon itself on the search field's edge.
+                .padding(.trailing, -Space.s)
             }
         }
         .frame(minHeight: Space.xxl)
@@ -300,49 +308,63 @@ struct HistoryPage: View {
     /// foot shows the count alone ("7 dictations", not "7 dictations · …", WO-85).
     private var sizeText: String? { storageBytes.map { LocalNumbers.current.bytes($0) } }
 
-    /// Transcribe File…: the head's action, and the empty page's.
-    private var transcribeButton: some View {
-        Button { picking = true } label: {
-            Label(L("转写文件…", "Transcribe file…"), systemImage: "doc.badge.plus").lineLimit(1)
-        }
-        .fixedSize()
-        .help(L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
-                "Transcribe a voice memo, meeting recording or video (or drop it here)"))
+    private static var transcribeTitle: String { L("转写文件…", "Transcribe file…") }
+
+    private static var transcribeHelp: String {
+        L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
+          "Transcribe a voice memo, meeting recording or video (or drop it here)")
     }
 
-    /// The first run, built like `ContentUnavailableView`: the brand mark's bars, 72 pt in the tertiary colour, a `title2`
-    /// title, the two lines, and the one action, Transcribe File…, centred on the page.
+    /// The first run: no list and no paper, only what fills them (`emptyState`), in the middle of the page under its title.
+    private var emptyPage: some View {
+        emptyState
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topLeading) {
+                head(exporting: nil)
+                    .padding(.top, Sheet.titleTop)
+                    .padding(.horizontal, Sheet.padding)
+            }
+            // The last dictation deleted can still come back (WO-69).
+            .overlay(alignment: .bottom) {
+                undoNote
+                    .padding(Space.l)
+                    .animation(Motion.reduced ? nil : Motion.quick, value: history.undoable?.id)
+            }
+    }
+
+    /// The key the person dictates with as a large keycap, then the title, the two lines and the one action, Transcribe file…,
+    /// from one left edge.
     private var emptyState: some View {
-        VStack(spacing: Space.s) {
-            VoiceBars(size: Self.emptySymbol, barColor: Color(nsColor: .tertiaryLabelColor),
-                      caretColor: Color(nsColor: .tertiaryLabelColor))
-                .frame(width: Self.emptySymbol, height: Self.emptySymbol)
-                .padding(.bottom, Space.xs)
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 0) {
+            LargeKey(caps: settings.hotkey.keyCaps)
+                .padding(.bottom, 20)
             Text(L("还没有听写记录", "No dictations yet"))
                 .textStyle(.title2)
-                .padding(.bottom, Space.xs)
+                .foregroundStyle(Sheet.primary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, Space.s)
             Text(L("按住 \(settings.hotkey.displayName) 说话，每次听写都会保存在这里。",
                    "Hold \(settings.hotkey.displayName) and talk. Every dictation is kept here."))
                 .textStyle(.body)
                 .foregroundStyle(Sheet.secondary)
+                .padding(.bottom, 2)
             Text(L("也可以把音频或视频文件拖到这里转写。", "You can also drop audio or video files here to transcribe them."))
                 .textStyle(.body)
                 .foregroundStyle(Sheet.secondary)
-            // 16 under the lines: the stack's 8 and 8 more.
-            transcribeButton
-                .buttonStyle(SheetButtonStyle())
-                .padding(.top, Space.s)
+            Button { picking = true } label: {
+                Label(Self.transcribeTitle, systemImage: "doc.badge.plus").lineLimit(1)
+            }
+            // Its own edge, not its words, on the edge the key and the text stand on.
+            .buttonStyle(PaperButtonStyle())
+            .fixedSize()
+            .help(Self.transcribeHelp)
+            .padding(.top, Space.l)
         }
-        .multilineTextAlignment(.center)
         // A real lower width, not a fixed size: a stack fixed to its ideal height at whatever width it's offered reports
         // the lines wrapped at almost no width as its minimum height, and a hosting view that honours that minimum
         // holds its window over 2000 pt tall (WO-18 review R1). The page around it gives it the height it needs.
-        .frame(minWidth: 280, maxWidth: 420)
+        .frame(minWidth: 280, idealWidth: 420, maxWidth: 420, alignment: .leading)
     }
-
-    /// The empty state's mark, as on Windows (an empty state's own size, not one of the `IconSize` steps).
-    private static let emptySymbol: CGFloat = 72
 
     /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes
     /// ("128 dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it. The count
@@ -437,7 +459,6 @@ struct HistoryPage: View {
                 .fieldPrompt(L("搜索听写内容", "Search dictations"), isEmpty: query.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
-                .onReceive(NotificationCenter.default.publisher(for: .historySearchFocus)) { _ in searchFocused = true }
                 // Esc clears the search and gives the keyboard back to the list; ⌘↓ (or ↓) goes to the list (WO-69).
                 .onExitCommand {
                     query = ""
@@ -459,7 +480,7 @@ struct HistoryPage: View {
         // The sheet's field (round 11 §2): its fill and corners, a little taller than a row's control for a field you type in.
         .frame(height: Sheet.controlHeight + Space.xs)
         .sheetFieldGround(focused: searchFocused)
-        // On the title's edge, as the hairlines under it (round 11a).
+        // On the title's edge (round 11a).
         .padding(.bottom, Space.s)
     }
 
@@ -478,18 +499,27 @@ struct HistoryPage: View {
                 }
             }
         } label: {
-            // Labelled (round 9): "Export", a check once it's written.
-            Label(exported ? L("已导出", "Exported") : L("导出", "Export"),
-                  systemImage: exported ? "checkmark" : "square.and.arrow.up")
-                .lineLimit(1)
+            // A check once it's written.
+            HStack(spacing: 2) {
+                Image(systemName: exported ? "checkmark" : "square.and.arrow.up")
+                    .font(.icon(IconSize.regular))
+                Image(systemName: "chevron.down")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .imageScale(.small)
+            }
+            .foregroundStyle(Sheet.primary)
+            .padding(.horizontal, Space.s)
+            .frame(height: Sheet.controlHeight)
+            .contentShape(Rectangle())
         }
         .menuStyle(.button)
-        .buttonStyle(SheetButtonStyle(popUp: true))
+        .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
         .menuIndicator(.hidden)
         .fixedSize()
         .help(exported ? L("已导出", "Exported") : L("导出", "Export"))
         .accessibilityLabel(L("导出", "Export"))
         .disabled(records.isEmpty || exporting)
+        .opacity(records.isEmpty || exporting ? 0.4 : 1)
     }
 
     private static func exportTitle(count: Int, searching: Bool) -> String {
@@ -603,31 +633,29 @@ struct HistoryPage: View {
                     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                         ForEach(sections) { section in
                             Section {
-                                // A hairline on top of every entry, the first's under the day's label, as a sheet's rows.
+                                // No line between two entries: the room round each parts them. The entry's fill (selected,
+                                // under the pointer) reaches 8 past the column on each side, as a sheet's landed row does
+                                // (round 11a).
                                 ForEach(section.records) { record in
-                                    // The hairline on the column's edge; the entry's fill (selected, under the pointer)
-                                    // reaches 8 past it on each side, as a sheet's landed row does (round 11a).
-                                    VStack(spacing: 0) {
-                                        SheetHairline()
-                                        HistoryRow(record: record, progress: files.progress[record.id],
-                                                   selected: record.id == selected) {
-                                            selection = record.id
-                                            // A click gives the list the keyboard, as a list's does (WO-69).
-                                            listFocused = true
-                                            // One at a time (WO-114), the click shows the dictation alone.
-                                            if opens { detailAlone = true }
-                                        }
-                                            .padding(.horizontal, -Space.s)
+                                    HistoryRow(record: record, progress: files.progress[record.id],
+                                               selected: record.id == selected) {
+                                        selection = record.id
+                                        // A click gives the list the keyboard, as a list's does (WO-69).
+                                        listFocused = true
+                                        // One at a time (WO-114), the click shows the dictation alone.
+                                        if opens { detailAlone = true }
                                     }
+                                    .padding(.horizontal, -Space.s)
                                     .id(record.id)
                                 }
                             } header: {
-                                // A quiet label, as a sheet's section (round 11): 13 pt medium in the secondary colour.
+                                // The day over its entries, small and ink.
                                 Text(section.title)
-                                    .textStyle(.sectionLabel)
-                                    .foregroundStyle(Sheet.secondary)
+                                    .textStyle(.detail)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(Sheet.primary)
                                     .lineLimit(1)
-                                    .padding(.top, Space.l)
+                                    .padding(.top, 20)
                                     .padding(.bottom, Sheet.labelGap)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     // Over the entries' fill too, which reaches 8 past the column, as it scrolls under.
@@ -669,7 +697,7 @@ struct HistoryPage: View {
 
     /// ⌘C on the list: the selected dictation's text, as its Copy button copies it.
     private func copy(_ record: DictationRecord) {
-        // A question's answer (WO-97): what the bar's Copy copies too.
+        // A question's answer (WO-97): what Copy copies too.
         guard !record.copiedText.isEmpty else { return }
         TextInserter.copyToClipboard(record.copiedText)
     }
@@ -681,7 +709,7 @@ struct HistoryPage: View {
         RecordingPlayer.shared.toggle(record)
     }
 
-    /// Delete (the bar's button, ⌫ or ⌘⌫ on the list): the dictation goes at once, with "Deleted dictation · Undo"
+    /// Delete (in the detail's More menu, ⌫ or ⌘⌫ on the list): the dictation goes at once, with "Deleted dictation · Undo"
     /// for `HistoryStore.undoSeconds`, and the one below it (or above, at the end) is selected. A file still being
     /// transcribed is cancelled first, from its own Cancel.
     private func deleteWithUndo(_ record: DictationRecord, in records: [DictationRecord]) {
@@ -707,16 +735,63 @@ struct HistoryPage: View {
         UndoNotes.deletedDictations(history.undoableCount)
     }
 
-    /// The app's one Undo look (`UndoNote`, WO-78), "Deleted dictation · Undo", in the floating bar's glass.
+    /// The app's one Undo look (`UndoNote`, WO-78), "Deleted dictation · Undo", on a small panel over the foot of what it lies
+    /// on, a little lifted from the text it may cover while it's there.
     @ViewBuilder private var undoNote: some View {
         if history.undoable != nil || UISnapshots.historyDeleted {
-            FloatingActionBar {
-                UndoNote(message: undoMessage) { self.undoDelete() }
-                    .padding(.horizontal, Space.s)
-                    .frame(minHeight: FloatingActionBarMetrics.item)
-            }
-            .transition(.opacity)
+            let shape = RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+            UndoNote(message: undoMessage) { self.undoDelete() }
+                .padding(.horizontal, Space.m)
+                .frame(minHeight: Sheet.controlHeight + Space.s)
+                .background { shape.fill(Sheet.panel).shadow(color: Color.black.opacity(0.1), radius: Space.s, y: 2) }
+                .overlay { shape.strokeBorder(Sheet.fieldBorder, lineWidth: 1) }
+                .transition(.opacity)
         }
+    }
+}
+
+/// The empty page's one action: a sheet's button in white with a fine edge, as the grey fill all but vanishes on the page's grey.
+private struct PaperButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        PaperBody(configuration: configuration)
+    }
+
+    private struct PaperBody: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var hovering = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+            configuration.label
+                .textStyle(.body)
+                .foregroundStyle(Sheet.primary)
+                .padding(.horizontal, Space.m)
+                .frame(height: Sheet.controlHeight)
+                .background {
+                    shape.fill(configuration.isPressed ? Sheet.controlFillHover : hovering ? Sheet.controlFill : Sheet.panel)
+                }
+                .overlay { shape.strokeBorder(Sheet.fieldBorder, lineWidth: 1) }
+                .contentShape(shape)
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// The icon of a quiet button, in the room every control has: nothing behind it until the pointer is over it
+/// (`HoverButtonStyle`).
+private struct QuietIcon: View {
+    let name: String
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ name: String) { self.name = name }
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.icon(IconSize.regular))
+            .foregroundStyle(Sheet.primary)
+            .frame(width: Space.xxl, height: Sheet.controlHeight)
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }
 
@@ -849,11 +924,23 @@ private struct HistoryRow: View {
     }
 }
 
-/// History's width (WO-99): past `wideWindow` (the window, sidebar included) the page drops the sheets' column and the
-/// list and detail take the whole width, the detail's text at most `detailText` wide. As Windows.
+/// History's widths (WO-99): past `wideWindow` (the window, sidebar included) the list is its widest. As Windows.
 enum HistoryWidth {
     static let wideWindow: CGFloat = 1300
+    /// The widest a mode's pane runs beside its list.
     static let detailText: CGFloat = 760
+    /// The widest the text on History's paper runs, from its left margin: some ninety characters of the result.
+    static let paperText: CGFloat = 640
+    /// A paper narrower than this has narrower margins (`narrowMargin` for `Sheet.padding`), and its actions on a line of
+    /// their own under the facts.
+    static let narrowPlane: CGFloat = 440
+    static let narrowMargin: CGFloat = 20
+
+    /// How wide the paper is on a page `width` wide with these panes: from the list's gap to the window's edge, or all of it.
+    static func plane(page width: CGFloat, panes: ListDetailLayout.Panes) -> CGFloat {
+        guard width > 0 else { return Sheet.columnMax }
+        return panes.oneAtATime ? width : width - Sheet.padding - CGFloat(panes.list) - CGFloat(ListDetailLayout.gap)
+    }
 
     /// Whether a History page `width` wide is in a wide window: the page and the sidebar beside it.
     static func isWide(page width: CGFloat) -> Bool { width + SidebarMetrics.width > wideWindow }
@@ -986,9 +1073,10 @@ struct QuestionBadge: View {
     }
 }
 
-/// The selected dictation: when, how long, how many words and what it cost; the text that went in; what was said before
-/// snippets were expanded, and what clean-up changed (with the raw transcript a click away) when it was cleaned up,
-/// behind disclosures; and the actions.
+/// The chosen dictation on its paper. The head stays while the text scrolls: when it was, its facts, and what can be done with
+/// it (Play, Copy, Re-transcribe, and the rest behind "…"). Under it, nothing in a box: what there is to know first (an error,
+/// a file's name and progress), what came of it, what was said, then what there is besides: the conversation, the text before
+/// snippets, earlier versions, Details.
 private struct HistoryDetail: View {
     let record: DictationRecord
     let controller: SessionController
@@ -1000,15 +1088,13 @@ private struct HistoryDetail: View {
     /// Selects another record in the list: a follow-up's "Follow-up to:" chip selects the conversation's first question
     /// (WO-97).
     let select: (DictationRecord.ID) -> Void
-    /// The action bar under the text's last line rather than floating over it (WO-114): the panes are compact (the list
-    /// narrowed, or one at a time), where a floating bar covered the comparison.
-    var docked = false
-    /// The request it was opened by (WO-219): its comparison opens, whatever was left closed, and that isn't kept.
+    /// The paper is narrow (`HistoryWidth.narrowPlane`): narrower margins, and the actions on a line of their own.
+    var narrow = false
+    /// The request it was opened by (WO-219): what was said opens, whatever was left closed, and that isn't kept.
     var opening: HistoryEntryRequest?
     @State private var showSpoken = false
+    /// What was said as it came, without the strikes.
     @State private var showRaw = false
-    /// The whole of what was heard shows on the stage, past `RedoVersions.foldedLines`.
-    @State private var showWholeSaid = false
     /// The earlier versions a Redo kept (WO-142): always closed at first (WO-174), open in the picture that shows them.
     @State private var showVersions = UISnapshots.historyVersionsOpen
     /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by `RedoVersions.display(_:).key` (WO-150,
@@ -1018,14 +1104,13 @@ private struct HistoryDetail: View {
     /// A redo is running (`SessionController.redoing`): Use this version is dimmed until it's done (WO-150), as it would
     /// do nothing.
     @State private var redoRunning = false
-    /// What clean-up changed, as it was left for the last dictation, on this computer (WO-174, `HistoryChangesOpen`).
+    /// A long "You said" is open, as it was left for the last dictation, on this computer (WO-174, `HistoryChangesOpen`).
     @State private var showChanges = HistoryChangesOpen.saved
     /// It's opening for `opening`, not by a click on it.
     @State private var openedForRequest = false
     /// A long comparison shows once the dictation's text is on screen (WO-174): at once in the snapshots, so a picture
     /// never catches it half-way.
     @State private var comparisonReady = UISnapshots.active
-    @State private var cleanupView = CleanupView.changes
     @State private var copied = false
     @State private var savingRecording = false
     @State private var savedRecording = false
@@ -1034,227 +1119,52 @@ private struct HistoryDetail: View {
     @State private var subtitleFailure: String?
     /// Why the text with timestamps couldn't be saved (WO-162), shown in an alert.
     @State private var textFailure: String?
-    /// A long comparison's place, for the bar's "‹ 2 of 5 ›" (WO-93). Held, not observed: the bar's own view observes it.
+    /// A long comparison's place, for "‹ 2 of 5 ›" (WO-93). Held, not observed: the arrows' own view observes it.
     @State private var navigation = ChangeNavigation()
+    /// The text has gone under the head.
+    @State private var scrolled = false
+    /// The line of "You said" has gone under the head while what it stands over still shows.
+    @State private var saidLineAway = false
 
-    /// Room under the text for the floating action bar, so the last line can scroll clear of it.
-    private static let barClearance: CGFloat = 80
-    /// The floating bar's band at the card's foot (its 40 and the 16 under it): masked out under the fade, so rows beside
-    /// the narrower bar don't show at full contrast (round 11b).
-    private static let barBand: CGFloat = 56
-    /// How tall the text's fade at the card's foot is.
-    private static let fade: CGFloat = 24
-    /// The detail's column with its padding (WO-99): the text at most `HistoryWidth.detailText` wide.
-    private static let column: CGFloat = HistoryWidth.detailText + 2 * Space.l
+    private var margin: CGFloat { narrow ? HistoryWidth.narrowMargin : Sheet.padding }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // The date in title2, the play control and any status at its end; the facts under it as chips.
-            VStack(alignment: .leading, spacing: Space.s) {
-                HStack(alignment: .center, spacing: Space.s) {
-                    // The day and the time apart, so a narrow column shortens the day and never loses the time: first
-                    // without the year, for a dictation of this year ("Dec 19 · 10:50 AM", round 11a), and only then
-                    // cut (as on Windows).
-                    ViewThatFits(in: .horizontal) {
-                        dateLine(day: record.date.appFormatted(date: .abbreviated), separated: false, cut: false)
-                        if let short = HistoryDetailDate.dayWithoutYear(record.date) {
-                            dateLine(day: short, separated: true, cut: false)
-                        }
-                        dateLine(day: HistoryDetailDate.dayWithoutYear(record.date) ?? record.date.appFormatted(date: .abbreviated),
-                                 separated: true, cut: true)
-                    }
-                    .textStyle(.title2)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: Space.s)
-                    if record.status != .done {
-                        // A status as a sheet says one (round 11 §2): a dot and the word, no pill.
-                        HStack(spacing: Space.xs) {
-                            Circle().fill(record.status.color).frame(width: 6, height: 6)
-                            Text(record.status.label).textStyle(.detail)
-                        }
-                        .foregroundStyle(record.status.color)
-                        .accessibilityElement(children: .combine)
-                    }
-                    if record.isPlayable {
-                        PlaybackControl(record: record, player: RecordingPlayer.shared, controller: controller)
-                    }
-                }
-                // The facts as a quiet line (round 11): each a small symbol and its words in the secondary colour.
-                ChipFlow(spacing: Space.m, lineSpacing: Space.xs) {
-                    ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
-                        let chipView = HStack(spacing: Space.xs) {
-                            Image(systemName: chip.symbol)
-                                .font(.icon(IconSize.small))
-                                .accessibilityHidden(true)
-                            // Underlined when it's a link (WO-97).
-                            Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1).underline(chip.opens != nil)
-                        }
-                        if let target = chip.opens {
-                            // A follow-up's "Follow-up to: …" (WO-97): a link to the conversation's first question.
-                            Button { select(target) } label: { chipView }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Sheet.secondary)
-                                .pointerStyle(.link)
-                                .help(L("显示第一个问题", "Show the first question"))
-                                .accessibilityElement(children: .combine)
-                                .accessibilityHint(L("显示第一个问题", "Show the first question"))
-                        } else {
-                            chipView
-                                .foregroundStyle(Sheet.secondary)
-                                .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-            }
-            .padding(Space.l)
-            // The text's column (WO-99): at most `HistoryWidth.detailText` wide, so lines stay readable in a wide window.
-            .frame(maxWidth: Self.column, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            CardDivider(inset: 0)
-
+            head
             // The reader lets a long comparison's Previous / Next scroll the detail to a change (WO-85).
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: Space.l) {
-                        if record.status == .cancelled {
-                            Banner(symbol: "xmark.circle.fill", color: .gray,
-                                   text: L("已取消，没有插入。这条会保留到 \(CancelPolicy.expiry(of: record.date).shortStamp)，之前可以复制或重新转写。",
-                                           "Cancelled, so nothing was inserted. It's kept until \(CancelPolicy.expiry(of: record.date).shortStamp) to copy or re-transcribe.")) { EmptyView() }
-                        }
-                        if let name = record.sourceName, record.isFile {
-                            Label(name, systemImage: "doc")
-                                .textStyle(.detail)
-                                .foregroundStyle(Sheet.secondary)
-                                .textSelection(.enabled)
-                        }
-                        if let error = record.error {
-                            Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: error) { EmptyView() }
-                        } else if let fault = record.modeFault.flatMap({ ModeFault(rawValue: $0) }) {
-                            // WO-205: what the capsule said when it went in, quieter than an error.
-                            Banner(symbol: "exclamationmark.circle", color: .gray, text: fault.note(missing: record.modeMissing)) { EmptyView() }
-                        }
-                        if let progress = files.progress[record.id] {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(progress.label).foregroundStyle(Sheet.secondary).monospacedDigit()
-                                FileProgressBar(progress: progress)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 120)
-                        } else if record.outputText.isEmpty && (record.status == .recording || record.status == .processing) {
-                            HStack(spacing: 8) {
-                                ProgressView().controlSize(.small)
-                                Text(record.status == .recording ? L("正在录音…", "Recording…") : L("正在处理…", "Processing…"))
-                                    .foregroundStyle(Sheet.secondary)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 120)
-                        } else {
-                            if hasTwoSides {
-                                sides
-                            } else {
-                                Text(record.outputText.isEmpty ? L("（没有文字）", "(no text)") : record.outputText)
-                                    .textStyle(.reading)
-                                    .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            // A question's answer, as its card showed it (WO-75).
-                            if record.isAsk, let answer = record.answer {
-                                VStack(alignment: .leading, spacing: Space.xs) {
-                                    // The heading, and a link that copies the question (WO-97): the bar's Copy and
-                                    // ⌘C copy the answer as it came.
-                                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                                        Text(L("答案", "Answer"))
-                                            .textStyle(.headline)
-                                            .foregroundStyle(Sheet.secondary)
-                                            .accessibilityAddTraits(.isHeader)
-                                        Spacer(minLength: Space.s)
-                                        Button(L("复制问题", "Copy question")) { TextInserter.copyToClipboard(record.outputText) }
-                                            .buttonStyle(SheetLinkButtonStyle())
-                                            .disabled(record.outputText.isEmpty)
-                                    }
-                                    // As the card draws it (WO-90): "--hard" kept whole, the command line monospaced.
-                                    // Not selectable, as on the card: what's drawn carries word joiners, and a selection
-                                    // would copy them into a terminal; Copy gives the answer as it came.
-                                    Text(AskCardView.styled(answer, style: .reading))
-                                        .textStyle(.reading)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                            }
-                            // The conversation it's part of (WO-99): every turn, oldest first, this one marked.
-                            let turns = history.conversation(of: record)
-                            if !turns.isEmpty { conversation(turns) }
-                            // What clean-up changed, right under the text (WO-174); it stays as it was left.
-                            if CleanupComparisons.applies(to: record) {
-                                disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) {
-                                    if showChanges { cleanupChanges(proxy) }
-                                }
-                            } else if record.polishedText != nil, !record.rawText.isEmpty, !hasTwoSides {
-                                disclosure(L("原始转写", "Raw transcript"), text: record.rawText, isExpanded: $showRaw)
-                            }
-                            // What was said, before snippets replaced their triggers.
-                            if record.insertedText != nil {
-                                disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
-                            }
-                            // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first.
-                            let versions = record.versions
-                            if !versions.isEmpty {
-                                disclosure(Self.versionsTitle(versions), isExpanded: $showVersions) {
-                                    if showVersions { earlierVersions(versions, proxy: proxy) }
-                                }
-                            }
-                            // Where the text went and where the wait after letting go of the key went (round 9b).
-                            let details = HistoryDetails.rows(record.timing)
-                            if !details.isEmpty { detailsList(details) }
-                        }
-                    }
-                    .padding(Space.l)
-                    // The text scrolls under the bar; its last line clears it. Docked, the bar is under the text, whose last
-                    // line clears the fade alone (WO-191), as on Windows.
-                    .padding(.bottom, docked ? Self.fade + Space.s - Space.l : Self.barClearance)
-                    .frame(maxWidth: Self.column, alignment: .leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // Its start, which Use this version scrolls to (WO-174).
-                    .id(Self.topID)
+                    parts(proxy)
+                        .frame(maxWidth: HistoryWidth.paperText, alignment: .leading)
+                        .padding(.horizontal, margin)
+                        .padding(.top, Space.l)
+                        .padding(.bottom, Sheet.padding)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // Its start, which Use this version scrolls to (WO-174).
+                        .id(Self.topID)
                 }
                 // Where a long comparison's changed blocks are drawn is measured from here (WO-93).
                 .coordinateSpace(.named(ChangeNavigation.space))
-                // How tall the detail is and whether it's scrolled to its end, for the changed block at hand (WO-93).
+                // How tall the detail is and whether it's scrolled to its end, for the changed block at hand (WO-93), and
+                // whether it's scrolled at all, for the head's line.
                 .onScrollGeometryChange(for: DetailScroll.self) { geometry in
                     DetailScroll(height: geometry.containerSize.height,
                                  atEnd: geometry.contentSize.height > geometry.containerSize.height + 1
-                                     && geometry.visibleRect.maxY >= geometry.contentSize.height - 2)
+                                     && geometry.visibleRect.maxY >= geometry.contentSize.height - 2,
+                                 scrolled: geometry.contentOffset.y + geometry.contentInsets.top > 0.5)
                 } action: { _, scroll in
                     self.navigation.scrolled(viewport: scroll.height, atEnd: scroll.atEnd)
+                    self.scrolled = scroll.scrolled
                 }
-                // Lines fade out over the card's last 24 pt rather than meet the bar's edge (round 9b judge).
-                .mask {
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                            .frame(height: Self.fade)
-                        Color.clear.frame(height: docked ? 0 : Self.barBand)
-                    }
-                }
-                // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe
-                // (or Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider. Copy and
-                // Re-transcribe keep their labels when they fit (round 9b: they do at the default size), else all are icons.
-                .overlay(alignment: .bottom) {
-                    if !docked { actionBar }
-                }
-            }
-            // Compact (WO-114): under the text's last line, never over it, while the text scrolls.
-            if docked {
-                actionBar
-                    .padding(.top, Space.s)
+                .overlay(alignment: .top) { underHead }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Compared off the main thread as the dictation is shown (and again if a retry changed its text), so a long
-        // one doesn't hold up selecting it; kept by the page for the next time it's selected. Only while the comparison is
-        // open, and after a moment on the dictation (WO-174): arrowing through several compares the last one alone.
-        .task(id: ComparisonRequest(text: record.polishedText, open: showChanges)) {
-            guard showChanges, CleanupComparisons.applies(to: record) else { return }
+        // one doesn't hold up selecting it; kept by the page for the next time it's selected. Only while what was
+        // said is open, and after a moment on the dictation (WO-174): arrowing through several compares the last one alone.
+        .task(id: ComparisonRequest(text: record.polishedText, open: saidIsOpen)) {
+            guard saidIsOpen, CleanupComparisons.applies(to: record) else { return }
             if comparisons.outcome(for: record) == nil {
                 try? await Task.sleep(for: ComparisonRequest.pause)
                 guard !Task.isCancelled else { return }
@@ -1291,61 +1201,410 @@ private struct HistoryDetail: View {
         }
     }
 
-    /// Whether the entry has something said and something else written from it (4.0): the two sides of the stage. What was said
-    /// for an edit or a question isn't what's written, tidied; those keep the text alone.
-    private var hasTwoSides: Bool {
-        !record.rawText.isEmpty && !record.outputText.isEmpty && record.polishedText != nil && !record.isRequest
-            && record.rawText != record.outputText
+    // MARK: Head
+
+    /// When it was in title2 and, at the line's end, what can be done with it; under it the facts. On a narrow paper the actions
+    /// stand on a line of their own under the facts.
+    private var head: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: Space.m) {
+                date
+                Spacer(minLength: 0)
+                if !narrow {
+                    // The last icon itself on the margin: the room round it goes past.
+                    actions.padding(.trailing, -Space.s)
+                }
+            }
+            // As high as the page's title beside it, so the two stand on one line.
+            .frame(minHeight: Space.xxl)
+            facts
+                .padding(.top, Space.xs)
+            if narrow {
+                actions
+                    .padding(.leading, record.isPlayable ? -Space.s : 0)
+                    .padding(.top, Space.m)
+            }
+        }
+        // As wide as the text under it, so the actions end where "Show raw" and the rules do, however wide the window is.
+        .frame(maxWidth: HistoryWidth.paperText, alignment: .leading)
+        .padding(.horizontal, margin)
+        .padding(.top, Sheet.titleTop)
+        .padding(.bottom, Space.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The raw transcript and the text on the stage. One over the other in a narrow detail, so a long transcript is folded, as
-    /// an earlier version is, and the text it became stays in sight.
-    private var sides: some View {
-        let raw = record.rawText
-        let folded = !showWholeSaid && RedoVersions.folds(raw)
-        // Folded, only the start is laid out; the line limit still ends it with "…".
-        let shown = folded ? String(raw.prefix((RedoVersions.foldedLines + 1) * RedoVersions.charactersPerLine)) : raw
-        return Stage(saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
-            Text(shown)
-                .textStyle(.reading)
+    /// The day and the time apart, so a narrow column shortens the day and never loses the time: first without the year, for a
+    /// dictation of this year ("Dec 19 · 10:50 AM", round 11a), and only then cut (as on Windows).
+    private var date: some View {
+        ViewThatFits(in: .horizontal) {
+            dateLine(day: record.date.appFormatted(date: .abbreviated), separated: false, cut: false)
+            if let short = HistoryDetailDate.dayWithoutYear(record.date) {
+                dateLine(day: short, separated: true, cut: false)
+            }
+            dateLine(day: HistoryDetailDate.dayWithoutYear(record.date) ?? record.date.appFormatted(date: .abbreviated),
+                     separated: true, cut: true)
+        }
+        .textStyle(.title2)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// The facts as a quiet line (round 11): each a small symbol and its words in the secondary colour; a status that isn't done
+    /// first, a dot and the word.
+    private var facts: some View {
+        ChipFlow(spacing: Space.m, lineSpacing: Space.xs) {
+            if record.status != .done {
+                HStack(spacing: Space.xs) {
+                    Circle().fill(record.status.color).frame(width: 6, height: 6)
+                    Text(record.status.label).textStyle(.detail)
+                }
+                .foregroundStyle(record.status.color)
+                .accessibilityElement(children: .combine)
+            }
+            ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
+                fact(chip)
+            }
+        }
+    }
+
+    @ViewBuilder private func fact(_ chip: (text: String, symbol: String, opens: DictationRecord.ID?)) -> some View {
+        let line = HStack(spacing: Space.xs) {
+            Image(systemName: chip.symbol)
+                .font(.icon(IconSize.small))
+                .accessibilityHidden(true)
+            // Underlined when it's a link (WO-97).
+            Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1).underline(chip.opens != nil)
+        }
+        if let target = chip.opens {
+            // A follow-up's "Follow-up to: …" (WO-97): a link to the conversation's first question.
+            Button { select(target) } label: { line }
+                .buttonStyle(.plain)
+                .foregroundStyle(Sheet.secondary)
+                .pointerStyle(.link)
+                .help(L("显示第一个问题", "Show the first question"))
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(L("显示第一个问题", "Show the first question"))
+        } else {
+            line
+                .foregroundStyle(Sheet.secondary)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// Under the head once the text goes beneath it: a hairline; at rest the paper has no line there. While a long comparison's
+    /// own line has scrolled away, "You said" and "‹ 2 of 5 ›" are held here.
+    @ViewBuilder private var underHead: some View {
+        if scrolled {
+            VStack(spacing: 0) {
+                SheetHairline()
+                if saidLineAway {
+                    HeldSaidLine(navigation: navigation, margin: margin)
+                }
+            }
+        }
+    }
+
+    // MARK: Parts
+
+    /// All that stands on the paper, from the top: 24 between two things, `Sheet.partGap` over a part with a heading.
+    private func parts(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            notices
+            if let progress = files.progress[record.id] {
+                fileProgress(progress)
+                    .padding(.top, namesFile ? Self.underFileName : 0)
+            } else if record.outputText.isEmpty && (record.status == .recording || record.status == .processing) {
+                HStack(spacing: Space.s) {
+                    ProgressView().controlSize(.small)
+                    Text(record.status == .recording ? L("正在录音…", "Recording…") : L("正在处理…", "Processing…"))
+                        .textStyle(.body)
+                        .foregroundStyle(Sheet.secondary)
+                }
+                .padding(.top, namesFile ? Self.underFileName : 0)
+            } else {
+                text(proxy)
+                besides(proxy)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var namesFile: Bool { record.isFile && record.sourceName != nil }
+
+    /// What stands under a file's name is its own, so closer to it: 12 in place of 24.
+    private static let underFileName: CGFloat = Space.m - Space.xl
+
+    /// What there is to know before the text: why it was cancelled or failed, and which file it came from.
+    @ViewBuilder private var notices: some View {
+        if record.status == .cancelled {
+            notice("xmark.circle", Sheet.secondary,
+                   L("已取消，没有插入。这条会保留到 \(CancelPolicy.expiry(of: record.date).shortStamp)，之前可以复制或重新转写。",
+                     "Cancelled, so nothing was inserted. It's kept until \(CancelPolicy.expiry(of: record.date).shortStamp) to copy or re-transcribe."))
+        }
+        if let error = record.error {
+            notice("exclamationmark.triangle", Brand.warningFill, error)
+        } else if let fault = record.modeFault.flatMap({ ModeFault(rawValue: $0) }) {
+            // WO-205: what the capsule said when it went in, quieter than an error.
+            notice("exclamationmark.circle", Sheet.secondary, fault.note(missing: record.modeMissing))
+        }
+        if let name = record.sourceName, record.isFile {
+            Label(name, systemImage: "doc")
+                .textStyle(.detail)
                 .foregroundStyle(Sheet.secondary)
                 .textSelection(.enabled)
-                .lineLimit(folded ? RedoVersions.foldedLines : nil)
-                .fixedSize(horizontal: false, vertical: true)
-            if folded {
-                Button(L("显示全部", "Show all")) { self.showWholeSaid = true }
-                    .buttonStyle(SheetLinkButtonStyle())
-            }
-        } got: {
-            Text(record.outputText)
-                .textStyle(.reading)
+        }
+    }
+
+    /// Something to know about this dictation, open on the paper: a small mark in the state's colour and the words.
+    private func notice(_ symbol: String, _ tint: Color, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Image(systemName: symbol)
+                .font(.icon(IconSize.regular))
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
+            Text(text)
+                .textStyle(.body)
                 .foregroundStyle(Sheet.primary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    /// The action bar: "‹ 2 of 5 ›" while a long comparison shows, the actions, a divider and Delete, centred under the
-    /// text's column (WO-99), 16 above the card's foot.
-    private var actionBar: some View {
-        FloatingActionBar {
-            // "‹ 2 of 5 ›" first while a long comparison shows (WO-93), so its navigation stays on screen.
-            ChangeNavigationItems(navigation: self.navigation)
-            ViewThatFits(in: .horizontal) {
-                self.actions(labelled: true)
-                self.actions(labelled: false)
-            }
-            Divider().frame(height: Space.l)
-            self.deleteButton
+    /// How far the file has got, and the way to stop it.
+    private func fileProgress(_ progress: FileTranscription.Progress) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(progress.label)
+                .textStyle(.body, numeric: true)
+                .foregroundStyle(Sheet.secondary)
+            FileProgressBar(progress: progress)
+            Button(L("取消", "Cancel")) { files.cancel(record.id) }
+                .buttonStyle(SheetButtonStyle())
+                .padding(.top, Space.xs)
         }
-        // As tall whatever it says (WO-197): docked, it takes its height from the text's, whose place in the changes it
-        // shows, so it mustn't grow or shrink with that.
-        .frame(height: FloatingActionBarMetrics.item + 2 * Space.xs)
-        .padding(.horizontal, Space.l)
-        .padding(.bottom, Space.l)
-        // Centred under the text's column (WO-99), not the whole pane.
-        .frame(maxWidth: Self.column)
+    }
+
+    /// What came of it, and under it what was said where that isn't the same words; for a question what was asked, then its
+    /// answer.
+    @ViewBuilder private func text(_ proxy: ScrollViewProxy) -> some View {
+        if record.isAsk, let answer = record.answer {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                asked
+                self.answer(answer)
+            }
+        } else {
+            result(Text(record.outputText.isEmpty ? L("（没有文字）", "(no text)") : record.outputText), of: record.outputText)
+                .textSelection(.enabled)
+                .padding(.top, namesFile ? Self.underFileName : 0)
+            if CleanupComparisons.applies(to: record) || (!record.rawText.isEmpty && record.rawText != record.outputText) {
+                said(proxy)
+            }
+        }
+    }
+
+    /// The rest: the conversation, the text before snippets, the texts Redo replaced, the measured facts.
+    @ViewBuilder private func besides(_ proxy: ScrollViewProxy) -> some View {
+        // The conversation it's part of (WO-99): every turn, oldest first, this one marked.
+        let turns = history.conversation(of: record)
+        if !turns.isEmpty { conversation(turns).padding(.top, Self.partExtra) }
+        // What was said, before snippets replaced their triggers; the transcript says it where nothing else changed it.
+        if record.insertedText != nil, record.finalText != record.rawText {
+            disclosure(L("快捷短语替换前", "Before snippets"), isExpanded: $showSpoken) { transcript(Text(record.finalText)) }
+        }
+        // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first.
+        let versions = record.versions
+        if !versions.isEmpty {
+            disclosure(Self.versionsTitle(versions), isExpanded: $showVersions) {
+                if showVersions { earlierVersions(versions, proxy: proxy) }
+            }
+        }
+        // Where the text went and where the wait after letting go of the key went (round 9b).
+        let details = HistoryDetails.rows(record.timing)
+        if !details.isEmpty { detailsList(details).padding(.top, Self.partExtra) }
+    }
+
+    /// What a part with a heading stands under the one before, past the 24 everything has.
+    private static let partExtra: CGFloat = Sheet.partGap - Space.xl
+
+    /// What came of it, the largest text on the paper: ink; over a few lines long (`isShort`), in the reading size. `words` is
+    /// how it's drawn, `text` what it says. It needs no label to be seen for what it is; VoiceOver says which of the texts it is.
+    @ViewBuilder private func result(_ words: Text, of text: String) -> some View {
+        let short = !text.isEmpty && Self.isShort(text)
+        Group {
+            if short {
+                words
+                    .font(TextStyle.stage.font())
+                    .lineSpacing(Self.lineGap)
+            } else {
+                words.textStyle(.reading)
+            }
+        }
+        .foregroundStyle(text.isEmpty ? Sheet.secondary : Sheet.primary)
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityLabel(text.isEmpty ? L("（没有文字）", "(no text)") : L("结果", "Result") + ": " + text)
+    }
+
+    /// Between the lines of the result (17 on 26) and of what was said (13 on 22).
+    private static let lineGap: CGFloat = 6
+
+    /// The longest text in the result's large type, and the longest transcript that isn't folded.
+    private static let shortLongest = 400
+
+    /// Whether `text` is a few lines long: a character as wide as two (Chinese) counts twice. Windows: `IsShort`.
+    private static func isShort(_ text: String) -> Bool {
+        var width = 0
+        for unit in text.utf16 {
+            width += unit >= 0x1100 ? 2 : 1
+            if width > shortLongest { return false }
+        }
+        return true
+    }
+
+    /// A question asked by voice: what was asked, with its own Copy at the line's end (WO-97: Copy and ⌘C copy the answer).
+    private var asked: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            EndsLine {
+                SaidLabel(title: L("你问的", "You asked"))
+            } end: {
+                Button(L("复制问题", "Copy question")) { TextInserter.copyToClipboard(record.outputText) }
+                    .buttonStyle(SheetLinkButtonStyle())
+                    .disabled(record.outputText.isEmpty)
+            }
+            transcript(Text(record.outputText))
+        }
+    }
+
+    /// Its answer, as its card showed it (WO-75, WO-90): "--hard" kept whole, the command line monospaced. Not selectable, as on
+    /// the card: what's drawn carries word joiners, and a selection would copy them into a terminal; Copy gives the answer as it
+    /// came.
+    private func answer(_ answer: String) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(L("答案", "Answer"))
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+                .accessibilityAddTraits(.isHeader)
+            result(Text(AskCardView.styled(answer, style: Self.isShort(answer) ? .stage : .reading)), of: answer)
+        }
+    }
+
+    /// What was said, as it was said: quiet, under what came of it. Selectable.
+    private func transcript(_ words: Text) -> some View {
+        words
+            .textStyle(.body)
+            .lineSpacing(Self.lineGap)
+            .foregroundStyle(Sheet.secondary)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: You said
+
+    private var saidFolds: Bool { !Self.isShort(record.rawText) }
+    private var saidIsOpen: Bool { !saidFolds || showChanges }
+
+    /// What was said, under what came of it: the amber bars and "You said", at the line's end the one way to the transcript as
+    /// it came ("Show raw", and back: "Show changes"), and the transcript with the words clean-up dropped struck through and how
+    /// many they were. A long one is folded under its line, open or closed as it was left for the last dictation, on this
+    /// computer (`HistoryChangesOpen`), and shows its changes by paragraph (`LongCleanupChanges`) with "‹ 2 of 5 ›" on the line.
+    /// What clean-up had no part in (a translation, an edit's instruction) stands as it was said. It's compared only while it's
+    /// open: the transcript shows at once, and the strikes follow. `proxy` scrolls the detail to a change.
+    private func said(_ proxy: ScrollViewProxy) -> some View {
+        let applies = CleanupComparisons.applies(to: record)
+        let known = applies && saidIsOpen ? comparisons.outcome(for: record) : nil
+        let outcome = comparisonReady || known?.isLong == false ? known : nil
+        return VStack(alignment: .leading, spacing: 0) {
+            EndsLine {
+                saidTitle
+            } end: {
+                HStack(spacing: Space.m) {
+                    ChangeArrows(navigation: navigation)
+                    if outcome?.compared != nil {
+                        Button(showRaw ? L("显示改动", "Show changes") : L("显示原文", "Show raw")) { showRaw.toggle() }
+                            .buttonStyle(SheetLinkButtonStyle())
+                    }
+                }
+            }
+            if saidIsOpen { saidText(outcome, applies: applies, proxy: proxy) }
+        }
+        .id(LongCleanupChanges.partID)
+        // Whether its line has gone under the head while the text it stands over still shows there.
+        .onGeometryChange(for: Bool.self) { geometry in
+            let frame = geometry.frame(in: .named(ChangeNavigation.space))
+            return frame.minY < -0.5 && frame.maxY > 2 * Sheet.controlHeight
+        } action: { away in
+            self.saidLineAway = away
+        }
+    }
+
+    /// The line's start; for a long transcript a button that opens and closes it.
+    @ViewBuilder private var saidTitle: some View {
+        if saidFolds {
+            Button {
+                withAnimation(Motion.reduced ? nil : Motion.quick) { showChanges.toggle() }
+            } label: {
+                HStack(spacing: Space.s) {
+                    SaidLabel(title: SaidLabel.said)
+                    Image(systemName: "chevron.right")
+                        .font(.icon(IconSize.small, weight: .semibold))
+                        .imageScale(.small)
+                        .foregroundStyle(Sheet.secondary)
+                        .rotationEffect(.degrees(showChanges ? 90 : 0))
+                }
+                .frame(minHeight: Sheet.controlHeight)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(SaidLabel.said)
+            .accessibilityValue(showChanges ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+        } else {
+            SaidLabel(title: SaidLabel.said)
+        }
+    }
+
+    @ViewBuilder private func saidText(_ outcome: CleanupComparisons.Outcome?, applies: Bool, proxy: ScrollViewProxy) -> some View {
+        if !applies || (showRaw && outcome?.compared != nil) {
+            transcript(Text(record.rawText))
+        } else if let compared = outcome?.compared {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                if compared.blocks.isLong, compared.blocks.changes > 0 {
+                    LongCleanupChanges(raw: record.rawText, cleaned: record.polishedText ?? "", compared: compared,
+                                       lineGap: Self.lineGap, proxy: proxy, navigation: navigation)
+                        // Built again for other texts only, not each time the page is (WO-197).
+                        .equatable()
+                        // Its place in the changes, its opened lines and how many it shows are this dictation's.
+                        .id(record.id)
+                } else {
+                    transcript(Text(CleanupComparisons.struck(compared.said)))
+                        // The strike-through is visual only: VoiceOver reads the text and then what changed.
+                        .accessibilityLabel(CleanupComparisons.spoken(compared.segments))
+                }
+                if let caption = CleanupComparisons.caption(compared.segments) { saidNote(caption) }
+            }
+        } else if outcome != nil {
+            // Nothing to compare when it's too long: the transcript as it came is all there is.
+            VStack(alignment: .leading, spacing: Space.s) {
+                saidNote(L("内容太长，没有标出改动。", "Too long to mark what changed."))
+                transcript(Text(record.rawText))
+            }
+        } else if saidFolds {
+            // A long one comes back shorter, by paragraphs, so it isn't drawn twice.
+            ProgressView().controlSize(.small)
+        } else {
+            // The transcript as it is, its strikes and their count a moment later.
+            VStack(alignment: .leading, spacing: Space.xs) {
+                transcript(Text(record.rawText))
+                saidNote("\u{00A0}").accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// What there is to say of the transcript ("Removed 4 words"), smaller.
+    private func saidNote(_ text: String) -> some View {
+        Text(text)
+            .textStyle(.detail, numeric: true)
+            .foregroundStyle(Sheet.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The detail's date: the day and the time, " · " between them when the day is shortened; `cut` lets the day
@@ -1365,83 +1624,104 @@ private struct HistoryDetail: View {
 
     // MARK: Actions
 
-    /// The bar's actions but Delete: Copy and Re-transcribe (or Cancel) with their labels when `labelled`, else as icons
-    /// with their labels as tooltips and accessible names (WO-20); More is an icon in both.
-    private func actions(labelled: Bool) -> some View {
+    /// What can be done with the dictation, at the end of its head: Play, Copy, the one with its word, Re-transcribe, and "…" with
+    /// the rest and Delete last. A file under way has its Cancel under its progress.
+    private var actions: some View {
         HStack(spacing: Space.xs) {
-            Button {
-                // A question's answer (WO-97); the Answer section's link copies the question.
-                TextInserter.copyToClipboard(record.copiedText)
-                withAnimation(Motion.reduced ? nil : Motion.quick) { copied = true }
-                Task {
-                    try? await Task.sleep(for: .seconds(Motion.feedback))
-                    withAnimation(Motion.reduced ? nil : Motion.quick) { copied = false }
-                }
-            } label: {
-                Label {
-                    Text(copyTitle)
-                } icon: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .contentTransition(.symbolEffect(.replace))
+            if record.isPlayable {
+                PlaybackControl(record: record, player: RecordingPlayer.shared, controller: controller)
+            }
+            copyButton
+            if record.hasAudio, !files.isActive(record.id) {
+                if record.isFile {
+                    // A file goes back through the file queue: a long one mustn't hold up dictating.
+                    retryButton(L("用保存的音频重新转写", "Transcribes the saved audio again")) { files.retry(record) }
+                } else if !record.isRequest {
+                    // An edit of a selection (or a question about one) can't be run again without it, and it isn't kept.
+                    retryButton(L("完成后复制到剪贴板", "Copies the result to the clipboard")) { controller.retry(record, paste: false) }
                 }
             }
-            .modifier(ActionLabel(labelled: labelled, name: copyName,
-                                  help: record.copiesAnswer ? L("复制答案", "Copy answer") : nil))
-            .disabled(record.copiedText.isEmpty)
-            if files.isActive(record.id) {
-                Button { files.cancel(record.id) } label: {
-                    Label(L("取消", "Cancel"), systemImage: "xmark.circle")
-                }
-                .modifier(ActionLabel(labelled: labelled, name: L("取消", "Cancel")))
-            } else if record.hasAudio, record.isFile {
-                // A file goes back through the file queue: a long one mustn't hold up dictating.
-                Button { files.retry(record) } label: {
-                    Label(L("重新转写", "Re-transcribe"), systemImage: "arrow.clockwise")
-                }
-                .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
-                                      help: L("用保存的音频重新转写", "Transcribes the saved audio again")))
-            } else if record.hasAudio, !record.isRequest {
-                // An edit of a selection (or a question about one) can't be run again without it, and it isn't kept.
-                Button { controller.retry(record, paste: false) } label: {
-                    Label(L("重新转写", "Re-transcribe"), systemImage: "arrow.clockwise")
-                }
-                .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
-                                      help: L("完成后复制到剪贴板", "Copies the result to the clipboard")))
-            }
-            if RedoMenu.showsMore(record, modesOn: AppSettings.shared.customModes.contains(where: \.isOn)) {
-                moreMenu
-            }
+            moreMenu
         }
-    }
-
-    private var copyTitle: String { copied ? L("已复制", "Copied") : L("复制", "Copy") }
-    /// Copy's tooltip and accessible name as an icon: "Copy answer" on a question (WO-97).
-    private var copyName: String { record.copiesAnswer && !copied ? L("复制答案", "Copy answer") : copyTitle }
-
-    /// More (⋯, round 9b), in `HistoryMenus.more`'s order (WO-163): a dictation's Clean up again › and Translate into ›
-    /// (they copy the result) and As a mode ›, a file's As a mode ›; then Export › (a file's subtitles and text with
-    /// timestamps, then the recording as WAV); then Show recording in Finder. An icon in every tier; a check for a moment
-    /// once the recording is saved.
-    private var moreMenu: some View {
-        Menu {
-            ForEach(Array(moreItems.enumerated()), id: \.offset) { _, item in
-                moreEntry(item)
-            }
-        } label: {
-            Label {
-                Text(L("更多操作", "More actions"))
-            } icon: {
-                Image(systemName: savedRecording ? "checkmark" : "ellipsis")
-                    .contentTransition(.symbolEffect(.replace))
-            }
-        }
-        .modifier(ActionLabel(labelled: false, name: L("更多操作", "More actions")))
         .fixedSize()
     }
 
-    /// The More menu's items for this record (WO-163), as Windows' are.
+    private func copyLabel(copied: Bool) -> some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: IconSize.medium)
+            Text(copied ? L("已复制", "Copied") : L("复制", "Copy"))
+        }
+    }
+
+    /// As wide as with the longer of its two words, whichever it says in the middle, so nothing moves as it says "Copied".
+    private var copyButton: some View {
+        Button {
+            // A question's answer (WO-97); the line over the question has its own.
+            TextInserter.copyToClipboard(record.copiedText)
+            withAnimation(Motion.reduced ? nil : Motion.quick) { copied = true }
+            Task {
+                try? await Task.sleep(for: .seconds(Motion.feedback))
+                withAnimation(Motion.reduced ? nil : Motion.quick) { copied = false }
+            }
+        } label: {
+            ZStack {
+                copyLabel(copied: false).hidden()
+                copyLabel(copied: true).hidden()
+                copyLabel(copied: copied)
+            }
+        }
+        .buttonStyle(SheetButtonStyle())
+        .disabled(record.copiedText.isEmpty)
+        .help(record.copiesAnswer ? L("复制答案", "Copy answer") : "")
+        .accessibilityLabel(copied ? L("已复制", "Copied") : record.copiesAnswer ? L("复制答案", "Copy answer") : L("复制", "Copy"))
+    }
+
+    private func retryButton(_ help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { QuietIcon("arrow.clockwise") }
+            .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
+            .help(L("重新转写", "Re-transcribe") + "\n" + help)
+            .accessibilityLabel(L("重新转写", "Re-transcribe"))
+    }
+
+    /// More (⋯, round 9b), in `HistoryMenus.more`'s order (WO-163): a dictation's Clean up again › and Translate into ›
+    /// (they copy the result) and As a mode ›, a file's As a mode ›; then Export › (a file's subtitles and text with
+    /// timestamps, then the recording as WAV); then Show recording in Finder; last, after a divider, Delete. A check for a
+    /// moment once the recording is saved.
+    private var moreMenu: some View {
+        Menu {
+            let items = moreItems
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                moreEntry(item)
+            }
+            if !items.isEmpty { Divider() }
+            deleteButton
+        } label: {
+            QuietIcon(savedRecording ? "checkmark" : "ellipsis")
+        }
+        .menuStyle(.button)
+        .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(L("更多操作", "More actions"))
+        .accessibilityLabel(L("更多操作", "More actions"))
+    }
+
+    /// The More menu's items for this record (WO-163), as Windows' are; none for a file with no saved audio while no mode is on.
     private var moreItems: [HistoryMenuItem] {
         RedoMenu.more(record, modesOn: AppSettings.shared.customModes.contains(where: \.isOn))
+    }
+
+    /// The dictation goes at once, recording too, with "Deleted dictation · Undo" at the paper's foot for a few seconds instead
+    /// of a confirmation (WO-69). Off while it's being recorded or worked on.
+    private var deleteButton: some View {
+        Button(role: .destructive) {
+            delete()
+        } label: {
+            Label(L("删除", "Delete"), systemImage: "trash")
+        }
+        .disabled(files.isActive(record.id) || controller.isWorking(on: record.id))
     }
 
     /// A top-level item of the More menu.
@@ -1509,28 +1789,6 @@ private struct HistoryDetail: View {
         }
     }
 
-    /// At the row's end in every tier. The dictation goes at once, recording too, with "Deleted dictation · Undo" over
-    /// the bar for a few seconds instead of a confirmation (WO-69). The glyph is painted red itself (WO-52): through the
-    /// button's role it came out near-white in the window's pictures, invisible on the bar in Light mode. Dimmed with
-    /// the bar's other actions when it's off.
-    private var deleteButton: some View {
-        Button {
-            delete()
-        } label: {
-            Image(systemName: "trash")
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(Self.deleteRed)
-        }
-            .disabled(files.isActive(record.id) || controller.isWorking(on: record.id))
-            .help(L("删除", "Delete"))
-            .accessibilityLabel(L("删除", "Delete"))
-            .fixedSize()
-    }
-
-    /// Delete's red: darker than the system red in Light mode (6:1 on the bar's white, the system red is 3.6:1), the
-    /// system red in Dark mode.
-    private static let deleteRed = Color.dynamic(light: 0xC4161C, dark: 0xFF453A)
-
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])
     }
@@ -1590,11 +1848,6 @@ private struct HistoryDetail: View {
         }
     }
 
-    /// An earlier form of the text, folded away under `title`.
-    private func disclosure(_ title: String, text: String, isExpanded: Binding<Bool>) -> some View {
-        disclosure(title, isExpanded: isExpanded) { earlierText(text) }
-    }
-
     /// `content`, folded away under `title`.
     private func disclosure<Content: View>(_ title: String, isExpanded: Binding<Bool>,
                                            @ViewBuilder content: () -> Content) -> some View {
@@ -1604,18 +1857,15 @@ private struct HistoryDetail: View {
             inner.padding(.top, Space.s)
         } label: {
             Text(title)
-                .textStyle(.body)
+                .textStyle(.rowTitle)
                 .foregroundStyle(Sheet.secondary)
         }
     }
 
     /// "Details" (round 9b): the facts the chips leave out, as caption pairs in two columns, name and value.
     private func detailsList(_ rows: [HistoryDetails.Row]) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text(L("详细信息", "Details"))
-                .textStyle(.sectionLabel)
-                .foregroundStyle(Sheet.secondary)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
+            PartHeading(title: L("详细信息", "Details"))
             Grid(alignment: .leading, horizontalSpacing: Space.m, verticalSpacing: Space.xs) {
                 ForEach(rows) { row in
                     GridRow {
@@ -1645,13 +1895,14 @@ private struct HistoryDetail: View {
         return L("较早的版本 · \(versions.count) · 最近 \(last)", "Earlier versions · \(versions.count) · last \(last)")
     }
 
-    /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
+    /// The earlier versions (WO-142), a hairline between two: what made it and when, its text (folded at
     /// `RedoVersions.foldedLines` behind "Show all"), and Copy and Use this version under it. Use this version swaps it
     /// with the text the entry has, and copies it; nothing is pasted or sent. The detail then scrolls to its start, where
     /// that text is (WO-174).
     private func earlierVersions(_ versions: [EarlierVersion], proxy: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.m) {
             ForEach(Array(versions.enumerated()), id: \.offset) { index, version in
+                if index > 0 { SheetHairline() }
                 earlierVersion(version, index: index, proxy: proxy)
             }
         }
@@ -1660,7 +1911,7 @@ private struct HistoryDetail: View {
         .onReceive(controller.$redoing) { redoRunning = $0 }
     }
 
-    /// How high a version's whole text sits at most before it scrolls inside its box (WO-150): `RedoVersions.scrollLines`
+    /// How high a version's whole text sits at most before it scrolls in its place (WO-150): `RedoVersions.scrollLines`
     /// lines of body text.
     private static let versionScrollHeight: CGFloat = 17 * CGFloat(RedoVersions.scrollLines)
 
@@ -1671,12 +1922,12 @@ private struct HistoryDetail: View {
         let key = display.key
         let unfolded = unfoldedVersions.contains(key)
         let folded = display.folds && !unfolded
-        // Shown in full, a long version scrolls in a box of its own rather than growing the detail by its whole text.
+        // Shown in full, a long version scrolls in its place rather than growing the detail by its whole text.
         let scrolls = unfolded && display.scrolls
         return VStack(alignment: .leading, spacing: Space.xs) {
             // The label and the time it was replaced, as one line that wraps whole if it must.
             Text(version.at.map { version.label + " · " + $0.shortStamp } ?? version.label)
-                .textStyle(.headline)
+                .textStyle(.detail)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -1707,11 +1958,8 @@ private struct HistoryDetail: View {
                         .buttonStyle(SheetLinkButtonStyle())
                 }
             }
-            .padding(.top, Space.xs)
         }
-        .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { CardSurface(radius: Sheet.controlRadius) }
     }
 
     /// A version's text: selectable, folded at `RedoVersions.foldedLines` when `folded`.
@@ -1726,80 +1974,11 @@ private struct HistoryDetail: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// A form of the text in a light box: selectable, and secondary to the text that went in.
-    private func earlierText(_ text: String) -> some View {
-        Text(text)
-            .textStyle(.body)
-            .foregroundStyle(Sheet.secondary)
-            .textSelection(.enabled)
-            .padding(Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background { CardSurface(radius: Sheet.controlRadius) }
-    }
-
-    /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
-    /// on a light amber tint, everything else as it went in, and how many words changed under it. A long dictation
-    /// (`CleanupDiff.BlockList.isLong`) shows only its changed paragraphs (`LongCleanupChanges`, WO-85); a shorter one
-    /// shows whole, as before. `proxy` scrolls the detail to a change.
-    @ViewBuilder private func cleanupChanges(_ proxy: ScrollViewProxy) -> some View {
-        let compared = comparisons.outcome(for: record)
-        let outcome = comparisonReady || compared?.isLong == false ? compared : nil
-        let tooLong = outcome?.isTooLong ?? false
-        VStack(alignment: .leading, spacing: Space.s) {
-            // Neutral segments (round 11a): the system's segmented control took the sheet's green as its fill.
-            SheetSegmented(RedoMenu.changesTitle(record),
-                           selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
-                           options: [CleanupView.changes, .raw]) {
-                $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
-            }
-            // Nothing to compare when it's too long: the raw transcript is all there is.
-            .disabled(tooLong)
-            if tooLong {
-                Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."))
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-            }
-            if tooLong || cleanupView == .raw {
-                earlierText(record.rawText)
-            } else if case let .compared(segments, blocks)? = outcome {
-                if blocks.isLong, blocks.changes > 0 {
-                    LongCleanupChanges(raw: record.rawText, cleaned: record.polishedText ?? "", blocks: blocks,
-                                       proxy: proxy, navigation: navigation)
-                        // Built again for other texts only, not each time the page is (WO-197).
-                        .equatable()
-                        // Its place in the changes, its opened lines and how many it shows are this dictation's.
-                        .id(record.id)
-                } else {
-                    Text(CleanupComparisons.attributed(segments))
-                        .textStyle(.reading)
-                        .foregroundStyle(.primary)
-                        .textSelection(.enabled)
-                        .padding(Space.m)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background { CardSurface(radius: Sheet.controlRadius) }
-                        // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
-                        .accessibilityLabel(CleanupComparisons.spoken(segments))
-                }
-                if let caption = CleanupComparisons.caption(segments) {
-                    Text(caption)
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .monospacedDigit()
-                }
-            } else {
-                ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 40)
-            }
-        }
-    }
-
     /// "Conversation" under a question's answer (WO-99): each turn's question and the start of its answer on one line
     /// each, oldest first, numbered, the one shown on the selected entry's fill. A click on another selects it.
     private func conversation(_ turns: [DictationRecord]) -> some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(L("对话", "Conversation"))
-                .textStyle(.headline)
-                .foregroundStyle(Sheet.secondary)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
+            PartHeading(title: L("对话", "Conversation"))
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(turns.enumerated()), id: \.element.id) { index, turn in
                     ConversationTurn(number: index + 1, record: turn, current: turn.id == record.id) {
@@ -1860,22 +2039,94 @@ private struct HistoryDetail: View {
     }
 }
 
-/// "What clean-up changed" in a long dictation (WO-85): a line with how many changes there are, in how many of the
-/// paragraphs; then, in the comparison's light box, the changed paragraphs (or the parts round their
-/// changes) with what clean-up did marked as in a short one, the first sentence of the unchanged paragraph after each as
-/// context in the secondary colour, and each run of unchanged paragraphs or sentences as one quiet line ("4 paragraphs
-/// unchanged") that opens in place. At most `CleanupDiff.changedBlocksShown` changed blocks show at first, and "Show 12
-/// more changes" adds as many again, so a dictation that changed throughout doesn't make the page as long as it.
-/// The floating bar's ‹ › (WO-93; `ChangeNavigationItems`) and `[` / `]` anywhere in the window scroll the detail to
-/// the changed block before or after the one at hand (`ChangeNavigation.current`: the last gone to, or the one nearest
-/// the middle as the detail scrolls), and light it for `Motion.feedback`. As Windows.
+/// The logo's three bars of a voice in amber, then `title`: the quiet line over what was said.
+private struct SaidLabel: View {
+    let title: String
+
+    static var said: String { L("你说的", "You said") }
+    private static let bars: [CGFloat] = [7, 14, 10]
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            HStack(spacing: 2) { // spacing-exempt: a glyph, not a layout
+                ForEach(Self.bars, id: \.self) { height in
+                    Capsule().fill(Brand.voiceFill).frame(width: 3, height: height)
+                }
+            }
+            .accessibilityHidden(true)
+            Text(title)
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+/// A label and what stands at the other end of its line; where both don't fit, the end goes under the label.
+private struct EndsLine<Lead: View, End: View>: View {
+    @ViewBuilder var lead: Lead
+    @ViewBuilder var end: End
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                lead
+                Spacer(minLength: Space.m)
+                end
+            }
+            .frame(minHeight: Sheet.controlHeight)
+            VStack(alignment: .leading, spacing: 0) {
+                lead.frame(minHeight: Sheet.controlHeight)
+                end
+            }
+        }
+    }
+}
+
+/// "You said" and "‹ 2 of 5 ›" held under the detail's head while a long comparison's own line has scrolled away; nothing while
+/// no long comparison shows.
+private struct HeldSaidLine: View {
+    @ObservedObject var navigation: ChangeNavigation
+    let margin: CGFloat
+
+    var body: some View {
+        if navigation.count > 0 {
+            VStack(spacing: 0) {
+                EndsLine {
+                    SaidLabel(title: SaidLabel.said)
+                } end: {
+                    ChangeArrows(navigation: navigation)
+                }
+                .frame(maxWidth: HistoryWidth.paperText, alignment: .leading)
+                .padding(.horizontal, margin)
+                .padding(.vertical, Space.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                SheetHairline()
+            }
+            .background { Rectangle().fill(Sheet.panel) }
+        }
+    }
+}
+
+/// What was said in a long dictation (WO-85): a line with how many changes there are, in how many of the paragraphs; then the
+/// changed paragraphs (or the parts round their changes) with the dropped words struck, as in a short one, the first sentence
+/// of the unchanged paragraph after each as context, and each run of unchanged paragraphs or sentences as one quiet line ("4
+/// paragraphs unchanged") that opens in place. At most `CleanupDiff.changedBlocksShown` changed blocks show at first, and "Show
+/// 12 more changes" adds as many again, so a dictation that changed throughout doesn't make the page as long as it.
+/// "‹ 2 of 5 ›" (WO-93; `ChangeArrows`) and `[` / `]` anywhere in the window scroll the detail to the changed block before or
+/// after the one at hand (`ChangeNavigation.current`: the last gone to, or the one nearest the middle as the detail scrolls),
+/// and light it for `Motion.feedback`. As Windows.
 private struct LongCleanupChanges: View, Equatable {
     /// The texts compared, which the blocks come from: the same texts, the same view.
     let raw: String
     let cleaned: String
-    let blocks: CleanupDiff.BlockList
+    let compared: CleanupComparisons.Compared
+    /// Between the lines of what was said.
+    let lineGap: CGFloat
     let proxy: ScrollViewProxy
-    /// Its place (WO-93): read and set here, shown by the bar; not observed, so scrolling doesn't redraw the blocks.
+    /// Its place (WO-93): read and set here, shown by `ChangeArrows`; not observed, so scrolling doesn't redraw the blocks.
     let navigation: ChangeNavigation
     /// The block lit after Previous / Next, until it fades.
     @State private var lit: Int?
@@ -1891,20 +2142,18 @@ private struct LongCleanupChanges: View, Equatable {
         a.raw == b.raw && a.cleaned == b.cleaned
     }
 
+    private var blocks: CleanupDiff.BlockList { compared.blocks }
+
     var body: some View {
         let shown = CleanupDiff.shownCount(blocks.items, changedBlocks: changedShown)
-        VStack(alignment: .leading, spacing: Space.s) {
-            summary.id(Self.summaryID)
-            VStack(alignment: .leading, spacing: Space.m) {
-                ForEach(0..<shown, id: \.self) { index in
-                    block(index).id(Self.scrollID(index))
-                }
-                if shown < blocks.items.count { more(from: shown) }
+        VStack(alignment: .leading, spacing: Space.m) {
+            summary
+            ForEach(0..<shown, id: \.self) { index in
+                block(index).id(Self.scrollID(index))
             }
-            .padding(Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background { CardSurface(radius: Sheet.controlRadius) }
+            if shown < blocks.items.count { more(from: shown) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(ChangeKeysWindow(keys: keys))
         .onAppear {
             self.keys.step = { delta in self.step(delta) }
@@ -1917,11 +2166,11 @@ private struct LongCleanupChanges: View, Equatable {
                     if !changed.isEmpty { self.go(to: changed[min(1, changed.count - 1)]) }
                 }
             }
-            // `narrow-de-history-long.png` (WO-93): the summary line at the top of the detail, to show it wrap.
+            // `narrow-de-history-long.png` (WO-93): what was said from its line on, at the top of the detail.
             if UISnapshots.historySummary {
                 let proxy = self.proxy
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    proxy.scrollTo(Self.summaryID, anchor: .top)
+                    proxy.scrollTo(Self.partID, anchor: .top)
                 }
             }
         }
@@ -1934,10 +2183,10 @@ private struct LongCleanupChanges: View, Equatable {
     }
 
     private static func scrollID(_ index: Int) -> String { "cleanup-block-\(index)" }
-    private static let summaryID = "cleanup-summary"
+    /// What was said with its line (`HistoryDetail.said`), for the picture that starts at it.
+    static let partID = "history-said"
 
-    /// "12 changes in 9 of 14 paragraphs", wrapping where it doesn't fit; Previous and Next are on the floating bar
-    /// (WO-93).
+    /// "12 changes in 9 of 14 paragraphs", wrapping where it doesn't fit.
     private var summary: some View {
         Text(Self.summaryLine(blocks))
             .textStyle(.detail, numeric: true)
@@ -1946,15 +2195,21 @@ private struct LongCleanupChanges: View, Equatable {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// A paragraph as it was said, as a short transcript stands.
+    private func words(_ text: Text) -> some View {
+        text
+            .textStyle(.body)
+            .lineSpacing(lineGap)
+            .foregroundStyle(Sheet.secondary)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder private func block(_ index: Int) -> some View {
         let item = blocks.items[index]
         switch item.kind {
         case .changed:
-            Text(CleanupComparisons.attributed(item.segments))
-                .textStyle(.reading)
-                .foregroundStyle(.primary)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            words(Text(CleanupComparisons.struck(compared.blocksSaid[index] ?? [])))
                 .background {
                     // Lit after Previous / Next, as a landing lights its row.
                     RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
@@ -1964,7 +2219,7 @@ private struct LongCleanupChanges: View, Equatable {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
+                // The strike-through is visual only: VoiceOver reads the text and then what changed.
                 .accessibilityLabel(CleanupComparisons.spoken(item.segments))
                 // Where it's drawn in the detail, for the changed block nearest the middle (WO-93).
                 .onGeometryChange(for: CGRect.self) { geometry in
@@ -1973,20 +2228,12 @@ private struct LongCleanupChanges: View, Equatable {
                     self.navigation.place(index, frame)
                 }
         case .context:
-            Text(item.segments.map(\.text).joined())
-                .textStyle(.reading)
-                .foregroundStyle(Sheet.secondary)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            words(Text(item.segments.map(\.text).joined()))
         case .collapsed:
             if opened.contains(index) {
                 VStack(alignment: .leading, spacing: Space.m) {
                     ForEach(Array(item.texts.enumerated()), id: \.offset) { _, text in
-                        Text(text)
-                            .textStyle(.reading)
-                            .foregroundStyle(Sheet.secondary)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        words(Text(text))
                     }
                 }
             } else {
@@ -2142,15 +2389,15 @@ private struct ChangeKeysWindow: NSViewRepresentable {
     }
 }
 
-/// A long comparison's place (WO-93), shared by `LongCleanupChanges`, which goes to its changes, and the detail's
-/// floating bar, which shows "‹ 2 of 5 ›" (`ChangeNavigationItems`) while one shows. `current` is the changed block
+/// A long comparison's place (WO-93), shared by `LongCleanupChanges`, which goes to its changes, and
+/// "‹ 2 of 5 ›" (`ChangeArrows`) on its line and, once that has scrolled away, held under the head. `current` is the changed block
 /// at hand: the one gone to last, or, as the detail scrolls, the one nearest its middle (`CleanupDiff.nearestChanged`).
 /// One per detail, so per dictation. As Windows.
 final class ChangeNavigation: ObservableObject {
     /// The coordinate space of the detail's scroll view, where the changed blocks are measured.
     static let space = "history-detail-scroll"
 
-    /// How many changed blocks the comparison has while it shows; 0 when none shows (the bar shows nothing for it).
+    /// How many changed blocks the comparison has while it shows; 0 when none shows.
     @Published private(set) var count = 0
     /// The changed block at hand, by its index in the blocks; nil before any is gone to or scrolled to.
     @Published private(set) var current: Int?
@@ -2179,7 +2426,7 @@ final class ChangeNavigation: ObservableObject {
         spotSoon()
     }
 
-    /// It's gone (closed, the raw transcript chosen, or another dictation).
+    /// It's gone (closed, Show raw chosen, or another dictation).
     func end() {
         items = []
         step = nil
@@ -2230,16 +2477,17 @@ final class ChangeNavigation: ObservableObject {
     }
 }
 
-/// How tall the detail's scroll view is, and whether it's scrolled to its end (WO-93).
+/// How tall the detail's scroll view is, and whether it's scrolled to its end (WO-93) or at all.
 private struct DetailScroll: Equatable {
     let height: CGFloat
     let atEnd: Bool
+    let scrolled: Bool
 }
 
-/// "‹ 2 of 5 ›" on History's floating bar while a long comparison shows (WO-93), before Copy and parted from it by a
-/// divider: Previous, the changed block at hand among the changed blocks ("– of 5" before any), and Next. Each arrow
-/// is off at its end; their tooltips name `[` and `]`. Nothing while no long comparison shows. As Windows.
-private struct ChangeNavigationItems: View {
+/// "‹ 2 of 5 ›" while a long comparison shows (WO-93): Previous, the changed block at hand among the changed blocks ("– of 5"
+/// before any), and Next. Each arrow is off at its end; their tooltips name `[` and `]`. Nothing while no long comparison
+/// shows. As Windows.
+private struct ChangeArrows: View {
     @ObservedObject var navigation: ChangeNavigation
 
     var body: some View {
@@ -2248,27 +2496,35 @@ private struct ChangeNavigationItems: View {
             let count = navigation.count
             let at = position.map { UsageFormat.count($0 + 1) } ?? "–"
             let total = UsageFormat.count(count)
-            Button { self.navigation.step?(-1) } label: {
-                Image(systemName: "chevron.left").accessibilityHidden(true)
+            HStack(spacing: 0) {
+                arrow("chevron.left", off: position == 0, by: -1)
+                    .help(L("上一处改动（[）", "Previous change ([)"))
+                    .accessibilityLabel(L("上一处", "Previous"))
+                Text(L("\(at)/\(total)", "\(at) of \(total)"))
+                    .textStyle(.detail, numeric: true)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityLabel(position == nil
+                        ? (count == 1 ? L("共 1 段改动", "1 changed paragraph") : L("共 \(total) 段改动", "\(total) changed paragraphs"))
+                        : L("第 \(at) 段改动，共 \(total) 段", "Changed paragraph \(at) of \(total)"))
+                arrow("chevron.right", off: position == count - 1, by: 1)
+                    .help(L("下一处改动（]）", "Next change (])"))
+                    .accessibilityLabel(L("下一处", "Next"))
             }
-            .disabled(position == 0)
-            .help(L("上一处改动（[）", "Previous change ([)"))
-            .accessibilityLabel(L("上一处", "Previous"))
-            Text(L("\(at)/\(total)", "\(at) of \(total)"))
-                .textStyle(.body, numeric: true)
-                .lineLimit(1)
-                .fixedSize()
-                .accessibilityLabel(position == nil
-                    ? (count == 1 ? L("共 1 段改动", "1 changed paragraph") : L("共 \(total) 段改动", "\(total) changed paragraphs"))
-                    : L("第 \(at) 段改动，共 \(total) 段", "Changed paragraph \(at) of \(total)"))
-            Button { self.navigation.step?(1) } label: {
-                Image(systemName: "chevron.right").accessibilityHidden(true)
-            }
-            .disabled(position == count - 1)
-            .help(L("下一处改动（]）", "Next change (])"))
-            .accessibilityLabel(L("下一处", "Next"))
-            Divider().frame(height: Space.l)
         }
+    }
+
+    private func arrow(_ symbol: String, off: Bool, by delta: Int) -> some View {
+        Button { self.navigation.step?(delta) } label: {
+            Image(systemName: symbol)
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(Sheet.secondary)
+                .frame(width: Sheet.controlHeight, height: Sheet.controlHeight)
+                .opacity(off ? 0.4 : 1)
+        }
+        .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
+        .disabled(off)
     }
 }
 
@@ -2279,11 +2535,6 @@ enum HistoryDetailDate {
         guard calendar.isDate(date, equalTo: now, toGranularity: .year) else { return nil }
         return date.formatted(.dateTime.month(.abbreviated).day().locale(Locale.app))
     }
-}
-
-/// The two views under "What clean-up changed".
-private enum CleanupView: Hashable {
-    case changes, raw
 }
 
 /// History's list as shown (WO-109): kept with the page, so a redraw that changes nothing reuses it. The records shown
@@ -2372,12 +2623,22 @@ private enum CleanupView: Hashable {
     }
 }
 
-/// History asked to open on a dictation (WO-219), each time anew.
+/// History asked to open on a dictation (WO-219), or with a text in its search (the sidebar's "Search History for …"), each
+/// time anew.
 struct HistoryEntryRequest: Equatable {
-    let record: DictationRecord.ID
+    let record: DictationRecord.ID?
+    let search: String?
     private let id = UUID()
 
-    init(record: DictationRecord.ID) { self.record = record }
+    init(record: DictationRecord.ID) {
+        self.record = record
+        search = nil
+    }
+
+    init(search: String) {
+        record = nil
+        self.search = search
+    }
 }
 
 /// Follows what History is asked to open on, and what's selected (WO-219), out of the page's own long body.
@@ -2394,14 +2655,14 @@ private struct HistoryEntryRequests: ViewModifier {
     }
 }
 
-/// Whether "What clean-up changed" is open in History's detail (WO-174): the same for every dictation, kept as it was last
-/// left, open for someone who never touched it. How the window looks on this computer, not a setting: `SettingsTransfer`
-/// doesn't list it, so it's in no settings file and isn't synced. The snapshots show it open and save nothing.
+/// Whether a long "You said" is open in History's detail (WO-174): the same for every dictation, kept as it was last left,
+/// closed for someone who never touched it. How the window looks on this computer, not a setting: `SettingsTransfer` doesn't
+/// list it, so it's in no settings file and isn't synced. The snapshots show it open and save nothing.
 private enum HistoryChangesOpen {
     private static let key = "historyChangesOpen"
 
     static var saved: Bool {
-        get { UISnapshots.active || UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+        get { UISnapshots.active || UserDefaults.standard.bool(forKey: key) }
         set { if !UISnapshots.active { UserDefaults.standard.set(newValue, forKey: key) } }
     }
 }
@@ -2419,26 +2680,50 @@ private struct ComparisonRequest: Equatable {
 
 /// What clean-up changed in each dictation History shows (`CleanupDiff`), compared off the main thread the first time
 /// it's shown and kept, by record, while the page is open.
-/// Style's Try it (WO-187) draws its marks and says its counts the same way.
+/// Style's Try it (WO-187) says its counts the same way.
 @MainActor final class CleanupComparisons: ObservableObject {
     init() { LiveObjects.made("CleanupComparisons") }
     deinit { LiveObjects.freed("CleanupComparisons") }
+    /// What a comparison found, all worked out off the main thread: its segments, their blocks for a long dictation (WO-85), and
+    /// the transcript in runs with the dropped words struck, whole and by changed block.
+    struct Compared: Sendable {
+        let segments: [CleanupDiff.Segment]
+        let blocks: CleanupDiff.BlockList
+        let said: [(text: String, isStruck: Bool)]
+        /// By the block's index. Compared again by itself: a word that only changed its capitals isn't struck.
+        let blocksSaid: [Int: [(text: String, isStruck: Bool)]]
+
+        init?(_ raw: String, _ cleaned: String) {
+            guard let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned) else { return nil }
+            self.segments = segments
+            blocks = CleanupDiff.blocks(segments)
+            said = CleanupDiff.struckRuns(raw: raw, cleaned: cleaned)
+            var blocksSaid: [Int: [(text: String, isStruck: Bool)]] = [:]
+            if blocks.isLong {
+                for (index, block) in blocks.items.enumerated() where block.kind == .changed {
+                    blocksSaid[index] = CleanupDiff.struckRuns(
+                        raw: block.segments.filter { $0.kind != .added }.map(\.text).joined(),
+                        cleaned: block.segments.filter { $0.kind != .removed }.map(\.text).joined())
+                }
+            }
+            self.blocksSaid = blocksSaid
+        }
+    }
+
     enum Outcome: Sendable {
-        /// The segments, and their blocks for a long dictation (WO-85), both worked out off the main thread.
-        case compared([CleanupDiff.Segment], CleanupDiff.BlockList)
+        case compared(Compared)
         /// Different over too long a stretch to compare (past `CleanupDiff.maxCells`: two texts of some 20,000 characters
         /// that differ throughout, rare).
         case tooLong
 
-        var isTooLong: Bool {
-            if case .tooLong = self { return true }
-            return false
+        var compared: Compared? {
+            if case let .compared(compared) = self { return compared }
+            return nil
         }
 
         /// Takes a while to draw: a long dictation's blocks (WO-85), or the whole raw transcript of one too long to compare.
         var isLong: Bool {
-            if case let .compared(_, blocks) = self { return blocks.isLong }
-            return true
+            compared?.blocks.isLong ?? true
         }
     }
 
@@ -2454,7 +2739,7 @@ private struct ComparisonRequest: Equatable {
     private var pictured: [DictationRecord.ID: Entry] = [:]
 
     /// A dictation or file that clean-up changed. A translation or an edit of a selection isn't the transcript tidied
-    /// up, so those keep the raw transcript alone.
+    /// up, so those show what was said as it was.
     static func applies(to record: DictationRecord) -> Bool {
         guard let cleaned = record.polishedText else { return false }
         return !record.rawText.isEmpty && cleaned != record.rawText && record.translation == nil && !record.isRequest
@@ -2481,60 +2766,23 @@ private struct ComparisonRequest: Equatable {
     }
 
     nonisolated static func compare(_ raw: String, _ cleaned: String) -> Outcome {
-        guard let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned) else { return .tooLong }
-        return .compared(segments, CleanupDiff.blocks(segments))
+        Compared(raw, cleaned).map(Outcome.compared) ?? .tooLong
     }
 
-    /// The cleaned-up text with what clean-up removed struck through in grey and what it added underlined on a light amber
-    /// tint. A
-    /// removed run that would touch the next one ("~~let's~~Let's") is followed by a plain space, on screen only
-    /// (`gapAfter`).
-    static func attributed(_ segments: [CleanupDiff.Segment]) -> AttributedString {
-        var text = AttributedString()
-        for index in segments.indices {
-            let segment = segments[index]
-            var run = AttributedString(segment.text)
-            switch segment.kind {
-            case .same:
-                break
-            case .removed:
-                // The words struck, the spaces round them plain (round 13a: "~~um so ~~I" ran into the next word).
-                let parts = CleanupDiff.strikeParts(segment.text)
-                var body = AttributedString(parts.body)
-                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
-                body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
-                run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
-            case .added:
-                // Amber, the voice colour, underlined: crimson read as an error (round 9 judge).
-                run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self] = Brand.voiceFill.opacity(0.18)
-                run[AttributeScopes.SwiftUIAttributes.UnderlineStyleAttribute.self] = Text.LineStyle(pattern: .solid, color: Brand.voiceFill)
+    /// What was said, the words clean-up dropped struck through. Nothing else is marked: what it added is in the text over it.
+    static func struck(_ runs: [(text: String, isStruck: Bool)]) -> AttributedString {
+        var said = AttributedString()
+        for run in runs {
+            var text = AttributedString(run.text)
+            if run.isStruck {
+                text[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
             }
-            text.append(run)
-            // Neither struck nor tinted: a new run with no attributes.
-            if gapAfter(segments, index) { text.append(AttributedString(" ")) }
+            said.append(text)
         }
-        return text
+        return said
     }
 
-    /// Whether the removed run at `index` needs a space drawn after it: it doesn't end in whitespace and the run after
-    /// it doesn't start with any, so the strike would run straight into the next word. Display only: `CleanupDiff`'s
-    /// segments, the spoken summary and Copy stay as they are (the same rule on Windows). Not between two CJK
-    /// characters (Han, kana, CJK punctuation), where Chinese and Japanese put no space.
-    static func gapAfter(_ segments: [CleanupDiff.Segment], _ index: Int) -> Bool {
-        guard index >= 0, index + 1 < segments.count, segments[index].kind == .removed,
-              let last = segments[index].text.unicodeScalars.last,
-              let first = segments[index + 1].text.unicodeScalars.first else { return false }
-        if last.properties.isWhitespace || first.properties.isWhitespace { return false }
-        return !(isCJK(last) && isCJK(first))
-    }
-
-    /// Han ideographs, kana (`WordCount`'s CJK word characters), CJK punctuation and full-width forms.
-    private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
-        WordCount.isCJKWordCharacter(scalar.value) || (0x3000...0x303F).contains(scalar.value)
-            || (0xFF00...0xFFEF).contains(scalar.value)
-    }
-
-    /// The Changes view for VoiceOver: "I think we should go. Removed: Um, so, uh." (`CleanupDiff.spokenSummary`).
+    /// The marked transcript for VoiceOver: "I think we should go. Removed: Um, so, uh." (`CleanupDiff.spokenSummary`).
     static func spoken(_ segments: [CleanupDiff.Segment]) -> String {
         CleanupDiff.spokenSummary(segments,
                                   removed: { words in L("删去：\(words)。", "Removed: \(words).") },
@@ -2577,15 +2825,8 @@ private struct PlaybackControl: View {
                     .monospacedDigit()
                     .foregroundStyle(Sheet.secondary)
             }
-            // A 32 pt circle (round 9).
-            Button { player.toggle(record) } label: {
-                Image(systemName: playing ? "pause.fill" : "play.fill")
-                    .font(.icon(IconSize.regular))
-                    .frame(width: Self.side, height: Self.side)
-                    .background(Circle().fill(Brand.tile))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
+            Button { player.toggle(record) } label: { QuietIcon(playing ? "pause.fill" : "play.fill") }
+                .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
             // The microphone would hear it.
             .disabled(controller.state != .idle)
             .help(playing ? L("暂停", "Pause") : L("播放录音", "Play recording"))
@@ -2598,8 +2839,6 @@ private struct PlaybackControl: View {
             Text(player.failure ?? "")
         }
     }
-
-    static let side: CGFloat = 32
 
     /// "0:07", "12:40": minutes and seconds, cut down to the second.
     static func clock(_ seconds: Double) -> String {
@@ -2754,12 +2993,6 @@ enum RedoMenu {
             && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Whether History's More menu (⋯) shows for the record (WO-150): `more` isn't empty (WO-163). Never an empty menu: a
-    /// file with no saved audio while no mode is on has none. As Windows'.
-    static func showsMore(_ record: DictationRecord, modesOn: Bool) -> Bool {
-        !more(record, modesOn: modesOn).isEmpty
-    }
-
     /// History's More menu for the record (WO-163), in the order both apps draw it: `HistoryMenus.more` with the record's
     /// facts. A file's timed exports (subtitles, text with timestamps) need the chunks' times (`chunkTimes`, WO-153), and
     /// come from the transcript, never from a mode's rewrite.
@@ -2784,15 +3017,6 @@ enum RedoMenu {
     /// when it can.
     static func modeBlocked(_ record: DictationRecord) -> String? {
         record.isFile && hasTranscript(record) && !CustomModes.fitsFile(record.rawText) ? CustomModes.fileTooLong : nil
-    }
-
-    /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
-    /// record (WO-136, the name it was made with), "What clean-up changed" for any other. As Windows'.
-    static func changesTitle(_ record: DictationRecord) -> String {
-        if record.isCustom, let name = record.customModeName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-            return L("“\(name)”改了什么", "What “\(name)” changed")
-        }
-        return L("整理改了什么", "What clean-up changed")
     }
 }
 
@@ -2838,28 +3062,6 @@ private struct RedoModeChoices: View {
         ForEach(modes) { mode in
             Button(mode.name) { controller.redo(record, as: .mode(mode.id)) }
                 .disabled(!runs)
-        }
-    }
-}
-
-/// An action of History's row with its label, or as its icon alone (WO-20). As an icon its label is the tooltip and the
-/// accessible name; labelled, the tooltip is `help`, when there is one.
-private struct ActionLabel: ViewModifier {
-    let labelled: Bool
-    let name: String
-    var help: String? = nil
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if !labelled {
-            content
-                .labelStyle(.iconOnly)
-                .help(name)
-                .accessibilityLabel(name)
-        } else if let help {
-            content.help(help)
-        } else {
-            content
         }
     }
 }

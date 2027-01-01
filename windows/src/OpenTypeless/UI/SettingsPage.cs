@@ -170,7 +170,7 @@ public abstract class PageBase : UserControl
 
     /// <summary>
     /// The sheets' page frame, margins included (round 11a): <see cref="Sheet.ColumnMax"/> and <see cref="Sheet.Padding"/>
-    /// either side, centred. Every sheet and History start their column at its left edge, so a page's title stands in
+    /// either side, centred. Every sheet starts its column at its left edge, so a page's title stands in
     /// the same place on every page at every width; a page of one column takes the frame's left
     /// <see cref="Sheet.SingleColumnMax"/> (<see cref="UseColumns"/> gives a page of two the whole frame). As macOS's
     /// <c>SheetPlacement</c>.

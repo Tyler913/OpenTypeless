@@ -11,11 +11,47 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
+/// What a row of Words' two lists is drawn on: no line between two of them, which ruled the page like a form, but a fill
+/// under the one that's pointed at or has the keyboard, <see cref="Space.S"/> past its ends. As macOS' <c>ListRowGround</c>.
+/// </summary>
+internal static class ListRowGround
+{
+    /// <summary>The fill, behind everything else in <paramref name="row"/>, out of sight. None in high contrast, where the row's own controls say it.</summary>
+    /// <param name="columns">How many columns the row has.</param>
+    public static Border Lay(Grid row, int columns)
+    {
+        var fill = new Border
+        {
+            Background = Brand.HighContrast ? null : Brand.Theme("SheetControlFillHoverBrush", "SubtleFillColorSecondaryBrush"),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Margin = new Thickness(-Space.S - row.Padding.Left, 0, -Space.S - row.Padding.Right, 0),
+            Opacity = 0,
+            IsHitTestVisible = false,
+        };
+        Grid.SetColumnSpan(fill, columns);
+        row.Children.Insert(0, fill);
+        LeaveLine(row);
+        return fill;
+    }
+
+    /// <summary>
+    /// Takes away the hairline a <see cref="BoundedList"/> draws over <paramref name="item"/>: it's the other child of the
+    /// grid the list put it in, known once the item is in the page.
+    /// </summary>
+    public static void LeaveLine(FrameworkElement item) => item.Loading += (_, _) =>
+    {
+        if (item.Parent is not Grid holder) return;
+        foreach (var line in holder.Children.OfType<Microsoft.UI.Xaml.Shapes.Rectangle>()) line.Opacity = 0;
+    };
+}
+
+/// <summary>
 /// A word as a sheet's row (WO-179, as macOS' WordRow): the word, at the row's end what it replaces (WO-60) and when and from
 /// what it was learned (4.0; under the word where they don't both fit), and there, while the row is pointed at or has the
 /// keyboard, the offer to always replace a misheard form, Add back for a learned word the vocabulary lost, and ✕, the page's
 /// one <see cref="StylePage.RemoveButton"/>. Every row starts with the star of a word to always
-/// get right (WO-196, WO-200), so all words stand on one edge; the row's menu (the menu key's too) has it as well.
+/// get right (WO-196, WO-200), in sight only while it's on or the row is pointed at, so what's read down the list is words; it
+/// stands under the add field's +, and the words under what that says. The row's menu (the menu key's too) has it as well.
 /// <para>
 /// One row shows one word after another as the list is scrolled and filtered (WO-215, <see cref="BoundedList.LazyRow.Reuses"/>):
 /// everything it says is said in <see cref="Show"/>, and what it does, it does to the word it shows then.
@@ -29,7 +65,7 @@ internal sealed class WordRow : Grid
 
     private readonly Actions _actions;
     /// <summary>A word's row is lower than a setting's (4.0), so more of them show.</summary>
-    internal const double RowHeight = 36; // metric: the picture's 36
+    internal const double RowHeight = 32;
     private readonly WordLine _line;
     private readonly TextBlock _term = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush, wrap: true);
     private readonly TextBlock _detail = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
@@ -50,6 +86,7 @@ internal sealed class WordRow : Grid
     private Correction? _proposal;
     private bool _canStar;
     private bool _pointerOver;
+    private readonly Border _ground;
     private string? _starTip, _slotTip;
 
     public WordRow(Actions actions)
@@ -58,6 +95,7 @@ internal sealed class WordRow : Grid
         // A background, so that a right-click anywhere on the row opens its menu.
         Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         ColumnSpacing = Space.S;
+        Padding = new Thickness(Space.S, 0, 0, 0);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Medium) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
@@ -71,18 +109,18 @@ internal sealed class WordRow : Grid
         Star = new ToggleButton
         {
             Content = _glyph,
-            // The glyph stands at the text's edge, not its padding.
             Padding = new Thickness(0, Space.XS, 0, Space.XS),
             MinWidth = 0,
             MinHeight = 0,
             BorderThickness = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
         };
         _slot = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Children = { Star } };
         _slot.VerticalAlignment = VerticalAlignment.Center;
         Children.Add(_slot);
         Children.Add(_line);
+        _ground = ListRowGround.Lay(this, ColumnDefinitions.Count);
 
         PointerEntered += (_, _) => Point(true);
         PointerExited += (_, _) => Point(false);
@@ -208,13 +246,16 @@ internal sealed class WordRow : Grid
     }
 
     /// <summary>
-    /// A star that's off is a quiet outline (4.0), whole while the row is pointed at or has the keyboard; then the row's actions
-    /// show too.
+    /// A star that's off shows, an outline, while the row is pointed at or has the keyboard, as the row's fill and its actions
+    /// do. Out of sight it takes the keyboard and a screen reader all the same, but no click: a finger, which doesn't point
+    /// first, would put on a star it can't see.
     /// </summary>
     private void ShowState()
     {
         var active = _pointerOver || _hasKeyboard || UISnapshots.FocusedStar == _word.Id;
-        _glyph.Opacity = _word.IsStarred ? 1 : !_canStar ? 0.3 : active ? 1 : 0.55;
+        _glyph.Opacity = _word.IsStarred ? 1 : !active ? 0 : _canStar ? 1 : 0.3;
+        _slot.IsHitTestVisible = active || _word.IsStarred;
+        _ground.Opacity = active ? 1 : 0;
         _line.ShowsActions = active;
     }
 
@@ -323,7 +364,7 @@ internal sealed class SnippetRow : Grid
 {
     /// <summary>A chip's height (round 9 §4.6): the clean-up examples' and a snippet's trigger; as macOS.</summary>
     internal const double ChipHeight = 24;
-    internal const double RowHeight = 40; // metric: the picture's 40
+    internal const double RowHeight = 36;
 
     private readonly TextBlock _trigger = Ui.Text("", TextRole.Detail);
     // A one-line preview by design (WO-84): its cut is expected, not one of the trims nobody meant. Its variables
@@ -359,7 +400,7 @@ internal sealed class SnippetRow : Grid
             Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center,
             Children = { pencil, Delete },
         };
-        // A sheet's row (round 11): on the column's edges, the sheet's padding and height.
+        // On the column's edges, the chip at the left one.
         MinHeight = RowHeight;
         ColumnSpacing = Space.M;
         Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
@@ -368,10 +409,14 @@ internal sealed class SnippetRow : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         SetColumn(_expansion, 1);
         SetColumn(buttons, 2);
+        Children.Add(chip);
+        Children.Add(_expansion);
+        Children.Add(buttons);
+        var ground = ListRowGround.Lay(this, ColumnDefinitions.Count);
         // They keep their room, so what's cut stays cut where it was.
         void Show(bool shows)
         {
-            buttons.Opacity = shows ? 1 : 0;
+            ground.Opacity = buttons.Opacity = shows ? 1 : 0;
             buttons.IsHitTestVisible = shows;
         }
         Show(false);
@@ -386,9 +431,6 @@ internal sealed class SnippetRow : Grid
         var remove = new MenuFlyoutItem { Text = L("删除", "Delete") };
         remove.Click += (_, _) => delete(_snippet, Delete);
         ContextFlyout = new MenuFlyout { Items = { remove } };
-        Children.Add(chip);
-        Children.Add(_expansion);
-        Children.Add(buttons);
     }
 
     /// <summary>The row's ✕.</summary>

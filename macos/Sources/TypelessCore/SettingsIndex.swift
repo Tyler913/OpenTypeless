@@ -356,7 +356,7 @@ public enum SettingsIndex {
             .map { (scalar: Unicode.Scalar) -> Unicode.Scalar in scalar == "\u{2019}" ? "'" : scalar }
     }
 
-    private static func isWordCharacter(_ scalar: Unicode.Scalar) -> Bool {
+    static func isWordCharacter(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory {
         case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
              .decimalNumber, .letterNumber, .otherNumber:
@@ -367,7 +367,7 @@ public enum SettingsIndex {
     }
 
     /// Han, kana and Hangul (whole syllables and, decomposed, their letters).
-    private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+    static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x1100...0x11FF, 0x3040...0x30FF, 0x3130...0x318F, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xAC00...0xD7AF,
              0xF900...0xFAFF, 0xFF66...0xFF9F:

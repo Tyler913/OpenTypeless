@@ -7,7 +7,8 @@ import TypelessCore
 
 /// A list beside what's chosen in it, with a hairline between them; where there's no room for both (`ListDetailLayout`), one at
 /// a time: the list, or the detail alone with "‹ History" at its top-left. Then Esc or ⌘[ (and the View menu's Back) show the
-/// list again. History's and Modes' frame. Windows: `ListDetail`.
+/// list again. History's and Modes' frame. Windows: `ListDetail`. As a `plane` (History) the detail is a sheet of paper, the
+/// panel's white to the window's top, right and bottom edge, and the list keeps the page's margin by itself.
 ///
 /// The page keeps what's chosen and whether the detail is the one shown (`detailAlone`: set it as a row is clicked), makes the
 /// panes from its own width, in a `GeometryReader` (WO-197: a measured one comes a layout late), and gives the list its keys
@@ -34,6 +35,8 @@ struct ListDetail<Items: View, Detail: View>: View {
     let hasChoice: Bool
     /// While they go one at a time, whether the detail is the one shown.
     @Binding var detailAlone: Bool
+    /// The detail stands on a white plane that runs to the window's edges; the page gives no margins then.
+    var plane = false
     /// As the way back to the list is taken: what the detail was in the middle of ends.
     var onBack: () -> Void = {}
     @ViewBuilder let list: () -> Items
@@ -45,14 +48,14 @@ struct ListDetail<Items: View, Detail: View>: View {
         let alone = isAlone
         ZStack(alignment: .topLeading) {
             if !panes.oneAtATime {
-                ListDetailPanes(list: CGFloat(panes.list)) {
-                    list()
+                ListDetailPanes(list: CGFloat(panes.list) + (plane ? Sheet.padding : 0)) {
+                    list().padding(.leading, plane ? Sheet.padding : 0)
                     detailPane(alone: false)
                 }
             } else if alone {
                 detailPane(alone: true)
             } else {
-                list()
+                list().padding(.horizontal, plane ? Sheet.padding : 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -78,8 +81,16 @@ struct ListDetail<Items: View, Detail: View>: View {
             if alone { back }
             detail()
         }
+        // A colour as a background fills past the safe area by itself: under the toolbar too.
+        .background(plane ? Sheet.panel : Color.clear)
         .overlay(alignment: .leading) {
-            if !alone { Rectangle().fill(Sheet.hairline).frame(width: 1).accessibilityHidden(true) }
+            if !alone {
+                Rectangle()
+                    .fill(Sheet.hairline)
+                    .frame(width: 1)
+                    .ignoresSafeArea(edges: plane ? .vertical : [])
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -98,8 +109,8 @@ struct ListDetail<Items: View, Detail: View>: View {
         }
         .buttonStyle(.plain)
         .pointerStyle(.link)
-        .padding(.horizontal, Space.l)
-        .padding(.top, Space.s)
+        .padding(.horizontal, plane ? Sheet.padding : Space.l)
+        .padding(.top, plane ? Space.m : Space.s)
         .accessibilityLabel(title)
     }
 }

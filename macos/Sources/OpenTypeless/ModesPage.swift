@@ -74,8 +74,8 @@ enum ModeListMetrics {
     /// A row with its line, and one without.
     static let row: CGFloat = 50
     static let short: CGFloat = 40
-    /// A row's text and icon stand this far in from its fill, and the page's title with them.
-    static let inset: CGFloat = Space.m
+    /// A row's text and icon stand this far in from its fill, which reaches past the page's edge, where the title stands.
+    static let inset: CGFloat = Space.s
 }
 
 /// A row of the list that's a button (New mode): the row draws itself.
@@ -84,7 +84,7 @@ struct ModeListButtonStyle: ButtonStyle {
 }
 
 /// A row of Modes' list: its icon, its name with its key at the end, and at most one line of what it does. The chosen one is
-/// lifted on a card. The whole row is the target. Windows: `ModesList.MakeRow`.
+/// on the soft grey History's entry has. The whole row is the target. Windows: `ModesList.MakeRow`.
 struct ModeListRow: View {
     let symbol: String
     let title: String
@@ -165,7 +165,7 @@ struct ModeListRow: View {
 
     @ViewBuilder private var fill: some View {
         if isChosen {
-            CardSurface(radius: Sheet.controlRadius)
+            RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.track)
         } else {
             RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
                 .fill(Sheet.controlFill)

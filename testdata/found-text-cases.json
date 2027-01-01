@@ -1,0 +1,20 @@
+{
+  "about": "Where what was typed in a search stands in a text that's shown (FoundText on both platforms): the part set heavier, or null where the text doesn't hold it. wordStarts: as the settings search matches, only at the start of a word unless the query is Chinese, Japanese or Korean.",
+  "cases": [
+    {"text": "Microphone permission", "query": "Mic", "wordStarts": true, "found": "Mic"},
+    {"text": "Keep microphone ready", "query": "Mic", "wordStarts": true, "found": "mic"},
+    {"text": "Input device", "query": "Mic", "wordStarts": true, "found": null},
+    {"text": "Automatic updates", "query": "mat", "wordStarts": true, "found": null},
+    {"text": "Automatic updates", "query": "mat", "wordStarts": false, "found": "mat"},
+    {"text": "A mat, a format", "query": "mat", "wordStarts": true, "found": "mat"},
+    {"text": "保持麦克风就绪", "query": "麦克", "wordStarts": true, "found": "麦克"},
+    {"text": "Café  Crème by eight", "query": "cafe creme", "wordStarts": false, "found": "Café  Crème"},
+    {"text": "Ｗｉｆｉ key", "query": "wifi", "wordStarts": false, "found": "Ｗｉｆｉ"},
+    {"text": "Style d’écriture", "query": "d'ecr", "wordStarts": true, "found": "d’écr"},
+    {"text": "마이크 권한", "query": "마", "wordStarts": true, "found": "마"},
+    {"text": "🎉 Launch 🎉 review", "query": "review", "wordStarts": false, "found": "review"},
+    {"text": "Launch", "query": "  launch ", "wordStarts": false, "found": "Launch"},
+    {"text": "Launch", "query": " ", "wordStarts": false, "found": null},
+    {"text": "", "query": "launch", "wordStarts": false, "found": null}
+  ]
+}

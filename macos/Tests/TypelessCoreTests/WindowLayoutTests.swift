@@ -11,17 +11,8 @@ import Testing
         #expect(WindowLayout.historyListWidth(cardWidth: 1316) == 340) // 1600 wide
     }
 
-    @Test func scratchpadTextColumnIsCentredAndCappedAt720() {
-        let column = WindowLayout.scratchpadColumn
-        #expect(column == 720)
-        // Narrower than the column: the pane's own margin.
-        #expect(WindowLayout.centringInset(paneWidth: 560, column: column, minimum: 14) == 14)
-        #expect(WindowLayout.centringInset(paneWidth: 748, column: column, minimum: 14) == 14)
-        // Wider: the text is 720 wide whatever the pane, with the same margin on both sides.
-        for pane in [800.0, 1379, 2000] {
-            let inset = WindowLayout.centringInset(paneWidth: pane, column: column, minimum: 14)
-            #expect(pane - 2 * inset == column)
-        }
+    @Test func scratchpadTextColumnIs720() {
+        #expect(WindowLayout.scratchpadColumn == 720)
     }
 
     @Test func fieldsGiveBackWhatThePageLosesBelowItsDefaultWidth() {

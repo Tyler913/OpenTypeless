@@ -189,17 +189,14 @@ public class AppProfileTests
     [Fact]
     public void PanelShownFollowsSharedCases()
     {
-        // WO-193: how many of the listed modes the panel shows, and how many it leaves to "All modes ›".
+        // WO-193: which of the listed modes the panel shows: three, the one that runs in the app in front among them.
         var cases = Cases()["panelShown"]!["cases"]!.AsArray();
         Assert.True(cases.Count >= 7);
         foreach (var node in cases)
         {
-            var count = (int)node!["count"]!;
-            var (rows, more) = PanelModeList.Shown(count);
-            var name = $"{count}";
-            Assert.True(rows == (int)node["rows"]!, name + ": " + rows);
-            Assert.True(more == (int)node["more"]!, name + ": " + more);
-            Assert.Equal(count, rows + more);
+            var rows = node!["rows"]!.AsArray().Select(id => new CustomMode((string)id!, (string)id!, "")).ToList();
+            var shown = PanelModeList.Shown(rows, (string?)node["front"]);
+            Assert.Equal(node["expected"]!.AsArray().Select(id => (string)id!), shown.Select(mode => mode.Id));
         }
     }
 

@@ -88,7 +88,7 @@ public struct CalendarDay: Hashable, Comparable, Sendable, CustomStringConvertib
     public var weekday: Int { ((daysSince1970 + 4) % 7 + 7) % 7 }
 
     /// Days since 1 January 1970 in the Gregorian calendar, as plain arithmetic (Howard Hinnant's days_from_civil,
-    /// the way .NET's DateOnly counts): the Home page steps through every day of a streak and every square of the
+    /// the way .NET's DateOnly counts): the Home page steps through every day of the month and every square of the
     /// activity grid each time it's drawn, and asking Calendar for each step made that take tens of milliseconds.
     private var daysSince1970: Int {
         let y = month <= 2 ? year - 1 : year
@@ -308,27 +308,6 @@ public struct UsageLedger: Equatable, Sendable {
 
     /// `estimatedWaitPerDictation` over every day kept.
     public var estimatedWait: Double { Self.estimatedWaitPerDictation(Array(days.values)) }
-
-    /// The current run of days with dictation (still alive when today has none yet, like GitHub's), and the longest.
-    public func streaks(today: CalendarDay) -> (current: Int, longest: Int) {
-        func active(_ day: CalendarDay) -> Bool { (self.day(day)?.dictations ?? 0) > 0 }
-        var current = 0
-        var cursor = active(today) ? today : today.adding(days: -1)
-        while active(cursor) {
-            current += 1
-            cursor = cursor.adding(days: -1)
-        }
-        var longest = 0
-        var run = 0
-        var previous: CalendarDay?
-        for key in days.keys.sorted() {
-            guard (days[key]?.dictations ?? 0) > 0, let date = CalendarDay(key: key) else { continue }
-            run = previous.map { $0.adding(days: 1) == date } == true ? run + 1 : 1
-            longest = max(longest, run)
-            previous = date
-        }
-        return (current, max(longest, current))
-    }
 
     /// GitHub-style activity grid: `weeks` columns of seven days ending with the week that holds `today`, each week
     /// starting on `firstWeekday` (0 = Sunday). Level 0 means no dictation; 1–4 are the quartiles of the busy days

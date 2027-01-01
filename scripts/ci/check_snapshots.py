@@ -16,8 +16,8 @@ German and French, not in a live run): the header and its rows at the narrowest 
 Each must be as wide as the page's `narrow-*` picture and differ from it, so a capture that didn't scroll fails.
 
 Finding a setting (WO-22) is captured too: `search-<lang>` (Recording & text behind the sidebar's search with its
-results) and `landed-<lang>` (Recording & text landed on Microphone › Input device, in the middle of the page, its
-highlight held; WO-100), which must differ from the page's first screen as a `bottom-*` picture must, so a landing that
+results; `search-none-en` with a word no setting matches) and `landed-<lang>` (Recording & text landed on Microphone ›
+Input device, in the middle of the page, its highlight held; WO-100), which must differ from the page's first screen as a `bottom-*` picture must, so a landing that
 didn't scroll fails, and, where the scenario has `bottom-<lang>-settings-recording`, from the page's end the same way, so a
 landing that only scrolled to the end fails too. A macOS `--live` run takes both from the real Settings window (WO-26):
 the query typed into the sidebar's search field while it has the focus, and the landing; its `landed-*` is compared
@@ -54,11 +54,11 @@ display and the snapshot run lets the window grow past the screen (WO-55), so Wi
 Windows run also writes `trimmed.txt`, every text cut off with "…" in each picture (see run_snapshots.py).
 
 The seeded light scenario (en-light-used) also has a dictation of about 3,000 characters that clean-up rewrote, and
-captures History wide on it (`history-long-en`), its detail scrolled to the comparison (`history-long-end-en`;
-WO-64), and the comparison after Next, scrolled to a change and highlighting it (`history-long-next-en`, WO-85): all the
+captures History wide on it (`history-long-en`), its detail scrolled to its end (`history-long-end-en`;
+WO-64), and what was said after Next, scrolled to a change and highlighting it (`history-long-next-en`, WO-85): all the
 size of `wide-en-history`, the end and the Next different from the first screen. Then History with the Undo a delete
-shows (`history-deleted-en`, WO-69), and History at the minimum on the long dictation in German, its comparison's
-summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`. Last, History wide on a made-up
+shows (`history-deleted-en`, WO-69), and History at the minimum on the long dictation in German, "You said"
+and the summary under it at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`. Last, History wide on a made-up
 three-turn Ask conversation (`history-conversation-en`) and with its Questions chip on (`history-filter-questions-en`,
 WO-99), and on a made-up dictation redone twice with its earlier versions open (`history-redone-en`, WO-146): the size
 of `wide-en-history`. The same scenario has the Apps page with a mode chosen in the open fold (`apps-mode-en`, WO-146) and with every app
@@ -105,7 +105,7 @@ is PROMPT_MIN to PROMPT_MAX to the field's fill. The colour in the code says not
 in that column) is at least HELP_MIN.
 
 One line (WO-223): the texts that have the room for one line and once took two (ONE_LINE), by the height of their
-rectangles in `textrects.txt`: the panel's "Fn + ⇧ → Englisch", and a mode's name in the panel and on Modes.
+rectangles in `textrects.txt`: the panel's "→ Englisch" beside Translate, and a mode's name in the panel and on Modes.
 """
 import argparse
 import fnmatch
@@ -196,7 +196,7 @@ MAC_FIND_HEIGHT = 660
 # The pages long enough to have something below the fold, captured at the default size scrolled to their end
 # (`bottom-*`), right after their `settings-*` picture, in these languages (light and dark, every off-screen scenario of
 # the language; not a live run). German is the longest language for most keys, so its pages are the longest.
-BOTTOM_PAGES = ("modes", "settings-recording", "apps", "settings-ai")  # You, General and Words fit one screen
+BOTTOM_PAGES = ("settings-recording", "apps", "settings-ai")  # Modes (since 4.11), You, General and Words fit one screen
 BOTTOM_LANGUAGES = ("en", "de")
 # The least mean absolute difference (0-255) between a `bottom-*` picture and its `settings-*` picture, in grey, for
 # the scroll to count: an unscrolled capture of the same page differs by a fraction of this (a caret, a hover).
@@ -225,16 +225,16 @@ PROVIDERS_REMOVED_PAGE = "settings-ai"
 PROVIDERS_REMOVED_PICTURE = "providers-removed"
 
 # History wide on a dictation of about 3,000 characters that clean-up rewrote (round 13b SF-11, WO-64): its first screen
-# (`history-long-<lang>.png`) and its detail scrolled to the end, where the comparison is (`history-long-end-<lang>.png`),
-# then "What clean-up changed" after Next, scrolled to a change it highlights (`history-long-next-<lang>.png`, WO-85),
+# (`history-long-<lang>.png`) and its detail scrolled to the end (`history-long-end-<lang>.png`), then its "You said"
+# after Next, scrolled to a change it highlights (`history-long-next-<lang>.png`, WO-85),
 # right after History's `wide-*` picture. Only in en-light-used (`used`), whose data has that dictation; not live. All
 # must be the size of `wide-*-history`, and the end and the Next must differ from the first screen as `bottom-*` does.
 HISTORY_LONG_LANGUAGES = ("en",)
 HISTORY_LONG_PICTURES = ("history-long", "history-long-end", "history-long-next")
-# Then History wide with "Deleted dictation · Undo" over the detail's bar (WO-69), in the same scenario.
+# Then History wide with "Deleted dictation · Undo" at the detail's foot (WO-69), in the same scenario.
 HISTORY_DELETED_PICTURE = "history-deleted"
 # Then History at the minimum on the long dictation, in German (the longest summary line, "20 Änderungen in 5 von 14
-# Absätzen", which must wrap) with the comparison's summary at the top and the floating bar's "‹ 1 of 5 ›" (WO-93): the
+# Absätzen", which must wrap) with "You said", its "‹ 1 of 5 ›" and the summary at the top (WO-93): the
 # size of `narrow-<lang>-history`.
 HISTORY_LONG_NARROW_PICTURE = "narrow-de-history-long.png"
 # Then History wide on a made-up three-turn Ask conversation, its "Conversation" under the answer, and with the
@@ -271,19 +271,19 @@ MODE_PAGES_PICTURES = ("modes-dictate-en.png", "modes-ask-en.png", "modes-edit-e
                        "narrow-de-modes-dictate.png", "narrow-de-modes-ask.png", "narrow-de-modes-keys.png")
 
 # And Home with its "Teach a mode" (WO-210), which needs no mode of the speaker's own: at the size the window opens at, and in
-# German at the minimum, scrolled to the row, in the same scenario.
-HOME_TEACH_PICTURES = ("default-en-home-teach.png", "narrow-de-home-teach.png")
+# German at the minimum, scrolled to the row, in the same scenario; the first with the band's other chart too, the weeks.
+HOME_TEACH_PICTURES = ("default-en-home-teach.png", "default-en-home-weeks.png", "narrow-de-home-teach.png")
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
 # (`history-question-<lang>.png`) and General with the sync row on a sample folder (`general-sync-on-<lang>.png`). Not
-# live. Then the panel's Ask tile (`popover-<lang>-ask.png`) after its other states.
+# live. Then the panel's Ask with its key (`popover-<lang>-ask.png`) after its other states.
 SWITCHED_ON_PICTURES = {"modes": "shortcut-ask-set", "history": "history-question", "settings-general": "general-sync-on"}
 # Then General with the sync row once the last sync kept older versions, and the list its Show opens (WO-86), made up.
 SYNC_KEPT_PAGE = "settings-general"
 SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
-# And in English the panel with six modes, three listed over "All modes ›" (WO-193), its picture after the Ask tile's.
+# And in English the panel with six modes, three listed and the rest behind "All modes ›" (WO-193), one built-in mode on and two off.
 POPOVER_MODES = "modes"
 # Then, on Modes, the speaker's own modes (WO-125, WO-216), sample modes, in every off-screen scenario: the list beside the
 # first one's pane, its instruction a long one, at the size the window opens at (`modes-own-<lang>.png`); at the minimum, where
@@ -421,8 +421,10 @@ def inventory(language, live=False, used=False):
             + ([] if live else [f"popover-{language}-{POPOVER_ASK}.png"])
             + ([f"popover-en-{POPOVER_MODES}.png"] if language == "en" and not live else [])
             + [f"scratchpad-{language}.png"]
-            # WO-185: twelve notes, searched.
-            + (["scratchpad-search-en.png"] if language == "en" and not live else [])
+            # A settings search nothing matches: what it says, and the way on to History.
+            + (["search-none-en.png"] if language == "en" and not live else [])
+            # WO-185: twelve notes, searched; and none at all.
+            + (["scratchpad-search-en.png", "scratchpad-empty-en.png"] if language == "en" and not live else [])
             + [f"hud-{state}.png" for state in HUD_STATES]
             + (["popover-live.png", "hud-glass.png", "hud-answer-live.png"] if live else []))
 
@@ -577,7 +579,7 @@ def height_errors(sizes, language, platform, asked=None):
     if (landing := sizes.get(f"settings-{language}-{LANDED_PAGE}.png")) is not None:
         scale = scale_of(landing[0])
         expected = round(MAC_FIND_HEIGHT * scale)
-        for prefix in FIND_PICTURES:
+        for prefix in (*FIND_PICTURES, "search-none"):
             name = f"{prefix}-{language}.png"
             if (size := sizes.get(name)) is not None and abs(size[1] - expected) > SIZE_TOLERANCE:
                 errors.append(height_message(name, size[1], expected, scale))
@@ -709,7 +711,7 @@ def crowded_errors(sizes, language, live=False):
 def history_long_errors(directory, language, live=False, used=False):
     """`history-long-*` (WO-64, WO-85) not History wide on the long dictation: another size than `wide-*-history`, or
     the end or the Next differing from the first screen by less than BOTTOM_DIFFERENCE (a detail that wasn't scrolled
-    to its comparison, or a Next that didn't move to a change). A picture that is missing or can't be read is left to
+    to its end, or a Next that didn't move to a change). A picture that is missing or can't be read is left to
     `check`."""
     if not has_history_long(language, live, used):
         return []
@@ -750,7 +752,7 @@ def history_long_errors(directory, language, live=False, used=False):
         difference = ImageStat.Stat(ImageChops.difference(top, image)).mean[0]
         if difference < BOTTOM_DIFFERENCE:
             what = ("Next didn't scroll to a change" if name.startswith("history-long-next-")
-                    else "the detail wasn't scrolled to the comparison")
+                    else "the detail wasn't scrolled to its end")
             errors.append(f"{name}: differs from {first} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
                           f"{what} before the capture")
     return errors

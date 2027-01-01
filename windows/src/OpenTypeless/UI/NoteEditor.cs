@@ -21,6 +21,9 @@ internal sealed class NoteEditor
     /// <summary>What the box held when it was last read or set: its event also comes for a note being shown.</summary>
     private string _known = "";
 
+    /// <summary>The text went under the editor's top edge (true), or is at its top again.</summary>
+    public event Action<bool>? Scrolled;
+
     /// <summary>The user (or a dictation) changed the text, now this, with "\n" between lines.</summary>
     public event Action<string>? Edited;
 
@@ -46,7 +49,16 @@ internal sealed class NoteEditor
         }
         ScrollViewer.SetVerticalScrollBarVisibility(Box, ScrollBarVisibility.Auto);
         Box.TextChanged += (_, _) => TakeEdits();
+        // The box scrolls its text in a viewer of its own, there once it's loaded.
+        Box.Loaded += (_, _) =>
+        {
+            if (_scroll != null || PageBase.Descendants<ScrollViewer>(Box).FirstOrDefault() is not { } scroll) return;
+            _scroll = scroll;
+            scroll.ViewChanged += (_, _) => Scrolled?.Invoke(scroll.VerticalOffset > 0.5);
+        };
     }
+
+    private ScrollViewer? _scroll;
 
     /// <summary>
     /// Reports what was typed since the box was last read. The box says so itself a moment after each change; asked

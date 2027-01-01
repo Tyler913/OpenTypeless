@@ -14,7 +14,7 @@ import TypelessCore
 /// than its limit, or a frame squeezed shorter than its lines). It is **broken** inside a word when its widest word is
 /// wider than its frame (`RowFit.breaksWord`, the same rule as Windows).
 ///
-/// Only texts that carry the probe are checked: settings rows' titles and descriptions, the panel's mode tiles and Recent
+/// Only texts that carry the probe are checked: settings rows' titles and descriptions, the panel's modes and Recent
 /// rows, Home's mode tiles and Recent rows, the Apps rows, the Models step details, History's list rows, the Scratchpad's
 /// note titles and the HUD's notices (WO-72).
 ///

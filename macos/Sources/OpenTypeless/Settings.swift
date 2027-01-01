@@ -116,6 +116,9 @@ final class AppSettings: ObservableObject {
     /// `TeachMode`).
     @AppStorage("teachModeSettled") var teachModeSettled: Bool = false
 
+    /// What the chart in Home's band shows, as it was last chosen.
+    @AppStorage("homeChart") var homeChart: HomeChart = .days
+
     /// While a dictation runs, 1 to 6 with the dictation key give it one of the speaker's modes and 0 plain dictation
     /// (WO-207, see `ModeDigits`). On: it means nothing until there's a mode.
     @AppStorage("modeDigits") var modeDigits: Bool = true

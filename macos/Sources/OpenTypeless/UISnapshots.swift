@@ -217,7 +217,9 @@ enum UISnapshots {
                 captureLiveSearch(language: language, controller: controller, dir: dir)
                 captureLiveLanded(language: language, controller: controller, dir: dir)
             } else {
-                try captureSearch(language: language, controller: controller, dir: dir)
+                try captureSearch(searchQuery(language), as: "search-\(language.rawValue).png", controller: controller, dir: dir)
+                // A search no setting matches: what it says, and the way on to History.
+                if language == .en { try captureSearch(settingsIndexMiss, as: "search-none-en.png", controller: controller, dir: dir) }
                 try captureLanded(language: language, controller: controller, dir: dir)
                 try captureModelsWarning(language: language, controller: controller, dir: dir)
             }
@@ -259,6 +261,9 @@ enum UISnapshots {
                 searching.query = ScratchpadStore.sampleQuery
                 searching.selection = many.notes.notes[2].id
                 try captureScratchpad(store: many, model: searching, to: dir.appendingPathComponent("scratchpad-search-en.png"))
+                // And without a note.
+                try captureScratchpad(store: ScratchpadStore(file: nil), model: ScratchpadModel(),
+                                      to: dir.appendingPathComponent("scratchpad-empty-en.png"))
             }
 
             let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
@@ -450,20 +455,23 @@ enum UISnapshots {
         String(L("麦克风", "Microphone").prefix([.zh, .ja, .ko].contains(language) ? 2 : 3))
     }
 
+    /// A word of someone's dictations that no setting is found by; the same on Windows.
+    private static let settingsIndexMiss = "invoice"
+
     /// The landing the `landed-*` pictures show: Microphone › Input device, in the middle of Recording & text (WO-100;
     /// General's Preferences › Language before, now at the top of a short page).
     private static var landedAnchor: SettingsAnchor {
         SettingsAnchor(page: .recording, section: L("麦克风", "Microphone"), row: L("输入设备", "Input device"))
     }
 
-    /// `search-<lang>.png` (WO-22): Recording & text behind, the sidebar's search field holding the start of the
-    /// Microphone section's title, its results in place of the pages.
-    private static func captureSearch(language: AppLanguage, controller: SessionController, dir: URL) throws {
+    /// `search-<lang>.png` (WO-22) and `search-none-en.png`: Recording & text behind, the sidebar's search field holding
+    /// `query`, its results in place of the pages.
+    private static func captureSearch(_ query: String, as name: String, controller: SessionController, dir: URL) throws {
         let navigation = SettingsNavigation()
         navigation.page = .recording
-        navigation.search.query = searchQuery(language)
+        navigation.search.query = query
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
-                 to: dir.appendingPathComponent("search-\(language.rawValue).png"))
+                 to: dir.appendingPathComponent(name))
     }
 
     /// The provider clean-up is moved to for `warning-<lang>-settings-ai.png`: one the snapshots never have a key for (the
@@ -605,7 +613,7 @@ enum UISnapshots {
     static var links: Bool { CommandLine.arguments.contains("--links") && !live }
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
-    static let bottomPages: [SettingsPage] = [.modes, .recording, .apps, .ai]
+    static let bottomPages: [SettingsPage] = [.recording, .apps, .ai]
 
     /// The README's live pictures that WO-100 renamed: AI providers (`settings-ai`) is also captured as `opening-<lang>-models.png`
     /// (check_snapshots.py's README_ALIASES), the name scripts/readme_images.py takes models.png from.
@@ -767,8 +775,8 @@ enum UISnapshots {
     nonisolated(unsafe) static var historySelection: String?
 
     /// `history-long-<lang>.png` and `history-long-end-<lang>.png` (WO-64): History wide on the longest dictation that
-    /// clean-up changed, its first screen, then its detail (the largest scroll view with more to show) at its end, where
-    /// "What clean-up changed" is open (as every snapshot opens it) and compared at once.
+    /// clean-up changed, its first screen, then its detail (the largest scroll view with more to show) at its end. What was
+    /// said is open (as every snapshot opens it) and compared at once.
     private static func captureHistoryLong(language: AppLanguage, controller: SessionController, dir: URL) throws {
         guard let long = longDictation() else {
             // check_snapshots.py reports the pictures missing.
@@ -782,7 +790,7 @@ enum UISnapshots {
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)),
                  sizes: [(settingsWide, dir.appendingPathComponent("history-long-\(language.rawValue).png"))],
                  scrolledToEnd: (settingsWide, dir.appendingPathComponent("history-long-end-\(language.rawValue).png")))
-        // WO-85: "What clean-up changed" after Next, scrolled to the change it lights. Laid out once to let the
+        // WO-85: "You said" after Next, scrolled to the change it lights. Laid out once to let the
         // comparison appear and go to the change (0.15 s after), then captured.
         historyNext = true
         defer { historyNext = false }
@@ -796,7 +804,7 @@ enum UISnapshots {
     /// (`history-long-next-<lang>.png`, WO-85).
     nonisolated(unsafe) static var historyNext = false
 
-    /// A long comparison scrolls its summary line to the top of the detail (`narrow-de-history-long.png`, WO-93).
+    /// A long comparison scrolls what was said, from its line on, to the top of the detail (`narrow-de-history-long.png`, WO-93).
     nonisolated(unsafe) static var historySummary = false
 
     /// The longest dictation of 2,000 characters or more that clean-up changed (`--history-long`'s), if there is one.
@@ -810,8 +818,8 @@ enum UISnapshots {
     }
 
     /// `narrow-de-history-long.png` (WO-93, with `--history-long`, en-light-used): History at the window's minimum on the
-    /// long dictation, in German, its comparison's summary line scrolled to the top: the longest summary wraps under
-    /// itself, and the floating bar holds "‹ 1 of 5 ›". Laid out once to let the comparison appear and scroll, then
+    /// long dictation, in German, "You said" scrolled to the top: its line holds "‹ 1 of 5 ›", and the longest summary wraps
+    /// under it. Laid out once to let the comparison appear and scroll, then
     /// captured. The language is put back after. As Windows.
     private static func captureHistoryLongNarrow(controller: SessionController, dir: URL) throws {
         guard let long = longDictation() else {
@@ -892,7 +900,7 @@ enum UISnapshots {
     nonisolated(unsafe) static var historyDeleted = false
 
     /// `history-deleted-<lang>.png` (WO-69, with `--history-long`, en-light-used): History wide with the Undo note a
-    /// delete shows over the detail's bar. As Windows.
+    /// delete shows at the detail's foot. As Windows.
     private static func captureHistoryDeleted(language: AppLanguage, controller: SessionController, dir: URL) throws {
         historyDeleted = true
         defer { historyDeleted = false }
@@ -973,7 +981,11 @@ enum UISnapshots {
         defer { restoreFull() }
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
                           to: dir.appendingPathComponent("modes-custom-modes-full-\(language.rawValue).png"))
-        // WO-193: the panel with six modes, three of them listed over "All modes ›".
+        // WO-193: the panel with six modes, three of them listed and the rest behind "All modes ›"; of the built-in ones Edit
+        // selection is on and the other two off, so one picture has both looks of a row.
+        let switches = (settings.commandModeEnabled, settings.translationEnabled, settings.livePreview)
+        (settings.commandModeEnabled, settings.translationEnabled, settings.livePreview) = (true, false, false)
+        defer { (settings.commandModeEnabled, settings.translationEnabled, settings.livePreview) = switches }
         let panel = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
             .background(Color(nsColor: .windowBackgroundColor))
         let panelHost = NSHostingView(rootView: activeLook(panel))
@@ -1067,8 +1079,8 @@ enum UISnapshots {
     nonisolated(unsafe) static var teachesMode = false
 
     /// WO-210 (with `--history-long`, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's own:
-    /// `default-en-home-teach.png` at the size the window opens at, and `narrow-de-home-teach.png` in German at the minimum,
-    /// scrolled to the row. As Windows.
+    /// `default-en-home-teach.png` at the size the window opens at, `default-en-home-weeks.png` with the band's chart by week, and
+    /// `narrow-de-home-teach.png` in German at the minimum, scrolled to the row. As Windows.
     private static func captureHomeTeach(controller: SessionController, dir: URL) throws {
         let restore = AppSettings.shared.showSnapshotModes([], keys: [])
         teachesMode = true
@@ -1080,6 +1092,12 @@ enum UISnapshots {
         home.page = .home
         try save(NSHostingView(rootView: settingsView(home, controller: controller)), size: settingsOpening,
                  to: dir.appendingPathComponent("default-en-home-teach.png"))
+        let chart = AppSettings.shared.homeChart
+        AppSettings.shared.homeChart = .weeks
+        defer { AppSettings.shared.homeChart = chart }
+        try save(NSHostingView(rootView: settingsView(home, controller: controller)), size: settingsOpening,
+                 to: dir.appendingPathComponent("default-en-home-weeks.png"))
+        AppSettings.shared.homeChart = chart
         let language = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
         UserDefaults.standard.set(AppLanguage.de.rawValue, forKey: AppLanguage.defaultsKey)
         defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
@@ -1094,7 +1112,7 @@ enum UISnapshots {
     private static func captureDictateTried(_ capture: () throws -> Void) throws {
         let answer = Trial.Answer(text: dictateTriedReply, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
                                   seconds: 1.2, cost: 0.0004)
-        let changes = CleanupDiff.diff(raw: UiLines.trialSampleRaw, cleaned: dictateTriedReply) ?? []
+        let changes = CleanupDiff.diff(raw: UiLines.trialSampleRaw, cleaned: dictateTriedReply, ignoringCase: true) ?? []
         TrialModel.picture = (text: UiLines.trialSampleRaw,
                               shown: TrialModel.Shown(answer: answer, recipe: nil, context: .nothing, changes: changes))
         defer { TrialModel.picture = nil }
@@ -1288,7 +1306,7 @@ enum UISnapshots {
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
     /// - `shortcut-ask-set-<lang>.png`: Modes on Ask, its key right ⌥, one of its ready-made keys (WO-105).
-    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key", WO-98, WO-104).
+    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
     private static func captureAskAndSync(language: AppLanguage, controller: SessionController, dir: URL) throws {

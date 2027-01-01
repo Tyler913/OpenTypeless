@@ -347,15 +347,6 @@ extension Translations {
     "fr": "Dictées",
     "de": "Diktate"
   },
-  "Longest streak {0} days": {
-    "ja": "最長 {0} 日連続",
-    "ko": "최장 {0}일 연속",
-    "es": "Racha máxima: {0} días",
-    "pt": "Maior sequência: {0} dias",
-    "ru": "Рекордная серия: {0} дн.",
-    "fr": "Record : {0} jours d’affilée",
-    "de": "Längste Serie: {0} Tage"
-  },
   "The stronger the colour, the more you dictated.": {
     "ja": "色が濃いほど、たくさん話した日です。",
     "ko": "색이 진할수록 많이 말한 날입니다.",
@@ -1302,7 +1293,7 @@ extension Translations {
     "de": "Halten zum Sprechen"
   },
   "Hold the shortcut while you speak; release to clean up and insert": {
-    "ja": "話している間ショートカットを押し続け、離すと整形して挿入します",
+    "ja": "話す間ショートカットを押し続け、離すと整形して挿入します",
     "ko": "말하는 동안 단축키를 누르고 있다가 떼면 다듬어서 삽입합니다",
     "es": "Mantén el atajo mientras hablas; suéltalo para limpiar e insertar",
     "pt": "Segure o atalho enquanto fala; solte para limpar e inserir",
@@ -2048,6 +2039,60 @@ extension Translations {
     "fr": "Transcription brute",
     "de": "Rohtranskript"
   },
+  "You said": {
+    "ja": "話した内容",
+    "ko": "말한 내용",
+    "es": "Lo que dijiste",
+    "pt": "O que você disse",
+    "ru": "Вы сказали",
+    "fr": "Vous avez dit",
+    "de": "Du hast gesagt"
+  },
+  "You asked": {
+    "ja": "質問",
+    "ko": "질문한 내용",
+    "es": "Lo que preguntaste",
+    "pt": "O que você perguntou",
+    "ru": "Вы спросили",
+    "fr": "Vous avez demandé",
+    "de": "Du hast gefragt"
+  },
+  "Result": {
+    "ja": "結果",
+    "ko": "결과",
+    "es": "Resultado",
+    "pt": "Resultado",
+    "ru": "Результат",
+    "fr": "Résultat",
+    "de": "Ergebnis"
+  },
+  "Show raw": {
+    "ja": "原文を表示",
+    "ko": "원문 보기",
+    "es": "Ver original",
+    "pt": "Ver original",
+    "ru": "Исходный текст",
+    "fr": "Voir le texte brut",
+    "de": "Rohtext zeigen"
+  },
+  "Show changes": {
+    "ja": "変更を表示",
+    "ko": "변경 사항 보기",
+    "es": "Ver cambios",
+    "pt": "Ver alterações",
+    "ru": "Показать правки",
+    "fr": "Voir les changements",
+    "de": "Änderungen zeigen"
+  },
+  "Too long to mark what changed.": {
+    "ja": "長すぎるため、変更箇所は表示できません。",
+    "ko": "너무 길어서 변경 사항을 표시할 수 없습니다.",
+    "es": "Es demasiado largo para marcar los cambios.",
+    "pt": "É longo demais para marcar as alterações.",
+    "ru": "Текст слишком длинный, правки не отмечены.",
+    "fr": "Trop long pour marquer les changements.",
+    "de": "Zu lang, um die Änderungen zu markieren."
+  },
   "Re-transcribe": {
     "ja": "もう一度文字起こし",
     "ko": "다시 변환",
@@ -2702,8 +2747,8 @@ extension Translations {
     "es": "Voz {0} · Limpieza {1}",
     "pt": "Fala {0} · Limpeza {1}",
     "ru": "Речь {0} · Обработка {1}",
-    "fr": "Voix {0} · Nettoyage {1}",
-    "de": "Sprache {0} · Bereinigung {1}"
+    "fr": "Voix {0} · Texte {1}",
+    "de": "Sprache {0} · Text {1}"
   },
   "{0}: 1 dictation · {1} words": {
     "ja": "{0}：聞き取り 1 回 · {1} 語",
@@ -3047,14 +3092,14 @@ extension Translations {
     "fr": "Essayez",
     "de": "Probier es aus"
   },
-  "Click in the box below, hold {0} and say something. Let go, and your words appear here.": {
-    "ja": "下の欄をクリックし、{0} を押したまま何か話してください。離すと、話した内容がここに表示されます。",
-    "ko": "아래 칸을 클릭한 뒤 {0} 키를 누른 채 말해 보세요. 손을 떼면 말한 내용이 여기에 나타납니다.",
-    "es": "Haz clic en el cuadro de abajo, mantén {0} y di algo. Al soltar, tus palabras aparecerán aquí.",
-    "pt": "Clique na caixa abaixo, segure {0} e diga algo. Ao soltar, suas palavras aparecem aqui.",
-    "ru": "Щёлкните в поле ниже, удерживайте {0} и скажите что-нибудь. Отпустите — и ваши слова появятся здесь.",
-    "fr": "Cliquez dans le champ ci-dessous, maintenez {0} et dites quelque chose. Relâchez : vos mots apparaissent ici.",
-    "de": "Klicke in das Feld unten, halte {0} gedrückt und sag etwas. Lass los, und deine Worte erscheinen hier."
+  "Hold {0} and say something.": {
+    "ja": "{0} を押したまま、何か話してみてください。",
+    "ko": "{0} 키를 누른 채 아무 말이나 해 보세요.",
+    "es": "Mantén {0} y di algo.",
+    "pt": "Segure {0} e diga algo.",
+    "ru": "Удерживайте {0} и скажите что-нибудь.",
+    "fr": "Maintenez {0} et dites quelque chose.",
+    "de": "Halte {0} gedrückt und sag etwas."
   },
   "There's no API key yet, so dictation can't work.": {
     "ja": "API キーがまだないため、音声入力は使えません。",
@@ -3137,23 +3182,23 @@ extension Translations {
     "fr": "Tout est prêt",
     "de": "Alles bereit"
   },
-  "OpenTypeless waits in the menu bar. Hold {0} in any app to dictate.": {
-    "ja": "OpenTypeless はメニューバーで待機しています。どのアプリでも {0} を押したまま話すと入力できます。",
-    "ko": "OpenTypeless는 메뉴 막대에서 대기합니다. 어떤 앱에서든 {0} 키를 누른 채 말하면 받아쓰기가 됩니다.",
-    "es": "OpenTypeless espera en la barra de menús. Mantén {0} en cualquier app para dictar.",
-    "pt": "O OpenTypeless fica na barra de menus. Segure {0} em qualquer app para ditar.",
-    "ru": "OpenTypeless ждёт в строке меню. Удерживайте {0} в любом приложении, чтобы диктовать.",
-    "fr": "OpenTypeless vous attend dans la barre des menus. Maintenez {0} dans n’importe quelle app pour dicter.",
-    "de": "OpenTypeless wartet in der Menüleiste. Halte {0} in einer beliebigen App gedrückt, um zu diktieren."
+  "OpenTypeless waits in the menu bar, ready in any app.": {
+    "ja": "OpenTypeless はメニューバーで待機し、どのアプリでも使えます。",
+    "ko": "OpenTypeless는 메뉴 막대에서 대기하며, 어떤 앱에서든 쓸 수 있습니다.",
+    "es": "OpenTypeless espera en la barra de menús, listo en cualquier app.",
+    "pt": "O OpenTypeless fica na barra de menus, pronto em qualquer app.",
+    "ru": "OpenTypeless ждёт в строке меню и готов работать везде.",
+    "fr": "OpenTypeless attend dans la barre des menus, prêt partout.",
+    "de": "OpenTypeless wartet in der Menüleiste, bereit in jeder App."
   },
-  "OpenTypeless waits in the system tray. Hold {0} in any app to dictate.": {
-    "ja": "OpenTypeless は通知領域で待機しています。どのアプリでも {0} を押したまま話すと入力できます。",
-    "ko": "OpenTypeless는 시스템 트레이에서 대기합니다. 어떤 앱에서든 {0} 키를 누른 채 말하면 받아쓰기가 됩니다.",
-    "es": "OpenTypeless espera en la bandeja del sistema. Mantén {0} en cualquier app para dictar.",
-    "pt": "O OpenTypeless fica na bandeja do sistema. Segure {0} em qualquer app para ditar.",
-    "ru": "OpenTypeless ждёт в области уведомлений. Удерживайте {0} в любом приложении, чтобы диктовать.",
-    "fr": "OpenTypeless vous attend dans la zone de notification. Maintenez {0} dans n’importe quelle app pour dicter.",
-    "de": "OpenTypeless wartet im Infobereich der Taskleiste. Halte {0} in einer beliebigen App gedrückt, um zu diktieren."
+  "OpenTypeless waits in the system tray, ready in any app.": {
+    "ja": "OpenTypeless は通知領域で待機し、どのアプリでも使えます。",
+    "ko": "OpenTypeless는 트레이에서 대기하며, 어떤 앱에서든 쓸 수 있습니다.",
+    "es": "OpenTypeless espera en la bandeja, listo en cualquier app.",
+    "pt": "O OpenTypeless fica na bandeja, pronto em qualquer app.",
+    "ru": "OpenTypeless ждёт в области уведомлений, готов работать везде.",
+    "fr": "OpenTypeless attend dans la zone de notification, prêt partout.",
+    "de": "OpenTypeless wartet im Infobereich, bereit in jeder App."
   },
   "Start dictating": {
     "ja": "音声入力を始める",
@@ -6053,23 +6098,32 @@ extension Translations {
     "fr": "Un exemple montre ce qu’une instruction ne peut que décrire : ce que vous dites et ce qui doit être écrit. Jusqu’à 3. Ceux dont les deux champs sont remplis sont envoyés au fournisseur de nettoyage avec l’instruction, pour montrer la forme et le ton voulus.",
     "de": "Ein Beispiel zeigt, was eine Anweisung nur beschreiben kann: was du sagst und was daraus werden soll. Bis zu 3. Beispiele mit beiden Feldern gehen mit der Anweisung an deinen Bereinigungsanbieter und zeigen, welche Form und welchen Ton du möchtest."
   },
-  "Nothing here is saved": {
-    "ja": "ここの内容は保存されません",
-    "ko": "여기 내용은 저장되지 않습니다",
-    "es": "Nada de esto se guarda",
-    "pt": "Nada aqui é salvo",
-    "ru": "Здесь ничего не сохраняется",
-    "fr": "Rien n’est enregistré ici",
-    "de": "Hier wird nichts gespeichert"
+  "This field is only for trying": {
+    "ja": "ここは試すための欄です",
+    "ko": "여기는 연습용 칸입니다",
+    "es": "Este campo es solo para probar",
+    "pt": "Este campo é só para testar",
+    "ru": "Это поле только для пробы",
+    "fr": "Ce champ sert juste à essayer",
+    "de": "Dieses Feld ist nur zum Ausprobieren"
   },
-  "Click here, hold {0} and say something": {
-    "ja": "ここをクリックし、{0} を押したまま何か話してください",
-    "ko": "여기를 클릭하고 {0} 키를 누른 채 말해 보세요",
-    "es": "Haz clic aquí, mantén {0} y di algo",
-    "pt": "Clique aqui, segure {0} e diga algo",
-    "ru": "Нажмите сюда, удерживайте {0} и скажите что-нибудь",
-    "fr": "Cliquez ici, maintenez {0} et dites quelque chose",
-    "de": "Hier klicken, {0} gedrückt halten und etwas sagen"
+  "What you dictate is kept here. A click copies it.": {
+    "ja": "話した内容はここに残ります。クリックでコピーできます。",
+    "ko": "받아쓴 내용이 여기에 남습니다. 클릭하면 복사됩니다.",
+    "es": "Aquí queda lo que dictas. Un clic lo copia.",
+    "pt": "O que você dita fica aqui. Um clique copia.",
+    "ru": "Здесь остаётся всё, что вы надиктовали. Щелчок копирует.",
+    "fr": "Ce que vous dictez reste ici. Un clic le copie.",
+    "de": "Hier bleibt, was du diktierst. Ein Klick kopiert es."
+  },
+  "Click here and try it": {
+    "ja": "ここをクリックして試す",
+    "ko": "여기를 클릭해서 해 보세요",
+    "es": "Haz clic aquí y pruébalo",
+    "pt": "Clique aqui e experimente",
+    "ru": "Нажмите здесь и попробуйте",
+    "fr": "Cliquez ici et essayez",
+    "de": "Klick hier und probier es aus"
   },
   "Speech is recognised on this Mac; your recordings never leave it. Clean-up still needs a provider; without one, your words go in as spoken.": {
     "ja": "音声はこの Mac 上で認識され、録音が Mac の外に出ることはありません。整形にはプロバイダが必要です。なければ、話したとおりに入力されます。",
@@ -6088,24 +6142,6 @@ extension Translations {
     "ru": "Встроена в macOS; загружается при первом использовании.",
     "fr": "Intégré à macOS ; téléchargé la première fois que vous l’utilisez.",
     "de": "In macOS integriert; wird beim ersten Gebrauch geladen."
-  },
-  "What clean-up changed": {
-    "ja": "整形で変わった箇所",
-    "ko": "정리로 바뀐 부분",
-    "es": "Qué cambió la limpieza",
-    "pt": "O que a limpeza mudou",
-    "ru": "Что изменила обработка",
-    "fr": "Ce que le nettoyage a changé",
-    "de": "Was die Bereinigung geändert hat"
-  },
-  "Changes": {
-    "ja": "変更点",
-    "ko": "변경 사항",
-    "es": "Cambios",
-    "pt": "Alterações",
-    "ru": "Изменения",
-    "fr": "Modifications",
-    "de": "Änderungen"
   },
   "Removed {0} words · added {1}": {
     "ja": "{0} 語を削除 · {1} 語を追加",
@@ -6133,15 +6169,6 @@ extension Translations {
     "ru": "Слова не изменились, только пунктуация и регистр",
     "fr": "Aucun mot modifié, seulement la ponctuation et les majuscules",
     "de": "Keine Wörter geändert, nur Satzzeichen und Großschreibung"
-  },
-  "Too long to compare. See the raw transcript.": {
-    "ja": "長すぎて比較できません。元の文字起こしを見てください。",
-    "ko": "너무 길어서 비교할 수 없습니다. 원본 변환 결과를 확인하세요.",
-    "es": "Demasiado largo para comparar. Consulta la transcripción original.",
-    "pt": "Longo demais para comparar. Veja a transcrição bruta.",
-    "ru": "Слишком длинный текст для сравнения. Смотрите исходную расшифровку.",
-    "fr": "Trop long pour être comparé. Consultez la transcription brute.",
-    "de": "Zu lang zum Vergleichen. Siehe Rohtranskript."
   },
   "Removed 1 word · added {0}": {
     "ja": "1 語を削除 · {0} 語を追加",
@@ -6430,6 +6457,24 @@ extension Translations {
     "ru": "Последние 30 дней",
     "fr": "30 derniers jours",
     "de": "Letzte 30 Tage"
+  },
+  "By week": {
+    "ja": "週ごと",
+    "ko": "주별",
+    "es": "Por semana",
+    "pt": "Por semana",
+    "ru": "По неделям",
+    "fr": "Par semaine",
+    "de": "Nach Wochen"
+  },
+  "Average on days you dictated: {0} words": {
+    "ja": "話した日の平均：{0} 語",
+    "ko": "받아쓴 날 평균: {0}단어",
+    "es": "Media de los días en que dictaste: {0} palabras",
+    "pt": "Média dos dias em que você ditou: {0} palavras",
+    "ru": "В среднем за день с диктовкой, слов: {0}",
+    "fr": "Moyenne des jours où vous avez dicté : {0} mots",
+    "de": "Im Schnitt an Tagen mit Diktat: {0} Wörter"
   },
   "Last 30 days: {0} words, {1} today": {
     "ja": "過去 30 日間：{0} 語、今日 {1} 語",
@@ -6944,6 +6989,15 @@ extension Translations {
     "fr": "Aucun réglage ne correspond à « {0} »",
     "de": "Keine Einstellung passt zu „{0}“"
   },
+  "Search History for “{0}”": {
+    "ja": "履歴で「{0}」を検索",
+    "ko": "기록에서 ‘{0}’ 검색",
+    "es": "Buscar «{0}» en el historial",
+    "pt": "Buscar “{0}” no histórico",
+    "ru": "Искать «{0}» в истории",
+    "fr": "Rechercher « {0} » dans l’historique",
+    "de": "Im Verlauf nach „{0}“ suchen"
+  },
   "1 setting found": {
     "ja": "1 件の設定が見つかりました",
     "ko": "설정 1개를 찾았습니다",
@@ -7150,15 +7204,6 @@ extension Translations {
     "ru": "Речь",
     "fr": "Voix",
     "de": "Sprache"
-  },
-  "{0}-day streak": {
-    "ja": "{0} 日連続",
-    "ko": "{0}일 연속",
-    "es": "Racha de {0} días",
-    "pt": "Sequência de {0} dias",
-    "ru": "Серия: {0} дн.",
-    "fr": "{0} jours d’affilée",
-    "de": "{0} Tage in Folge"
   },
   "1 term": {
     "ja": "1 語句",
@@ -9725,15 +9770,6 @@ extension Translations {
     "fr": "Bêta : affiche les mots dans la capsule pendant que vous parlez",
     "de": "Beta: zeigt die Wörter in der Kapsel, während du sprichst"
   },
-  "More:": {
-    "ja": "ほかにも：",
-    "ko": "더 보기:",
-    "es": "Más:",
-    "pt": "Mais:",
-    "ru": "Ещё:",
-    "fr": "Plus :",
-    "de": "Mehr:"
-  },
   "Set them up in Modes ›": {
     "ja": "「モード」で設定 ›",
     "ko": "「모드」에서 설정 ›",
@@ -10301,15 +10337,6 @@ extension Translations {
     "fr": "Ce mode a été supprimé ou est désactivé — l’entrée est inchangée",
     "de": "Dieser Modus wurde gelöscht oder ist aus – der Eintrag bleibt unverändert"
   },
-  "What “{0}” changed": {
-    "ja": "「{0}」で変わった箇所",
-    "ko": "“{0}”(으)로 바뀐 부분",
-    "es": "Qué cambió «{0}»",
-    "pt": "O que “{0}” mudou",
-    "ru": "Что изменил «{0}»",
-    "fr": "Ce que « {0} » a changé",
-    "de": "Was „{0}“ geändert hat"
-  },
   "Redo the last dictation as “{0}”": {
     "ja": "前回の音声入力を「{0}」でやり直す",
     "ko": "마지막 받아쓰기를 “{0}”(으)로 다시 하기",
@@ -10517,14 +10544,14 @@ extension Translations {
     "fr": "Impossible d’exporter le texte",
     "de": "Text konnte nicht exportiert werden"
   },
-  "In {0}: {1}": {
-    "ja": "{0} では: {1}",
-    "ko": "{0}에서: {1}",
-    "es": "En {0}: {1}",
-    "pt": "Em {0}: {1}",
-    "ru": "В {0}: {1}",
-    "fr": "Dans {0} : {1}",
-    "de": "In {0}: {1}"
+  "in {0}": {
+    "ja": "{0} で",
+    "ko": "{0}에서",
+    "es": "en {0}",
+    "pt": "em {0}",
+    "ru": "в {0}",
+    "fr": "dans {0}",
+    "de": "in {0}"
   },
   "“{0}” took too long to answer — try again, or choose a faster clean-up model": {
     "ja": "「{0}」の回答に時間がかかりすぎました。もう一度試すか、より速い整形モデルを選んでください",

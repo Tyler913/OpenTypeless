@@ -33,10 +33,10 @@ import Testing
     struct PanelCase: Decodable {
         let ui: String
         let id: String
-        let keys: String
-        let chord: String
+        let ends: [String]
         let room: Int
-        let caption: String
+        let target: String
+        let end: String
     }
 
     struct File: Decodable {
@@ -85,15 +85,16 @@ import Testing
         }
     }
 
-    /// The panel's tile says on one line what has room there (WO-204).
-    @Test func thePanelsCaptionFits() throws {
+    /// Translate's row in the panel says what has room there (WO-204).
+    @Test func thePanelsWordsFit() throws {
         for item in try Self.cases().panel {
             let ui = try #require(AppLanguage(rawValue: item.ui), "\(item.ui)")
             let target = try #require(TranslationTarget(item.id), "\(item.id)")
-            let caption = target.panelCaption(keys: item.keys, chord: item.chord, in: ui) { text in
-                text.unicodeScalars.filter { $0 != "\u{2060}" }.count <= item.room
+            let words = target.panelWords(ends: item.ends, in: ui) { name, end in
+                (name + end).unicodeScalars.filter { $0 != "\u{2060}" }.count <= item.room
             }
-            #expect(caption == item.caption, "\(item.ui) \(item.id)")
+            #expect(words.target == item.target, "\(item.ui) \(item.id)")
+            #expect(words.end == item.end, "\(item.ui) \(item.id)")
         }
     }
 }

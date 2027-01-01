@@ -61,7 +61,8 @@ struct YouCard: View {
     }
 }
 
-/// A part's heading in the card, with a control at its end.
+/// A part's heading in the card, with a control at its end: a settings row's line, in the same weight. The card's label is the
+/// one strong line over all three.
 private struct YouHeading<Control: View>: View {
     let title: String
     var help: String? = nil
@@ -70,8 +71,6 @@ private struct YouHeading<Control: View>: View {
     var row: String? = nil
     @ViewBuilder var control: Control
     @Environment(\.settingsLanding) private var landing
-
-    private static var height: CGFloat { 40 }
 
     private var landsHere: Bool {
         guard let anchor = landing?.anchor, anchor.section == section else { return false }
@@ -83,7 +82,6 @@ private struct YouHeading<Control: View>: View {
         HStack(spacing: Space.s) {
             Text(title)
                 .textStyle(.rowTitle)
-                .fontWeight(.semibold)
                 .foregroundStyle(Sheet.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -91,7 +89,7 @@ private struct YouHeading<Control: View>: View {
             Spacer(minLength: 0)
             control
         }
-        .frame(minHeight: Self.height)
+        .frame(minHeight: RowMetrics.sheetMinHeight)
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: scrollID))
     }
 }
@@ -104,10 +102,10 @@ private struct AboutMePart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             YouHeading(title: AboutMeText.heading, section: AboutMeText.heading) { EmptyView() }
-            Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
-                AboutMeField(field: .name, label: L("名字", "Your name"), text: $settings.aboutMeName)
-                AboutMeField(field: .work, label: L("工作", "Your work"), text: $settings.aboutMeWork)
-                AboutMeField(field: .signOff, label: L("落款", "Sign-off"), text: $settings.aboutMeSignOff)
+            VStack(alignment: .leading, spacing: Space.s) {
+                AboutMeField(field: .name, text: $settings.aboutMeName)
+                AboutMeField(field: .work, text: $settings.aboutMeWork)
+                AboutMeField(field: .signOff, text: $settings.aboutMeSignOff)
             }
             Text(AboutMeText.caption)
                 .textStyle(.detail)
@@ -122,7 +120,6 @@ private struct AboutMePart: View {
 /// A line of About me: its label, short beside the field, and the field; the counter under it near its limit.
 private struct AboutMeField: View {
     let field: AboutMe.Field
-    let label: String
     @Binding var text: String
     @Environment(\.settingsLanding) private var landing
 
@@ -136,22 +133,45 @@ private struct AboutMeField: View {
 
     private var title: String { AboutMeText.title(field) }
 
+    /// The fields' short names, in the column they share.
+    private static func label(_ field: AboutMe.Field) -> String {
+        switch field {
+        case .name: return L("名字", "Your name")
+        case .work: return L("工作", "Your work")
+        case .signOff: return L("落款", "Sign-off")
+        }
+    }
+
+    /// The name, level with the first line in the field, in a column as wide as the widest of the three. (A `Grid` gave them
+    /// one too, but set each field 6 lower than its row, off its name and close on what's under it.)
+    private var name: some View {
+        let label = Self.label(field)
+        return ZStack(alignment: .leading) {
+            ForEach([AboutMe.Field.name, .work, .signOff], id: \.self) { other in
+                Text(Self.label(other)).textStyle(.detail).lineLimit(1).fixedSize().hidden()
+            }
+            Text(label)
+                // Quieter than the part's own title over them.
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .fitProbe(label, .detail)
+        }
+        .frame(height: Sheet.controlHeight)
+        // The sign-off's text view starts its first line a little lower.
+        .padding(.top, field == .signOff ? 2 : 0)
+        .accessibilityHidden(true)
+    }
+
     private var landsHere: Bool {
         landing?.anchor.section == AboutMeText.heading && landing?.anchor.row == title
     }
 
     var body: some View {
         let counter = CustomModeText.counter(text.count, limit: field.limit, from: field.limit * 3 / 4)
-        GridRow {
-            Text(label)
-                .textStyle(.rowTitle)
-                .foregroundStyle(Sheet.primary)
-                .lineLimit(1)
-                .fixedSize()
-                .fitProbe(label, .rowTitle)
-                // Level with the text in the field: in a grid's cell a frame as tall as the field left it at the top.
-                .padding(.top, 5) // spacing-exempt: half of what a field is taller than its text
-                .accessibilityHidden(true)
+        HStack(alignment: .top, spacing: Space.m) {
+            name
             VStack(alignment: .trailing, spacing: Space.xs) {
                 box.accessibilityLabel(title)
                 if let counter {
@@ -159,7 +179,6 @@ private struct AboutMeField: View {
                 }
             }
             .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
-            // On the cell: what a row of a grid is given goes to each of its cells.
             .onChange(of: text) { _, typed in
                 let kept = AboutMe.typed(typed, self.field)
                 if kept != typed { self.text = kept }
@@ -215,7 +234,7 @@ private struct StylePart: View {
                         .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Color.clear.frame(height: Space.s).accessibilityHidden(true)
+                Color.clear.frame(height: Space.m).accessibilityHidden(true)
             }
         }
         .onChange(of: settings.learnStyle) { _, on in

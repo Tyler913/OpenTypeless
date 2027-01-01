@@ -46,7 +46,7 @@ enum UndoNotes {
 }
 
 /// The one look of an Undo (WO-78), wherever it is: the arrow back, the message in the secondary colour, "·", and Undo
-/// in the accent. A list's foot (`UndoFoot`), History's floating bar and a removed provider's row all draw this. The
+/// in the accent. A list's foot (`UndoFoot`), the small panel at the foot of History's paper and a removed provider's row all draw this. The
 /// message may be cut in the middle, never Undo. `iconWidth` puts the arrow in a column that wide, so the message lines
 /// up with the names of the rows around it (Providers' marks); `iconGap` is the room after that column. As Windows'
 /// `UndoNote`.

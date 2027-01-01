@@ -509,77 +509,13 @@
     }
   ],
   "panel": [
-    {
-      "ui": "de",
-      "id": "en",
-      "keys": "Fn + ⇧",
-      "chord": "⇧",
-      "room": 20,
-      "caption": "Fn + ⇧ →\u00a0Englisch"
-    },
-    {
-      "ui": "en",
-      "id": "en",
-      "keys": "Right Alt + Shift",
-      "chord": "Shift",
-      "room": 17,
-      "caption": "+ Shift →\u00a0English"
-    },
-    {
-      "ui": "de",
-      "id": "en",
-      "keys": "Alt rechts + Shift",
-      "chord": "Shift",
-      "room": 18,
-      "caption": "+ Shift →\u00a0Englisch"
-    },
-    {
-      "ui": "zh",
-      "id": "en",
-      "keys": "右 Alt + Shift",
-      "chord": "Shift",
-      "room": 13,
-      "caption": "+ Shift →\u00a0英\u2060语"
-    },
-    {
-      "ui": "ru",
-      "id": "en",
-      "keys": "Правый Alt + Shift",
-      "chord": "Shift",
-      "room": 17,
-      "caption": "→\u00a0английский"
-    },
-    {
-      "ui": "de",
-      "id": "pt",
-      "keys": "Alt rechts + Shift",
-      "chord": "Shift",
-      "room": 17,
-      "caption": "→\u00a0Portugiesisch"
-    },
-    {
-      "ui": "de",
-      "id": "zh-Hans",
-      "keys": "Alt rechts + Shift",
-      "chord": "Shift",
-      "room": 17,
-      "caption": "+ Shift →\u00a0ZH"
-    },
-    {
-      "ui": "en",
-      "id": "Italiano",
-      "keys": "Right Alt + Shift",
-      "chord": "Shift",
-      "room": 17,
-      "caption": "→\u00a0Italiano"
-    },
-    {
-      "ui": "en",
-      "id": "Traditional Chinese (Taiwan)",
-      "keys": "Right Alt + Shift",
-      "chord": "Shift",
-      "room": 17,
-      "caption": "+ Shift →\u00a0Traditiona"
-    }
+    {"ui": "en", "id": "en", "ends": ["Right Alt + Shift", "+ Shift"], "room": 26, "target": "→\u00a0English", "end": "Right Alt + Shift"},
+    {"ui": "en", "id": "en", "ends": ["Right Alt + Shift", "+ Shift"], "room": 25, "target": "→\u00a0English", "end": "+ Shift"},
+    {"ui": "de", "id": "en", "ends": ["Fn + ⇧", "+ ⇧"], "room": 20, "target": "→\u00a0Englisch", "end": "Fn + ⇧"},
+    {"ui": "zh", "id": "en", "ends": ["右 Alt + Shift", "+ Shift"], "room": 17, "target": "→\u00a0英\u2060语", "end": "右 Alt + Shift"},
+    {"ui": "de", "id": "zh-Hans", "ends": ["Alt rechts + Shift", "+ Shift"], "room": 33, "target": "→\u00a0vereinfachtes\u00a0Chinesisch", "end": "+ Shift"},
+    {"ui": "de", "id": "zh-Hans", "ends": ["Alt rechts + Shift", "+ Shift"], "room": 32, "target": "→\u00a0ZH", "end": "+ Shift"},
+    {"ui": "de", "id": "zh-Hans", "ends": ["Aus"], "room": 29, "target": "→\u00a0vereinfachtes\u00a0Chinesisch", "end": "Aus"},
+    {"ui": "en", "id": "Traditional Chinese (Taiwan)", "ends": ["Right Alt + Shift", "+ Shift"], "room": 26, "target": "→\u00a0Traditiona", "end": "+ Shift"}
   ]
 }

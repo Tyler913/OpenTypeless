@@ -418,9 +418,8 @@ public static class AppProfileSummary
 }
 
 /// <summary>
-/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the speaker's own order, which is
-/// the array's (WO-188; it was their keys' slots' before), and at most <see cref="CustomModes.Limit"/>, so the tile is
-/// bounded however many modes there are. As macOS'.
+/// The speaker's own modes that the menu-bar panel can list (WO-154): those that are on, in the speaker's own order, which is
+/// the array's (WO-188; it was their keys' slots' before), and at most <see cref="CustomModes.Limit"/>. As macOS'.
 /// </summary>
 public static class PanelModeList
 {
@@ -436,13 +435,14 @@ public static class PanelModeList
     public const int Most = 3;
 
     /// <summary>
-    /// How many of <paramref name="count"/> listed modes the tile shows, and how many it leaves to its "All modes ›" row
-    /// (which lands on Keys &amp; modes › Modes). <c>More</c> is 0 when all show. As macOS'.
+    /// The ones of <paramref name="rows"/> that the panel shows: the first <see cref="Most"/>. The mode that runs in the app
+    /// in front (<paramref name="front"/>, its ID) is always one of them, in the last one's place when it comes later, so the
+    /// panel never has to say in words what runs here. The others are behind "All modes ›".
     /// </summary>
-    public static (int Rows, int More) Shown(int count)
+    public static List<CustomMode> Shown(IReadOnlyList<CustomMode> rows, string? front)
     {
-        var listed = Math.Max(0, count);
-        var rows = Math.Min(listed, Most);
-        return (rows, listed - rows);
+        var shown = rows.Take(Most).ToList();
+        if (rows.Skip(Most).FirstOrDefault(mode => mode.Id == front) is { } later) shown[^1] = later;
+        return shown;
     }
 }

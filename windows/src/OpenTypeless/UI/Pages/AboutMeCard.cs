@@ -176,7 +176,8 @@ internal sealed class AboutMeCard
         // The counter comes after the field, at its end, only near the limit.
         Grid.SetColumn(counter, 1);
         counter.Margin = new Thickness(Space.S, 0, 0, 0);
-        form.Children.Add(Ui.Text(title, TextRole.RowTitle, Sheet.PrimaryBrush));
+        // Quieter than the part's own title over them.
+        form.Children.Add(Ui.Text(title, TextRole.Detail, Sheet.SecondaryBrush));
         form.Children.Add(new Grid
         {
             ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },

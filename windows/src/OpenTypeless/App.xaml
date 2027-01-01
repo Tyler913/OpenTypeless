@@ -29,6 +29,7 @@
                     <!-- The quiet sheet (round 11, UI/DesignSystem.cs `Sheet`): the settings pages' colours. -->
                     <SolidColorBrush x:Key="SheetPageBrush" Color="#F5F5F7" />
                     <SolidColorBrush x:Key="SheetHairlineBrush" Color="#ECECEF" />
+                    <SolidColorBrush x:Key="SheetRuleBrush" Color="#E2E2E6" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#1C1C1E" />
                     <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#626267" />
                     <SolidColorBrush x:Key="SheetPromptBrush" Color="#626267" />
@@ -72,6 +73,7 @@
 
                     <SolidColorBrush x:Key="SheetPageBrush" Color="#151517" />
                     <SolidColorBrush x:Key="SheetHairlineBrush" Color="#2B2B2F" />
+                    <SolidColorBrush x:Key="SheetRuleBrush" Color="#2F2F34" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#EDEDEF" />
                     <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#A9A9AE" />
                     <SolidColorBrush x:Key="SheetPromptBrush" Color="#96969C" />
@@ -269,10 +271,8 @@
                                         </VisualState>
                                     </VisualStateGroup>
                                 </VisualStateManager.VisualStateGroups>
-                                <Border x:Name="Hover" Background="{ThemeResource SheetPrimaryBrush}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                        BorderThickness="{TemplateBinding BorderThickness}" BackgroundSizing="OuterBorderEdge"
-                                        CornerRadius="{TemplateBinding CornerRadius}" />
+                                <!-- The thumb is the track's, behind all the segments (SegmentTrack). -->
+                                <Border x:Name="Hover" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                                 <ContentPresenter x:Name="ContentPresenter" Margin="{TemplateBinding Padding}"
                                                   Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                                   Foreground="{TemplateBinding Foreground}"

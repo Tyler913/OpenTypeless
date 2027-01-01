@@ -18,21 +18,21 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// The first page. In use (4.0, WO-218) it opens on the stage band: how to dictate, the time dictating saved in hero
-/// figures and the last 30 days beside it. Under it the last dictations, two lines of each, beside a card of what they
-/// add up to: sixteen weeks of activity and four figures (words, speed, dictations, this month's spend with the rest of the
-/// spend a click away). At the foot, the strip of modes with their keys. Before the first dictation the band holds the
-/// setup checklist instead of figures, and a box to try the key in, how the key works and the strip follow.
+/// The first page. In use it's three parts: the band (<see cref="Band"/>), the one card, with how to dictate, the time
+/// dictating saved, the last 30 days drawn as the voice they were, and four figures; <b>Recent</b>, the log of the last
+/// dictations, open on the page; and <b>Modes</b>, each with the key that starts it. At the size the window opens at all of it
+/// is in sight. Before the first dictation it's the same page, waiting (<see cref="FirstDayCard"/>): the card has somewhere to
+/// try the key and the setup checklist, and Recent says what will stand there.
 /// </summary>
 public sealed class HomePage : PageBase
 {
     private readonly SettingsWindow _window;
     /// <summary>
-    /// The dictation session, whose state the Try-it card's mark shows (amber while recording, the crimson caret while
-    /// processing). Without one the mark stays at rest.
+    /// The dictation session, whose state the bars over the box to try the key in show (breathing while recording, the crimson
+    /// caret while processing). Without one they stay at rest.
     /// </summary>
     private readonly SessionController? _controller;
-    /// <summary>Where the Try-it card's mark is drawn, redrawn when the session's state changes.</summary>
+    /// <summary>Where the bars over the box are drawn, redrawn when the session's state changes.</summary>
     private Border? _tryMark;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly UsageStore _usage = UsageStore.Shared;
@@ -41,8 +41,9 @@ public sealed class HomePage : PageBase
     /// <summary>The setup issues last drawn, so a change of settings that isn't one of them doesn't redraw the page.</summary>
     private string _issuesShown = "";
     /// <summary>
-    /// Whether the page opened before the first dictation. The box to try the key in then stays while the page is up,
-    /// so the words of a first dictation into it stay in sight as the figures appear under it.
+    /// Whether the page opened before the first dictation. Its first card then stays while the page is up, so the words of a
+    /// first dictation stay where they were said, and all that comes is their row under Recent. The figures wait for the next
+    /// visit.
     /// </summary>
     private readonly bool _openedEmpty;
     /// <summary>
@@ -52,6 +53,9 @@ public sealed class HomePage : PageBase
     /// </summary>
     private TextBox? _tryBox;
     private Border? _tryCard;
+    /// <summary>What of that card is drawn anew around the box: the line that names the shortcut, and the checklist.</summary>
+    private readonly Border _tryHead = new();
+    private readonly Border _tryList = new();
     /// <summary>Where the caret was when the box had to leave the page while focused (a theme change), to give back.</summary>
     private (int Start, int Length)? _restoreFocus;
     /// <summary>Whether the box has had its one chance to take the keyboard focus, as the page first appears.</summary>
@@ -65,11 +69,15 @@ public sealed class HomePage : PageBase
     private (string Recent, string Others)? _shownKey;
     /// <summary>A change came while the window was minimised: looked at again when it's back on screen.</summary>
     private bool _stale;
-    /// <summary>The Recent card as drawn, to replace alone when only it changed; null when there's none.</summary>
-    private Border? _recentCard;
-    /// <summary>Whether the page is laid out for a wide window (WO-106); null before the first fit.</summary>
-    private bool? _wide;
-    /// <summary>The strip of modes as drawn, drawn again in its place when a mode or a key changes.</summary>
+    /// <summary>The window whose Home has shown its bars since it was opened: they come in once an opening, not with each visit.</summary>
+    private static WeakReference<SettingsWindow>? _greeted;
+    /// <summary>Today's words as the chart last drew them, and when the newest line of Recent was said: what's more has just come.</summary>
+    private (DateOnly Day, int Words)? _drawnToday;
+    private DateTimeOffset? _newest;
+    /// <summary>Recent as drawn, to replace alone when only it changed; null when there's none.</summary>
+    private StackPanel? _recent;
+    /// <summary>The modes as drawn, their heading over the strip, drawn again in their place when a mode or a key changes.</summary>
+    private StackPanel? _modes;
     private ModeStrip? _strip;
     /// <summary>What the strip shows, so a change of settings that isn't of a mode leaves it alone.</summary>
     private string _stripShown = "";
@@ -78,29 +86,19 @@ public sealed class HomePage : PageBase
     /// Home's frame: the sheets' own column and margins, so its cards start and end where every other page's do (4.0).
     /// </summary>
     internal const double FrameWidth = SheetFrameWidth;
-    /// <summary>
-    /// Home's column in a window wider than History's <see cref="HistoryPage.WideWindow"/> (WO-106): the frame goes, the
-    /// band, the two cards and the strip stand at most this wide, centred. As macOS' <c>PageFrame.wideMaxWidth</c>.
-    /// </summary>
-    internal const double WideMaxWidth = 1200;
     /// <summary>What the band is laid out for before the page has a width.</summary>
     internal const double NarrowWidth = 760;
+    /// <summary>The line over the band's figures, as tall as its button.</summary>
+    private const double KeyLineHeight = 28;
     /// <summary>The stage band's least height.</summary>
     private const double StageMinHeight = 172;
-    /// <summary>The Activity card's width beside Recent, which takes the rest.</summary>
-    private const double ActivityWidth = HomeLayout.ActivityWidth;
-    /// <summary>From this width of the page's column Recent and Activity stand side by side; under it one over the other.</summary>
-    private const double SideBySideFrom = HomeLayout.SideBySideFrom;
-    /// <summary>The first-run checklist's column in the stage band.</summary>
-    private const double ChecklistWidth = 300;
-    /// <summary>The first-run intro's line beside the checklist: it wraps at this width.</summary>
-    private const double IntroLineWidth = 300;
+    /// <summary>The first card's checklist, where it stands beside the box.</summary>
+    private const double ChecklistWidth = 280;
 
     public HomePage(SettingsWindow window, SessionController? controller = null) : base(SettingsPage.Home, maxWidth: FrameWidth, showsTitle: false)
     {
         _window = window;
         _controller = controller;
-        Body.Spacing = Space.L;
         _openedEmpty = _usage.Ledger.IsEmpty;
         _renderDelay = OwnedTimer.Create(DispatcherQueue.GetForCurrentThread(), this, static (page, _) => page.RenderIfChanged());
         _renderDelay.Interval = TimeSpan.FromMilliseconds(250);
@@ -111,34 +109,14 @@ public sealed class HomePage : PageBase
         _history.Changed += OnChanged;
         _settings.PropertyChanged += OnSettingsChanged;
         if (_controller != null) _controller.StateChanged += OnSessionChanged;
-        // The Brand brushes are the theme's: drawn again when it changes, the Try-it card too (its box moves across).
+        // The Brand brushes are the theme's: drawn again when it changes, the first card too (its box moves across).
         ActualThemeChanged += (_, _) =>
         {
             _tryCard = null;
             Render();
         };
         Render();
-        // Only a crossing of the wide window's width lays the page out again (WO-106).
-        SizeChanged += (_, _) => FitWidth();
         _prices.RefreshIfStale(TimeSpan.FromHours(1));
-    }
-
-    /// <summary>
-    /// The page's frame for the window's width (WO-106): in a window wider than <see cref="HistoryPage.WideWindow"/>, no
-    /// frame; every part, the strip too, at most <see cref="WideMaxWidth"/>, centred (an element's own MaxWidth centres it
-    /// in the stack), so they all share their edges.
-    /// Else the 960 frame, as before. <paramref name="force"/> after a redraw, whose new parts have no width of their own yet.
-    /// </summary>
-    private void FitWidth(bool force = false)
-    {
-        var wide = XamlRoot is { } root && root.Size.Width > HistoryPage.WideWindow;
-        if (!force && wide == _wide) return;
-        _wide = wide;
-        if (Body.Parent is FrameworkElement frame) frame.MaxWidth = wide ? double.PositiveInfinity : FrameWidth;
-        foreach (var child in Body.Children)
-        {
-            if (child is FrameworkElement part) part.MaxWidth = wide ? WideMaxWidth : double.PositiveInfinity;
-        }
     }
 
     protected override void OnClosed()
@@ -179,7 +157,7 @@ public sealed class HomePage : PageBase
     /// <summary>
     /// Draws what changed since the last render, and nothing when nothing Home shows did (most of a dictation's history
     /// changes: its record being created, recording and processing). When only the Recent list changed (a transcript
-    /// saved while it's cleaned up), that card alone is replaced; anything else is drawn anew, the Try-it card kept.
+    /// saved while it's cleaned up), that part alone is replaced; anything else is drawn anew, the first card's box kept.
     /// </summary>
     private void RenderIfChanged()
     {
@@ -200,21 +178,17 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>
-    /// The Recent card drawn anew in its place. False, drawing nothing, when there was none: the page is then drawn whole.
+    /// Recent drawn anew in its place. False, drawing nothing, when there was none: the page is then drawn whole.
     /// </summary>
     private bool ReplaceRecent()
     {
-        if (_recentCard is not { Parent: Grid columns } old) return false;
-        var card = Recent();
-        Grid.SetRow(card, Grid.GetRow(old));
-        Grid.SetColumn(card, Grid.GetColumn(old));
-        columns.Children[columns.Children.IndexOf(old)] = card;
-        _recentCard = card;
+        if (_recent is not { } old || Body.Children.IndexOf(old) is not (>= 0 and var index)) return false;
+        Body.Children[index] = _recent = Recent();
         return true;
     }
 
     /// <summary>
-    /// What Home draws, as text: the Recent list, and the rest (the figures, the trend, the activity grid's days, the
+    /// What Home draws, as text: the Recent list, and the rest (the figures, the chart's days, the
     /// spend, the notices, the language and the theme) apart, so that a change of Recent alone can be drawn without the
     /// rest. Equal keys draw the same page. The strip follows the settings in place (<see cref="UpdateStrip"/>).
     /// </summary>
@@ -228,7 +202,7 @@ public sealed class HomePage : PageBase
             .Append(string.Join(",", _settings.Hotkey.KeyCaps)).Append('|').Append(_settings.TypingWordsPerMinute).Append('|');
         if (!ledger.IsEmpty)
         {
-            // Every day the activity grid and the 30-day bars could show, and the figures with the spend and the limit.
+            // Every day the chart could show, and the figures with the spend and the limit.
             var days = new HashCode();
             foreach (var (day, usage) in ledger.Days)
             {
@@ -242,7 +216,7 @@ public sealed class HomePage : PageBase
                 .Append(OffersMode(ledger.Totals())).Append('|');
         }
         var recent = new System.Text.StringBuilder();
-        foreach (var record in _history.Records.Where(r => r.OutputText.Length > 0).Take(RecentRows))
+        foreach (var record in _history.Records.Where(r => r.OutputText.Length > 0).Take(HomeLayout.MostEntries))
         {
             recent.Append(record.Id).Append('\u001E').Append(record.OutputText).Append('\u001E')
                 .Append(record.Date.ToUnixTimeMilliseconds()).Append('\u001E').Append(record.Duration).Append('\u001E')
@@ -251,10 +225,10 @@ public sealed class HomePage : PageBase
         return (recent.ToString(), rest.ToString());
     }
 
-    /// <summary>A dictation started, or is being processed, or ended: the Try-it card's mark follows.</summary>
+    /// <summary>A dictation started, or is being processed, or ended: the bars over the box follow.</summary>
     private void OnSessionChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        if (_tryMark != null) _tryMark.Child = TryItMark(_controller?.State ?? SessionPhase.Idle);
+        if (_tryMark != null) _tryMark.Child = TryMark(_controller?.State ?? SessionPhase.Idle);
     });
 
     /// <summary>
@@ -280,7 +254,7 @@ public sealed class HomePage : PageBase
         _shownKey = RenderKey();
         var items = new List<UIElement>();
         Draw(items);
-        // Everything but the Try-it card is drawn anew. The card stays in the page (never removed and added back), so a
+        // Everything but the first card is drawn anew. The card stays in the page (never removed and added back), so a
         // focused box doesn't lose the focus mid-dictation; the rest goes in around it, in order.
         for (var i = Body.Children.Count - 1; i >= 0; i--)
         {
@@ -292,75 +266,48 @@ public sealed class HomePage : PageBase
             if (at < Body.Children.Count && Body.Children[at] == item) at++;
             else Body.Children.Insert(at++, item);
         }
-        FitWidth(force: true);
     }
 
     private void Draw(List<UIElement> body)
     {
         var ledger = _usage.Ledger;
-        var today = UsageStore.Today;
-        _recentCard = null;
+        _recent = null;
         _issuesShown = IssuesKey();
 
-        if (ledger.IsEmpty)
+        Body.Spacing = Sheet.PartGap;
+        if (ledger.IsEmpty || _openedEmpty)
         {
-            // Before the first dictation the band says how, and what still stands in the way, as a checklist.
-            body.Add(StageBand(FirstRunStage()));
-        }
-        else
-        {
-            // What still stands in the way of a dictation, each with the page that fixes it, in the panel's own notice.
-            foreach (var (text, page) in SetupIssues.Current(_settings))
-            {
-                var fix = new Button { Content = L("设置", "Fix") };
-                fix.Click += (_, _) => Fix(page);
-                body.Add(WarningNotice.Make(Glyphs.Warning, text, fix));
-            }
-        }
-
-        // Before the first dictation: somewhere to try the key right here, and what it does.
-        if (ledger.IsEmpty || _openedEmpty) body.Add(TryItCard());
-        if (ledger.IsEmpty)
-        {
-            body.Add(DictationTips.Make(columns: true));
+            body.Add(FirstDayCard());
+            body.Add(_recent = Recent());
         }
         else
         {
             var all = ledger.Totals();
-            var todayTotals = ledger.Today(today);
-            var month = ledger.Month(today);
-            var wpm = _settings.TypingWordsPerMinute;
-            var streaks = ledger.Streaks(today);
-            // Words per day over the last 30 days, oldest first: the last is today.
-            var trend = Enumerable.Range(0, TrendChart.Days)
-                .Select(i => ledger.Day(today.AddDays(i - (TrendChart.Days - 1)))?.Words ?? 0)
-                .ToArray();
-            body.Add(StageBand(InUseStage(all, wpm, trend)));
-            // A new Activity card on every render: XAML refuses (E_INVALIDARG) to put an element into a second card, and one
-            // thrown from a dispatcher callback (a new price list, a finished dictation) ends the app with 0xC000027B.
-            _recentCard = Recent();
-            body.Add(Columns(_recentCard, ActivityCard(ledger, streaks, all, todayTotals, month, wpm)));
-            // WO-210: once, to someone who dictates and has no mode of their own.
-            if (OffersMode(all)) body.Add(TeachRow());
+            // The band with what has to be seen first: what still stands in the way of a dictation, each with the page that
+            // fixes it, in the panel's own notice.
+            var lead = new StackPanel { Spacing = Space.L };
+            foreach (var (text, page) in SetupIssues.Current(_settings))
+            {
+                var fix = new Button { Content = L("设置", "Fix") };
+                fix.Click += (_, _) => Fix(page);
+                lead.Children.Add(WarningNotice.Make(Glyphs.Warning, text, fix));
+            }
+            lead.Children.Add(StageBand(Band(ledger, all)));
             if (all.Unpriced > 0)
             {
                 var button = new Button { Content = L("设置价格", "Set prices") };
                 button.Click += (_, _) => _window.Navigate(SettingsPage.AI);
-                body.Add(new NoticeBar(Glyphs.Warning, Tint.Orange,
+                lead.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange,
                     L($"有 {all.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{all.Unpriced} requests used a model with no price, so they aren't in the spend."),
                     button));
             }
+            body.Add(lead);
+            body.Add(_recent = Recent());
+            // WO-210: once, to someone who dictates and has no mode of their own.
+            if (OffersMode(all)) body.Add(TeachRow());
         }
 
-        body.Add(_strip = Strip());
-    }
-
-    /// <summary>"7-day streak · Longest streak 31 days", or the longest alone while no streak runs: the activity card's caption.</summary>
-    internal static string StreakLine((int Current, int Longest) streaks)
-    {
-        var longest = L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days");
-        if (streaks.Current <= 0) return longest;
-        return L($"连续 {streaks.Current} 天", $"{streaks.Current}-day streak") + " · " + longest;
+        body.Add(_modes = Modes());
     }
 
     /// <summary>Straight to the setting that fixes an issue (WO-22): the permission's row, the provider's card, the model's row.</summary>
@@ -373,8 +320,8 @@ public sealed class HomePage : PageBase
     // MARK: Stage band
 
     /// <summary>
-    /// Home's stage band (round 9): the first card, at least <see cref="StageMinHeight"/> tall, with the voice colour's wash from
-    /// its top-left corner (<see cref="StageWash"/>, inside the card's 1 px border).
+    /// Home's one card, at least <see cref="StageMinHeight"/> tall, with the stage's ground (<see cref="StageWash"/>, inside the
+    /// card's 1 px border).
     /// </summary>
     private Border StageBand(UIElement content) => HomeCard(new Grid
     {
@@ -383,15 +330,16 @@ public sealed class HomePage : PageBase
     });
 
     /// <summary>
-    /// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard. The hands-free and
-    /// Esc hint is its tooltip and Narrator's help text (WO-33). Scaled down whole when its column is narrower than the
-    /// line, as macOS's minimumScaleFactor does: never clipped, never larger.
+    /// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard: in <c>title</c> with the
+    /// large cap before the first dictation, and in use a quiet line over the figures, where the time saved leads, with the
+    /// hands-free and Esc hint as its tooltip and Narrator's help text (WO-33). Scaled down whole when its column is narrower
+    /// than the line, as macOS's minimumScaleFactor does: never clipped, never larger.
     /// </summary>
-    private Viewbox HotkeyLine(TextRole role)
+    private Viewbox HotkeyLine(bool leads)
     {
         TextBlock Word(string text)
         {
-            var block = Ui.Text(text, role);
+            var block = Ui.Text(text, leads ? TextRole.Title : TextRole.Headline);
             block.VerticalAlignment = VerticalAlignment.Center;
             return block;
         }
@@ -402,24 +350,30 @@ public sealed class HomePage : PageBase
             Children =
             {
                 Word(L("按住", "Hold")),
-                new KeyCaps { Caps = _settings.Hotkey.KeyCaps, Large = true, VerticalAlignment = VerticalAlignment.Center },
+                new KeyCaps { Caps = _settings.Hotkey.KeyCaps, Large = leads, VerticalAlignment = VerticalAlignment.Center },
                 Word(L("说话", "and speak")),
             },
         };
         AutomationProperties.SetHeadingLevel(line, AutomationHeadingLevel.Level1);
-        var hint = L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel");
-        AutomationProperties.SetHelpText(line, hint);
         var fitted = new Viewbox
         {
             Child = line,
             Stretch = Stretch.Uniform,
             StretchDirection = StretchDirection.DownOnly,
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        ToolTipService.SetToolTip(fitted, hint);
+        // The first card says it at its foot.
+        if (!leads)
+        {
+            AutomationProperties.SetHelpText(line, AlsoLine);
+            ToolTipService.SetToolTip(fitted, AlsoLine);
+        }
         return fitted;
     }
+
+    /// <summary>What else the key does.</summary>
+    private static string AlsoLine => L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel");
 
     /// <summary>Open Scratchpad, as a borderless button with its glyph: the band's top-right corner.</summary>
     private static Button ScratchpadButton()
@@ -428,7 +382,7 @@ public sealed class HomePage : PageBase
         {
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
-            VerticalAlignment = VerticalAlignment.Top,
+            VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Right,
             // Pulled out by its padding at the band's end, so its text ends where the bars under it do (WO-193).
             Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
@@ -436,7 +390,7 @@ public sealed class HomePage : PageBase
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.S,
-                Children = { Ui.Icon(Glyphs.Page, IconSize.Medium), Ui.Text(L("打开草稿本", "Open Scratchpad"), TextRole.Body) },
+                Children = { Ui.Icon(Glyphs.Page, IconSize.Medium, Ui.Secondary), Ui.Text(L("打开草稿本", "Open Scratchpad"), TextRole.Body, Ui.Secondary) },
             },
         };
         AutomationProperties.SetName(open, L("打开草稿本", "Open Scratchpad"));
@@ -444,13 +398,117 @@ public sealed class HomePage : PageBase
         return open;
     }
 
-    /// <summary>
-    /// The band in use: the hotkey line, "Time saved" with its "?" over the hero figure; the last 30
-    /// days as bars on the right, 320 or wider, Open Scratchpad above them. Where the band can't hold the bars beside the
-    /// figure (the window near its minimum, a long figure) they go under it.
-    /// </summary>
-    private Grid InUseStage(UsageTotals all, int wpm, int[] trend)
+    /// <summary>How to dictate, with Open Scratchpad at its end: the top of the card, before the first dictation (<paramref name="leads"/>) and after.</summary>
+    private Grid HeadLine(bool leads)
     {
+        var scratchpad = ScratchpadButton();
+        Grid.SetColumn(scratchpad, 1);
+        return new Grid
+        {
+            MinHeight = KeyLineHeight,
+            ColumnSpacing = Space.M,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+            Children = { HotkeyLine(leads), scratchpad },
+        };
+    }
+
+    /// <summary>
+    /// The band in use. Everything in it stands on four columns: how to dictate across the top with Open Scratchpad at its
+    /// end; the time saved in the first column, level with the chart's middle, and the chart over the other three
+    /// (<see cref="BandChart"/>); then, under a hairline, a figure to a column. Narrower than <see cref="HomeLayout.AbreastFrom"/>
+    /// the figures stand two and two and the time saved keeps its own width, and under <see cref="HomeLayout.ChartBesideFrom"/>
+    /// the chart stands under it.
+    /// </summary>
+    private Grid Band(UsageLedger ledger, UsageTotals all)
+    {
+        var head = HeadLine(leads: false);
+        var saved = TimeSaved(all);
+        var chart = new BandChart(ledger, _settings, Growth(ledger));
+        // The time saved's own width isn't one of the four columns on a narrow page, so the two have a grid of their own.
+        var savedColumn = new ColumnDefinition();
+        var lead = new Grid
+        {
+            ColumnDefinitions = { savedColumn, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } },
+            Margin = new Thickness(0, Space.L, 0, 0),
+            Children = { saved, chart },
+        };
+        // The bars stand 6 in from the chart's own edges, so it's as far to the rule as to the words over them.
+        var rule = new Microsoft.UI.Xaml.Shapes.Rectangle { Height = 1, Fill = Sheet.HairlineBrush, Margin = new Thickness(0, Space.S, 0, Space.M) };
+        var figures = Figures(ledger, all);
+
+        var grid = new Grid { ColumnSpacing = HomeLayout.FigureGap, Children = { head, lead, rule } };
+        foreach (var figure in figures) grid.Children.Add(figure);
+        for (var i = 0; i < figures.Length; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < 5; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        static void Put(FrameworkElement element, int row, int column, int span)
+        {
+            Grid.SetRow(element, row);
+            Grid.SetColumn(element, column);
+            Grid.SetColumnSpan(element, span);
+        }
+        Put(head, 0, 0, 4);
+        Put(lead, 1, 0, 4);
+        Put(rule, 2, 0, 4);
+        bool? shown = null;
+        void Lay(double width)
+        {
+            if (width <= 0) return;
+            var page = width + 2 * Sheet.PanelInset;
+            var column = HomeLayout.SavedColumn(page, Sheet.PanelInset);
+            var beside = column > 0;
+            savedColumn.Width = new GridLength(column);
+            lead.ColumnSpacing = beside ? HomeLayout.FigureGap : 0;
+            Put(saved, 0, 0, beside ? 1 : 2);
+            Put(chart, beside ? 0 : 1, beside ? 1 : 0, beside ? 1 : 2);
+            chart.Margin = new Thickness(0, beside ? 0 : Space.M, 0, 0);
+            var abreast = HomeLayout.IsAbreast(page);
+            if (shown == abreast) return;
+            shown = abreast;
+            for (var i = 0; i < figures.Length; i++)
+            {
+                if (abreast) Put(figures[i], 3, i, 1);
+                else Put(figures[i], 3 + i / 2, i % 2 * 2, 2);
+                // The spend is a button whose ground reaches past its text: its own margin is kept in that.
+                var top = !abreast && i >= 2 ? Space.L : 0;
+                figures[i].Margin = figures[i] is Button ? new Thickness(-Space.S, top - Space.XS, -Space.S, -Space.XS) : new Thickness(0, top, 0, 0);
+            }
+        }
+        Lay(Body.ActualWidth > 0 ? Body.ActualWidth - 2 * Sheet.PanelInset : NarrowWidth);
+        grid.SizeChanged += (_, e) => Lay(e.NewSize.Width);
+        return grid;
+    }
+
+    /// <summary>How the chart's bars come in: all of them as the window's Home is first seen, today's after a dictation, else not at all.</summary>
+    private VoiceGrowth? Growth(UsageLedger ledger)
+    {
+        var day = UsageStore.Today;
+        var now = ledger.Day(day)?.Words ?? 0;
+        var before = _drawnToday;
+        _drawnToday = (day, now);
+        if (_greeted?.TryGetTarget(out var seen) != true || seen != _window)
+        {
+            var window = _window;
+            _greeted = new WeakReference<SettingsWindow>(window);
+            void Forget()
+            {
+                window.Hidden -= Forget;
+                _greeted = null;
+            }
+            window.Hidden += Forget;
+            return new VoiceGrowth();
+        }
+        return before is { } drawn && drawn.Day == day && now > drawn.Words ? new VoiceGrowth(drawn.Words) : null;
+    }
+
+    /// <summary>"Time saved" with its "?" over the hero figure, scaled down whole where its column is narrower than it.</summary>
+    private StackPanel TimeSaved(UsageTotals all)
+    {
+        var wpm = _settings.TypingWordsPerMinute;
         var words = UsageFormat.Count(all.Words);
         var typing = UsageFormat.Duration(all.TypingSeconds(wpm));
         // The rule (WO-30): typing the words at this speed, less the whole time the dictations took, speaking and then
@@ -466,106 +524,89 @@ public sealed class HomePage : PageBase
             StretchDirection = StretchDirection.DownOnly,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        var hero = new StackPanel { Spacing = Space.XS, Children = { title, value } };
-        var left = new StackPanel { Spacing = Space.M, Children = { HotkeyLine(TextRole.Title2), hero } };
-
-        var scratchpad = ScratchpadButton();
-        var chart = new TrendChart(trend) { Width = TrendChart.ColumnWidth, VerticalAlignment = VerticalAlignment.Bottom };
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-            RowDefinitions =
-            {
-                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
-                new RowDefinition { Height = GridLength.Auto },
-            },
-        };
-        Grid.SetColumn(scratchpad, 1);
-        grid.Children.Add(left);
-        grid.Children.Add(scratchpad);
-        grid.Children.Add(chart);
-        var wide = (bool?)null;
-        void Fit(double width)
-        {
-            if (width <= 0) return;
-            left.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            var room = width - left.DesiredSize.Width - Space.XL;
-            var fits = room >= TrendChart.ColumnWidth;
-            // Beside the figure the bars take the room it leaves, 320 to 560 (round 9b: at 1600 the band had 420 px of
-            // nothing between them); under it, as wide as the band up to 560, from its left edge. Always a width: the
-            // bars' Canvas asks for none, so without one the chart shrank to its label and the bars to 1 px (round 9b).
-            chart.Width = fits ? Math.Min(TrendChart.MaxColumnWidth, room) : Math.Min(TrendChart.MaxColumnWidth, width);
-            if (wide == fits) return;
-            wide = fits;
-            grid.ColumnSpacing = fits ? Space.XL : Space.S;
-            grid.RowSpacing = fits ? 0 : Space.L;
-            Grid.SetRow(chart, fits ? 0 : 1);
-            Grid.SetColumn(chart, fits ? 1 : 0);
-            Grid.SetColumnSpan(chart, fits ? 1 : 2);
-            chart.HorizontalAlignment = fits ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-            // Beside the figure the bars share the column with Open Scratchpad above them: room kept for it.
-            chart.Margin = fits ? new Thickness(0, Space.XL + Space.XS, 0, 0) : new Thickness(0);
-        }
-        Fit(Body.ActualWidth - 2 * Sheet.PanelInset);
-        if (wide is null) Fit(NarrowWidth);
-        grid.SizeChanged += (_, e) => Fit(e.NewSize.Width);
-        return grid;
+        return new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, value } };
     }
 
     /// <summary>
-    /// The band before the first dictation: the hotkey line in Title, what happens when you let go (wrapping at 300),
-    /// Open Scratchpad; the setup checklist on the right, 300 wide, wherever the intro fits beside it (macOS:
-    /// <c>ViewThatFits</c>), and under it otherwise, the line then full width.
+    /// The card before the first dictation, with the used one's outline, so that nothing has to go away later: how to dictate
+    /// across the top, with Open Scratchpad at its end; then where the key is tried (<see cref="TryBox"/>, no box of its own: the
+    /// words land on the card, under the voice's bars) with the setup checklist beside it past a hairline, or over it where the
+    /// used card's figures stand two and two; and at the foot what else the key does.
     /// </summary>
-    private Grid FirstRunStage()
+    private Border FirstDayCard()
     {
         var line = Ui.Text(UiLines.FirstRunLine, TextRole.Body, foreground: Ui.Secondary, wrap: true);
-        line.HorizontalAlignment = HorizontalAlignment.Left;
-        var scratchpad = ScratchpadButton();
-        scratchpad.HorizontalAlignment = HorizontalAlignment.Left;
-        // Its glyph, not its padding, at the edge of the texts over and under it (WO-193).
-        scratchpad.Margin = new Thickness(-Space.S, Space.XS, 0, 0);
-        var intro = new StackPanel { Spacing = Space.S, Children = { HotkeyLine(TextRole.Title), line, scratchpad } };
-        var checklist = new SetupChecklist(Checklist()) { Width = ChecklistWidth };
-        var grid = new Grid
+        line.Margin = new Thickness(0, Space.S, 0, 0);
+        var head = HeadLine(leads: true);
+        _tryHead.Child = new StackPanel { Children = { head, line } };
+        _tryList.Child = new SetupChecklist(Checklist());
+        var box = _tryBox ??= TryBox();
+        box.PlaceholderText = L("点这里试一试", "Click here and try it");
+        // The same card on every redraw, so the box keeps its focus; only what stands round it is drawn anew.
+        if (_tryCard != null) return _tryCard;
+
+        // A new card only the first time and after a theme change: the box and what stands round it move into it, out of the
+        // old one first, as an element has one parent. A focus the box had is given back once it's in the page again (TryBox).
+        if (box.Parent is Panel old)
         {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-            RowDefinitions =
-            {
-                new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Auto },
-            },
-            Children = { intro, checklist },
+            if (box.FocusState != FocusState.Unfocused) _restoreFocus = (box.SelectionStart, box.SelectionLength);
+            old.Children.Remove(box);
+        }
+        (_tryHead.Parent as Panel)?.Children.Remove(_tryHead);
+        (_tryList.Parent as Panel)?.Children.Remove(_tryList);
+
+        _tryMark = new Border
+        {
+            Child = TryMark(_controller?.State ?? SessionPhase.Idle),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            // Over the box, which keeps room for it: a click on it is a click into the box.
+            IsHitTestVisible = false,
         };
-        var wide = (bool?)null;
-        void Fit(double width)
+        AutomationProperties.SetAccessibilityView(_tryMark, AccessibilityView.Raw);
+        var field = new Grid { Children = { box, _tryMark } };
+        _tryList.BorderBrush = Sheet.HairlineBrush;
+        var columns = new Grid
+        {
+            Margin = new Thickness(0, Space.XL, 0, Space.XL),
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
+            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } },
+            Children = { field, _tryList },
+        };
+        bool? shown = null;
+        void Lay(double width)
         {
             if (width <= 0) return;
-            // The intro as it is beside the checklist, its line wrapping at 300 (round 9b: a fixed threshold stacked
-            // the checklist under the intro where macOS sets them side by side).
-            line.MaxWidth = IntroLineWidth;
-            intro.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            var fits = intro.DesiredSize.Width + Space.XL + ChecklistWidth <= width;
-            line.MaxWidth = fits ? IntroLineWidth : double.PositiveInfinity;
-            if (wide == fits) return;
-            wide = fits;
-            grid.ColumnSpacing = fits ? Space.XL : 0;
-            grid.RowSpacing = fits ? 0 : Space.L;
-            Grid.SetRow(checklist, fits ? 0 : 1);
-            Grid.SetColumn(checklist, fits ? 1 : 0);
-            checklist.Width = fits ? ChecklistWidth : double.NaN;
+            var beside = HomeLayout.IsAbreast(width + 2 * Sheet.PanelInset);
+            if (shown == beside) return;
+            shown = beside;
+            // Tab goes as the eye does: what stands over the other comes first. The field stays put, and keeps its focus.
+            var (from, to) = (columns.Children.IndexOf(_tryList), beside ? 1 : 0);
+            if (from != to) columns.Children.Move((uint)from, (uint)to);
+            Grid.SetRow(field, beside ? 0 : 1);
+            Grid.SetColumnSpan(field, beside ? 1 : 2);
+            Grid.SetColumn(_tryList, beside ? 1 : 0);
+            Grid.SetColumnSpan(_tryList, beside ? 1 : 2);
+            _tryList.Width = beside ? ChecklistWidth + Space.XL + 1 : double.NaN;
+            _tryList.BorderThickness = beside ? new Thickness(1, 0, 0, 0) : new Thickness(0, 0, 0, 1);
+            _tryList.Padding = beside ? new Thickness(Space.XL, 0, 0, 0) : new Thickness(0, 0, 0, Space.L);
+            _tryList.Margin = beside ? new Thickness(Space.XXL, 0, 0, 0) : new Thickness(0, 0, 0, Space.XL);
         }
-        Fit(Body.ActualWidth > 0 ? Body.ActualWidth - 2 * Sheet.PanelInset : NarrowWidth);
-        grid.SizeChanged += (_, e) => Fit(e.NewSize.Width);
-        return grid;
+        Lay(Body.ActualWidth > 0 ? Body.ActualWidth - 2 * Sheet.PanelInset : NarrowWidth);
+        columns.SizeChanged += (_, e) => Lay(e.NewSize.Width);
+
+        var also = Ui.Text(AlsoLine, TextRole.Caption, Ui.Secondary, wrap: true);
+        ToolTipService.SetToolTip(also, L("适合长段口述，说完再按一次结束", "For long dictation — press again when done") + "\n"
+                                        + L("录音或处理过程中随时取消", "Cancel any time while recording or processing"));
+        var trial = Ui.Text(L("这里只用来试一试", "This field is only for trying"), TextRole.Caption, Ui.Secondary);
+        Grid.SetColumn(trial, 1);
+        var foot = new Grid
+        {
+            ColumnSpacing = Space.L,
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
+            Children = { also, trial },
+        };
+        return _tryCard = StageBand(new StackPanel { Children = { _tryHead, columns, foot } });
     }
 
     /// <summary>
@@ -597,171 +638,62 @@ public sealed class HomePage : PageBase
         ];
     }
 
-    // MARK: The two cards
+    // MARK: The figures
 
     /// <summary>
-    /// Recent and Activity side by side, Activity <see cref="ActivityWidth"/> wide and Recent the rest, both as tall as the
-    /// taller; under <see cref="SideBySideFrom"/> one over the other, full width.
+    /// What the dictations add up to, a column each: the words, the speed, the dictations, and the spend with its period. The
+    /// time saved over them leads; these are a row of quiet facts.
     /// </summary>
-    private Grid Columns(FrameworkElement recent, FrameworkElement activity)
+    private FrameworkElement[] Figures(UsageLedger ledger, UsageTotals all)
     {
-        var grid = new Grid { ColumnSpacing = Space.L, RowSpacing = Space.L, Children = { recent, activity } };
-        bool? shown = null;
-        void Lay(double width)
-        {
-            if (width <= 0) return;
-            var side = width >= SideBySideFrom;
-            if (shown == side) return;
-            shown = side;
-            grid.ColumnDefinitions.Clear();
-            grid.RowDefinitions.Clear();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            if (side) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ActivityWidth) });
-            else grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetColumn(activity, side ? 1 : 0);
-            Grid.SetRow(activity, side ? 0 : 1);
-        }
-        Lay(Body.ActualWidth > 0 ? Body.ActualWidth : SideBySideFrom);
-        grid.SizeChanged += (_, e) => Lay(e.NewSize.Width);
-        return grid;
+        var day = UsageStore.Today;
+        var today = ledger.Today(day);
+        var month = ledger.Month(day);
+        static string Speed(double wpm) => UsageFormat.Count((long)Math.Round(wpm, MidpointRounding.AwayFromZero));
+        // This month's speed (4.1: "1.5× your typing speed" read like a sales line).
+        var speedLine = all.SpeakingWordsPerMinute is null
+            ? L("说几句就能算出来", "Dictate a little to see it")
+            : month.SpeakingWordsPerMinute is { } now ? L($"本月 {Speed(now)}", $"{Speed(now)} this month") : "";
+        return
+        [
+            // The month's words; today's are the tooltip (WO-52: "today" is the dictations' line).
+            Figure(L("总字数", "Words dictated"), L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month"),
+                   UsageFormat.Count(all.Words), L($"今天 {UsageFormat.Count(today.Words)}", $"{UsageFormat.Count(today.Words)} today")),
+            Figure(L("说话速度", "Speaking speed"), speedLine,
+                   all.SpeakingWordsPerMinute is { } wpm ? L($"{Speed(wpm)} 字/分钟", $"{Speed(wpm)} wpm") : "—"),
+            // Today's dictations; the month's are the tooltip.
+            Figure(L("听写次数", "Dictations"), L($"今天 {UsageFormat.Count(today.Dictations)}", $"{UsageFormat.Count(today.Dictations)} today"),
+                   UsageFormat.Count(all.Dictations), L($"本月 {UsageFormat.Count(month.Dictations)}", $"{UsageFormat.Count(month.Dictations)} this month")),
+            Spend(today, month, all),
+        ];
     }
 
-    /// <summary>One of the two cards: its title and what stands at the title's end, then its content, the card's inset in from the sides.</summary>
-    private static Border PanelCard(string title, FrameworkElement trailing, FrameworkElement content)
+    private static StackPanel Figure(string title, string line, string value, string help = "")
     {
-        var label = Ui.Text(title, TextRole.Headline);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetHeadingLevel(label, AutomationHeadingLevel.Level2);
-        trailing.HorizontalAlignment = HorizontalAlignment.Right;
-        trailing.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(trailing, 1);
-        var header = new Grid
-        {
-            MinHeight = HeaderHeight,
-            ColumnSpacing = Space.M,
-            Padding = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0),
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-            },
-            Children = { label, trailing },
-        };
-        Grid.SetRow(content, 1);
-        return HomeCard(new Grid
-        {
-            Padding = new Thickness(0, Space.XS, 0, Space.S),
-            RowDefinitions =
-            {
-                new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
-            },
-            Children = { header, content },
-        });
+        var figure = FigureColumn(Ui.Text(title, TextRole.Caption, Ui.Secondary, wrap: true), value, line);
+        // So that all of the column counts for the tooltip, not only its text.
+        figure.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        if (help.Length > 0) ToolTipService.SetToolTip(figure, help);
+        return figure;
     }
 
-    /// <summary>The cards' title line.</summary>
-    private const double HeaderHeight = 40;
-    /// <summary>A figure's row under the activity grid.</summary>
-    private const double FigureRowHeight = 48;
-
-    /// <summary>
-    /// What the dictations add up to (4.0): the streaks after the title, the activity grid, and under it a row for each figure
-    /// between hairlines: the words, the speed, the dictations, and the spend with its period, which opens the rest of it
-    /// (today, the month's split, all time, the price list's date) on a click. While a monthly limit is set its bar stands
-    /// in the split's place.
-    /// </summary>
-    private Border ActivityCard(UsageLedger ledger, (int Current, int Longest) streaks, UsageTotals all, UsageTotals today, UsageTotals month, int wpm)
+    /// <summary>A figure: what it counts, the figure, its unit small beside it, and a line under it.</summary>
+    private static StackPanel FigureColumn(FrameworkElement title, string value, string? line)
     {
-        // 4.1: no streak beside the title; a count of days in a row read like a game.
-        var streak = new TextBlock();
-
-        var rows = new Grid();
-        void Add(FrameworkElement row, bool ruled = true)
-        {
-            if (ruled)
-            {
-                var rule = new CardDivider { Inset = Sheet.PanelInset, Margin = new Thickness(0, 0, Sheet.PanelInset, 0) };
-                rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Grid.SetRow(rule, rows.RowDefinitions.Count - 1);
-                rows.Children.Add(rule);
-            }
-            rows.RowDefinitions.Add(ruled
-                ? new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = FigureRowHeight }
-                : new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(row, rows.RowDefinitions.Count - 1);
-            rows.Children.Add(row);
-        }
-
-        Add(new ActivityHeatmap { Margin = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.S), Ledger = ledger }, ruled: false);
-
-        // The month's words; today's are the tooltip (WO-52: "today" is the dictations' line).
-        Add(Figure(L("总字数", "Words dictated"), L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month"),
-                   UsageFormat.Count(all.Words), L($"今天 {UsageFormat.Count(today.Words)}", $"{UsageFormat.Count(today.Words)} today")));
-
-        var speed = all.SpeakingWordsPerMinute;
-        string speedLine;
-        if (speed is not null)
-        {
-            // This month's speed (4.1: "1.5× your typing speed" read like a sales line).
-            var m = month.SpeakingWordsPerMinute is { } mv ? UsageFormat.Count((long)Math.Round(mv, MidpointRounding.AwayFromZero)) : null;
-            speedLine = m is null ? "" : L($"本月 {m}", $"{m} this month");
-        }
-        else
-        {
-            speedLine = L("说几句就能算出来", "Dictate a little to see it");
-        }
-        var perMinute = speed is { } s ? UsageFormat.Count((long)Math.Round(s, MidpointRounding.AwayFromZero)) : null;
-        Add(Figure(L("说话速度", "Speaking speed"), speedLine, perMinute is null ? "—" : L($"{perMinute} 字/分钟", $"{perMinute} wpm")));
-
-        // Today's dictations; the month's are the tooltip.
-        Add(Figure(L("听写次数", "Dictations"), L($"今天 {UsageFormat.Count(today.Dictations)}", $"{UsageFormat.Count(today.Dictations)} today"),
-                   UsageFormat.Count(all.Dictations), L($"本月 {UsageFormat.Count(month.Dictations)}", $"{UsageFormat.Count(month.Dictations)} this month")));
-
-        Add(Spend(today, month, all));
-        return PanelCard(L("使用记录", "Activity"), streak, rows);
-    }
-
-    /// <summary>A figure's row: what it is over its line in secondary, the figure at the end, its unit small beside it.</summary>
-    private static Grid Figure(string title, string line, string value, string? help = null)
-    {
-        var row = FigureRow(Ui.Text(title, TextRole.Body, wrap: true), line, value);
-        row.Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS);
-        // So that all of the row counts for the tooltip, not only its text.
-        row.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        if (help != null) ToolTipService.SetToolTip(row, help);
-        return row;
-    }
-
-    private static Grid FigureRow(FrameworkElement title, string? line, string value)
-    {
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title } };
-        if (line != null) words.Children.Add(Ui.Text(line, TextRole.Caption, Ui.Secondary, wrap: true));
-        var figure = FigureRuns.Text(value, TextRole.Title2);
-        figure.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(figure, 1);
-        return new Grid
-        {
-            ColumnSpacing = Space.M,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-            Children = { words, figure },
-        };
+        var column = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { title, FigureRuns.Text(value, TextRole.Title2) } };
+        if (!string.IsNullOrEmpty(line)) column.Children.Add(Ui.Text(line, TextRole.Caption, Ui.Secondary, wrap: true));
+        return column;
     }
 
     /// <summary>
-    /// The spend's row, all of it the button that opens the rest: "Spend", its period with a small "⌄", the month's split
+    /// The spend's figure, all of it the button that opens the rest: "Spend", its period with a small "⌄", the month's split
     /// between speech and clean-up or, while one is set, the limit's bar, and the month's amount.
     /// </summary>
     private Button Spend(UsageTotals today, UsageTotals month, UsageTotals all)
     {
         var limit = _settings.ActiveSpendLimit;
         var value = UsageFormat.Spend(month.Cost);
-        var title = Ui.Text(L("花费", "Spend"), TextRole.Body);
+        var title = Ui.Text(L("花费", "Spend"), TextRole.Caption, Ui.Secondary);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         var period = Ui.Text(L("本月", "This month"), TextRole.Caption, Ui.Secondary);
         period.VerticalAlignment = VerticalAlignment.Center;
@@ -770,23 +702,21 @@ public sealed class HomePage : PageBase
         chevron.RenderTransform = new RotateTransform { Angle = 90 };
         chevron.VerticalAlignment = VerticalAlignment.Center;
         var name = TextRow.Before(title, new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { period, chevron } }, Space.S);
-        // Two lines where one is too narrow, broken after the "·" only (WO-52: it ended in "Speech $0.19 · Cl…").
-        var split = limit is null && month.Cost > 0 ? ListLine.WrappingBetweenItems(SplitText(month)) : null;
-        FrameworkElement content = FigureRow(name, split, value);
-        if (limit is { } cap) content = new StackPanel { Spacing = Space.XS, Children = { content, LimitBar(month.Cost, cap, new Thickness(0)) } };
+        var split = limit is null && month.Cost > 0 ? SplitText(month) : null;
+        var content = FigureColumn(name, value, null);
+        if (split != null) content.Children.Add(OneLine(split));
+        if (limit is { } cap) content.Children.Add(LimitBar(month.Cost, cap, new Thickness(0, Space.XS, 0, 0)));
         var spend = new Button
         {
             Content = content,
-            // Its hover reaches a little past the text, which stays on the rows' lines.
-            Margin = new Thickness(Sheet.PanelInset - Space.S, 0, Sheet.PanelInset - Space.S, 0),
+            // Its hover reaches a little past the text, which stands on the band's columns (Band gives it back as a margin).
             Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Top,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center,
         };
         spend.Click += (_, _) =>
         {
@@ -795,12 +725,30 @@ public sealed class HomePage : PageBase
             details.ShowAt(spend);
         };
         AutomationProperties.SetName(spend, $"{L("花费", "Spend")}, {L("本月", "This month")} {value}");
-        if (split != null) AutomationProperties.SetFullDescription(spend, SplitText(month));
+        if (split != null)
+        {
+            AutomationProperties.SetFullDescription(spend, split);
+            ToolTipService.SetToolTip(spend, split);
+        }
         return spend;
     }
 
     /// <summary>
-    /// The rest of the spend, which a click on its row opens: today, this month with its split and the limit's bar, all
+    /// What the month's spend went to, always on one line, as the other figures' lines are: where its column has no room for
+    /// both parts ("Speech $0.19 · Clean-up $0.10") it's the first. The tooltip, Narrator and what a click opens have both.
+    /// </summary>
+    private static Grid OneLine(string split)
+    {
+        var text = Ui.Text(split, TextRole.Caption, Ui.Secondary);
+        // A grid, so that the width to fit is the column's and not the text's own.
+        var line = new Grid { Children = { text } };
+        var whole = TextFit.Width(text, split);
+        line.SizeChanged += (_, e) => text.Text = whole <= e.NewSize.Width ? split : split.Split(" · ")[0];
+        return line;
+    }
+
+    /// <summary>
+    /// The rest of the spend, which a click on its figure opens: today, this month with its split and the limit's bar, all
     /// time, how it is counted with the price list's date, and the requests that had no price.
     /// </summary>
     private StackPanel SpendDetails(UsageTotals today, UsageTotals month, UsageTotals all, double? limit)
@@ -842,15 +790,19 @@ public sealed class HomePage : PageBase
     // MARK: Modes
 
     /// <summary>
-    /// The strip of modes (4.0, <see cref="ModeStrip"/>): the four built in, then each of the speaker's own that's on
+    /// The modes, open on the page (<see cref="ModeStrip"/>): the four built in, then each of the speaker's own that's on
     /// (WO-125), every one with the key that starts it. A click opens the mode in Modes, whose way back comes back here
     /// (WO-194); the switches are there, at the mode's name.
     /// </summary>
-    private ModeStrip Strip()
+    private StackPanel Modes()
     {
         var cells = ModeCells();
         _stripShown = StripKey(cells);
-        return new ModeStrip(cells);
+        _strip = new ModeStrip(cells);
+        return new StackPanel
+        {
+            Children = { new PartHeading(HomeModes.SectionTitle, L("全部模式", "All modes"), () => _window.Navigate(SettingsPage.Modes)), _strip },
+        };
     }
 
     private List<ModeStrip.Cell> ModeCells()
@@ -874,7 +826,7 @@ public sealed class HomePage : PageBase
         {
             var action = _settings.SlotOf(mode.Id) is { } slot ? ShortcutActions.CustomMode(slot) : null;
             var keys = action is { } bound && _settings.Shortcut(bound) is { } key ? key.DisplayName : HomeModes.SetAKey;
-            cells.Add(new ModeStrip.Cell(mode.Name, HomeModes.Glyph(mode), keys, mode.Name + " · " + keys, Opens(mode.Id, mode.Name)));
+            cells.Add(new ModeStrip.Cell(mode.Name, ModeIcons.Of(mode).Glyph(), keys, mode.Name + " · " + keys, Opens(mode.Id, mode.Name), IsOwn: true));
         }
         return cells;
     }
@@ -882,15 +834,11 @@ public sealed class HomePage : PageBase
     private static string StripKey(List<ModeStrip.Cell> cells) =>
         string.Join("\u001F", cells.Select(cell => cell.Title + "\u001E" + cell.Glyph + "\u001E" + cell.Whole));
 
-    /// <summary>The strip drawn again in its place when a mode or a key changed, here or on the mode's page.</summary>
+    /// <summary>The modes drawn again in their place when one or its key changed, here or on the mode's page.</summary>
     private void UpdateStrip()
     {
-        if (_strip is not { } old || StripKey(ModeCells()) == _stripShown) return;
-        var index = Body.Children.IndexOf(old);
-        if (index < 0) return;
-        Body.Children.RemoveAt(index);
-        Body.Children.Insert(index, _strip = Strip());
-        FitWidth(force: true);
+        if (_modes is not { } old || StripKey(ModeCells()) == _stripShown) return;
+        if (Body.Children.IndexOf(old) is >= 0 and var index) Body.Children[index] = _modes = Modes();
     }
 
     /// <summary>
@@ -943,83 +891,29 @@ public sealed class HomePage : PageBase
         _ => _settings.Hotkey.DisplayName + " + " + _settings.CommandChord.KeyCap(),
     };
 
-    /// <summary>
-    /// Before the first dictation, a box to try the key in, right on Home: click in it, hold the key and speak, and the
-    /// words land here. What's typed or said in it lives only as long as the page. The page's hero until then: the
-    /// onboarding's amber wash over its top, and the brand mark before its title showing what the key is doing.
-    /// </summary>
-    private Border TryItCard()
-    {
-        var hotkey = _settings.Hotkey.DisplayName;
-        var hint = L($"点这里，按住 {hotkey} 说一句话", $"Click here, hold {hotkey} and say something");
-        var box = _tryBox ??= TryBox();
-        box.PlaceholderText = hint;
-        // The same card on every redraw, so the box keeps its focus; only the hint follows a new shortcut.
-        if (_tryCard != null) return _tryCard;
-
-        _tryMark = new Border
-        {
-            Width = Space.XXL,
-            Height = Space.XXL,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = TryItMark(_controller?.State ?? SessionPhase.Idle),
-        };
-        AutomationProperties.SetAccessibilityView(_tryMark, AccessibilityView.Raw);
-        var title = Ui.Text(L("在这里试试", "Try it here"), TextRole.Headline);
-        title.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
-        var saved = Ui.Text(L("这里的内容不会保存", "Nothing here is saved"), TextRole.Caption, foreground: Ui.Secondary);
-        saved.VerticalAlignment = VerticalAlignment.Center;
-        saved.TextTrimming = TextTrimming.CharacterEllipsis;
-        var header = new Grid { ColumnSpacing = Space.S };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        saved.HorizontalAlignment = HorizontalAlignment.Right;
-        header.Children.Add(_tryMark);
-        Grid.SetColumn(title, 1);
-        header.Children.Add(title);
-        Grid.SetColumn(saved, 2);
-        header.Children.Add(saved);
-
-        // A new card only after a theme change: the box moves into it, out of the old one first, as an element has one
-        // parent. A focus it had is given back once it's in the page again (see TryBox).
-        if (box.Parent is Panel old)
-        {
-            if (box.FocusState != FocusState.Unfocused) _restoreFocus = (box.SelectionStart, box.SelectionLength);
-            old.Children.Remove(box);
-        }
-
-        var content = new StackPanel
-        {
-            Spacing = Space.M,
-            Padding = new Thickness(Sheet.PanelInset),
-            Children = { header, box },
-        };
-        return _tryCard = HomeCard(new Grid { Children = { content } });
-    }
-
+    /// <summary>The voice's three bars over the box, half the size the onboarding opens with.</summary>
+    private static readonly double[] MarkBars = [11, 21, 15];
+    private const double MarkHeight = 21;
+    private const double MarkBar = 5;
+    /// <summary>The box's least height, its text's own inset left out, and the most it grows to before it scrolls.</summary>
+    private const double TryLeast = 132;
+    private const double TryMost = 248;
 
     /// <summary>
-    /// The brand mark (24 px) in a 32 px neutral circle, as the tray panel's status mark draws it but without its arc:
-    /// ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while it's processed.
-    /// With animations off nothing moves.
+    /// The voice's three bars in its amber, as the onboarding opens with them: still at rest, breathing while a dictation is
+    /// recording, and with the crimson caret after them while it's processed. With animations off nothing moves.
     /// </summary>
-    private static Grid TryItMark(SessionPhase state)
+    private static StackPanel TryMark(SessionPhase state)
     {
-        var mark = new VoiceBars
+        var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, Height = MarkHeight }; // spacing-exempt: a glyph, not a layout
+        void Bar(double width, double height, Brush fill) => mark.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
         {
-            TileSize = IconSize.Hero,
-            BarBrush = state == SessionPhase.Recording ? Brand.VoiceFillBrush : Brand.InkBrush,
-            CaretBrush = state == SessionPhase.Processing ? Brand.CaretBrush : Brand.InkBrush,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var circle = new Grid { Width = Space.XXL, Height = Space.XXL };
-        circle.Children.Add(new Border { CornerRadius = new CornerRadius(Space.XXL / 2), Background = ActivityHeatmap.Faded(Ui.Primary, 0.07) });
-        circle.Children.Add(mark);
+            Width = width, Height = height, RadiusX = width / 2, RadiusY = width / 2, Fill = fill, VerticalAlignment = VerticalAlignment.Center,
+        });
+        foreach (var height in MarkBars) Bar(MarkBar, height, Brand.VoiceFillBrush);
+        if (state == SessionPhase.Processing) Bar(HomeLayout.CaretWidth, MarkHeight, Brand.CaretBrush);
         if (state == SessionPhase.Recording) mark.Loaded += (_, _) => Breathe(mark);
-        return circle;
+        return mark;
     }
 
     /// <summary>The recording bars breathe (full, 55 %, full), as the tray panel's do; not with animations off.</summary>
@@ -1036,19 +930,36 @@ public sealed class HomePage : PageBase
         visual.StartAnimation("Opacity", breathe);
     }
 
-    /// <summary>The reading size (15 px), from its text role. A TextBox has no line height to set, so only the size.</summary>
-    private static double ReadingSize()
+    /// <summary>
+    /// Where the key is tried, made once for the page's life: click in it, hold the key and speak, and the words land here, at
+    /// the stage's size. It has no box of its own (<see cref="Stage.Bare"/>): the card is the box, and the whole of this part of
+    /// it takes the click, with a faint fill while it's pointed at. Its words start under the bars. What's in it
+    /// lives only as long as the page.
+    /// </summary>
+    private static TextBox BareBox()
     {
-        var sample = new TextBlock();
-        Ui.Style(sample, TextRole.Reading);
-        return sample.FontSize;
+        var box = new TextBox
+        {
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            // A TextBox has no line height to set, so only the size.
+            FontSize = Ui.SizeOf(TextRole.Stage),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(Space.S, Space.S + MarkHeight + Space.M, Space.S, Space.S),
+            // Its text on the card's edges, the fill round it past them.
+            Margin = new Thickness(-Space.S),
+            MinHeight = TryLeast + 2 * Space.S,
+            MaxHeight = TryMost + 2 * Space.S,
+        };
+        Stage.Bare(box, Sheet.Primary, large: true);
+        return box;
     }
 
-    /// <summary>The box itself, made once for the page's life.</summary>
+    /// <summary>The box (<see cref="BareBox"/>) with its name, and the focus as Home first appears.</summary>
     private TextBox TryBox()
     {
-        var box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 120, FontSize = ReadingSize() };
-        Sheet.ShapeField(box);
+        var box = BareBox();
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
         AutomationProperties.SetName(box, L("在这里试试", "Try it here"));
         // Ready to speak into as Home first appears, but only while the settings window is the one in front: focus is
@@ -1084,63 +995,48 @@ public sealed class HomePage : PageBase
         return card;
     }
 
-    /// <summary>How many dictations Recent lists: as many as stand beside the Activity card at two lines each (4.0).</summary>
-    private const int RecentRows = HomeLayout.RecentRows;
-
     /// <summary>
-    /// The last few dictations: the start of each on up to two lines, then when it was said and how long it took, or the mode
-    /// that ran; the caret stands at the newest. A click copies one; History has the rest.
+    /// The log of the last dictations, open on the page: a line each, when it was said, its start, and at the end the mode
+    /// that ran or how long it took; before the first of an earlier day, that day (<see cref="HomeLayout.Log"/>). A click copies
+    /// one; History has the rest.
     /// </summary>
-    private Border Recent()
+    private StackPanel Recent()
     {
-        var records = _history.Records.Where(r => r.OutputText.Length > 0).Take(RecentRows).ToList();
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
-        chevron.VerticalAlignment = VerticalAlignment.Center;
-        var all = new HyperlinkButton
+        var part = new StackPanel
         {
-            // Its hover reaches past the text on both sides; the "›" ends where the rows do.
-            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
-            Margin = new Thickness(0, 0, -Space.S, 0),
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = Space.XS,
-                Children = { Ui.Text(SettingsPage.History.Title(), TextRole.Body, foreground: Ui.Secondary), chevron },
-            },
+            Children = { new PartHeading(L("最近", "Recent"), SettingsPage.History.Title(), () => _window.Navigate(SettingsPage.History)) },
         };
-        AutomationProperties.SetName(all, SettingsPage.History.Title());
-        all.Click += (_, _) => _window.Navigate(SettingsPage.History);
-
-        FrameworkElement list;
+        var records = _history.Records.Where(r => r.OutputText.Length > 0).Take(HomeLayout.MostEntries).ToList();
+        // A dictation that ended while Home is open comes in; what was there already, or comes back once one is deleted, doesn't.
+        var newest = records.Count > 0 ? records[0].Date : DateTimeOffset.MinValue;
+        var comesIn = _newest is { } last && newest > last;
+        _newest = newest;
         if (records.Count == 0)
         {
-            // Dictations were counted, but history keeps none: turned off, or cleared.
-            var none = Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Body, Ui.Secondary, wrap: true);
-            none.HorizontalAlignment = HorizontalAlignment.Center;
+            // Before the first dictation, what will stand here. Later, dictations were counted and History was cleared.
+            var none = Ui.Text(_usage.Ledger.IsEmpty ? L("你说过的话会留在这里，点一下就能复制。", "What you dictate is kept here. A click copies it.")
+                                                     : L("还没有听写记录", "No dictations yet"),
+                               TextRole.Body, Ui.Secondary, wrap: true);
             none.VerticalAlignment = VerticalAlignment.Center;
-            none.Margin = new Thickness(Sheet.PanelInset, Space.XL, Sheet.PanelInset, Space.XL);
-            list = none;
+            part.Children.Add(new Border { MinHeight = HomeLayout.EntryHeight, Child = none });
+            return part;
         }
-        else
+        var today = DateTime.Today;
+        var days = records.Select(record => (today - record.Date.ToLocalTime().Date).Days).ToList();
+        foreach (var line in HomeLayout.Log(days))
         {
-            var rows = new Grid();
-            // One column of times for the whole list, as wide as its widest, so every text ends on one line.
-            var like = Ui.Text("", TextRole.Caption);
-            var metaWidth = Math.Ceiling(Math.Max(MetaLeastWidth, records.Max(record => TextFit.Width(like, Formatting.ShortStamp(record.Date))))) + 1;
-            foreach (var record in records)
+            if (!line.IsDay)
             {
-                var rule = new CardDivider { Inset = Sheet.PanelInset, Margin = new Thickness(0, 0, Sheet.PanelInset, 0) };
-                rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Grid.SetRow(rule, rows.RowDefinitions.Count - 1);
-                rows.Children.Add(rule);
-                // The rows share the card's height, up to a point: three don't spread over room for six.
-                rows.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = RecentRowHeight, MaxHeight = RecentRowMost });
-                var row = RecentRow(record, record == records[0], metaWidth);
-                Grid.SetRow(row, rows.RowDefinitions.Count - 1);
-                rows.Children.Add(row);
+                var row = RecentRow(records[line.Index]);
+                if (comesIn && line.Index == 0) ComeIn(row);
+                part.Children.Add(row);
+                continue;
             }
-            list = rows;
+            var day = Ui.Text(PopoverWindow.Stamp(records[line.Index].Date), TextRole.Caption, Ui.Secondary);
+            day.VerticalAlignment = VerticalAlignment.Bottom;
+            part.Children.Add(new Border { Height = HomeLayout.DayHeight, Padding = new Thickness(0, 0, 0, Space.XS), Child = day });
         }
-        return PanelCard(L("最近", "Recent"), all, list);
+        return part;
     }
 
     /// <summary>The mode that ran, for a dictation that wasn't plain: the speaker's own, or Ask, Edit selection, Translate.</summary>
@@ -1234,104 +1130,124 @@ public sealed class HomePage : PageBase
         return card;
     }
 
-    /// <summary>A row of two lines, and the tallest a row of a short list gets.</summary>
-    private const double RecentRowHeight = 56;
-    private const double RecentRowMost = 64;
-    private const double MetaLeastWidth = 72;
-    /// <summary>The mark's caret, as tall as a line of the text it stands at.</summary>
-    private const double CaretHeight = 16;
-    private const double CaretWidth = 3;
-
-    private Button RecentRow(DictationRecord record, bool newest, double metaWidth)
+    /// <summary>
+    /// A new line comes down 8 into its place and fades in, over <see cref="Motion.Standard"/>. The element itself is where it
+    /// belongs all the time, so whatever cuts the motion short leaves it there.
+    /// </summary>
+    private static void ComeIn(FrameworkElement row)
     {
-        // The text leads; when it was said and how long it took follow at the end, where they line up down the card.
-        var text = TrimAudit.Expected(Ui.Text(ListLine.Of(record.OutputText), TextRole.Body)); // a dictation's start (WO-72)
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.TextWrapping = TextWrapping.Wrap;
-        text.MaxLines = 2;
-        text.VerticalAlignment = VerticalAlignment.Center;
-        var said = Ui.Text(Formatting.ShortStamp(record.Date), TextRole.Caption, foreground: Ui.Secondary);
-        said.TextAlignment = TextAlignment.Right;
-        var mode = ModeOf(record);
-        var note = Ui.Text(mode ?? Formatting.DurationLabel(record.Duration), TextRole.Caption, foreground: Ui.Secondary);
-        note.TextAlignment = TextAlignment.Right;
-        note.TextTrimming = TextTrimming.CharacterEllipsis;
-        // A mode's name may be longer than the times' column: whole in the row's tooltip.
-        if (mode != null) TrimAudit.Expected(note);
-        var meta = new StackPanel { Width = metaWidth, VerticalAlignment = VerticalAlignment.Center, Children = { said, note } };
-        // The copy icon shows under the pointer, and turns into a tick for a moment once clicked.
-        var icon = Ui.Icon(Glyphs.Copy, IconSize.Small, Ui.Secondary);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        icon.Opacity = 0;
-
-        var grid = new Grid
+        if (UISnapshots.Active || Motion.Reduced) return;
+        var shift = new TranslateTransform();
+        row.RenderTransform = shift;
+        void Start(object sender, RoutedEventArgs e)
         {
-            ColumnSpacing = Space.XS,
-            ColumnDefinitions =
+            row.Loaded -= Start;
+            var board = new Microsoft.UI.Xaml.Media.Animation.Storyboard { FillBehavior = Microsoft.UI.Xaml.Media.Animation.FillBehavior.Stop };
+            void Run(DependencyObject target, string property, double from, double to)
             {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = new GridLength(IconSize.Regular) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-            Children = { text },
-        };
-        if (newest)
-        {
-            // "You are here": what was written last, in the card's margin beside the text.
-            var caret = new Border
-            {
-                Width = CaretWidth,
-                Height = CaretHeight,
-                CornerRadius = new CornerRadius(CaretWidth / 2),
-                Background = Brand.CaretBrush,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(-Space.M, 0, 0, 0),
-            };
-            AutomationProperties.SetAccessibilityView(caret, AccessibilityView.Raw);
-            grid.Children.Add(caret);
+                var run = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+                {
+                    From = from, To = to, Duration = Motion.Standard,
+                    EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+                };
+                Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(run, target);
+                Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(run, property);
+                board.Children.Add(run);
+            }
+            Run(shift, "Y", -Space.S, 0);
+            Run(row, "Opacity", 0, 1);
+            board.Begin();
         }
-        Grid.SetColumn(icon, 1);
-        grid.Children.Add(icon);
-        Grid.SetColumn(meta, 2);
-        grid.Children.Add(meta);
+        row.Loaded += Start;
+    }
+
+    /// <summary>When it was said, in a column of its own: the longest time of any language ("上午10:50", "12:58 AM") fits.</summary>
+    private const double TimeWidth = 64;
+    /// <summary>The most a mode's name takes of its row; longer, it's whole in the tooltip.</summary>
+    private const double EndMost = 160;
+
+    private Button RecentRow(DictationRecord record)
+    {
+        var said = Ui.Text(record.Date.ToLocalTime().ToString("t", Formatting.DateCulture), TextRole.Caption, foreground: Ui.Secondary);
+        Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(said, FontNumeralAlignment.Tabular);
+        said.VerticalAlignment = VerticalAlignment.Center;
+        var text = TrimAudit.Expected(Ui.Text(ListLine.Of(record.OutputText), TextRole.Body, Sheet.PrimaryBrush)); // a dictation's start (WO-72)
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(text, 1);
+
+        // At the end the mode that ran, or the length; under the pointer or the keyboard what a click does takes its place.
+        // All of them are laid out all the time, so the text beside them never moves.
+        static TextBlock End(string words, double opacity = 0)
+        {
+            var end = Ui.Text(words, TextRole.Caption, foreground: Ui.Secondary);
+            end.HorizontalAlignment = HorizontalAlignment.Right;
+            end.VerticalAlignment = VerticalAlignment.Center;
+            end.Opacity = opacity;
+            return end;
+        }
+        var mode = ModeOf(record);
+        var length = Formatting.DurationLabel(record.Duration);
+        var note = End(mode ?? length, 1);
+        note.MaxWidth = EndMost;
+        note.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (mode != null) TrimAudit.Expected(note);
+        var copy = End(L("复制", "Copy"));
+        var done = End(L("已复制", "Copied"));
+        foreach (var hidden in new[] { copy, done }) AutomationProperties.SetAccessibilityView(hidden, AccessibilityView.Raw);
+        var ends = new Grid { Children = { note, copy, done } };
+        Grid.SetColumn(ends, 2);
 
         var button = new Button
         {
-            Content = grid,
+            Content = new Grid
+            {
+                ColumnSpacing = Space.S,
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition { Width = new GridLength(TimeWidth) },
+                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                    new ColumnDefinition { Width = GridLength.Auto },
+                },
+                Children = { said, text, ends },
+            },
+            Height = HomeLayout.EntryHeight,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS),
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            // Its hover reaches past the page's edge, where its text stands.
+            Margin = new Thickness(-Space.S, 0, -Space.S, 0),
+            Padding = new Thickness(Space.S, 0, Space.S, 0),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(0),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
         };
+        ends.Margin = new Thickness(Space.L, 0, 0, 0);
         AutomationProperties.SetName(button, record.OutputText);
-        AutomationProperties.SetFullDescription(button, said.Text + ", " + note.Text);
-        ToolTipService.SetToolTip(button, mode is null ? L("点击复制", "Click to copy") : mode + " · " + Formatting.DurationLabel(record.Duration) + "\n" + L("点击复制", "Click to copy"));
-        var copied = false;
-        button.PointerEntered += (_, _) => icon.Opacity = 1;
-        button.PointerExited += (_, _) => icon.Opacity = copied ? 1 : 0;
+        AutomationProperties.SetFullDescription(button, Formatting.ShortStamp(record.Date) + ", " + (mode ?? length));
+        ToolTipService.SetToolTip(button, (mode is null ? "" : mode + " · " + length + "\n") + L("点击复制", "Click to copy"));
+        var (copied, pointed, focused) = (false, false, false);
+        void Show()
+        {
+            note.Opacity = copied || pointed || focused ? 0 : 1;
+            copy.Opacity = !copied && (pointed || focused) ? 1 : 0;
+            done.Opacity = copied ? 1 : 0;
+        }
+        button.PointerEntered += (_, _) => { pointed = true; Show(); };
+        button.PointerExited += (_, _) => { pointed = false; Show(); };
+        // By the keyboard only: a click leaves the focus here too, and would keep "Copy" in sight.
+        button.GotFocus += (_, _) => { focused = button.FocusState == FocusState.Keyboard; Show(); };
+        button.LostFocus += (_, _) => { focused = false; Show(); };
         button.Click += (_, _) =>
         {
             TextInserter.CopyToClipboard(record.OutputText);
             copied = true;
-            Ui.SetGlyph(icon, Glyphs.Completed, filled: true);
-            icon.Foreground = Palette.Brush(Tint.Green);
-            icon.Opacity = 1;
+            Show();
             var timer = DispatcherQueue.CreateTimer();
-            // One feedback timing everywhere (WO-20): the tick holds as long as History's "Copied".
+            // One feedback timing everywhere (WO-20): it holds as long as History's "Copied".
             timer.Interval = Motion.Feedback;
             timer.IsRepeating = false;
-            timer.Tick += (_, _) =>
-            {
-                copied = false;
-                Ui.SetGlyph(icon, Glyphs.Copy);
-                icon.Foreground = Ui.Secondary;
-                icon.Opacity = 0;
-            };
+            timer.Tick += (_, _) => { copied = false; Show(); };
             timer.Start();
         };
         return button;
@@ -1548,196 +1464,20 @@ internal static class SetupIssues
 }
 
 /// <summary>
-/// What the dictation key does: hold it, tap it, and Esc. As three rows (the onboarding ends on this card), or with
-/// <c>columns</c> as three columns side by side (Home's first run).
-/// </summary>
-internal static class DictationTips
-{
-    private static (string Glyph, string Title, string Subtitle)[] Tips() =>
-    [
-        (Glyphs.Microphone, L("按住说话", "Hold to talk"),
-         L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
-        (Glyphs.TouchPointer, L("轻点一下：免手持", "Tap once: hands-free"),
-         L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
-        (Glyphs.Cancel, L("Esc 取消", "Esc to cancel"),
-         L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
-    ];
-
-    public static Border Make(bool columns = false) => columns ? Columns() : Rows();
-
-    private static Border Rows()
-    {
-        var rows = new StackPanel();
-        foreach (var (glyph, title, subtitle) in Tips())
-        {
-            if (rows.Children.Count > 0) rows.Children.Add(new CardDivider { Inset = 50 });
-            rows.Children.Add(new CardRow { Glyph = glyph, Title = title, Subtitle = subtitle });
-        }
-        return Card.Make(rows, large: true);
-    }
-
-    /// <summary>
-    /// Three equal columns divided by hairlines: the icon in ink, the title, and a line or two under it. The icons, the
-    /// titles and the lines each line up across the columns, so a title that wraps to two lines (a narrow window, a long
-    /// language) doesn't drop its line below the others' (WO-54). Where a column would keep less than
-    /// <see cref="RowFit.ColumnMin"/> for its text (3.17.0: the minimum, a German line four lines deep in a 130-wide
-    /// column), the tips stack, one under another between hairlines (<see cref="TipsPanel"/>). The same rule as macOS'
-    /// <c>DictationTips</c>.
-    /// </summary>
-    private static Border Columns()
-    {
-        var cells = new List<FrameworkElement[]>();
-        foreach (var (glyph, title, subtitle) in Tips())
-        {
-            var icon = Ui.Icon(glyph, IconSize.Large, Brand.InkBrush);
-            icon.HorizontalAlignment = HorizontalAlignment.Left;
-            icon.Margin = new Thickness(TipsPanel.Inset, 0, TipsPanel.Inset, Space.S);
-            var heading = Ui.Text(title, TextRole.Headline, wrap: true);
-            heading.Margin = new Thickness(TipsPanel.Inset, 0, TipsPanel.Inset, 2);
-            var line = Ui.Text(subtitle, TextRole.Caption, foreground: Ui.Secondary, wrap: true);
-            line.Margin = new Thickness(TipsPanel.Inset, 0, TipsPanel.Inset, 0);
-            // One stop for Narrator per tip, as the column was: the title carries both, the line is left out.
-            AutomationProperties.SetName(heading, $"{title}. {subtitle}");
-            AutomationProperties.SetAccessibilityView(line, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            cells.Add([icon, heading, line]);
-        }
-        // On the page itself (4.10): a card for each of Home's parts was boxes all the way down.
-        return new Border { Child = new TipsPanel(cells) { Margin = new Thickness(0, Space.S, 0, Space.S) } };
-    }
-}
-
-/// <summary>
-/// Home's tips (<see cref="DictationTips"/>): each tip's icon, title and line, side by side in equal columns divided by
-/// hairlines, each row as tall as its tallest cell, or, where a column would keep less than <see cref="RowFit.ColumnMin"/>
-/// for its text (<see cref="RowFit.ColumnsFit"/>), one tip under another, the full width, between hairlines. Decided as
-/// it's measured, so nothing moves in the tree.
-/// </summary>
-internal sealed class TipsPanel : Panel
-{
-    /// <summary>How far a tip's cells are set in from its column's sides.</summary>
-    public const double Inset = Sheet.PanelInset;
-    /// <summary>A hairline's thickness.</summary>
-    private const double Hairline = 1;
-    /// <summary>Above and below a hairline between stacked tips.</summary>
-    private const double StackGap = Space.M;
-
-    private readonly FrameworkElement[][] _tips;
-    private readonly Microsoft.UI.Xaml.Shapes.Rectangle[] _dividers;
-    private readonly double[] _rows = new double[3];
-    private bool _stacks;
-    private double _column;
-
-    public TipsPanel(IReadOnlyList<FrameworkElement[]> tips)
-    {
-        _tips = [.. tips];
-        _dividers = new Microsoft.UI.Xaml.Shapes.Rectangle[Math.Max(0, _tips.Length - 1)];
-        for (var i = 0; i < _dividers.Length; i++)
-        {
-            _dividers[i] = new Microsoft.UI.Xaml.Shapes.Rectangle { Fill = Palette.Theme("DividerStrokeColorDefaultBrush") };
-            Children.Add(_dividers[i]);
-        }
-        foreach (var tip in _tips)
-        {
-            foreach (var cell in tip) Children.Add(cell);
-        }
-    }
-
-    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
-    {
-        var width = availableSize.Width;
-        var count = _tips.Length;
-        _stacks = !RowFit.ColumnsFit(width, count, Inset, Hairline);
-        if (_stacks)
-        {
-            double height = 0;
-            for (var i = 0; i < count; i++)
-            {
-                if (i > 0)
-                {
-                    _dividers[i - 1].Measure(new Windows.Foundation.Size(width, Hairline));
-                    height += 2 * StackGap + Hairline;
-                }
-                foreach (var cell in _tips[i])
-                {
-                    cell.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
-                    height += cell.DesiredSize.Height;
-                }
-            }
-            return new Windows.Foundation.Size(width, height);
-        }
-        var finite = double.IsFinite(width) && width > 0;
-        var column = finite ? (width - (count - 1) * Hairline) / count : double.PositiveInfinity;
-        Array.Clear(_rows);
-        double widest = 0;
-        foreach (var tip in _tips)
-        {
-            for (var row = 0; row < tip.Length && row < _rows.Length; row++)
-            {
-                tip[row].Measure(new Windows.Foundation.Size(column, double.PositiveInfinity));
-                _rows[row] = Math.Max(_rows[row], tip[row].DesiredSize.Height);
-                widest = Math.Max(widest, tip[row].DesiredSize.Width);
-            }
-        }
-        _column = finite ? column : widest;
-        var total = _rows.Sum();
-        foreach (var divider in _dividers) divider.Measure(new Windows.Foundation.Size(Hairline, total));
-        return new Windows.Foundation.Size(finite ? width : count * _column + (count - 1) * Hairline, total);
-    }
-
-    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
-    {
-        var count = _tips.Length;
-        if (_stacks)
-        {
-            double y = 0;
-            for (var i = 0; i < count; i++)
-            {
-                if (i > 0)
-                {
-                    y += StackGap;
-                    _dividers[i - 1].Arrange(new Windows.Foundation.Rect(Inset, y, Math.Max(0, finalSize.Width - 2 * Inset), Hairline));
-                    y += Hairline + StackGap;
-                }
-                foreach (var cell in _tips[i])
-                {
-                    cell.Arrange(new Windows.Foundation.Rect(0, y, finalSize.Width, cell.DesiredSize.Height));
-                    y += cell.DesiredSize.Height;
-                }
-            }
-            return finalSize;
-        }
-        var total = _rows.Sum();
-        for (var i = 0; i < count; i++)
-        {
-            var x = i * (_column + Hairline);
-            // Side by side the columns need no line between them.
-            if (i > 0) _dividers[i - 1].Arrange(new Windows.Foundation.Rect(x, 0, 0, 0));
-            double top = 0;
-            for (var row = 0; row < _tips[i].Length && row < _rows.Length; row++)
-            {
-                _tips[i][row].Arrange(new Windows.Foundation.Rect(x, top, _column, _rows[row]));
-                top += _rows[row];
-            }
-        }
-        return finalSize;
-    }
-}
-
-/// <summary>
-/// GitHub-style grid of the last weeks (4.0: sixteen of them beside Recent, more where the card is wider): one column per
-/// week, one square per day, shaded in amber (the voice colour) by how much was dictated, today's square ringed in the text's
-/// colour (crimson means what's written now). The width decides weeks and squares (<see cref="RowFit.ActivityCard"/>), so the
-/// grid reaches both edges of the card, and its height follows. The day under the pointer says its date, dictations and words
-/// in a bubble; what the shades mean is the "?"'s to say. The squares are one shape a shade (<see cref="ShapeRun"/>).
+/// The weeks of the last year as the band's chart draws them: one column per week, one square per day, shaded in ink by how
+/// much was dictated, today's square ringed in the text's colour. The width decides how many weeks
+/// (<see cref="HomeLayout.Activity"/>), so the grid reaches both edges of its columns; the height is always the chart's. The
+/// day under the pointer says its date, dictations and words in a bubble; what the shades mean is the "?"'s to say. The
+/// squares are one shape a shade (<see cref="ShapeRun"/>).
 /// </summary>
 internal sealed class ActivityHeatmap : UserControl
 {
-    private const double Gap = RowFit.ActivityGap;
+    private const double Gap = HomeLayout.SquareGap;
     /// <summary>The weekday labels' column, the gap after it included.</summary>
-    private const double LabelWidth = RowFit.ActivityLabelWidth;
-    /// <summary>A Caption line, the month row's and a weekday's, and the gap under the month row.</summary>
+    private const double LabelWidth = HomeLayout.LabelWidth;
+    /// <summary>A Caption line, a weekday's.</summary>
     private const double LabelHeight = 16;
-    private const double MonthRow = LabelHeight + Space.XS;
+    private const double MonthRow = HomeLayout.MonthRow;
     private UsageLedger? _ledger;
     private (int Weeks, double Cell) _metrics;
     /// <summary>The days as drawn, and where: the columns' and the rows' tracks, for the pointer.</summary>
@@ -1753,9 +1493,9 @@ internal sealed class ActivityHeatmap : UserControl
         IsTabStop = false;
         SizeChanged += (_, e) =>
         {
-            if (RowFit.ActivityCard(e.NewSize.Width) != _metrics) Render();
+            if (HomeLayout.Activity(e.NewSize.Width) != _metrics) Render();
         };
-        // The amber is the theme's: drawn again when it changes.
+        // The ink is the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render();
         // The "?" in the grid's corner shows while the pointer is over the grid (it's always there for the keyboard).
         PointerEntered += (_, _) => SetPointerInside(true);
@@ -1783,14 +1523,11 @@ internal sealed class ActivityHeatmap : UserControl
         }
     }
 
-    /// <summary>
-    /// The width it's offered, and the height the squares have at that width, whatever was drawn last: a column never
-    /// arranges it at an old grid's width, and nothing under it moves once it's drawn.
-    /// </summary>
+    /// <summary>The width it's offered, and the chart's height.</summary>
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : LabelWidth;
-        var size = new Windows.Foundation.Size(width, RowFit.ActivityGridHeight(RowFit.ActivityCard(width).Cell, MonthRow));
+        var size = new Windows.Foundation.Size(width, HomeLayout.ChartHeight);
         base.MeasureOverride(size);
         return size;
     }
@@ -1801,7 +1538,7 @@ internal sealed class ActivityHeatmap : UserControl
         // then, and adding squares to a torn-down tree throws (0x800F1000).
         if (XamlRoot is null) return;
         Hover(null);
-        _metrics = RowFit.ActivityCard(ActualWidth);
+        _metrics = HomeLayout.Activity(ActualWidth);
         var (weeks, cellSize) = _metrics;
         if (_ledger is null || ActualWidth <= 0 || cellSize <= 0)
         {
@@ -1815,10 +1552,10 @@ internal sealed class ActivityHeatmap : UserControl
         var highContrast = Brand.HighContrast;
 
         // Each square's column and row with its gap in it, on whole pixels: a grid's own rounding would add up past the
-        // card's edge (RowFit.ActivityTracks).
+        // edge (HomeLayout.Tracks).
         var scale = XamlRoot?.RasterizationScale ?? 1;
-        var across = RowFit.ActivityTracks(columns.Count, cellSize, scale);
-        var down = RowFit.ActivityTracks(7, cellSize, scale);
+        var across = HomeLayout.Tracks(columns.Count, cellSize, scale);
+        var down = HomeLayout.Tracks(7, cellSize, scale);
         _days = columns;
         _across = Starts(across, LabelWidth);
         _down = Starts(down, MonthRow);
@@ -1975,25 +1712,9 @@ internal sealed class ActivityHeatmap : UserControl
         }
     }
 
-    private readonly TextBlock _bubbleText = BubbleText();
-    private readonly Border _bubble = new()
-    {
-        Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
-        CornerRadius = new CornerRadius(Radius.Overlay),
-        BorderThickness = new Thickness(1),
-        Visibility = Visibility.Collapsed,
-    };
-    private readonly Canvas _overlay = new() { IsHitTestVisible = false };
+    private readonly DayBubble _overlay = new();
     /// <summary>The grid the overlay is in now.</summary>
     private Grid? _overlayGrid;
-
-    /// <summary>The bubble's text: the Caption role, a weight heavier.</summary>
-    private static TextBlock BubbleText()
-    {
-        var text = Ui.Text("", TextRole.Caption);
-        text.FontWeight = FontWeights.Medium;
-        return text;
-    }
 
     /// <summary>The day's date, dictations and words, above its square (below it in the top rows); nothing for none.</summary>
     private void Hover((int Week, int Day)? at)
@@ -2002,39 +1723,26 @@ internal sealed class ActivityHeatmap : UserControl
         _hovered = at;
         if (at is not { } day)
         {
-            _bubble.Visibility = Visibility.Collapsed;
+            _overlay.Hide();
             return;
         }
-        if (_bubble.Child == null)
-        {
-            _bubble.Child = _bubbleText;
-            _bubble.Background = Palette.Resource<Brush>("AcrylicInAppFillColorDefaultBrush", Palette.Theme("CardBackgroundFillColorDefaultBrush"));
-            _bubble.BorderBrush = Palette.Resource<Brush>("SurfaceStrokeColorFlyoutBrush", Palette.Theme("CardStrokeColorDefaultBrush"));
-            _overlay.Children.Add(_bubble);
-        }
-        _bubbleText.Text = Tooltip(_days[day.Week][day.Day]);
-        _bubble.Visibility = Visibility.Visible;
-        _bubble.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-        var size = _bubble.DesiredSize;
-        var (left, top) = (_across[day.Week], _down[day.Day]);
-        Canvas.SetLeft(_bubble, Math.Clamp(left + _metrics.Cell / 2 - size.Width / 2, 0, Math.Max(0, _overlay.ActualWidth - size.Width)));
-        Canvas.SetTop(_bubble, day.Day < 3 ? top + _metrics.Cell + 6 : top - size.Height - 6);
+        var cell = _days[day.Week][day.Day];
+        _overlay.Show(Tooltip(cell.Date, cell.Words, cell.Dictations), _across[day.Week] + _metrics.Cell / 2, _down[day.Day], _down[day.Day] + _metrics.Cell, below: day.Day < 3);
     }
 
-    private static string Tooltip(HeatmapCell cell)
+    internal static string Tooltip(DateOnly day, int count, int dictations)
     {
-        var date = DateLabel(cell.Date);
-        if (cell.Dictations == 0) return L($"{date}：没有听写", $"{date}: no dictation");
-        var words = UsageFormat.Count(cell.Words);
-        return cell.Dictations == 1
+        var date = DateLabel(day);
+        if (dictations == 0) return L($"{date}：没有听写", $"{date}: no dictation");
+        var words = UsageFormat.Count(count);
+        return dictations == 1
             ? L($"{date}：1 次听写 · {words} 字", $"{date}: 1 dictation · {words} words")
-            : L($"{date}：{cell.Dictations} 次听写 · {words} 字", $"{date}: {cell.Dictations} dictations · {words} words");
+            : L($"{date}：{dictations} 次听写 · {words} 字", $"{date}: {dictations} dictations · {words} words");
     }
 
     /// <summary>
-    /// Empty days a faint neutral, busier days the amber ramp (<see cref="Brand.Heat1"/>…<see cref="Brand.Heat3"/> in
-    /// <paramref name="theme"/>, opaque so that they stay amber in Dark) up to the voice colour itself. The legend draws
-    /// the same five. High contrast has no Brand colours: there the levels stay the system's colour, faded, as before.
+    /// Empty days a faint neutral, busier days a ramp of ink in <paramref name="theme"/>. High contrast has no Brand colours:
+    /// there the levels are the system's colour, faded.
     /// </summary>
     public static Brush Shade(int level, ElementTheme theme, bool highContrast) => level switch
     {
@@ -2060,109 +1768,4 @@ internal sealed class ActivityHeatmap : UserControl
     private static string WeekdayName(int weekday) => Dates.AbbreviatedDayNames[weekday];
 
     private static string DateLabel(DateOnly day) => day.ToString(Dates.MonthDayPattern.Replace("MMMM", "MMM"), Dates);
-}
-
-/// <summary>
-/// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in the heatmap's middle amber (<see cref="Brand.Heat2"/>), today in full amber (its top shade), a day
-/// without a 2 px stub so the baseline reads, and a dashed line at the average of the days with words. No numbers on the
-/// chart; "Last 30 days" under it. Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The
-/// numbers are written here rather than as design tokens (WO-16): 84 px tall in a column of 320 to 560 px (round 9's
-/// stage band; round 9b lets it take the room the hero figure leaves), 3 px gaps, bars at most 16 px wide with Fluent's
-/// smallest radius (2).
-/// </summary>
-internal sealed class TrendChart : UserControl
-{
-    public const int Days = 30;
-    /// <summary>The chart's least column in the stage band, beside the figure (round 9).</summary>
-    public const double ColumnWidth = 320;
-    /// <summary>The widest it grows, beside the figure in a wide band or under it in a narrow one (round 9b).</summary>
-    public const double MaxColumnWidth = 560;
-    private const double ChartHeight = 84;
-    private const double Gap = 3;
-    private const double MaxBar = 16;
-    private const double BarRadius = 2;
-    private const double Stub = 2;
-    private readonly int[] _words;
-    private readonly Canvas _bars = new() { Height = ChartHeight };
-
-    public TrendChart(int[] words)
-    {
-        _words = words;
-        IsTabStop = false;
-        var label = Ui.Text(L("最近 30 天", "Last 30 days"), TextRole.Caption, foreground: Ui.Secondary);
-        label.HorizontalAlignment = HorizontalAlignment.Right;
-        label.TextTrimming = TextTrimming.CharacterEllipsis;
-        Content = new StackPanel { Spacing = Space.XS, Children = { _bars, label } };
-        var total = UsageFormat.Count(words.Sum());
-        var today = UsageFormat.Count(words.Length > 0 ? words[^1] : 0);
-        AutomationProperties.SetName(this, L($"最近 30 天：{total} 字，今天 {today} 字", $"Last 30 days: {total} words, {today} today"));
-        SizeChanged += (_, e) =>
-        {
-            if (e.NewSize.Width != e.PreviousSize.Width) Render(e.NewSize.Width);
-        };
-        // The amber is the theme's: drawn again when it changes.
-        ActualThemeChanged += (_, _) => Render(ActualWidth);
-    }
-
-    /// <summary>The bars, each (width − 29 × 3) / 30 wide up to 16 px and then set against the trailing edge, with the average line across them.</summary>
-    private void Render(double width)
-    {
-        _bars.Children.Clear();
-        if (width <= 0 || _words.Length == 0) return;
-        var count = _words.Length;
-        var bar = Math.Clamp((width - Gap * (count - 1)) / count, 1, MaxBar);
-        var span = bar * count + Gap * (count - 1);
-        var left = Math.Max(0, width - span);
-        var busiest = Math.Max(1, _words.Max());
-        var radius = Math.Min(BarRadius, bar / 2);
-        var theme = Brand.ThemeOf(this);
-        var highContrast = Brand.HighContrast;
-        // Three shapes, not thirty (ShapeRun): the days without words, those with, and today.
-        Windows.Foundation.Rect Bar(int day)
-        {
-            var words = _words[day];
-            var height = words > 0 ? Math.Max(Stub, Math.Round(ChartHeight * words / busiest)) : Stub;
-            return new Windows.Foundation.Rect(left + day * (bar + Gap), ChartHeight - height, bar, height);
-        }
-        void Draw(Func<int, bool> which, Brush fill)
-        {
-            if (ShapeRun.Rounded(Enumerable.Range(0, count).Where(which).Select(Bar), radius, fill) is { } bars) _bars.Children.Add(bars);
-        }
-        // A day without words in the heatmap's empty shade (the primary text colour at 7 %): Fluent's tertiary control
-        // fill is all but invisible on a card.
-        Draw(day => _words[day] <= 0, ActivityHeatmap.Faded(Ui.Primary, 0.07));
-        Draw(day => _words[day] > 0 && day < count - 1, ActivityHeatmap.Shade(2, theme, highContrast));
-        Draw(day => _words[day] > 0 && day == count - 1, highContrast ? ActivityHeatmap.Shade(4, theme, highContrast) : ActivityHeatmap.Faded(Brand.VoiceFillBrush, 1));
-        var active = _words.Where(words => words > 0).ToArray();
-        if (active.Length == 0) return;
-        // On a pixel's centre, so the 1 px dashes are crisp.
-        var y = Math.Floor(ChartHeight - ChartHeight * active.Average() / busiest) + 0.5;
-        _bars.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
-        {
-            X1 = left,
-            X2 = left + span,
-            Y1 = y,
-            Y2 = y,
-            Stroke = ActivityHeatmap.Faded(Ui.Secondary, 0.5),
-            StrokeThickness = 1,
-            StrokeDashArray = new DoubleCollection { 3, 3 },
-        });
-    }
-
-    /// <summary>One element for Narrator, a picture named by the summary, instead of its label and 30 unnamed bars.</summary>
-    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
-
-    private sealed class Peer(TrendChart owner) : FrameworkElementAutomationPeer(owner)
-    {
-        protected override IList<AutomationPeer> GetChildrenCore() => new List<AutomationPeer>();
-
-        protected override bool IsControlElementCore() => true;
-
-        protected override bool IsContentElementCore() => true;
-
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
-
-        protected override string GetClassNameCore() => nameof(TrendChart);
-    }
 }

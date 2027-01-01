@@ -145,7 +145,7 @@ internal abstract class BuiltInPage : UserControl
     private readonly CardRow _keyRow = new() { Title = L("按键", "Key") };
     private readonly StackPanel _keyNotes = new();
     /// <summary>The clean-up's model, which answers in every built-in mode (WO-201), and the way to where it's set.</summary>
-    private readonly CardRow _model;
+    private readonly RunsValueRow _model;
 
     public HomeMode Mode { get; }
 
@@ -155,14 +155,9 @@ internal abstract class BuiltInPage : UserControl
         Mode = mode;
         IsTabStop = false;
         Trial = new TryIt(window, mode);
-        _model = new CardRow
-        {
-            // "Clean-up model" in Dictate alone; the others clean nothing up (WO-223).
-            Title = mode == HomeMode.Dictate ? L("整理模型", "Clean-up model") : L("模型", "Model"),
-            DetailBelow = true,
-            Trailing = Sheet.Link(SettingsPage.AI.Title() + " ›",
-                                  () => Window.Land(new SettingsAnchor(SettingsPage.AI, ModelsPage.CleanUpTitle, ModelsPage.ModelTitle))),
-        };
+        // "Clean-up model" in Dictate alone; the others clean nothing up (WO-223).
+        _model = new RunsValueRow(mode == HomeMode.Dictate ? L("整理模型", "Clean-up model") : L("模型", "Model"),
+                                  () => Window.Land(new SettingsAnchor(SettingsPage.AI, ModelsPage.CleanUpTitle, ModelsPage.ModelTitle)));
     }
 
     /// <summary>Puts the pane together: its name with its "?" and what stands at its end, the line, the stage, and what comes under it.</summary>
@@ -171,14 +166,14 @@ internal abstract class BuiltInPage : UserControl
                                 [new LandingBlock(Trial, TryIt.Title), .. own, Runs]);
 
     /// <summary>The clean-up's model's row, which <see cref="ShowModel"/> fills.</summary>
-    protected CardRow ModelRow => _model;
+    protected FrameworkElement ModelRow => new LandingBlock(_model, _model.Title);
 
     /// <summary>Shows the clean-up's model; <paramref name="isAsked"/> is false for Dictate while clean-up is off.</summary>
     protected void ShowModel(bool isAsked = true)
     {
         var provider = Settings.PolishProvider;
-        _model.Subtitle = isAsked ? $"{ModelsPage.ShortName(Settings.PolishModel, provider)} · {provider.DisplayName()}"
-            : L("关闭整理时不使用", "Not used while clean-up is off");
+        if (isAsked) _model.Show($"{ModelsPage.ShortName(Settings.PolishModel, provider)} · {provider.DisplayName()}", SettingsPage.AI.Title(), isName: true);
+        else _model.Show(L("关闭整理时不使用", "Not used while clean-up is off"), SettingsPage.AI.Title());
     }
 
     /// <summary>The pane of <paramref name="mode"/>.</summary>
@@ -258,9 +253,9 @@ internal abstract class BuiltInPage : UserControl
 }
 
 /// <summary>
-/// Dictate: the stage with what the chosen strength drops and adds, the strengths where a mode of one's own has its instruction
-/// (<see cref="DictateStrength"/>), and how it runs: its key (the Dictation shortcut's control), the model that cleans up, set in
-/// Settings, and the way to the preferences and the writing style.
+/// Dictate: the stage with what the chosen strength drops and adds, and how it runs: the strength (<see cref="DictateStrength"/>),
+/// its key (the Dictation shortcut's control), the model that cleans up, set in Settings, and the way to the preferences and the
+/// writing style.
 /// </summary>
 internal sealed class DictatePage : BuiltInPage
 {
@@ -270,14 +265,11 @@ internal sealed class DictatePage : BuiltInPage
     {
         _strength.Changed = ShowSample;
         Trial.KeepRoomFor(PolishStrengths.All.Select(StrengthText.Result));
-        var strength = new CardSection { Title = UiLines.StrengthTitle, Help = StrengthText.Help };
-        strength.Body.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
-        Runs.Add(KeyRow(ShortcutPage.DictationKeyHelp), wide: true);
-        Runs.Add(ModelRow, wide: true);
-        var style = Sheet.Link(L("你的偏好和风格", "Your preferences and style") + " ›", () => Window.Navigate(SettingsPage.You));
-        style.HorizontalAlignment = HorizontalAlignment.Left;
-        Runs.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { style } }, wide: true);
-        Build(null, null, strength);
+        Runs.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
+        Runs.Add(KeyRow(ShortcutPage.DictationKeyHelp));
+        Runs.Add(ModelRow);
+        Runs.Add(new RunsValueRow(L("你的偏好和风格", "Your preferences and style"), () => Window.Navigate(SettingsPage.You)));
+        Build(null, null);
         Refresh();
     }
 
@@ -305,7 +297,7 @@ internal sealed class AskPage : BuiltInPage
 
     private readonly CardSection _asked = new();
     private readonly List<Button> _askedRows = [];
-    private readonly CardRow _aboutMe;
+    private readonly RunsValueRow _aboutMe;
     /// <summary>What the card shows now, so it's drawn again only when it changes.</summary>
     private IReadOnlyList<AskedLately.Asked>? _shown;
 
@@ -316,18 +308,18 @@ internal sealed class AskPage : BuiltInPage
     {
         Trial.ShowSample(ModeSamples.AskNext, after: ModeSamples.Ask);
         _asked.Accessory = History();
-        _aboutMe = new CardRow { Title = AboutMeText.Heading, Help = AboutMeText.Caption };
-        Runs.Add(KeyRow(), wide: true);
-        Runs.Add(ModelRow, wide: true);
-        Runs.Add(_aboutMe, wide: true);
-        var selected = Ui.Text(L("有选中就一起问", "Goes with the question"), TextRole.Detail, Sheet.SecondaryBrush);
+        _aboutMe = new RunsValueRow(AboutMeText.Heading, () => Window.Land(AboutMeText.Anchor));
+        Runs.Add(KeyRow());
+        Runs.Add(ModelRow);
+        Runs.Add(_aboutMe);
+        var selected = Ui.Text(L("有选中就一起问", "Goes with the question"), TextRole.RowTitle, Sheet.SecondaryBrush);
         Runs.Add(new CardRow
         {
             Title = L("选中的文字", "Selected text"),
             Help = L("提问时如果选中了文字，问题就是关于它的；选中的文字会一起发给整理服务商，不会被替换。",
                      "When some text is selected as you ask, the question is about it: it goes to the clean-up provider with the question, and is never replaced."),
             Trailing = selected,
-        }, wide: true);
+        });
         Build(ShortcutAction.Ask.Subtitle(), null, _asked);
         Refresh();
         HistoryStore.Shared.Changed += ShowAsked;
@@ -350,16 +342,7 @@ internal sealed class AskPage : BuiltInPage
         ShowModel();
         var about = Settings.AboutMe;
         var who = string.Join(" · ", new[] { about.Name, about.Work }.Where(text => text.Length > 0));
-        var link = Sheet.Link("", () => Window.Land(AboutMeText.Anchor));
-        // As much of it as there's room for in half a card.
-        var value = TrimAudit.Expected((TextBlock)link.Content);
-        value.Text = (who.Length > 0 ? who : about.Signs ? L("已填写", "Filled in") : L("填写你的名字", "Add your name")) + " ›";
-        value.MaxLines = 1;
-        value.MaxWidth = 160;
-        value.TextTrimming = TextTrimming.CharacterEllipsis;
-        if (who.Length > 0) ToolTipService.SetToolTip(link, who);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, AboutMeText.Heading);
-        _aboutMe.Trailing = link;
+        _aboutMe.Show(who.Length > 0 ? who : about.Signs ? L("已填写", "Filled in") : L("填写你的名字", "Add your name"), AboutMeText.Caption, isName: who.Length > 0);
         ShowAsked();
     }
 
@@ -466,8 +449,8 @@ internal sealed class EditPage : BuiltInPage
         _chord = ChordBox(() => Settings.CommandChord, chord => Settings.CommandChord = chord);
         _chordRow = ChordRow(_chord);
         Trial.ShowSample(ModeSamples.Edit);
-        Runs.Add(_chordRow, wide: true);
-        Runs.Add(ModelRow, wide: true);
+        Runs.Add(_chordRow);
+        Runs.Add(ModelRow);
         Build(L("比如说“正式一点”“翻译成英文”或“修正语法”，松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
                 "Say for example “more formal”, “translate to English” or “fix the grammar”: when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
               + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
@@ -501,9 +484,9 @@ internal sealed class TranslatePage : BuiltInPage
     {
         _on = ModePage.Switch(Mode.Title(), Settings.TranslationEnabled, on => Settings.TranslationEnabled = on);
         _chord = ChordBox(() => Settings.TranslationChord, chord => Settings.TranslationChord = chord);
-        foreach (var row in _languages.Rows) Runs.Add(row, wide: true);
-        Runs.Add(ChordRow(_chord), wide: true);
-        Runs.Add(ModelRow, wide: true);
+        foreach (var row in _languages.Rows) Runs.Add(row);
+        Runs.Add(ChordRow(_chord));
+        Runs.Add(ModelRow);
         Build(L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
                 "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."),
               _on);

@@ -51,15 +51,6 @@ import Testing
         let stacks: Bool
     }
 
-    struct ColumnCase: Decodable {
-        let name: String
-        let width: Double
-        let count: Int
-        let inset: Double
-        let divider: Double
-        let fits: Bool
-    }
-
     struct BreakCase: Decodable {
         let name: String
         let word: Double
@@ -76,14 +67,15 @@ import Testing
         let tile: Double
     }
 
-    struct ActivityCase: Decodable {
+    struct PanelRowCase: Decodable {
         let name: String
-        let width: Double
-        let height: Double
-        let monthRow: Double
-        let weeks: Int
-        let cell: Double
-        let idealHeight: Double
+        let room: Double
+        let title: Double
+        let beside: Double
+        let end: Double
+        let gap: Double
+        let titleGiven: Double
+        let besideGiven: Double
     }
 
     struct File: Decodable {
@@ -92,10 +84,9 @@ import Testing
         let stacks: [StackCase]
         let lineStacks: [LineStackCase]
         let familyStacks: [FamilyCase]
-        let columns: [ColumnCase]
         let breaks: [BreakCase]
         let tileColumns: [TileCase]
-        let activityGrid: [ActivityCase]
+        let panelRow: [PanelRowCase]
     }
 
     /// testdata/row-fit-cases.json, shared with the Windows tests.
@@ -112,6 +103,15 @@ import Testing
         for item in file.words {
             #expect(RowFit.words(item.text) == item.words, "\(item.text)")
             #expect(RowFit.widestWord(item.text) == item.widest, "\(item.text)")
+        }
+    }
+
+    /// A row of the panel: the end gives way, then the name.
+    @Test func panelRow() throws {
+        for item in try Self.cases().panelRow {
+            let given = RowFit.panelRow(room: item.room, name: item.title, beside: item.beside, end: item.end, gap: item.gap)
+            #expect(given.name == item.titleGiven, "\(item.name)")
+            #expect(given.beside == item.besideGiven, "\(item.name)")
         }
     }
 
@@ -136,11 +136,6 @@ import Testing
             }
             #expect(RowFit.familyStacks(rows: rows) == item.stacks, "\(item.name)")
         }
-        for item in file.columns {
-            #expect(RowFit.columnsFit(width: item.width, count: item.count, inset: item.inset, divider: item.divider) == item.fits,
-                    "\(item.name)")
-        }
-        #expect(RowFit.columnMin == 160)
         for item in file.breaks {
             #expect(RowFit.breaksWord(word: item.word, lineWidth: item.line) == item.breaks, "\(item.name)")
         }
@@ -158,23 +153,6 @@ import Testing
             let columns = RowFit.tileColumns(width: item.width, count: item.count, minTile: item.minTile)
             #expect(columns == item.columns, "\(item.name)")
             #expect(abs(RowFit.tileWidth(width: item.width, columns: columns) - item.tile) < 0.01, "\(item.name)")
-        }
-    }
-
-    /// WO-139: Home's activity grid, its weeks from the width, its square from the width and the height, 11 to 16.
-    @Test func activityGrid() throws {
-        let file = try Self.cases()
-        #expect(!file.activityGrid.isEmpty)
-        #expect(RowFit.activityMinCell == 11)
-        #expect(RowFit.activityMaxCell == 16)
-        #expect(RowFit.activityTallCell == 18)
-        #expect(RowFit.activityGap == 3)
-        for item in file.activityGrid {
-            let fit = RowFit.activityGrid(width: item.width, height: item.height, monthRow: item.monthRow)
-            #expect(fit.weeks == item.weeks, "\(item.name)")
-            #expect(abs(fit.cell - item.cell) < 0.01, "\(item.name): \(fit.cell)")
-            #expect(abs(RowFit.activityIdealHeight(width: item.width, monthRow: item.monthRow) - item.idealHeight) < 0.01,
-                    "\(item.name)")
         }
     }
 }

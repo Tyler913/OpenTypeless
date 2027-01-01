@@ -4,95 +4,90 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
-/// The first page (4.0, WO-218). In use it opens on the stage: how to dictate, the time dictating saved and the last 30 days.
-/// Under it stand the last few dictations beside the activity of the last weeks with the four figures (`HomeColumns`), and
-/// at the foot the strip of modes, each with its key, which open in Modes (`ModeStrip`). At the size the window opens at
-/// all of it is in sight. Before the first dictation the stage holds the setup checklist, and a box to try the key in, how
-/// the key works and the strip follow.
+/// The first page. In use it's three parts: the band (`InUseStage`), the one card, with how to dictate, the time dictating
+/// saved, the last 30 days drawn as the voice they were, and four figures; Recent, the log of the last dictations, open on the
+/// page (`RecentLog`); and Modes, each with the key that starts it (`ModeStrip`). At the size the window opens at all of it is
+/// in sight. Before the first dictation it's the same page, waiting (`FirstDayStage`): the card has somewhere to try the key and
+/// the setup checklist, and Recent says what will stand there.
 struct HomePage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
-    /// The dictation session, whose state the Try-it card's mark shows (amber while recording, the crimson caret while
-    /// processing). Without one the mark stays at rest.
+    /// The dictation session, whose state the bars over the box to try the key in show (breathing while recording, the crimson
+    /// caret while processing). Without one they stay at rest.
     var controller: SessionController? = nil
     @ObservedObject var usage = UsageStore.shared
     @ObservedObject var prices = PriceStore.shared
     @ObservedObject var history = HistoryStore.shared
     @ObservedObject private var permissions = PermissionsMonitor.shared
-    /// Whether the page opened before the first dictation. The box to try the key in then stays while the page is up,
-    /// so the words of a first dictation into it stay in sight as the figures appear under it.
+    /// Whether the page opened before the first dictation. Its first card then stays while the page is up, so the words of a
+    /// first dictation stay where they were said, and all that comes is their row under Recent. The figures wait for the next
+    /// visit.
     @State private var openedEmpty: Bool?
-    /// Whether the window is wide (`HistoryWidth.wideWindow`, WO-106): Home then drops its 960 column.
-    @State private var wide = false
 
     var body: some View {
         let ledger = usage.ledger
         let today = CalendarDay(Date())
         let wpm = min(300, max(10, settings.typingWordsPerMinute))
 
-        // One page frame with History (WO-39): the same centred column, the same width. In a window wider than History's
-        // `HistoryWidth.wideWindow` (WO-106) the column grows to `PageFrame.wideMaxWidth`. Measured as a flag that changes
-        // only across the threshold, so a live resize doesn't work out the figures again on every frame (WO-109's lesson).
-        PageScaffold(page: .home, maxWidth: wide ? nil : PageFrame.maxWidth, showsTitle: false) {
-            VStack(alignment: .leading, spacing: Space.l) {
-                if ledger.isEmpty {
-                    StageBand {
-                        FirstRunStage(settings: settings, items: checklist(ledger: ledger))
-                    }
-                } else {
-                    // What still stands in the way of a dictation, each with the page that fixes it (before the first
-                    // dictation the checklist says it).
-                    ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
-                        Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
-                            Button(L("设置", "Fix")) { fix(issue) }
-                                .controlSize(.small)
-                        }
-                    }
-                }
-                // Before the first dictation: somewhere to try the key right here, and what it does.
+        // One page frame with History (WO-39): the same centred column, the same width.
+        PageScaffold(page: .home, maxWidth: PageFrame.maxWidth, showsTitle: false) {
+            VStack(alignment: .leading, spacing: Sheet.partGap) {
                 if ledger.isEmpty || openedEmpty == true {
-                    TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
-                }
-                if ledger.isEmpty {
-                    DictationTips(layout: .columns)
+                    StageBand {
+                        FirstDayStage(settings: settings, controller: controller, items: checklist(ledger: ledger))
+                    }
+                    recent(isFirst: ledger.isEmpty)
                 } else {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
-                ModeStrip(settings: settings, navigation: navigation)
+                modes
             }
-            // Filling the column, its content on the leading edge as before; centred in a wide window.
+            // Filling the column, its content on the leading edge as before.
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(maxWidth: wide ? PageFrame.wideMaxWidth : .infinity)
-            .frame(maxWidth: .infinity)
         }
-        .onGeometryChange(for: Bool.self) { HistoryWidth.isWide(page: $0.size.width) } action: { self.wide = $0 }
         .onAppear { if openedEmpty == nil { openedEmpty = usage.ledger.isEmpty } }
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
 
-    /// The page in use: the stage, a notice of requests no price covers, the recent dictations beside the activity, and once
-    /// the offer to teach a mode. The strip of modes follows.
+    /// The modes under their heading, whose link opens Modes.
+    private var modes: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PartHeading(title: HomeMode.sectionTitle, trailing: L("全部模式", "All modes")) { self.navigation.page = .modes }
+            ModeStrip(settings: settings, navigation: navigation)
+        }
+    }
+
+    /// The log of the last dictations. `isFirst`: there hasn't been one.
+    private func recent(isFirst: Bool) -> some View {
+        let records = Array(history.records.lazy.filter { !$0.outputText.isEmpty }.prefix(HomeLayout.mostEntries))
+        return RecentLog(records: records, isFirst: isFirst) { self.navigation.page = .history }
+    }
+
+    /// The page in use: the band with what has to be seen first, the log, and once the offer to teach a mode. The modes follow.
     @ViewBuilder
     private func inUse(ledger: UsageLedger, today: CalendarDay, wpm: Int) -> some View {
         let all = ledger.totals()
-        // Words per day over the last 30 days, oldest first: the last is today.
-        let trend = (0..<TrendChart.days).map { ledger.day(today.adding(days: $0 - (TrendChart.days - 1)))?.words ?? 0 }
-        let recent = Array(history.records.lazy.filter { !$0.outputText.isEmpty }.prefix(HomeLayout.recentRows))
-        StageBand {
-            InUseStage(settings: settings, all: all, wpm: wpm, trend: trend)
-        }
-        if all.unpriced > 0 {
-            Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
-                   text: L("有 \(all.unpriced) 次请求的模型没有价格，没有计入花费。",
-                           "\(all.unpriced) requests used a model with no price, so they aren't in the spend.")) {
-                Button(L("设置价格", "Set prices")) { navigation.page = .ai }.controlSize(.small)
+        VStack(alignment: .leading, spacing: Space.l) {
+            // What still stands in the way of a dictation, each with the page that fixes it (before the first dictation the
+            // checklist says it).
+            ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
+                Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
+                    Button(L("设置", "Fix")) { fix(issue) }
+                        .controlSize(.small)
+                }
+            }
+            StageBand {
+                InUseStage(settings: settings, navigation: navigation, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
+            }
+            if all.unpriced > 0 {
+                Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
+                       text: L("有 \(all.unpriced) 次请求的模型没有价格，没有计入花费。",
+                               "\(all.unpriced) requests used a model with no price, so they aren't in the spend.")) {
+                    Button(L("设置价格", "Set prices")) { navigation.page = .ai }.controlSize(.small)
+                }
             }
         }
-        // With nothing in History (it's off, or was cleared) the activity has the page's width.
-        HomeColumns {
-            if !recent.isEmpty { RecentCard(records: recent) { self.navigation.page = .history } }
-            ActivityCard(settings: settings, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
-        }
+        recent(isFirst: false)
         if offersMode(dictations: all.dictations, unpriced: all.unpriced) {
             TeachModeRow { takeUpMode() } close: { settleMode() }
         }
@@ -155,8 +150,6 @@ struct HomePage: View {
 /// pages doesn't move it.
 enum PageFrame {
     static let maxWidth: CGFloat = 960
-    /// Home's column in a wide window (WO-106): at most this wide, centred.
-    static let wideMaxWidth: CGFloat = 1200
 }
 
 extension HomeMode {
@@ -227,8 +220,7 @@ struct SetupIssue: Identifiable {
 
 // MARK: - Stage band
 
-/// Home's stage: the first card, at least 172 tall, with the voice colour's wash from its top-leading corner
-/// (`StageWash`).
+/// Home's one card, at least 172 tall, with the stage's ground (`StageWash`).
 private struct StageBand<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -245,20 +237,24 @@ private struct StageBand<Content: View>: View {
     }
 }
 
-/// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard. The hands-free and Esc
-/// hint is its tooltip and VoiceOver hint (WO-33).
+/// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard: in `title` with the large cap
+/// before the first dictation (`leads`), and in use a quiet line over the figures, where the time saved leads, with the
+/// hands-free and Esc hint as its tooltip and VoiceOver hint (WO-33).
 private struct HotkeyLine: View {
     @ObservedObject var settings: AppSettings
-    var style: TextStyle = .title2
+    var leads = false
+
+    /// What else the key does. The first card says it at its foot.
+    static var also: String { L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel") }
 
     var body: some View {
-        let hint = L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel")
+        let hint = leads ? "" : Self.also
         HStack(spacing: Space.s) {
             Text(L("按住", "Hold"))
-            KeyCaps(caps: settings.hotkey.keyCaps, large: true)
+            KeyCaps(caps: settings.hotkey.keyCaps, large: leads)
             Text(L("说话", "and speak"))
         }
-        .textStyle(style)
+        .textStyle(leads ? .title : .headline)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .help(hint)
@@ -276,54 +272,57 @@ private struct ScratchpadButton: View {
                 .lineLimit(1)
         }
         .buttonStyle(.borderless)
+        .foregroundStyle(Sheet.secondary)
         .fixedSize()
     }
 }
 
-/// The band in use: the hotkey line, "Time saved" with its "?" over the hero figure; the last 30 days
-/// as bars on the right (under the figure when the band is narrow), Open Scratchpad above them.
-private struct InUseStage: View {
+/// How to dictate, with Open Scratchpad at its end: the top of the card, before the first dictation (`leads`) and after.
+private struct HeadLine: View {
     @ObservedObject var settings: AppSettings
-    let all: UsageTotals
-    let wpm: Int
-    let trend: [Int]
+    var leads = false
 
     var body: some View {
-        // Wide: the figure and the bars side by side; narrow (the window near its minimum, a long figure): the bars under
-        // the figure.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Space.xl) {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    HotkeyLine(settings: settings)
-                    hero
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                // The bars take the room the figure leaves, 320 to 560 wide (round 9b: at 1600 the band had 420 pt of
-                // nothing between them), against the trailing edge.
-                VStack(alignment: .trailing, spacing: Space.s) {
-                    ScratchpadButton()
-                    Spacer(minLength: 0)
-                    TrendChart(words: trend)
-                        .frame(minWidth: TrendChart.width, maxWidth: TrendChart.maxWidth)
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            VStack(alignment: .leading, spacing: Space.m) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    HotkeyLine(settings: settings)
-                    Spacer(minLength: Space.s)
-                    ScratchpadButton()
-                }
-                hero
-                // Narrow: as wide as the band, up to 560.
-                TrendChart(words: trend)
-                    .frame(maxWidth: TrendChart.maxWidth)
+        HStack(spacing: Space.m) {
+            HotkeyLine(settings: settings, leads: leads)
+            Spacer(minLength: 0)
+            ScratchpadButton()
+        }
+        .frame(minHeight: 28)
+    }
+}
+
+/// The band in use. Everything in it stands on four columns (`BandColumns`): how to dictate across the top with Open Scratchpad
+/// at its end; the time saved in the first column and the chart over the other three; then, under a hairline, a figure to a
+/// column. On a narrow page the time saved keeps its own width and the figures stand two and two; narrower still, the chart
+/// stands under the time saved.
+private struct InUseStage: View {
+    @ObservedObject var settings: AppSettings
+    let navigation: SettingsNavigation
+    let ledger: UsageLedger
+    let today: CalendarDay
+    let wpm: Int
+    let spendHelp: String
+
+    var body: some View {
+        let all = ledger.totals()
+        VStack(alignment: .leading, spacing: Space.l) {
+            HeadLine(settings: settings)
+            BandColumns {
+                saved(all)
+                BandChart(settings: settings, navigation: navigation, ledger: ledger, today: today)
+                SheetHairline()
+                WordsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
+                SpeedFigure(all: all, month: ledger.month(today))
+                DictationsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
+                SpendFigure(settings: settings, ledger: ledger, today: today, help: spendHelp)
             }
         }
     }
 
-    /// "Time saved" and its "?" (the rule it's counted by, WO-30) over the figure in `hero`.
-    private var hero: some View {
+    /// "Time saved" and its "?" (the rule it's counted by, WO-30) over the figure in `hero`, a size smaller where its column is
+    /// narrower than it.
+    private func saved(_ all: UsageTotals) -> some View {
         let words = UsageFormat.count(all.words)
         let typing = UsageFormat.duration(all.typingSeconds(wordsPerMinute: Double(wpm)))
         let help: String? = all.words > 0
@@ -331,58 +330,98 @@ private struct InUseStage: View {
                 "Typing these \(words) words at \(wpm) wpm would take \(typing); time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.")
             : nil
         let title = L("节省的时间", "Time saved")
-        return VStack(alignment: .leading, spacing: Space.xs) {
+        let value = UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm)))
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.xs) {
                 Text(title)
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)
+                    .fitProbe(title, .detail)
                 if let help { HelpTip(text: help, topic: title) }
             }
-            FigureText(value: UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm))), style: .hero)
-                .minimumScaleFactor(0.5)
+            ViewThatFits(in: .horizontal) {
+                FigureText(value: value, style: .hero)
+                FigureText(value: value, style: .title)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The card before the first dictation, with the used one's outline, so that nothing has to go away later: how to dictate across
+/// the top, with Open Scratchpad at its end; then where the key is tried (`TryField`, no box of its own: the words land on the
+/// card, under the voice's bars) with the setup checklist beside it past a hairline, or over it where the used card's figures
+/// stand two and two; and at the foot what else the key does.
+private struct FirstDayStage: View {
+    @ObservedObject var settings: AppSettings
+    let controller: SessionController?
+    let items: [SetupChecklist.Item]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                HeadLine(settings: settings, leads: true)
+                Text(UiLines.firstRunLine)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            FirstDayColumns {
+                TryField(controller: controller)
+                Rectangle().fill(Sheet.hairline)
+                SetupChecklist(items: items)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: Space.l) {
+                Text(HotkeyLine.also)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(L("适合长段口述，说完再按一次结束", "For long dictation — press again when done") + "\n"
+                          + L("录音或处理过程中随时取消", "Cancel any time while recording or processing"))
+                Spacer(minLength: 0)
+                Text(L("这里只用来试一试", "This field is only for trying"))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .textStyle(.caption)
+            .foregroundStyle(Sheet.secondary)
         }
     }
 }
 
-/// The band before the first dictation: the hotkey line in `title`, what happens when you let go, Open Scratchpad; the
-/// setup checklist on the right (under it when narrow).
-private struct FirstRunStage: View {
-    @ObservedObject var settings: AppSettings
-    let items: [SetupChecklist.Item]
+/// The first card's middle, for three views in this order: where the key is tried, a hairline, and the checklist. Side by side, or
+/// the checklist over the other where the used card's figures stand two and two (`HomeLayout.isAbreast`). A layout rather than
+/// two stacks to choose from, so the box keeps its words and its caret while the window is made narrower.
+private struct FirstDayColumns: Layout {
+    private static let checklist: CGFloat = 280
 
-    var body: some View {
-        // Side by side wherever the hotkey line and a 300 wide intro fit beside the checklist (round 9b: the line on one
-        // long row stacked the checklist under it even at the default size); stacked otherwise, the line full width.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Space.xl) {
-                intro(lineWidth: Self.lineWidth)
-                    .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
-                SetupChecklist(items: items)
-                    .frame(width: Self.checklistWidth)
-            }
-            VStack(alignment: .leading, spacing: Space.l) {
-                intro(lineWidth: nil)
-                SetupChecklist(items: items)
-            }
+    private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        guard subviews.count == 3 else { return [] }
+        func height(_ index: Int, _ width: CGFloat) -> CGFloat {
+            subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         }
+        if HomeLayout.isAbreast(width: Double(width + 2 * Sheet.panelInset)) {
+            let list = width - Self.checklist
+            let rule = list - Space.xl - 1
+            let field = rule - Space.xxl
+            let tall = max(height(0, field), height(2, Self.checklist))
+            return [CGRect(x: 0, y: 0, width: field, height: tall), CGRect(x: rule, y: 0, width: 1, height: tall),
+                    CGRect(x: list, y: 0, width: Self.checklist, height: tall)]
+        }
+        let list = height(2, width)
+        let rule = list + Space.l
+        let field = rule + 1 + Space.xl
+        return [CGRect(x: 0, y: field, width: width, height: height(0, width)), CGRect(x: 0, y: rule, width: width, height: 1),
+                CGRect(x: 0, y: 0, width: width, height: list)]
     }
 
-    static let checklistWidth: CGFloat = 300
-    /// The intro's line beside the checklist: it wraps at this width.
-    static let lineWidth: CGFloat = 300
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PageFrame.maxWidth
+        return CGSize(width: width, height: frames(subviews, width: width).map(\.maxY).max() ?? 0)
+    }
 
-    /// The hotkey line, the line under it (wrapping at `lineWidth` when one is given) and Open Scratchpad.
-    private func intro(lineWidth: CGFloat?) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HotkeyLine(settings: settings, style: .title)
-            Text(UiLines.firstRunLine)
-                .textStyle(.body)
-                .foregroundStyle(Sheet.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: lineWidth, alignment: .leading)
-            ScratchpadButton()
-                .padding(.top, Space.s)
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
         }
     }
 }
@@ -399,7 +438,7 @@ private struct TeachModeRow: View {
         let title = L("教一个你自己的模式", "Teach a mode")
         let line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
                      "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.")
-        HomeCard {
+        Card {
             HStack(spacing: Space.m) {
                 Button(action: open) {
                     HStack(spacing: Space.m) {
@@ -454,73 +493,57 @@ extension HomeMode {
     }
 }
 
-/// Before the first dictation, a box to try the key in, right on Home: click in it, hold the key and speak, and the
-/// words land here. What's typed or said in it lives only as long as the page. The page's hero until then: the
-/// onboarding's amber wash over its top, and the brand mark before its title showing what the key is doing.
-private struct TryItCard: View {
-    /// The shortcut's name, for the hint inside the empty box.
-    let hotkey: String
-    /// The session whose state the mark shows; nil keeps it at rest.
+/// Where the key is tried before the first dictation: click in it, hold the key and speak, and the words land here, at the stage's
+/// size. It has no box of its own (as `StageField`): the card is the box, and the whole of this part of it takes the click, with a
+/// faint fill while it's pointed at or typed in. What's in it lives only as long as the page.
+private struct TryField: View {
+    /// The session whose state the bars show; nil keeps them at rest.
     let controller: SessionController?
     @State private var text = ""
     @State private var offeredFocus = false
+    @State private var hovering = false
     @FocusState private var focused: Bool
     @Environment(\.controlActiveState) private var activeState
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// The least height, its fill's reach past the text left out.
+    private static let least: CGFloat = 132
 
     var body: some View {
-        let field = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-        HomeCard {
-            VStack(alignment: .leading, spacing: Space.m) {
-                HStack(alignment: .center, spacing: Space.s) {
-                    if let controller {
-                        LiveTryItMark(controller: controller)
-                    } else {
-                        TryItMark(state: .idle)
-                    }
-                    Text(L("在这里试试", "Try it here"))
-                        .textStyle(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: Space.s)
-                    Text(L("这里的内容不会保存", "Nothing here is saved"))
-                        .textStyle(.caption)
-                        .foregroundStyle(Sheet.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                // No scroller: a mouse user's always-visible one drew an empty track in the empty box. Text longer
-                // than the box still scrolls with the wheel or trackpad, and with the caret.
-                TextEditor(text: $text)
-                    .textStyle(.reading)
-                    .scrollContentBackground(.hidden)
-                    .scrollIndicators(.never)
-                    .focused($focused)
-                    .padding(Space.s)
-                    // The text view sets its first character 5 pt in from its edge (the line fragment padding).
-                    .modifier(FieldPrompt(prompt: L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"),
-                                          isEmpty: text.isEmpty, alignment: .topLeading,
-                                          insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
-                                          style: .reading, wraps: true))
-                    .accessibilityLabel(L("在这里试试", "Try it here"))
-                    .frame(height: 120)
-                    .background(field.fill(Sheet.field))
-                    // The text-field look: a 1 pt hairline at rest; focused, a 1.5 pt ink ring at 35 % and a 3 pt halo of ink
-                    // at 8 % outside it, an invitation rather than the grey border that read as disabled.
-                    .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10),
-                                                lineWidth: focused ? 1.5 : 1))
-                    .background {
-                        if focused {
-                            RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous)
-                                .fill(Brand.ink.opacity(0.08))
-                                .padding(-3) // spacing-exempt: the halo's 3 pt stroke, just outside the field
-                        }
-                    }
-                    .animation(Motion.quick, value: focused)
+        let field = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+        VStack(alignment: .leading, spacing: Space.m) {
+            if let controller {
+                LiveTryMark(controller: controller)
+            } else {
+                TryMark(state: .idle)
             }
-            .padding(Space.l)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            // No scroller: a mouse user's always-visible one drew an empty track in the empty box. Text longer than the box still
+            // scrolls with the wheel or trackpad, and with the caret.
+            TextEditor(text: $text)
+                .textStyle(.stage)
+                .foregroundStyle(Sheet.primary)
+                .scrollContentBackground(.hidden)
+                .scrollIndicators(.never)
+                .focused($focused)
+                .modifier(EditorEdgeFade())
+                .modifier(EditorHeight(height: 0, fitLines: 3...8, text: text, style: .stage, inset: 0))
+                // The text view sets its first character 5 pt in from its edge (the line fragment padding).
+                .modifier(FieldPrompt(prompt: L("点这里试一试", "Click here and try it"), isEmpty: text.isEmpty, alignment: .topLeading,
+                                      insets: EdgeInsets(top: 0, leading: 5, bottom: 0, trailing: 0), style: .stage, wraps: true))
+                .accessibilityLabel(L("在这里试试", "Try it here"))
+                .padding(.horizontal, -5) // spacing-exempt: the text view's line fragment padding
         }
+        .frame(maxWidth: .infinity, minHeight: Self.least, maxHeight: .infinity, alignment: .topLeading)
+        // Its text on the card's edges, the fill round it past them. None while it's typed in: a fill this size reads as a grey
+        // slab, and the caret says enough.
+        .background {
+            field.fill(Brand.ink.opacity(hovering && !focused ? 0.05 : 0))
+                .overlay { if contrast == .increased { field.strokeBorder(Sheet.secondary, lineWidth: 1) } }
+                .padding(-Space.s)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { self.focused = true }
+        .onHover { self.hovering = $0 }
         // Ready to speak into as Home first appears, but only in a window the user is working in: focus is never taken
         // from another app.
         .onAppear(perform: focusIfKey)
@@ -534,276 +557,55 @@ private struct TryItCard: View {
     }
 }
 
-/// The Try-it card's mark, following the session as it changes.
-private struct LiveTryItMark: View {
+/// The bars over the box, following the session as it changes.
+private struct LiveTryMark: View {
     @ObservedObject var controller: SessionController
 
     var body: some View {
-        TryItMark(state: controller.state)
+        TryMark(state: controller.state)
     }
 }
 
-/// The brand mark (`VoiceBars`, 24 pt) in a 32 pt neutral circle, as the menu-bar panel's status mark draws it but
-/// without its ring: ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while
-/// it's processed. With Reduce Motion nothing moves.
-private struct TryItMark: View {
+/// The voice's three bars in its amber, half the size the onboarding opens with: still at rest, breathing while a dictation is
+/// recording, and with the crimson caret after them while it's processed. With Reduce Motion nothing moves.
+private struct TryMark: View {
     let state: SessionController.State
 
     var body: some View {
         // A fresh view per state, so the breathing starts (and stops) with the recording.
         Group {
             switch state {
-            case .idle: Face(bars: Brand.ink, caret: Brand.ink, breathing: false)
-            case .recording: Face(bars: Brand.voiceFill, caret: Brand.ink, breathing: true)
-            case .processing: Face(bars: Brand.ink, caret: Brand.caret, breathing: false)
+            case .idle: Face(breathing: false, waits: false)
+            case .recording: Face(breathing: true, waits: false)
+            case .processing: Face(breathing: false, waits: true)
             }
         }
-        .frame(width: Space.xxl, height: Space.xxl)
         .accessibilityHidden(true)
     }
 
     private struct Face: View {
-        let bars: Color
-        let caret: Color
         let breathing: Bool
+        /// The text is being made: the caret stands where it will come.
+        let waits: Bool
         @State private var dimmed = false
 
+        private static let bars: [CGFloat] = [11, 21, 15]
+
         var body: some View {
-            ZStack {
-                Circle().fill(Color.primary.opacity(0.07))
-                VoiceBars(size: IconSize.hero, barColor: bars, caretColor: caret)
-                    .opacity(breathing && dimmed ? 0.55 : 1)
+            HStack(spacing: 3) { // spacing-exempt: a glyph, not a layout
+                ForEach(Self.bars, id: \.self) { height in
+                    Capsule().fill(Brand.voiceFill).frame(width: 5, height: height)
+                }
+                if waits {
+                    Capsule().fill(Brand.caret).frame(width: CGFloat(HomeLayout.caretWidth), height: 21)
+                }
             }
+            .frame(height: 21)
+            .opacity(breathing && dimmed ? 0.55 : 1)
             .onAppear {
                 guard breathing, !Motion.reduced else { return }
                 withAnimation(Motion.standard.repeatForever(autoreverses: true)) { dimmed = true }
             }
-        }
-    }
-}
-
-/// What the dictation key does: hold it, tap it, and Esc. As three rows (the onboarding ends on this card), or as three
-/// columns side by side (Home's first run).
-struct DictationTips: View {
-    enum Layout {
-        case rows
-        case columns
-    }
-
-    var layout: Layout = .rows
-
-    /// The columns' titles as measured, by index: each title stands as tall as the tallest, so a title that wraps to two
-    /// lines (a narrow window, a long language) doesn't drop its caption below the others' (WO-54).
-    @State private var titleHeights: [Int: CGFloat] = [:]
-    /// The card's width as laid out, for `columnsFit`.
-    @State private var width: CGFloat = 0
-
-    private struct Tip {
-        let symbol: String
-        /// The outline symbol, for the columns.
-        let outline: String
-        let title: String
-        let subtitle: String
-    }
-
-    private var tips: [Tip] {
-        [
-            Tip(symbol: "mic.fill", outline: "mic", title: L("按住说话", "Hold to talk"),
-                subtitle: L("按住快捷键说话，松开后自动整理并插入到光标处",
-                            "Hold the shortcut while you speak; release to clean up and insert")),
-            Tip(symbol: "hand.tap.fill", outline: "hand.tap", title: L("轻点一下：免手持", "Tap once: hands-free"),
-                subtitle: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
-            Tip(symbol: "escape", outline: "escape", title: L("Esc 取消", "Esc to cancel"),
-                subtitle: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
-        ]
-    }
-
-    var body: some View {
-        switch layout {
-        case .rows:
-            Card {
-                ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
-                    if index > 0 { CardDivider(inset: 50) }
-                    CardRow(icon: tip.symbol, title: tip.title, subtitle: tip.subtitle) { EmptyView() }
-                }
-            }
-        case .columns:
-            // On the page itself (4.10): a card for each of Home's parts was boxes all the way down.
-            Group {
-                if self.columnsFit {
-                    self.columns
-                } else {
-                    self.stacked
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
-        }
-    }
-
-    /// Whether the three tips stand side by side: each column keeps `RowFit.columnMin` for its text after its padding
-    /// and the hairlines (3.17.0: at the minimum, a German line four lines deep in a 130-wide column). Where they don't,
-    /// they stack. The same rule as Windows' `TipsPanel`. Not yet measured, side by side.
-    private var columnsFit: Bool {
-        RowFit.columnsFit(width: Double(self.width), count: self.tips.count, inset: Double(Sheet.panelInset), divider: 1)
-    }
-
-    /// Side by side, with no lines between them; the titles as tall as the tallest, so the lines start level (WO-54).
-    private var columns: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(self.tips.enumerated()), id: \.offset) { index, tip in
-                self.tipView(tip, index: index, level: true)
-                    .padding(.vertical, Space.s)
-                    .padding(.horizontal, Sheet.panelInset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// One under another, the full width, between hairlines (as Windows' `TipsPanel` stacks them).
-    private var stacked: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(self.tips.enumerated()), id: \.offset) { index, tip in
-                if index > 0 {
-                    Rectangle()
-                        .fill(Theme.hairline)
-                        .frame(height: 1)
-                        .padding(.vertical, Space.m)
-                        .padding(.horizontal, Sheet.panelInset)
-                }
-                self.tipView(tip, index: index, level: false)
-                    .padding(.horizontal, Sheet.panelInset)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .padding(.vertical, Space.s)
-    }
-
-    /// A tip: the outline icon in ink, the title and the line under it. `level`: the title as tall as the tallest
-    /// (side by side).
-    private func tipView(_ tip: Tip, index: Int, level: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Image(systemName: tip.outline)
-                .font(.icon(IconSize.large))
-                .foregroundStyle(Brand.ink)
-                .frame(height: IconSize.hero, alignment: .leading)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tip.title)
-                    .textStyle(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { self.titleHeights[index] = $0 }
-                    .frame(minHeight: level ? (self.titleHeights.values.max() ?? 0) : 0, alignment: .topLeading)
-                Text(tip.subtitle)
-                    .textStyle(.caption)
-                    .foregroundStyle(Sheet.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Home's own look: the settings cards' radius (round 9).
-/// A card on Home: the raised settings card (round 9: `surface.card` with a hairline and, in Light, `shadow.card`, on the
-/// canvas).
-private struct HomeCard<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        Card { content }
-    }
-}
-
-/// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in the heatmap's middle amber (`heat2`), today in full amber (its top shade), a day without a 2 pt stub so
-/// the baseline reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days"
-/// under it. The numbers are written here rather than as design tokens (WO-16): 72 pt tall in a column of 320 to 560 pt
-/// (round 9's stage band; round 9b lets it take the room the hero figure leaves), 3 pt gaps, bars at most 16 pt wide
-/// with a 1.5 pt radius.
-private struct TrendChart: View {
-    /// Words per day, oldest first; the last is today.
-    let words: [Int]
-
-    static let days = 30
-    /// The chart's least column in the stage band, beside the figure.
-    static let width: CGFloat = 320
-    /// The widest it grows, beside the figure in a wide band or under it in a narrow one.
-    static let maxWidth: CGFloat = 560
-    private static let height: CGFloat = 72
-    private static let gap: CGFloat = 3
-    private static let maxBar: CGFloat = 16
-    private static let radius: CGFloat = 1.5
-    private static let stub: CGFloat = 2
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: Space.xs) {
-            GeometryReader { proxy in
-                bars(width: proxy.size.width)
-            }
-            .frame(height: Self.height)
-            Text(L("最近 30 天", "Last 30 days"))
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
-        }
-        // One element for VoiceOver, as the heatmap speaks its summary.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary)
-    }
-
-    /// "Last 30 days: 18,240 words, 412 today".
-    private var summary: String {
-        let total = UsageFormat.count(words.reduce(0, +))
-        let today = UsageFormat.count(words.last ?? 0)
-        return L("最近 30 天：\(total) 字，今天 \(today) 字", "Last 30 days: \(total) words, \(today) today")
-    }
-
-    /// The bars, each (width − 29 × 3) / 30 wide up to 16 pt and then set against the trailing edge, with the average
-    /// line across them.
-    private func bars(width: CGFloat) -> some View {
-        let count = max(1, words.count)
-        let bar = max(1, min(Self.maxBar, (width - Self.gap * CGFloat(count - 1)) / CGFloat(count)))
-        let span = bar * CGFloat(count) + Self.gap * CGFloat(count - 1)
-        let busiest = max(1, words.max() ?? 0)
-        let active = words.filter { $0 > 0 }
-        let average = active.isEmpty ? 0 : CGFloat(active.reduce(0, +)) / CGFloat(active.count)
-        let averageHeight = Self.height * average / CGFloat(busiest)
-        return ZStack(alignment: .bottomTrailing) {
-            HStack(alignment: .bottom, spacing: Self.gap) {
-                ForEach(Array(words.enumerated()), id: \.offset) { index, value in
-                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                        .fill(Self.fill(value, today: index == words.count - 1))
-                        .frame(width: bar, height: Self.barHeight(value, busiest: busiest))
-                }
-            }
-            if average > 0 {
-                AverageLine()
-                    .stroke(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .frame(width: span, height: 1)
-                    .offset(y: 0.5 - averageHeight)
-            }
-        }
-        .frame(width: max(0, width), height: Self.height, alignment: .bottomTrailing)
-    }
-
-    private static func barHeight(_ words: Int, busiest: Int) -> CGFloat {
-        words > 0 ? max(stub, (height * CGFloat(words) / CGFloat(busiest)).rounded()) : stub
-    }
-
-    private static func fill(_ words: Int, today: Bool) -> Color {
-        if words <= 0 { return Color(nsColor: .quaternarySystemFill) }
-        return today ? Brand.voiceFill : ActivityHeatmap.shade(2)
-    }
-
-    /// A horizontal line through the middle of its frame.
-    private struct AverageLine: Shape {
-        func path(in rect: CGRect) -> Path {
-            var path = Path()
-            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-            return path
         }
     }
 }
@@ -833,17 +635,16 @@ struct LimitBar: View {
     }
 }
 
-/// The activity of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by how much
-/// was dictated, today's square ringed in ink. The width it's given chooses the weeks, 16 or more, and the squares fill it
-/// (`HomeLayout.activity`).
+/// The weeks of the last year as the band's chart draws them: one column per week, one square per day, shaded in ink by how much
+/// was dictated, today's square ringed. The width chooses the weeks, 16 or more, and the squares fill it
+/// (`HomeLayout.activity`); the height is always the chart's.
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
-    /// The square under the pointer, whose day is shown in a bubble right away (tooltips take a second and are
-    /// easy to miss on squares this small).
+    /// The square under the pointer, whose day is shown in a bubble right away (`DayBubble`).
     @State private var hovered: Spot?
-    /// The width the grid has, weekday labels included; until it's measured, what the card beside Recent gives it.
-    @State private var width = CGFloat(HomeLayout.activityWidth) - 2 * Sheet.panelInset
+    /// The width the grid has, weekday labels included; until it's measured, about what the default window gives it.
+    @State private var width: CGFloat = 640
     /// Whether the pointer is over the grid, which shows its "?".
     @State private var pointerInside = false
 
@@ -855,7 +656,7 @@ struct ActivityHeatmap: View {
     private let gap = CGFloat(HomeLayout.squareGap)
     /// The weekday labels' column, the gap after it included.
     private let labelWidth = CGFloat(HomeLayout.labelWidth)
-    private let monthRow: CGFloat = 20
+    private let monthRow = CGFloat(HomeLayout.monthRow)
 
     var body: some View {
         let fit = HomeLayout.activity(width: Double(width))
@@ -864,11 +665,11 @@ struct ActivityHeatmap: View {
         let columns = ledger.heatmap(today: today, weeks: fit.weeks, firstWeekday: firstWeekday)
         let labels = DayLabels(AppLanguage.resolved)
         let summary = Self.summary(ActivitySummary(columns))
-        // minWidth 0: the grid never widens its frame, so the width measured below is the card's, not the grid's. Clipped,
-        // so the one frame before the recount stays in the card.
+        // minWidth 0: the grid never widens its frame, so the width measured below is the band's, not the grid's. Clipped,
+        // so the one frame before the recount stays in the band.
         grid(columns, cell: cell, firstWeekday: firstWeekday, labels: labels)
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            .frame(height: monthRow + 7 * cell + 6 * gap, alignment: .top)
+            .frame(height: CGFloat(HomeLayout.chartHeight), alignment: .top)
             .clipped()
             .overlay(alignment: .topLeading) {
                 if let hovered, columns.indices.contains(hovered.week) {
@@ -962,18 +763,9 @@ struct ActivityHeatmap: View {
     /// The hovered day's date, dictations and words, above the square (below it in the top rows).
     private func bubble(for item: HeatmapCell, at spot: Spot, cell: CGFloat, labels: DayLabels) -> some View {
         let x = labelWidth + CGFloat(spot.week) * (cell + gap) + cell / 2
-        let y = monthRow + CGFloat(spot.day) * (cell + gap) + cell / 2
-        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-        return Text(Self.tooltip(item, labels: labels))
-            .font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, never another size
-            .padding(.horizontal, Space.s)
-            .padding(.vertical, Space.xs)
-            .background(shape.fill(.regularMaterial))
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
-            .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
-            .fixedSize()
-            .position(x: min(max(x, 95), max(95, width - 95)), y: spot.day < 3 ? y + 22 : y - 22)
-            .allowsHitTesting(false)
+        let y = monthRow + CGFloat(spot.day) * (cell + gap)
+        let text = Self.tooltip(item.date, words: item.words, dictations: item.dictations, labels: labels)
+        return DayBubble(text: text, x: x, width: width, top: y, bottom: y + cell, below: spot.day < 3)
     }
 
     /// Month names above the first week that starts in that month, the current month's too once it has two columns
@@ -990,13 +782,12 @@ struct ActivityHeatmap: View {
         return labels
     }
 
-    /// Empty days a faint neutral, busier days the amber ramp (`heat1`…`heat3`, opaque so they stay amber in Dark mode)
-    /// up to the voice colour itself. The legend draws the same five.
+    /// Empty days a faint neutral, busier days a ramp of ink.
     static func shade(_ level: Int) -> Color {
         switch level {
         case 0: return Color.primary.opacity(0.07)
-        // 4.1: a grey ramp in ink, not amber; a wall of orange squares was one of the app's loudest generated tells.
-        // Amber stays for the voice itself (today's bar in the 30-day chart, recording).
+        // 4.1: a grey ramp in ink, not amber: a wall of orange squares shouted. Amber stays for the voice itself (the bars of
+        // the last 30 days, recording).
         case 1: return Brand.ink.opacity(0.14)
         case 2: return Brand.ink.opacity(0.28)
         case 3: return Brand.ink.opacity(0.48)
@@ -1004,13 +795,14 @@ struct ActivityHeatmap: View {
         }
     }
 
-    static func tooltip(_ item: HeatmapCell, labels: DayLabels) -> String {
-        let date = labels.date(item.date)
-        guard item.dictations > 0 else { return L("\(date)：没有听写", "\(date): no dictation") }
-        let words = UsageFormat.count(item.words)
-        return item.dictations == 1
+    /// "Dec 4: 3 dictations · 512 words", for a day in either of the band's charts.
+    static func tooltip(_ day: CalendarDay, words count: Int, dictations: Int, labels: DayLabels) -> String {
+        let date = labels.date(day)
+        guard dictations > 0 else { return L("\(date)：没有听写", "\(date): no dictation") }
+        let words = UsageFormat.count(count)
+        return dictations == 1
             ? L("\(date)：1 次听写 · \(words) 字", "\(date): 1 dictation · \(words) words")
-            : L("\(date)：\(item.dictations) 次听写 · \(words) 字", "\(date): \(item.dictations) dictations · \(words) words")
+            : L("\(date)：\(dictations) 次听写 · \(words) 字", "\(date): \(dictations) dictations · \(words) words")
     }
 }
 

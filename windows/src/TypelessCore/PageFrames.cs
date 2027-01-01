@@ -65,35 +65,3 @@ public static class StageLayout
         return new Sides(said, content - Gap - said, true);
     }
 }
-
-/// <summary>
-/// Which rows of a "How it runs" card share a line (4.0, <c>RunsCard</c>): two and two in a card at least
-/// <see cref="StageLayout.SideBySideFrom"/> wide, a row marked wide on a line of its own; under that each has its own. A row
-/// left without a second one takes the whole line. The same as macOS (<c>RunsLayout</c>), with shared cases in
-/// <c>testdata/page-frame-cases.json</c>.
-/// </summary>
-public static class RunsLayout
-{
-    /// <summary>
-    /// The lines, each one or two of the rows' indices, for rows that are wide or not in a card whose content is
-    /// <paramref name="content"/> wide.
-    /// </summary>
-    public static List<int[]> Lines(IReadOnlyList<bool> wide, double content)
-    {
-        var paired = content + 2 * StageLayout.Inset >= StageLayout.SideBySideFrom;
-        var lines = new List<int[]>();
-        for (var index = 0; index < wide.Count; index++)
-        {
-            if (paired && !wide[index] && index + 1 < wide.Count && !wide[index + 1])
-            {
-                lines.Add([index, index + 1]);
-                index++;
-            }
-            else
-            {
-                lines.Add([index]);
-            }
-        }
-        return lines;
-    }
-}

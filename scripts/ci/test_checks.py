@@ -281,14 +281,17 @@ class SnapshotChecks(unittest.TestCase):
         # Translate's options open in Modes and "Try it" on Style, whose places are the modes' pages in en-light-used
         # (WO-194); 85 with another mode picked while speaking (`hud-mode.png`, WO-207);
         # 86 with a mode's check (`hud-check.png`, WO-219); 85 with Modes in one view (WO-216: a mode's pane beside the list is
-        # `modes-own-en.png`, which was two pictures).
+        # `modes-own-en.png`, which was two pictures); 84 without Modes scrolled to its end, which fits one screen since 4.11
+        # (`bottom-en-modes.png`).
         # Round 26, batch C: the onboarding's try step without its permissions (WO-183), the Scratchpad searched (WO-185).
         batch_c = {"onboarding-en-3-permission.png", "scratchpad-search-en.png"}
         self.assertTrue(batch_c <= expected_files("en"))
         # Round 27, batch C: the panel with six modes (`popover-en-modes.png`, WO-193).
         batch_c.add("popover-en-modes.png")
+        # The sidebar's search with no hits, and the Scratchpad without a note.
+        batch_c |= {"search-none-en.png", "scratchpad-empty-en.png"}
         self.assertIn("popover-en-modes.png", expected_files("en"))
-        self.assertEqual(len(expected_files("en") - batch_c), 85)
+        self.assertEqual(len(expected_files("en") - batch_c), 84)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "modes-own-en.png",
                        "modes-mode-model-picker-en.png", "modes-custom-modes-full-en.png",
@@ -297,8 +300,8 @@ class SnapshotChecks(unittest.TestCase):
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
         # 38 with `narrow-en-modes-custom-modes.png` (WO-125); 39 with `narrow-en-modes-mode-editor.png` (WO-170); 38 without
-        # `bottom-en-words.png` (3.22.0).
-        self.assertEqual(len(resized), 38)
+        # `bottom-en-words.png` (3.22.0); 37 without `bottom-en-modes.png` (4.11).
+        self.assertEqual(len(resized), 37)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -595,7 +598,7 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(bottoms, sorted(f"bottom-{language}-{page}.png" for page in BOTTOM_PAGES)
                              if language in BOTTOM_LANGUAGES else [], language)
             self.assertFalse([n for n in inventory(language, live=True) if n.startswith("bottom-")], language)
-        self.assertEqual(set(BOTTOM_PAGES), {"modes", "settings-recording", "apps", "settings-ai"})
+        self.assertEqual(set(BOTTOM_PAGES), {"settings-recording", "apps", "settings-ai"})
         # A pair that differs (the picture's lower half is other content) passes, on both platforms.
         for platform in ("macos", "windows"):
             self.assertEqual(check(self.directory, "en", platform=platform), [])
@@ -1036,7 +1039,7 @@ class SnapshotChecks(unittest.TestCase):
 
     def test_homes_offer_to_teach_a_mode_is_pictured_by_both_apps(self):
         # WO-210: Home with "Teach a mode", in English and at the minimum in German, in en-light-used only.
-        pages = ["default-en-home-teach.png", "narrow-de-home-teach.png"]
+        pages = ["default-en-home-teach.png", "default-en-home-weeks.png", "narrow-de-home-teach.png"]
         self.assertTrue(set(pages) <= expected_files("en", used=True))
         self.assertFalse(set(pages) & expected_files("en"))
         self.assertFalse(set(pages) & expected_files("de", used=True))
@@ -1308,7 +1311,7 @@ class CutGateChecks(unittest.TestCase):
                  ("settings-de-style.png", "settings-de-words-you.png"),
                  ("settings-de-keys.png", "settings-de-modes.png"),
                  ("narrow-de-keys.png", "narrow-de-modes.png"),
-                 ("warning-de-ai.png", "warning-de-settings-ai.png"), ("bottom-de-keys.png", "bottom-de-modes.png")]
+                 ("warning-de-ai.png", "warning-de-settings-ai.png"), ("bottom-de-ai.png", "bottom-de-settings-ai.png")]
         self.write(self.before, trimmed=[(old, "Lang") for old, _ in moved], breaks=[(old, "Wort", "Wort") for old, _ in moved])
         self.write(self.now, trimmed=[(new, "Lang") for _, new in moved], breaks=[(new, "Wort", "Wort") for _, new in moved])
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
@@ -1805,19 +1808,18 @@ class InkChecks(unittest.TestCase):
             self.assertIn(f"measured: .{mark})", (sources / "DesignSystem.swift").read_text(encoding="utf-8"))
 
     def test_what_has_room_for_one_line_stands_on_one(self):
-        # WO-223: the panel's "Fn + ⇧ → Englisch" was measured with 8 points the tile didn't have, and took two lines.
+        # WO-223: the panel's "→ Englisch" was once measured with 8 points its place didn't have, and took two lines.
         def errors(*lines):
             (folder / check_snapshots.TEXT_RECTS_FILE).write_text(
                 "".join(f"{picture}\t{text}\t48\t100\t140\t{100 + height}\t340\t513\n" for picture, text, height in lines),
                 encoding="utf-8")
             return check_snapshots.one_line_errors(folder)
 
-        translate, name = "Fn + ⇧ → Englisch", "Förmliche E-Mail-Antwort"
+        translate, name = "→ Englisch", "Förmliche E-Mail-Antwort"
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             self.assertEqual(check_snapshots.one_line_errors(folder), [])  # an app that wrote no rectangles
             self.assertEqual(errors(("popover-de.png", "Übersetzen", 17), ("popover-de.png", translate, 14)), [])
-            self.assertEqual(errors(("popover-de.png", "+ Shift → Englisch", 16)), [])
             self.assertEqual(errors(("popover-de.png", translate, 28)),
                              [f"popover-de.png: “{translate}” is 28 tall, over 22: on two lines, with room for one"])
             self.assertEqual(len(check(folder, "de")) - len([e for e in check(folder, "de") if "over 22" not in e]), 1)

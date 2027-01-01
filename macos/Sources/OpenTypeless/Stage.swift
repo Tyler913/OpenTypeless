@@ -56,9 +56,6 @@ enum StageState: Equatable {
 ///     }
 struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
     let state: StageState
-    /// False inside a card that isn't the stage's own (the onboarding's example): no card, no wash and no padding, the two
-    /// sides one over the other and close, as the card's other lines.
-    let framed: Bool
     let saidLabel: String
     let gotLabel: String
     /// A line beside the button: what to do with this. Nil: none.
@@ -74,12 +71,11 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
     let control: Control
     let actions: Actions
 
-    init(state: StageState = .sample, framed: Bool = true, saidLabel: String = StageLabel.said, gotLabel: String = StageLabel.got,
+    init(state: StageState = .sample, saidLabel: String = StageLabel.said, gotLabel: String = StageLabel.got,
          hint: String? = nil, line: String? = nil, note: String? = nil, earlier: StageTurn? = nil,
          @ViewBuilder said: () -> Said, @ViewBuilder got: () -> Got,
          @ViewBuilder button: () -> Control, @ViewBuilder actions: () -> Actions) {
         self.state = state
-        self.framed = framed
         self.saidLabel = saidLabel
         self.gotLabel = gotLabel
         self.hint = hint
@@ -95,22 +91,18 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
     private var isRunning: Bool { state == .running }
 
     var body: some View {
-        if framed {
-            sides
-                .padding(.horizontal, Sheet.panelInset)
-                .padding(.top, Sheet.panelInset)
-                .padding(.bottom, Space.l)
-                .background { StageWash().clipShape(RoundedRectangle(cornerRadius: Sheet.panelRadius, style: .continuous)) }
-                .background { CardSurface() }
-        } else {
-            sides.padding(.vertical, Space.m)
-        }
+        sides
+            .padding(.horizontal, Sheet.panelInset)
+            .padding(.top, Sheet.panelInset)
+            .padding(.bottom, Space.l)
+            .background { StageWash().clipShape(RoundedRectangle(cornerRadius: Sheet.panelRadius, style: .continuous)) }
+            .background { CardSurface() }
     }
 
     /// Eight views always, for `StageSides`: the heading, what came before, the words and the foot of each side.
     private var sides: some View {
-        StageSides(framed: framed) {
-            StageHeading(label: saidLabel, height: headingHeight, ruled: framed) { VoiceMark() }
+        StageSides {
+            StageHeading(label: saidLabel, height: headingHeight, ruled: true) { VoiceMark() }
             HStack(spacing: 0) { if let earlier { StageSaid(earlier.said) } else { nothing } }
             VStack(alignment: .leading, spacing: Space.xs) { said }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -133,7 +125,7 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
     /// A foot that isn't there: a view of no size, so there are always eight.
     private var nothing: some View { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) }
 
-    private var headingHeight: CGFloat { framed ? 20 : Space.l }
+    private let headingHeight: CGFloat = 20
 
     /// What's written, or why nothing is.
     @ViewBuilder private var written: some View {
@@ -209,9 +201,9 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
 
 extension Stage where Control == EmptyView, Actions == EmptyView {
     /// A stage that only shows: a sample, with no foot unless it has a `hint`.
-    init(framed: Bool = true, saidLabel: String = StageLabel.said, gotLabel: String = StageLabel.got, hint: String? = nil,
+    init(saidLabel: String = StageLabel.said, gotLabel: String = StageLabel.got, hint: String? = nil,
          @ViewBuilder said: () -> Said, @ViewBuilder got: () -> Got) {
-        self.init(state: .sample, framed: framed, saidLabel: saidLabel, gotLabel: gotLabel, hint: hint, said: said, got: got,
+        self.init(state: .sample, saidLabel: saidLabel, gotLabel: gotLabel, hint: hint, said: said, got: got,
                   button: { EmptyView() }, actions: { EmptyView() })
     }
 }
@@ -220,8 +212,6 @@ extension Stage where Control == EmptyView, Actions == EmptyView {
 /// heading, what came before, the words and the foot of what's said, then of what's written. One with nothing in it takes no
 /// room. Beside each other the feet stand on one line under the taller side; one over the other each stands under its own words.
 private struct StageSides: Layout {
-    let framed: Bool
-
     private struct Placed {
         var frames: [CGRect] = []
         var height: CGFloat = 0
@@ -233,7 +223,7 @@ private struct StageSides: Layout {
 
     private func placed(_ subviews: Subviews, width: CGFloat) -> Placed {
         let split = StageLayout.sides(content: Double(width))
-        guard framed, split.sideBySide else { return stacked(subviews, width: width) }
+        guard split.sideBySide else { return stacked(subviews, width: width) }
         let said = CGFloat(split.said), got = CGFloat(split.got), gap = CGFloat(StageLayout.gap)
         // The rule after "What you say" runs on to just before the caret.
         let widths: [CGFloat] = [said + gap - Space.s, said, said, said, got, got, got, got]
@@ -254,9 +244,9 @@ private struct StageSides: Layout {
     private func stacked(_ subviews: Subviews, width: CGFloat) -> Placed {
         // Over each view: a heading's room from the side before it, the words' from their heading or what came before them, a
         // foot's from its words.
-        let heading: CGFloat = framed ? Space.s : Space.xs
-        let foot: CGFloat = framed ? Space.m : Space.s
-        let side: CGFloat = framed ? 20 : Space.m
+        let heading: CGFloat = Space.s
+        let foot: CGFloat = Space.m
+        let side: CGFloat = 20
         var result = Placed()
         for index in 0..<8 {
             let tall = height(subviews[index], width)

@@ -335,13 +335,13 @@ public static class SettingsIndex
         return kept.ToString();
     }
 
-    private static bool IsWordCharacter(char c) => CharUnicodeInfo.GetUnicodeCategory(c) is
+    internal static bool IsWordCharacter(char c) => CharUnicodeInfo.GetUnicodeCategory(c) is
         UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter
         or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter
         or UnicodeCategory.DecimalDigitNumber or UnicodeCategory.LetterNumber or UnicodeCategory.OtherNumber;
 
     /// <summary>Han, kana and Hangul (whole syllables and, decomposed, their letters).</summary>
-    private static bool IsCjk(char c) => c is (>= '\u1100' and <= '\u11FF') or (>= '\u3040' and <= '\u30FF')
+    internal static bool IsCjk(char c) => c is (>= '\u1100' and <= '\u11FF') or (>= '\u3040' and <= '\u30FF')
         or (>= '\u3130' and <= '\u318F') or (>= '\u3400' and <= '\u4DBF') or (>= '\u4E00' and <= '\u9FFF')
         or (>= '\uAC00' and <= '\uD7AF') or (>= '\uF900' and <= '\uFAFF') or (>= '\uFF66' and <= '\uFF9F');
 }

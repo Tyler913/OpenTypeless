@@ -408,7 +408,8 @@ enum TrialMarks {
     static func added(_ segments: [CleanupDiff.Segment]) -> AttributedString {
         segments.filter { $0.kind != .removed }.reduce(into: AttributedString()) { text, segment in
             var run = AttributedString(segment.text)
-            if segment.kind == .added {
+            // A mark alone isn't underlined: it would look like a typing error.
+            if segment.kind == .added, segment.text.contains(where: { $0.isLetter || $0.isNumber }) {
                 run[AttributeScopes.SwiftUIAttributes.UnderlineStyleAttribute.self] = Text.LineStyle(pattern: .solid, color: Brand.caret)
             }
             text.append(run)
@@ -660,7 +661,7 @@ final class TrialModel: ObservableObject {
 
     /// History's comparison, which is bounded (`CleanupDiff.maxCells`); empty when it's too long to compare.
     private static func changes(from said: String, to cleaned: String) async -> [CleanupDiff.Segment] {
-        await Task.detached(priority: .userInitiated) { CleanupDiff.diff(raw: said, cleaned: cleaned) ?? [] }.value
+        await Task.detached(priority: .userInitiated) { CleanupDiff.diff(raw: said, cleaned: cleaned, ignoringCase: true) ?? [] }.value
     }
 
     private func finish(_ outcome: Trial.Outcome, of said: String, recipe: [String], context: ModeContext,

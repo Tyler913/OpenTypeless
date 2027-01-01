@@ -155,28 +155,6 @@ enum FeatureCardMetrics {
     static let padding: CGFloat = 20
 }
 
-/// A page's hero card (round 9): the first card under the masthead, built round the page's main object. A raised
-/// `Card` with 20 padding and, if given, a title in `title3`.
-struct FeatureCard<Content: View>: View {
-    var title: String? = nil
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: Space.m) {
-                if let title {
-                    Text(title)
-                        .textStyle(.title3)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                content
-            }
-            .padding(FeatureCardMetrics.padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
 /// A figure split into its numbers and its unit words: "9 h 24 min" gives ("9", number), (" h ", unit), ("24", number),
 /// (" min", unit). Digits, the separators between them, a sign, a currency symbol, "%" and "×" belong to the number;
 /// letters, CJK words and the spaces round them are the unit.
@@ -303,8 +281,8 @@ enum KeyCapLargeMetrics {
 }
 
 /// A large keyboard key (round 9): 72 × 64, radius 10, the key's name in `title3` and, if given, a second line in
-/// `caption` (which side: "Right"); the face, hairline and lip of `KeyCap`. The Shortcut page's picker and the
-/// onboarding use it.
+/// `caption` (which side: "Right"); the face, hairline and lip of `KeyCap`. The Shortcut page's picker uses it,
+/// and `LargeKey`.
 struct KeyCapLarge: View {
     let text: String
     var detail: String? = nil
@@ -339,6 +317,33 @@ struct KeyCapLarge: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(state == .selected ? .isSelected : [])
+    }
+}
+
+/// The dictation shortcut as one `KeyCapLarge` (`Onboarding.largeKey`). Held, the key sits down on its lip inside an
+/// amber ring with an amber glow: the voice colour, as the capsule shows it while recording. Tapped ("pressed once"),
+/// the key stays up inside a 2-pt ink ring at 30 %. The ring takes no room: the key's own face stands on the
+/// edge it's given. The onboarding shows it, and a page that says how to dictate.
+struct LargeKey: View {
+    let caps: [String]
+    var held = false
+    var tapped = false
+
+    var body: some View {
+        let key = Onboarding.largeKey(caps)
+        KeyCapLarge(text: key.text, detail: key.detail, state: held ? .pressed : .idle)
+            .overlay {
+                if held || tapped {
+                    RoundedRectangle(cornerRadius: Radius.keycapLarge + 6, style: .continuous)
+                        .strokeBorder(held ? Brand.voiceFill : Brand.ink.opacity(0.3), lineWidth: 2)
+                        // Clear of the key all round, and of the lip under it. As Windows' `LargeKey.Outset`.
+                        .padding(EdgeInsets(top: -6, leading: -6, bottom: -8, trailing: -6)) // spacing-exempt: the ring's air
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(Motion.reduced ? nil : Motion.standard, value: held)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(caps.joined(separator: " "))
     }
 }
 
@@ -447,56 +452,6 @@ struct MetaChip: View {
     static var needsSetupText: String { L("需要设置", "Needs setup") }
 }
 
-/// A bar of actions floating over a page's bottom edge (round 9: History's selection): one Liquid Glass capsule with
-/// quiet buttons in it, no fill until the pointer is over one (round 9b judge: separate small glass buttons let the
-/// text behind show through and between them). Menus in it draw as its buttons do (`.menuStyle(.button)`).
-struct FloatingActionBar<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        HStack(spacing: Space.xs) { content }
-            .buttonStyle(ItemStyle())
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .padding(.horizontal, Space.s)
-            .padding(.vertical, Space.xs)
-            .glassEffect(.regular, in: .capsule)
-    }
-
-    /// A bar button: its label 8 in from either side and at least 32 tall, a capsule of the text colour at 6 % under
-    /// the pointer and 10 % pressed; dimmed when it's off.
-    private struct ItemStyle: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            ItemBody(configuration: configuration)
-        }
-    }
-
-    private struct ItemBody: View {
-        let configuration: ButtonStyleConfiguration
-        @Environment(\.isEnabled) private var isEnabled
-        @State private var hovering = false
-
-        var body: some View {
-            configuration.label
-                .font(TextStyle.body.font())
-                // Delete in red, as on Windows.
-                .foregroundStyle(configuration.role == .destructive ? AnyShapeStyle(Color.red)
-                                 : AnyShapeStyle(HierarchicalShapeStyle.primary))
-                .padding(.horizontal, Space.s)
-                .frame(minWidth: FloatingActionBarMetrics.item, minHeight: FloatingActionBarMetrics.item)
-                .contentShape(Capsule())
-                .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.1 : hovering && isEnabled ? 0.06 : 0)))
-                .opacity(isEnabled ? 1 : 0.4)
-                .onHover { hovering = $0 }
-        }
-    }
-}
-
-/// `FloatingActionBar`'s sizes: a button's least side (generic types can't hold static stored properties).
-enum FloatingActionBarMetrics {
-    static let item: CGFloat = 32
-}
-
 // MARK: - Setup checklist
 
 /// The first-run steps (round 9 §4.2): their titles, the same on both platforms (Windows says "Allow keyboard & paste"
@@ -525,7 +480,8 @@ enum SetupStep: CaseIterable {
 
 /// Home's first-run checklist (round 9): "Get started" with a progress ring and "1 of 4", then a row of 32 per step: a
 /// 16 pt mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the title (on
-/// up to two lines), and its small button. The items are the existing `SetupIssue`s plus the try step; Home builds them.
+/// up to two lines), and its button. The first that blocks has the page's one ink button, the others a quiet one: one thing to do
+/// next. The items are the existing `SetupIssue`s plus the try step; Home builds them.
 struct SetupChecklist: View {
     enum StepState { case done, blocking, todo }
 
@@ -540,6 +496,8 @@ struct SetupChecklist: View {
     let items: [Item]
 
     private var done: Int { items.filter { $0.state == .done }.count }
+    /// The step to take next.
+    private var next: String? { items.first { $0.state == .blocking }?.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -551,7 +509,7 @@ struct SetupChecklist: View {
                     .foregroundStyle(Sheet.secondary)
                 ProgressRing(fraction: items.isEmpty ? 0 : Double(done) / Double(items.count))
             }
-            .padding(.bottom, Space.xs)
+            .padding(.bottom, Space.s)
             ForEach(items) { item in
                 HStack(spacing: Space.s) {
                     mark(item.state)
@@ -564,7 +522,11 @@ struct SetupChecklist: View {
                         .padding(.vertical, Space.xs)
                     Spacer(minLength: Space.s)
                     if item.state != .done, let title = item.actionTitle, let action = item.action {
-                        Button(title, action: action).controlSize(.small)
+                        if item.id == next {
+                            Button(title, action: action).buttonStyle(StageButtonStyle())
+                        } else {
+                            Button(title, action: action).controlSize(.small)
+                        }
                     }
                 }
                 .frame(minHeight: SetupChecklistMetrics.rowHeight)
@@ -603,13 +565,16 @@ enum SetupChecklistMetrics {
 /// A small determinate ring: the tile colour all round, ink for the part done.
 struct ProgressRing: View {
     let fraction: Double
+    /// Drawn inside its frame, so it ends on the column's edge.
+    private static let line: CGFloat = 2.5
 
     var body: some View {
         ZStack {
-            Circle().stroke(Brand.tile, lineWidth: 2.5)
+            Circle().inset(by: Self.line / 2).stroke(Brand.tile, lineWidth: Self.line)
             Circle()
+                .inset(by: Self.line / 2)
                 .trim(from: 0, to: max(0, min(1, fraction)))
-                .stroke(Brand.ink, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .stroke(Brand.ink, style: StrokeStyle(lineWidth: Self.line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
         .frame(width: SetupChecklistMetrics.ringSide, height: SetupChecklistMetrics.ringSide)

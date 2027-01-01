@@ -62,7 +62,7 @@ enum Brand {
     static let voice = Color.dynamic(light: 0xA86400, dark: 0xFFB020) // token: voice
     /// Amber fills: the heatmap, level bars, the recording state, the onboarding wash.
     static let voiceFill = Color.dynamic(light: 0xFFA000, dark: 0xFFB020) // token: voiceFill
-    /// The heatmap's in-between levels (1–3; level 4 is `voiceFill`) and the 30-day chart's past days (`heat2`). Opaque,
+    /// The heatmap's in-between levels (1–3; level 4 is `voiceFill`). Opaque,
     /// so that in Dark mode they stay amber: `voiceFill` faded over the grey card lost its saturation and read as brown.
     /// Light: what `voiceFill` at 30, 50 and 75 % made on the light card. Dark: a ramp from ember (redder and darker) up
     /// toward `voiceFill`, every level at hue 30–42° and HSV saturation at least 0.85, level 1 at least 1.8:1 on the
@@ -143,11 +143,6 @@ enum HueGlyph {
         default: return hue
         }
     }
-
-    /// A page's glyph colour: its hue in Light mode, the lifted hue in Dark mode; ink for Home.
-    /// 4.1: ink for every page. The menu-bar panel tinted each mode's glyph in its own colour, and a rainbow of icons was
-    /// one of the first things that made the app look generated.
-    static func color(_ page: SettingsPage) -> Color { Brand.ink }
 }
 
 /// The surfaces of the settings window (round 9, macOS only): the detail area is `canvas`, every card `card` with a
@@ -183,9 +178,12 @@ enum Sheet {
     static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.04) // token: card.lift
     /// The 1 px line on top of every row (and under a section's label, the first row's line).
     static let hairline = Color.dynamic(light: 0xECECEF, dark: 0x2B2B2F) // token: sheet.hairline
-    /// A row's title, a control's value.
+    /// The 1 px line under an open part's heading (`PartHeading`): it stands on the page, where `hairline`, drawn for a white
+    /// panel, all but vanishes.
+    static let rule = Color.dynamic(light: 0xE2E2E6, dark: 0x2F2F34) // token: sheet.rule
+    /// A section's label, a row's title, a control's value.
     static let primary = Color.dynamic(light: 0x1C1C1E, dark: 0xEDEDEF) // token: sheet.primary
-    /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: the quiet text of the
+    /// A row's description, a status value ("✓ Allowed"), a link-like action: the quiet text of the
     /// whole app (WO-192; the system's own is about 3.9:1 on white), at least 4.5:1 on every ground it stands on
     /// (test_design_tokens.py). `.secondary` is this one too on a sheet page and in History, which set it as theirs.
     /// `.tertiary` is for glyphs, separators and placeholders only.
@@ -199,8 +197,8 @@ enum Sheet {
     /// field never reads as a grey slab or as a button.
     static let field = Color.dynamic(light: 0xFFFFFF, dark: 0x19191B) // token: sheet.field
     static let fieldBorder = Color.dynamic(light: 0xDADADF, dark: 0x3A3A3F) // token: sheet.fieldBorder
-    /// A row of segments: the track, and the chosen one raised on it (`SegmentThumb`). The track is also a selected
-    /// entry's ground in History.
+    /// A row of segments: the track, and the chosen one raised on it (`SegmentThumb`). The track is also the
+    /// ground of a list's chosen row, History's and Modes'.
     static let track = Color.dynamic(light: 0xEAEAEE, dark: 0x2A2A2E) // token: sheet.track
     static let thumb = Color.dynamic(light: 0xFFFFFF, dark: 0x48484E) // token: sheet.thumb
     /// An "on" switch's track and the selection: a calm green.
@@ -227,7 +225,9 @@ enum Sheet {
     /// The title: 8 under the toolbar, 28 above the first section. Sections are 24 apart in a column (`Space.xl`).
     static let titleTop: CGFloat = 12 // metric: sheet.titleTop
     static let titleBottom: CGFloat = 24 // metric: sheet.titleBottom
-    /// Between a section's label and its first row's hairline.
+    /// Between two parts of a page that stand open on it (`PartHeading`), more than any gap inside one.
+    static let partGap: CGFloat = 28 // metric: sheet.partGap
+    /// Between a section's label and its panel; above and below an open part's rule.
     static let labelGap: CGFloat = 8 // metric: sheet.labelGap
     /// How far a folded group's rows are set in (`FoldRow`).
     static let foldIndent: CGFloat = 16 // metric: sheet.foldIndent
@@ -281,7 +281,7 @@ enum TextStyle {
     case stat
     /// 20 pt semibold: secondary figures, the History detail heading.
     case title2
-    /// 15 pt semibold: a card's title (`FeatureCard`), a provider's or an app's name, the sidebar's app name.
+    /// 15 pt semibold: an open part's heading (`PartHeading`), a provider's or an app's name, the sidebar's app name.
     case title3
     /// 13 pt semibold: section titles, row titles that need weight, buttons in cards.
     case headline
@@ -298,7 +298,7 @@ enum TextStyle {
     /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
     /// settings reads without leaning in.
     case rowTitle
-    /// 13 pt semibold: a section's label over its panel, in the secondary colour (3.0).
+    /// 14 pt semibold: a section's label over its panel, in ink: it leads the rows under it.
     case sectionLabel
     /// 12 pt: a row's short description under its title on a sheet (round 11), a link-like action.
     case detail
@@ -317,7 +317,7 @@ enum TextStyle {
         case .stage: return 17 // metric: text.stage
         case .pageTitle: return 28 // metric: text.pageTitle
         case .rowTitle: return 14 // metric: text.rowTitle
-        case .sectionLabel: return 13 // metric: text.sectionLabel
+        case .sectionLabel: return 14 // metric: text.sectionLabel
         case .detail: return 12 // metric: text.detail
         }
     }
@@ -847,10 +847,10 @@ struct SectionTitle: View {
     var body: some View {
         HStack(spacing: 5) {
             if onSheet {
-                // A quiet label (round 11): 13 pt medium in the secondary colour, no uppercase, no icon.
+                // Ink, on the panel's edge, which is the page's; no uppercase, no icon.
                 Text(title)
                     .textStyle(.sectionLabel)
-                    .foregroundStyle(Sheet.secondary)
+                    .foregroundStyle(Sheet.primary)
                     .accessibilityAddTraits(.isHeader)
             } else {
                 // Primary ink in the headline weight, as System Settings heads its groups (WO-32), set in to the rows'
@@ -862,6 +862,55 @@ struct SectionTitle: View {
             if let help { HelpTip(text: help, topic: title) }
         }
         .padding(.leading, onSheet ? 0 : RowMetrics.inset)
+    }
+}
+
+/// The heading of a part that stands open on the page, with no panel: `title` in `title3` and ink at the page's edge, and
+/// under it a rule the whole width (`Sheet.rule`), `Sheet.labelGap` above and below it, so what follows needs no gap of its
+/// own. At the line's end, on the title's baseline, what `trailing` says: with an `action`, the way to all of it ("History"
+/// with the chevron drawn here); with none, a quiet fact. Between two parts stand `Sheet.partGap`. What's operated stands in
+/// a `CardSection`. Windows: `PartHeading`.
+struct PartHeading: View {
+    let title: String
+    var trailing: String? = nil
+    var action: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.l) {
+                Text(title)
+                    .textStyle(.title3)
+                    .foregroundStyle(Sheet.primary)
+                    .lineLimit(1)
+                    .fitProbe(title, .title3)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                end
+            }
+            Rectangle()
+                .fill(Sheet.rule)
+                .frame(height: 1)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Sheet.labelGap)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var end: some View {
+        if let trailing {
+            if let action {
+                Button(action: action) { Text(trailing) }
+                    .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.right"))
+                    // No taller than the title: what can be hit still reaches past it.
+                    .frame(height: Space.l)
+            } else {
+                Text(trailing)
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(1)
+            }
+        }
     }
 }
 
@@ -1852,7 +1901,7 @@ struct SheetHairline: View {
 
 /// A button on a sheet (round 11 §2): 26 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
 /// pointer), no border, 13 pt text. `popUp` is a menu's look: the value in a softer colour and a small chevron after it.
-/// `prominent` fills it with the accent, for the one action that must stand out (Restart to update). `PageScaffold` sets
+/// `prominent` fills it with ink, for the one action that must stand out (Restart to update). `PageScaffold` sets
 /// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.
 ///
 /// `keys` (4.10) is a pop-up whose value is key caps: they're keys already, so nothing stands behind them but the hover
@@ -1889,13 +1938,13 @@ struct SheetButtonStyle: ButtonStyle {
                 }
             }
             .textStyle(.body)
-            .foregroundStyle(prominent ? Sheet.onAccent : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
+            .foregroundStyle(prominent ? Brand.onInk : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
             .padding(.leading, keys ? Space.xs : popUp ? 10 : Space.m)
             .padding(.trailing, keys ? Space.xs : popUp ? Space.s : Space.m)
             .frame(height: Sheet.controlHeight)
             .background {
                 if prominent {
-                    shape.fill(Sheet.accent.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
+                    shape.fill(Brand.ink.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
                 } else {
                     shape.fill(hovering || pressed ? Sheet.controlFillHover : keys ? Color.clear : Sheet.controlFill)
                         .overlay(shape.fill(Color.primary.opacity(pressed ? 0.06 : 0)))
@@ -1919,10 +1968,35 @@ extension View {
                 .allowsHitTesting(false))
     }
 
-    /// The track a row of segments stands in.
+    /// Marks the chosen segment of a row, which `segmentTrack` puts the thumb under.
+    func chosenSegment(_ chosen: Bool) -> some View {
+        anchorPreference(key: ChosenSegmentBounds.self, value: .bounds) { chosen ? Optional($0) : nil }
+    }
+
+    /// The track a row of segments stands in, and behind them all the one white thumb, under the chosen one (`chosenSegment`).
+    /// With `.animation(Motion.choice, value:)` on the choice after this, the thumb slides to it. Windows: `SegmentTrack`.
     func segmentTrack(radius: CGFloat = Sheet.controlRadius) -> some View {
-        padding(2)
-            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Sheet.track))
+        backgroundPreferenceValue(ChosenSegmentBounds.self) { chosen in
+            if let chosen {
+                GeometryReader { row in
+                    let place = row[chosen]
+                    SegmentThumb()
+                        .frame(width: place.width, height: place.height)
+                        .offset(x: place.minX, y: place.minY)
+                }
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Sheet.track))
+    }
+}
+
+/// Where the chosen segment of a row stands.
+private struct ChosenSegmentBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }
 

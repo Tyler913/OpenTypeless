@@ -106,19 +106,6 @@ public enum RowFit {
         }
     }
 
-    /// The least a column of text keeps when texts stand side by side (3.17.0: Home's three tips at the minimum, a German
-    /// line four lines deep in a 130-wide column): the squeezed audit's width (squeezed.txt). In points (DIP on
-    /// Windows), the same number on both apps.
-    public static let columnMin: Double = 160
-
-    /// Whether `count` texts fit side by side in `width`: each column, after the hairlines between them (`divider` each)
-    /// and its own `inset` on both sides, keeps at least `columnMin`. Where they don't, they stack. Not given a width, or
-    /// one text, they fit.
-    public static func columnsFit(width: Double, count: Int, inset: Double, divider: Double) -> Bool {
-        guard width.isFinite, width > 0, count > 1 else { return true }
-        return (width - Double(count - 1) * divider) / Double(count) - 2 * inset >= columnMin
-    }
-
     /// Whether a wrapped line `lineWidth` wide has broken a word `word` wide inside it (a point of rounding).
     public static func breaksWord(word: Double, lineWidth: Double) -> Bool {
         lineWidth > 0 && word > lineWidth + 1
@@ -153,67 +140,16 @@ public enum RowFit {
         max(0, (width - tileGap * Double(max(0, columns - 1))) / Double(max(1, columns)))
     }
 
-    // Home's activity grid (WO-139)
-
-    /// Between two squares of Home's activity grid, across and down.
-    public static let activityGap: Double = 3
-    /// The least square: the number of weeks is what fits the width at this size.
-    public static let activityMinCell: Double = 11
-    /// The largest square without a height to go by, where the width has room for it.
-    public static let activityMaxCell: Double = 16
-    /// The square a card tall enough for it asks for (WO-172); it then grows a little, until the grid reaches the right edge.
-    public static let activityTallCell: Double = 18
-    /// The largest square the grid asks for on its own (its ideal height): 3.19.0's largest, so a grid that only has
-    /// its width to go by (stacked under the figures) is as it was, and the card never makes the row taller than it was.
-    public static let activityIdealMaxCell: Double = 14
-    /// The weekday labels' column, the gap after it included (`Space.xxl`).
-    public static let activityLabelWidth: Double = 32
-
-    /// How many weeks Home's activity grid shows and how big a square is (WO-139, WO-172), for the grid's `width` (weekday
-    /// labels included) and `height` (the month row included; 0 or less when there's no height to go by), with the month
-    /// row `monthRow` tall (its gap under it included).
-    ///
-    /// With a height, the height chooses the square: what it gives seven rows under the month row, `activityMinCell` to
-    /// `activityTallCell`. Then as many weeks of it as fit the width, 4 to 53, and the square grows until the grid reaches
-    /// the right edge, never past what the height gives: where it would, one more week is shown and the square shrinks to
-    /// fit instead. Without a height the weeks come from the width alone, as many as fit at `activityMinCell`, and the
-    /// square fills it, up to `activityMaxCell`. Windows: `RowFit.ActivityGrid`.
-    public static func activityGrid(width: Double, height: Double, monthRow: Double) -> (weeks: Int, cell: Double) {
-        let available = max(0, width - activityLabelWidth)
-        guard height > 0, height.isFinite else {
-            let weeks = activityWeeks(of: activityMinCell, in: available)
-            return (weeks, max(activityMinCell, min(activityMaxCell, activityCell(weeks: weeks, in: available))))
-        }
-        let byHeight = (height - monthRow - 6 * activityGap) / 7
-        let target = max(activityMinCell, min(activityTallCell, byHeight))
-        var weeks = activityWeeks(of: target, in: available)
-        if weeks < 53, activityCell(weeks: weeks, in: available) > byHeight,
-           activityCell(weeks: weeks + 1, in: available) >= activityMinCell {
-            weeks += 1
-        }
-        return (weeks, max(activityMinCell, min(byHeight, activityCell(weeks: weeks, in: available))))
-    }
-
-    /// As many weeks of squares of `cell` as fit `available`, 4 to 53.
-    private static func activityWeeks(of cell: Double, in available: Double) -> Int {
-        max(4, min(53, Int(((available + activityGap) / (cell + activityGap)).rounded(.down))))
-    }
-
-    /// The square with which `weeks` weeks fill `available`.
-    private static func activityCell(weeks: Int, in available: Double) -> Double {
-        (available - activityGap * Double(weeks - 1)) / Double(weeks)
-    }
-
-    /// The grid's height with squares of `cell`: the month row, seven rows and six gaps.
-    public static func activityGridHeight(cell: Double, monthRow: Double) -> Double {
-        monthRow + 7 * cell + 6 * activityGap
-    }
-
-    /// The height the grid asks for at `width` (WO-139): its squares as the width alone gives them, at most
-    /// `activityIdealMaxCell`. The card's own height (the figures beside it) may then give it more.
-    public static func activityIdealHeight(width: Double, monthRow: Double) -> Double {
-        let cell = min(activityIdealMaxCell, activityGrid(width: width, height: 0, monthRow: monthRow).cell)
-        return activityGridHeight(cell: cell, monthRow: monthRow)
+    /// A one-line row of the panel, whose name leads and whose state or key ends it, `gap` apart: how wide the name and what
+    /// stands beside it (`beside`, 0 for nothing) may be in `room`. Both whole where all three fit. Else the end gives way
+    /// first, down to two fifths of the row, and then the name: what's beside it is short and says where, and the tooltip has
+    /// the whole name. The end takes what's left.
+    public static func panelRow(room: Double, name: Double, beside: Double, end: Double,
+                                gap: Double) -> (name: Double, beside: Double) {
+        if name + beside + gap + end <= room { return (name: name, beside: beside) }
+        let lead = max(room * 0.6, room - gap - end)
+        let kept = min(beside, lead / 2)
+        return (name: min(name, lead - kept), beside: kept)
     }
 
     private static func isBreakingSpace(_ value: UInt32) -> Bool {

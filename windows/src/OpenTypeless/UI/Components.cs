@@ -15,8 +15,8 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 //
 // The round 9 ("Ember Stage") building blocks, docs/evolution/research/design-direction-round9.md §5.2: the page hues,
-// the feature card (Card.Feature, in DesignSystem.cs), stat and mode tiles, the large key cap and a chord, monograms, the
-// meta chip, the floating action bar and the setup checklist. macOS
+// stat and mode tiles, the large key cap and a chord, monograms, the
+// meta chip and the setup checklist. macOS
 // has the same names in macos/Sources/OpenTypeless/Components.swift. They take every colour, size and space from
 // DesignSystem.cs; the words the round 9 pages share are here too (HomeMode, SetupStep, UiLines), so both platforms say
 // the same thing.
@@ -220,7 +220,7 @@ public enum KeyCapState { Idle, Selected, Pressed }
 /// <summary>
 /// A large keyboard key (round 9): 72 × 64, <see cref="Radius.KeycapLarge"/>, the key's name in Title3 and, if given, a
 /// second line in Caption (which side: "Right"); the face, hairline and lip of <see cref="KeyCaps"/>. The Shortcut page's
-/// picker and the onboarding use it.
+/// picker uses it, and <see cref="LargeKey"/>.
 /// </summary>
 public sealed class KeyCapLarge : UserControl
 {
@@ -289,6 +289,77 @@ public sealed class KeyCapLarge : UserControl
             Child = key,
         };
         AutomationProperties.SetName(this, _detail == null ? _text : $"{_text}, {_detail}");
+    }
+}
+
+/// <summary>
+/// The dictation shortcut as one <see cref="KeyCapLarge"/> (<see cref="Onboarding.LargeKey"/>). Held, the key sits down on
+/// its lip inside an amber ring on the stage's amber: the voice colour, as the capsule shows it while recording. Tapped
+/// ("pressed once"), the key stays up inside a 2-px ink ring at 30 %. The same key as macOS' <c>LargeKey</c>.
+/// The onboarding shows it, and a page that says how to dictate.
+/// </summary>
+internal sealed class LargeKey : UserControl
+{
+    /// <summary>
+    /// How far the ring and the room round the key reach past its face on every side: a negative margin of this much puts
+    /// the face itself on an edge that text stands on.
+    /// </summary>
+    public const double Outset = Space.XS + 2;
+
+    private readonly KeyCapLarge _key;
+    private readonly Border _ring;
+    private bool _held;
+    private bool _tapped;
+
+    public LargeKey(IReadOnlyList<string> caps)
+    {
+        var face = Ui.Text("", TextRole.Title3);
+        var (text, detail) = Onboarding.LargeKey(caps, label => TextFit.Width(face, label));
+        _key = new KeyCapLarge(text, detail);
+        _ring = new Border
+        {
+            CornerRadius = new CornerRadius(Radius.KeycapLarge + Space.XS),
+            BorderThickness = new Thickness(2),
+            Child = _key,
+        };
+        Content = _ring;
+        IsTabStop = false;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, string.Join(" ", caps));
+        // The stage's amber is the theme's: drawn again once the key knows its theme, and when it changes.
+        Loaded += (_, _) => Render();
+        ActualThemeChanged += (_, _) => Render();
+        Render();
+    }
+
+    public bool Held
+    {
+        get => _held;
+        set
+        {
+            if (_held == value) return;
+            _held = value;
+            Render();
+        }
+    }
+
+    public bool Tapped
+    {
+        get => _tapped;
+        set
+        {
+            if (_tapped == value) return;
+            _tapped = value;
+            Render();
+        }
+    }
+
+    private void Render()
+    {
+        _key.State = _held ? KeyCapState.Pressed : KeyCapState.Idle;
+        _ring.BorderBrush = _held ? Brand.VoiceFillBrush
+            : _tapped ? (Brand.HighContrast ? Ui.Primary : Brand.Brush(Brand.Ink, Brand.ThemeOf(this), 0.3))
+            : new SolidColorBrush(Colors.Transparent);
+        _ring.Background = _held && !Brand.HighContrast ? Brand.StageTintBrush(Brand.ThemeOf(this)) : null;
     }
 }
 
@@ -450,55 +521,6 @@ public sealed class MetaChip : UserControl
 }
 
 /// <summary>
-/// A bar of actions floating over a page's bottom edge (round 9: History's selection, Scratchpad's actions): a
-/// <see cref="CommandBar"/> on in-app acrylic with the flyouts' stroke, raised by a <see cref="ThemeShadow"/>, as macOS
-/// floats Liquid Glass buttons.
-/// </summary>
-public static class FloatingActionBar
-{
-    public static Border Make(IEnumerable<ICommandBarElement> commands)
-    {
-        var bar = new CommandBar
-        {
-            DefaultLabelPosition = CommandBarDefaultLabelPosition.Right,
-            IsDynamicOverflowEnabled = false,
-            OverflowButtonVisibility = CommandBarOverflowButtonVisibility.Collapsed,
-            Background = new SolidColorBrush(Colors.Transparent),
-        };
-        foreach (var command in commands) bar.PrimaryCommands.Add(command);
-        var border = new Border
-        {
-            Padding = new Thickness(Space.XS),
-            CornerRadius = new CornerRadius(Radius.Group),
-            Background = Palette.Resource<Brush>("AcrylicInAppFillColorDefaultBrush", Palette.Theme("CardBackgroundFillColorDefaultBrush")),
-            BorderBrush = Palette.Resource<Brush>("SurfaceStrokeColorFlyoutBrush", Palette.Theme("CardStrokeColorDefaultBrush")),
-            BorderThickness = new Thickness(1),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Child = bar,
-        };
-        border.Shadow = new ThemeShadow();
-        border.Translation = new System.Numerics.Vector3(0, 0, 16);
-        return border;
-    }
-
-    /// <summary>
-    /// A button of the bar drawn as a command bar's: no fill or border until the pointer is over it, so the bar's acrylic
-    /// is the one frame (round 9b judge: bordered buttons in a bordered bar). Off, it fades to 40 % and keeps no box.
-    /// </summary>
-    public static void Quiet(Control button)
-    {
-        var transparent = new SolidColorBrush(Colors.Transparent);
-        button.Background = transparent;
-        button.BorderBrush = transparent;
-        button.Resources["ButtonBackgroundDisabled"] = transparent;
-        button.Resources["ButtonBorderBrushDisabled"] = transparent;
-        button.Opacity = button.IsEnabled ? 1 : 0.4;
-        button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : 0.4;
-    }
-}
-
-/// <summary>
 /// The first-run steps (round 9 §4.2): their titles, the same on both platforms (Windows asks for keyboard &amp; paste
 /// where macOS asks for Accessibility).
 /// </summary>
@@ -526,7 +548,8 @@ public static class SetupSteps
 /// <summary>
 /// Home's first-run checklist (round 9): "Get started" with "1 of 4" and a 20 px progress ring, then a row of 32 per
 /// step: a 16 px mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the
-/// title (on up to two lines), and its button. The items are the existing setup issues plus the try step; Home builds them.
+/// title (on up to two lines), and its button. The first that blocks has the page's one ink button, the others a quiet one: one
+/// thing to do next. The items are the existing setup issues plus the try step; Home builds them.
 /// </summary>
 public sealed class SetupChecklist : UserControl
 {
@@ -589,14 +612,15 @@ public sealed class SetupChecklist : UserControl
         head.Children.Add(count);
         head.Children.Add(rings);
         var stack = new StackPanel { Children = { head } };
-        foreach (var item in items) stack.Children.Add(Row(item));
+        var next = items.FirstOrDefault(i => i.State == StepState.Blocking);
+        foreach (var item in items) stack.Children.Add(Row(item, item == next));
         Content = stack;
     }
 
     /// <summary>"1 of 4".</summary>
     public static string ProgressText(int done, int total) => L($"{done}/{total}", $"{done} of {total}");
 
-    private static Grid Row(Item item)
+    private static Grid Row(Item item, bool isNext)
     {
         var mark = Mark(item.State);
         var title = Ui.Text(item.Title, TextRole.Body, item.State == StepState.Done ? Ui.Secondary : Ui.Primary);
@@ -622,9 +646,12 @@ public sealed class SetupChecklist : UserControl
         row.Children.Add(title);
         if (item.State != StepState.Done && item.ActionTitle is { } label && item.Action is { } action)
         {
-            var button = new Button { Content = label, VerticalAlignment = VerticalAlignment.Center };
-            Sheet.Shape(button);
-            button.Click += (_, _) => action();
+            var button = isNext ? Stage.InkButton(label, action) : new Button { Content = label, VerticalAlignment = VerticalAlignment.Center };
+            if (!isNext)
+            {
+                Sheet.Shape(button);
+                button.Click += (_, _) => action();
+            }
             AutomationProperties.SetName(button, $"{label}, {item.Title}");
             Grid.SetColumn(button, 2);
             row.Children.Add(button);

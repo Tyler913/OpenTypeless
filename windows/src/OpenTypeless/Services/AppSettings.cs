@@ -335,19 +335,19 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     }
 
     /// <summary>
-    /// Whether "What clean-up changed" is open in History's detail (WO-174): the same for every dictation, kept as it was
-    /// last left, open for someone who never touched it. How the window looks on this computer, not a setting:
+    /// Whether a long dictation's "You said" is open in History's detail (WO-174): the same for every one, kept as it was last
+    /// left, closed for someone who never touched it: what came of it comes first. How the window looks on this computer, not a setting:
     /// <see cref="SettingsTransfer"/> doesn't list it, so it's in no exported file and isn't synced, and nothing is told
     /// when it changes.
     /// </summary>
     public bool HistoryChangesOpen
     {
-        get => GetBool("historyChangesOpen", true);
+        get => GetBool("historyChangesOpen", false);
         set
         {
             lock (_lock)
             {
-                if (GetBool("historyChangesOpen", true) == value) return;
+                if (GetBool("historyChangesOpen", false) == value) return;
                 _store["historyChangesOpen"] = JsonValue.Create(value);
                 Save();
             }
@@ -653,6 +653,13 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     {
         get => GetBool("teachModeSettled", false);
         set => SetValue("teachModeSettled", value);
+    }
+
+    /// <summary>What the chart in Home's band shows, as it was last chosen.</summary>
+    public HomeChart HomeChart
+    {
+        get => HomeCharts.Parse(GetString("homeChart", ""));
+        set => SetValue("homeChart", value.Stored());
     }
 
     public bool DidEnableLaunchAtLoginByDefault

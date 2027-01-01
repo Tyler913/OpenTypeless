@@ -215,32 +215,6 @@ public sealed class UsageLedger
     public double EstimatedWait => EstimatedWaitPerDictation(_days.Values);
 
     /// <summary>
-    /// The current run of days with dictation (still alive when today has none yet, like GitHub's), and the longest.
-    /// </summary>
-    public (int Current, int Longest) Streaks(DateOnly today)
-    {
-        bool Active(DateOnly day) => Day(day) is { Dictations: > 0 };
-        var current = 0;
-        var cursor = Active(today) ? today : today.AddDays(-1);
-        while (Active(cursor))
-        {
-            current++;
-            cursor = cursor.AddDays(-1);
-        }
-        var longest = 0;
-        var run = 0;
-        DateOnly? previous = null;
-        foreach (var (key, day) in _days)
-        {
-            if (day.Dictations <= 0 || ParseKey(key) is not { } date) continue;
-            run = previous is { } p && p.AddDays(1) == date ? run + 1 : 1;
-            longest = Math.Max(longest, run);
-            previous = date;
-        }
-        return (current, Math.Max(longest, current));
-    }
-
-    /// <summary>
     /// GitHub-style activity grid: <paramref name="weeks"/> columns of seven days ending with the week that holds
     /// <paramref name="today"/>, each week starting on <paramref name="firstWeekday"/> (0 = Sunday). Level 0 means no
     /// dictation; 1–4 are the quartiles of the busy days shown, so the shading adapts to how much you talk.

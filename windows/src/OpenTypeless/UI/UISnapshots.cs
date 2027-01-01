@@ -86,7 +86,7 @@ public static class UISnapshots
     /// default size scrolled to its end, as <c>bottom-&lt;lang&gt;-&lt;page&gt;.png</c>, right after its first screen.
     /// </summary>
     private static readonly SettingsPage[] BottomPages =
-        [SettingsPage.Modes, SettingsPage.Recording, SettingsPage.Apps, SettingsPage.AI];
+        [SettingsPage.Recording, SettingsPage.Apps, SettingsPage.AI];
 
     public static async Task Run(string directory)
     {
@@ -166,7 +166,9 @@ public static class UISnapshots
                 var (_, defaultWidth, defaultHeight) = OneColumnSize;
                 window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
-                await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
+                await CaptureSearch(window, SearchQuery(language), Path.Combine(directory, $"search-{language.RawValue()}.png"));
+                // A search no setting matches: what it says, and the way on to History.
+                if (language == AppLanguage.En) await CaptureSearch(window, SettingsIndexMiss, Path.Combine(directory, "search-none-en.png"));
                 await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-settings-ai.png"));
                 if (crowded)
                 {
@@ -232,10 +234,7 @@ public static class UISnapshots
                     sizes.Add($"{file}: window {onboarding.AppWindow.Size.Width} × {onboarding.AppWindow.Size.Height} px, "
                               + $"client {onboarding.AppWindow.ClientSize.Width} × {onboarding.AppWindow.ClientSize.Height} px, "
                               + $"content {guide.ActualWidth:0} × {guide.ActualHeight:0} DIP");
-                    // The guide's root has no background of its own (Mica is behind it), and a render of one without
-                    // pixels ends at the last thing drawn: the pictures stopped at Continue's lower edge, 32 px short of
-                    // the window, as if the footer had no margin (round-4 visual note 5). Filled, it's the whole window.
-                    await Capture(guide, Path.Combine(directory, file), fill: true);
+                    await Capture(guide, Path.Combine(directory, file));
                     onboarding.CloseForExit();
                 }
 
@@ -260,7 +259,7 @@ public static class UISnapshots
                     LogPanel(busy, "-" + name);
                     busy.Dismiss();
                 }
-                // WO-84: the panel's Ask tile with its key, which says "Set a key" without one (WO-98; put back after).
+                // WO-84: the panel's Ask with its key, which says "Set a key" without one (WO-98; put back after).
                 var askBefore = settings.Shortcut(ShortcutAction.Ask);
                 settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
                 try
@@ -276,10 +275,13 @@ public static class UISnapshots
                 {
                     settings.SetShortcut(ShortcutAction.Ask, askBefore);
                 }
-                // WO-193: the panel with six modes, three of them listed over "All modes ›".
+                // WO-193: the panel with six modes, three of them listed and the rest behind "All modes ›"; of the built-in
+                // ones Edit selection is on and the other two off, so one picture has both looks of a row.
                 if (language == AppLanguage.En)
                 {
                     var restoreSix = settings.ShowSnapshotModes(FullModes, SampleModeKeys);
+                    var switchesBefore = (settings.CommandModeEnabled, settings.TranslationEnabled, settings.LivePreview);
+                    (settings.CommandModeEnabled, settings.TranslationEnabled, settings.LivePreview) = (true, false, false);
                     try
                     {
                         var modesPanel = new PopoverWindow(controller, _ => { }, () => { });
@@ -291,6 +293,7 @@ public static class UISnapshots
                     }
                     finally
                     {
+                        (settings.CommandModeEnabled, settings.TranslationEnabled, settings.LivePreview) = switchesBefore;
                         restoreSix();
                     }
                 }
@@ -310,6 +313,12 @@ public static class UISnapshots
                     await Task.Delay(900);
                     await Capture((FrameworkElement)searched.Content, Path.Combine(directory, "scratchpad-search-en.png"));
                     searched.CloseForExit();
+                    // And without a note.
+                    var empty = new ScratchpadWindow(new ScratchpadStore(null));
+                    empty.Show(startNote: false);
+                    await Task.Delay(900);
+                    await Capture((FrameworkElement)empty.Content, Path.Combine(directory, "scratchpad-empty-en.png"));
+                    empty.CloseForExit();
                 }
             }
 
@@ -566,21 +575,28 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// Recording &amp; text behind the search box, which holds the start of the Microphone section's title (three letters; two
-    /// characters in Chinese, Japanese and Korean) with its suggestions open. The suggestions are a popup, which a
-    /// capture of the window leaves out, so the open popups are drawn over it where they are.
+    /// Recording &amp; text behind the search box, which holds <paramref name="query"/> with its suggestions open. The
+    /// suggestions are a popup, which a capture of the window leaves out, so the open popups are drawn over it where they are.
     /// </summary>
-    private static async Task CaptureSearch(SettingsWindow window, AppLanguage language, string path)
+    private static async Task CaptureSearch(SettingsWindow window, string query, string path)
     {
         window.Navigate(SettingsPage.Recording);
         await Task.Delay(600);
-        var title = L("麦克风", "Microphone");
-        var length = language is AppLanguage.Zh or AppLanguage.Ja or AppLanguage.Ko ? 2 : 3;
-        window.SearchForSnapshot(title[..Math.Min(length, title.Length)]);
+        window.SearchForSnapshot(query);
         await Task.Delay(600);
         await Capture((FrameworkElement)window.Content, path, popups: true);
         window.ClearSearch();
     }
+
+    /// <summary>What the search's picture types: the start of the Microphone section's title (three letters; two characters in Chinese, Japanese and Korean).</summary>
+    private static string SearchQuery(AppLanguage language)
+    {
+        var title = L("麦克风", "Microphone");
+        return title[..Math.Min(language is AppLanguage.Zh or AppLanguage.Ja or AppLanguage.Ko ? 2 : 3, title.Length)];
+    }
+
+    /// <summary>A word of someone's dictations that no setting is found by; the same on macOS.</summary>
+    private const string SettingsIndexMiss = "invoice";
 
     /// <summary>
     /// Recording &amp; text landed on Microphone › Input device, in the middle of the page: scrolled to the row, its
@@ -1112,13 +1128,14 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-210 (with <c>--history-long</c>, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's
-    /// own: <c>default-en-home-teach.png</c> at the size the window opens at, and <c>narrow-de-home-teach.png</c> in German at
-    /// the minimum, scrolled to the row. As macOS.
+    /// own: <c>default-en-home-teach.png</c> at the size the window opens at, <c>default-en-home-weeks.png</c> with the band's
+    /// chart by week, and <c>narrow-de-home-teach.png</c> in German at the minimum, scrolled to the row. As macOS.
     /// </summary>
     private static async Task CaptureHomeTeach(SettingsWindow window, string directory, List<string> log)
     {
         var settings = AppSettings.Shared;
         var languageBefore = settings.AppLanguage;
+        var chartBefore = settings.HomeChart;
         var scale = WindowHelpers.Scale(window.Hwnd);
         async Task Shown(string size, double distance, string name)
         {
@@ -1144,12 +1161,16 @@ public static class UISnapshots
         try
         {
             await Shown("default", 0, "default-en-home-teach.png");
+            settings.HomeChart = HomeChart.Weeks;
+            await Shown("default", 0, "default-en-home-weeks.png");
+            settings.HomeChart = chartBefore;
             settings.AppLanguage = AppLanguage.De;
             await Shown("narrow", 460, "narrow-de-home-teach.png");
         }
         finally
         {
             TeachesMode = false;
+            settings.HomeChart = chartBefore;
             settings.AppLanguage = languageBefore;
             restore();
         }
@@ -1223,7 +1244,7 @@ public static class UISnapshots
     /// <summary>
     /// WO-146 (with <c>--history-long</c>, en-light-used): <c>history-redone-&lt;lang&gt;.png</c>, History wide on a made-up
     /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142)
-    /// under what the mode changed (WO-174): each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
+    /// under what was said: each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
     /// </summary>
     private static async Task CaptureHistoryRedone(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -1628,8 +1649,8 @@ public static class UISnapshots
     /// <summary>
     /// <c>--history-long</c> (WO-64; run_snapshots.py passes it in en-light-used, whose data has a dictation of about
     /// 3,000 characters that clean-up rewrote): History wide on the longest dictation that clean-up changed, as
-    /// <c>history-long-&lt;lang&gt;.png</c>, then its detail (the scroller with the most below) at its end, where "What
-    /// clean-up changed" is open (as every snapshot opens it) and compared at once, as
+    /// <c>history-long-&lt;lang&gt;.png</c>, then its detail (the scroller with the most below) at its end, past
+    /// what was said, which is open (as in every snapshot) and compared at once, as
     /// <c>history-long-end-&lt;lang&gt;.png</c>, and after Next (WO-85) as <c>history-long-next-&lt;lang&gt;.png</c>. As
     /// macOS.
     /// </summary>
@@ -1666,7 +1687,7 @@ public static class UISnapshots
                 log.Add($"{end}: no scroller with more to show");
             }
             await Capture(root, Path.Combine(directory, end));
-            // WO-85: "What clean-up changed" after Next, scrolled to the change it lights. Away and back, so History is
+            // WO-85: "You said" after Next, scrolled to the change it lights. Away and back, so History is
             // built again and its comparison goes to the change as it's loaded.
             HistoryNext = true;
             window.Navigate(SettingsPage.Home);
@@ -1693,7 +1714,7 @@ public static class UISnapshots
     public static bool HistoryNext { get; private set; }
 
     /// <summary>
-    /// A long comparison scrolls its summary line to the top of the detail (<c>narrow-de-history-long.png</c>, WO-93). Set
+    /// A long comparison scrolls "You said" to the top of the detail (<c>narrow-de-history-long.png</c>, WO-93). Set
     /// and read on the UI thread only.
     /// </summary>
     public static bool HistorySummary { get; private set; }
@@ -1706,8 +1727,8 @@ public static class UISnapshots
 
     /// <summary>
     /// <c>narrow-de-history-long.png</c> (WO-93, with <c>--history-long</c>, en-light-used): History at the window's
-    /// minimum on the long dictation, in German, its comparison's summary line scrolled to the top: the longest summary
-    /// wraps under itself, and the floating bar holds "‹ 1 of 5 ›". The language is put back after; the next capture
+    /// minimum on the long dictation, in German, "You said" scrolled to the top: its line holds "‹ 1 of 5 ›", and the
+    /// longest summary wraps under itself. The language is put back after; the next capture
     /// sizes the window again. As macOS.
     /// </summary>
     private static async Task CaptureHistoryLongNarrow(SettingsWindow window, string directory, List<string> log)
@@ -1755,7 +1776,7 @@ public static class UISnapshots
 
     /// <summary>
     /// <c>history-deleted-&lt;lang&gt;.png</c> (WO-69, with <c>--history-long</c>, en-light-used): History wide with the
-    /// Undo note a delete shows over the detail's bar. As macOS.
+    /// Undo note a delete shows at the detail's foot. As macOS.
     /// </summary>
     private static async Task CaptureHistoryDeleted(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {

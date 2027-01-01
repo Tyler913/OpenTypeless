@@ -342,15 +342,15 @@
     ]
   },
   "panelShown": {
-    "_comment": "WO-193: how many of the panel's listed modes the Your modes tile shows, and how many go to its \"All modes ›\" row: three on every screen (WO-160 went by the screen's height).",
+    "_comment": "WO-193: which of the panel's listed modes it shows: the first three, and the one that runs in the app in front whatever its place.",
     "cases": [
-      { "count": 0, "rows": 0, "more": 0 },
-      { "count": 1, "rows": 1, "more": 0 },
-      { "count": 2, "rows": 2, "more": 0 },
-      { "count": 3, "rows": 3, "more": 0 },
-      { "count": 4, "rows": 3, "more": 1 },
-      { "count": 5, "rows": 3, "more": 2 },
-      { "count": 6, "rows": 3, "more": 3 }
+      { "rows": [], "front": null, "expected": [] },
+      { "rows": ["A"], "front": null, "expected": ["A"] },
+      { "rows": ["A", "B", "C"], "front": "C", "expected": ["A", "B", "C"] },
+      { "rows": ["A", "B", "C", "D"], "front": null, "expected": ["A", "B", "C"] },
+      { "rows": ["A", "B", "C", "D"], "front": "D", "expected": ["A", "B", "D"] },
+      { "rows": ["A", "B", "C", "D", "E", "F"], "front": "E", "expected": ["A", "B", "E"] },
+      { "rows": ["A", "B", "C", "D", "E", "F"], "front": "gone", "expected": ["A", "B", "C"] }
     ]
   }
 }

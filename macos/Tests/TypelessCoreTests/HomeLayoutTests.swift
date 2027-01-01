@@ -9,6 +9,12 @@ import Testing
         let abreast: Bool
     }
 
+    struct SavedCase: Decodable {
+        let width: Double
+        let inset: Double
+        let saved: Double
+    }
+
     struct BarCase: Decodable {
         let words: Int
         let busiest: Int
@@ -55,6 +61,7 @@ import Testing
 
     struct File: Decodable {
         let abreast: [AbreastCase]
+        let saved: [SavedCase]
         let bars: [BarCase]
         let steps: [StepCase]
         let activity: [ActivityCase]
@@ -69,9 +76,13 @@ import Testing
         return try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
     }
 
-    @Test func theChartStandsBesideTheTimeSavedWhereThereIsRoom() throws {
-        for item in try Self.file().abreast {
+    @Test func theFiguresAndTheChartStandAbreastWhereThereIsRoom() throws {
+        let file = try Self.file()
+        for item in file.abreast {
             #expect(HomeLayout.isAbreast(width: item.width) == item.abreast, "\(item.width)")
+        }
+        for item in file.saved {
+            #expect(abs(HomeLayout.savedColumn(width: item.width, inset: item.inset) - item.saved) < 0.01, "\(item.width)")
         }
     }
 

@@ -43,9 +43,9 @@ internal sealed class BandChart : UserControl
         _choice = new Button
         {
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { _title, chevron } },
-            // Its text stands on the chart's edge; what can be hit reaches past it.
+            // Its text stands on the chart's edge, 8 over it; what can be hit reaches past it.
             Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
-            Margin = new Thickness(-Space.S, -Space.XS, -Space.S, 0),
+            Margin = new Thickness(-Space.S, -Space.XS, -Space.S, Space.XS),
             MinWidth = 0,
             MinHeight = 0,
             HorizontalAlignment = HorizontalAlignment.Left,

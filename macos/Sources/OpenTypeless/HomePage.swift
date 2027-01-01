@@ -238,20 +238,21 @@ private struct StageBand<Content: View>: View {
     }
 }
 
-/// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard. The hands-free and Esc
-/// hint is its tooltip and VoiceOver hint (WO-33).
+/// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard: in `title` with the large cap
+/// before the first dictation (`leads`), and in use a quiet line over the figures, where the time saved leads. The hands-free
+/// and Esc hint is its tooltip and VoiceOver hint (WO-33).
 private struct HotkeyLine: View {
     @ObservedObject var settings: AppSettings
-    var style: TextStyle = .title2
+    var leads = false
 
     var body: some View {
         let hint = L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel")
         HStack(spacing: Space.s) {
             Text(L("按住", "Hold"))
-            KeyCaps(caps: settings.hotkey.keyCaps, large: true)
+            KeyCaps(caps: settings.hotkey.keyCaps, large: leads)
             Text(L("说话", "and speak"))
         }
-        .textStyle(style)
+        .textStyle(leads ? .title : .headline)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .help(hint)
@@ -276,7 +277,8 @@ private struct ScratchpadButton: View {
 
 /// The band in use. Everything in it stands on four columns (`BandColumns`): how to dictate across the top with Open Scratchpad
 /// at its end; the time saved in the first column and the chart over the other three; then, under a hairline, a figure to a
-/// column. On a narrow page the chart stands under the time saved, and the figures two and two.
+/// column. On a narrow page the time saved keeps its own width and the figures stand two and two; narrower still, the chart
+/// stands under the time saved.
 private struct InUseStage: View {
     @ObservedObject var settings: AppSettings
     let ledger: UsageLedger
@@ -286,12 +288,13 @@ private struct InUseStage: View {
 
     var body: some View {
         let all = ledger.totals()
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.l) {
             HStack(spacing: Space.m) {
                 HotkeyLine(settings: settings)
                 Spacer(minLength: 0)
                 ScratchpadButton()
             }
+            .frame(height: 28)
             BandColumns {
                 saved(all)
                 BandChart(settings: settings, ledger: ledger, today: today)
@@ -363,7 +366,7 @@ private struct FirstRunStage: View {
     /// The hotkey line, the line under it (wrapping at `lineWidth` when one is given) and Open Scratchpad.
     private func intro(lineWidth: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            HotkeyLine(settings: settings, style: .title)
+            HotkeyLine(settings: settings, leads: true)
             Text(UiLines.firstRunLine)
                 .textStyle(.body)
                 .foregroundStyle(Sheet.secondary)

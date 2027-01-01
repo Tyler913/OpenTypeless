@@ -5,15 +5,26 @@ import Foundation
 public enum HomeLayout {
     // The band
 
-    /// The narrowest page whose band has the time saved beside its chart, over four figures in a row: the chart takes the
-    /// columns of the last three, so everything in the band stands on the same four lines. Under it the chart stands under
-    /// the time saved, and the figures two and two.
+    /// The narrowest page whose band has its four figures in a row: the chart over them takes the columns of the last three,
+    /// so everything in the band stands on the same four lines. Under it the figures stand two and two.
     public static let abreastFrom: Double = 720
+    /// The narrowest page whose band has the chart beside the time saved, which then keeps `savedWidth`; under it the chart
+    /// stands under the time saved.
+    public static let chartBesideFrom: Double = 560
+    /// The time saved's column where the figures stand two and two: "8 Std. 58 Min." fits.
+    public static let savedWidth: Double = 168
     /// Between two of the band's columns.
     public static let figureGap: Double = 16
 
-    /// Whether the band of a page `width` wide has its chart beside the time saved.
+    /// Whether the band of a page `width` wide has its four figures in a row.
     public static func isAbreast(width: Double) -> Bool { width >= abreastFrom }
+
+    /// How wide the time saved is, in the band of a page `width` wide whose padding is `inset`: the first of the four columns,
+    /// or its own width, with the chart beside it; 0 where the chart stands under it.
+    public static func savedColumn(width: Double, inset: Double) -> Double {
+        if isAbreast(width: width) { return max(0, width - 2 * inset - 3 * figureGap) / 4 }
+        return width >= chartBesideFrom ? savedWidth : 0
+    }
 
     // The chart
 

@@ -9,16 +9,30 @@ public static class HomeLayout
     // The band
 
     /// <summary>
-    /// The narrowest page whose band has the time saved beside its chart, over four figures in a row: the chart takes the
-    /// columns of the last three, so everything in the band stands on the same four lines. Under it the chart stands under
-    /// the time saved, and the figures two and two.
+    /// The narrowest page whose band has its four figures in a row: the chart over them takes the columns of the last three,
+    /// so everything in the band stands on the same four lines. Under it the figures stand two and two.
     /// </summary>
     public const double AbreastFrom = 720;
+    /// <summary>
+    /// The narrowest page whose band has the chart beside the time saved, which then keeps <see cref="SavedWidth"/>; under it the
+    /// chart stands under the time saved.
+    /// </summary>
+    public const double ChartBesideFrom = 560;
+    /// <summary>The time saved's column where the figures stand two and two: "8 Std. 58 Min." fits.</summary>
+    public const double SavedWidth = 168;
     /// <summary>Between two of the band's columns.</summary>
     public const double FigureGap = 16;
 
-    /// <summary>Whether the band of a page <paramref name="width"/> wide has its chart beside the time saved.</summary>
+    /// <summary>Whether the band of a page <paramref name="width"/> wide has its four figures in a row.</summary>
     public static bool IsAbreast(double width) => width >= AbreastFrom;
+
+    /// <summary>
+    /// How wide the time saved is, in the band of a page <paramref name="width"/> wide whose padding is
+    /// <paramref name="inset"/>: the first of the four columns, or its own width, with the chart beside it; 0 where the chart
+    /// stands under it.
+    /// </summary>
+    public static double SavedColumn(double width, double inset) =>
+        IsAbreast(width) ? Math.Max(0, width - 2 * inset - 3 * FigureGap) / 4 : width >= ChartBesideFrom ? SavedWidth : 0;
 
     // The chart
 

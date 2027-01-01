@@ -2747,8 +2747,8 @@ extension Translations {
     "es": "Voz {0} · Limpieza {1}",
     "pt": "Fala {0} · Limpeza {1}",
     "ru": "Речь {0} · Обработка {1}",
-    "fr": "Voix {0} · Nettoyage {1}",
-    "de": "Sprache {0} · Bereinigung {1}"
+    "fr": "Voix {0} · Texte {1}",
+    "de": "Sprache {0} · Text {1}"
   },
   "{0}: 1 dictation · {1} words": {
     "ja": "{0}：聞き取り 1 回 · {1} 語",

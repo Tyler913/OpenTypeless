@@ -79,6 +79,8 @@ public sealed class HomePage : PageBase
     internal const double FrameWidth = SheetFrameWidth;
     /// <summary>What the band is laid out for before the page has a width.</summary>
     internal const double NarrowWidth = 760;
+    /// <summary>The line over the band's figures, as tall as its button.</summary>
+    private const double KeyLineHeight = 28;
     /// <summary>The stage band's least height.</summary>
     private const double StageMinHeight = 172;
     /// <summary>The first-run checklist's column in the stage band.</summary>
@@ -326,15 +328,16 @@ public sealed class HomePage : PageBase
     });
 
     /// <summary>
-    /// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard. The hands-free and
-    /// Esc hint is its tooltip and Narrator's help text (WO-33). Scaled down whole when its column is narrower than the
-    /// line, as macOS's minimumScaleFactor does: never clipped, never larger.
+    /// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard: in <c>title</c> with the
+    /// large cap before the first dictation, and in use a quiet line over the figures, where the time saved leads. The
+    /// hands-free and Esc hint is its tooltip and Narrator's help text (WO-33). Scaled down whole when its column is narrower
+    /// than the line, as macOS's minimumScaleFactor does: never clipped, never larger.
     /// </summary>
-    private Viewbox HotkeyLine(TextRole role)
+    private Viewbox HotkeyLine(bool leads)
     {
         TextBlock Word(string text)
         {
-            var block = Ui.Text(text, role);
+            var block = Ui.Text(text, leads ? TextRole.Title : TextRole.Headline);
             block.VerticalAlignment = VerticalAlignment.Center;
             return block;
         }
@@ -345,7 +348,7 @@ public sealed class HomePage : PageBase
             Children =
             {
                 Word(L("按住", "Hold")),
-                new KeyCaps { Caps = _settings.Hotkey.KeyCaps, Large = true, VerticalAlignment = VerticalAlignment.Center },
+                new KeyCaps { Caps = _settings.Hotkey.KeyCaps, Large = leads, VerticalAlignment = VerticalAlignment.Center },
                 Word(L("说话", "and speak")),
             },
         };
@@ -358,7 +361,7 @@ public sealed class HomePage : PageBase
             Stretch = Stretch.Uniform,
             StretchDirection = StretchDirection.DownOnly,
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         ToolTipService.SetToolTip(fitted, hint);
         return fitted;
@@ -391,12 +394,14 @@ public sealed class HomePage : PageBase
     /// The band in use. Everything in it stands on four columns: how to dictate across the top with Open Scratchpad at its
     /// end; the time saved in the first column, level with the chart's middle, and the chart over the other three
     /// (<see cref="BandChart"/>); then, under a hairline, a figure to a column. Narrower than <see cref="HomeLayout.AbreastFrom"/>
-    /// the chart stands under the time saved, and the figures two and two.
+    /// the figures stand two and two and the time saved keeps its own width, and under <see cref="HomeLayout.ChartBesideFrom"/>
+    /// the chart stands under it.
     /// </summary>
     private Grid Band(UsageLedger ledger, UsageTotals all)
     {
         var head = new Grid
         {
+            Height = KeyLineHeight,
             ColumnSpacing = Space.M,
             ColumnDefinitions =
             {
@@ -407,18 +412,28 @@ public sealed class HomePage : PageBase
         var scratchpad = ScratchpadButton();
         scratchpad.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(scratchpad, 1);
-        head.Children.Add(HotkeyLine(TextRole.Title2));
+        head.Children.Add(HotkeyLine(leads: false));
         head.Children.Add(scratchpad);
 
         var saved = TimeSaved(all);
         var chart = new BandChart(ledger, _settings);
-        var rule = new Microsoft.UI.Xaml.Shapes.Rectangle { Height = 1, Fill = Sheet.HairlineBrush, Margin = new Thickness(0, Space.L, 0, Space.M) };
+        // The time saved's own width isn't one of the four columns on a narrow page, so the two have a grid of their own.
+        var savedColumn = new ColumnDefinition();
+        var lead = new Grid
+        {
+            ColumnDefinitions = { savedColumn, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } },
+            Margin = new Thickness(0, Space.L, 0, 0),
+            Children = { saved, chart },
+        };
+        // The bars stand 6 in from the chart's own edges, so it's as far to the rule as to the words over them.
+        var rule = new Microsoft.UI.Xaml.Shapes.Rectangle { Height = 1, Fill = Sheet.HairlineBrush, Margin = new Thickness(0, Space.S, 0, Space.M) };
         var figures = Figures(ledger, all);
 
-        var grid = new Grid { ColumnSpacing = HomeLayout.FigureGap, Children = { head, saved, chart, rule } };
+        var grid = new Grid { ColumnSpacing = HomeLayout.FigureGap, Children = { head, lead, rule } };
         foreach (var figure in figures) grid.Children.Add(figure);
         for (var i = 0; i < figures.Length; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var i = 0; i < 6; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (var i = 0; i < 5; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         static void Put(FrameworkElement element, int row, int column, int span)
         {
             Grid.SetRow(element, row);
@@ -426,22 +441,27 @@ public sealed class HomePage : PageBase
             Grid.SetColumnSpan(element, span);
         }
         Put(head, 0, 0, 4);
-        Put(rule, 3, 0, 4);
+        Put(lead, 1, 0, 4);
+        Put(rule, 2, 0, 4);
         bool? shown = null;
         void Lay(double width)
         {
             if (width <= 0) return;
-            var abreast = HomeLayout.IsAbreast(width + 2 * Sheet.PanelInset);
+            var page = width + 2 * Sheet.PanelInset;
+            var column = HomeLayout.SavedColumn(page, Sheet.PanelInset);
+            var beside = column > 0;
+            savedColumn.Width = new GridLength(column);
+            lead.ColumnSpacing = beside ? HomeLayout.FigureGap : 0;
+            Put(saved, 0, 0, beside ? 1 : 2);
+            Put(chart, beside ? 0 : 1, beside ? 1 : 0, beside ? 1 : 2);
+            chart.Margin = new Thickness(0, beside ? 0 : Space.M, 0, 0);
+            var abreast = HomeLayout.IsAbreast(page);
             if (shown == abreast) return;
             shown = abreast;
-            Put(saved, 1, 0, abreast ? 1 : 4);
-            Put(chart, abreast ? 1 : 2, abreast ? 1 : 0, abreast ? 3 : 4);
-            saved.Margin = new Thickness(0, abreast ? 0 : Space.M, 0, 0);
-            chart.Margin = new Thickness(0, abreast ? Space.XS : Space.M, 0, 0);
             for (var i = 0; i < figures.Length; i++)
             {
-                if (abreast) Put(figures[i], 4, i, 1);
-                else Put(figures[i], 4 + i / 2, i % 2 * 2, 2);
+                if (abreast) Put(figures[i], 3, i, 1);
+                else Put(figures[i], 3 + i / 2, i % 2 * 2, 2);
                 // The spend is a button whose ground reaches past its text: its own margin is kept in that.
                 var top = !abreast && i >= 2 ? Space.L : 0;
                 figures[i].Margin = figures[i] is Button ? new Thickness(-Space.S, top - Space.XS, -Space.S, -Space.XS) : new Thickness(0, top, 0, 0);
@@ -487,7 +507,7 @@ public sealed class HomePage : PageBase
         scratchpad.HorizontalAlignment = HorizontalAlignment.Left;
         // Its glyph, not its padding, at the edge of the texts over and under it (WO-193).
         scratchpad.Margin = new Thickness(-Space.S, Space.XS, 0, 0);
-        var intro = new StackPanel { Spacing = Space.S, Children = { HotkeyLine(TextRole.Title), line, scratchpad } };
+        var intro = new StackPanel { Spacing = Space.S, Children = { HotkeyLine(leads: true), line, scratchpad } };
         var checklist = new SetupChecklist(Checklist()) { Width = ChecklistWidth };
         var grid = new Grid
         {
@@ -619,9 +639,9 @@ public sealed class HomePage : PageBase
         chevron.RenderTransform = new RotateTransform { Angle = 90 };
         chevron.VerticalAlignment = VerticalAlignment.Center;
         var name = TextRow.Before(title, new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { period, chevron } }, Space.S);
-        // Two lines where one is too narrow, broken after the "·" only (WO-52: it ended in "Speech $0.19 · Cl…").
-        var split = limit is null && month.Cost > 0 ? ListLine.WrappingBetweenItems(SplitText(month)) : null;
-        var content = FigureColumn(name, value, split);
+        var split = limit is null && month.Cost > 0 ? SplitText(month) : null;
+        var content = FigureColumn(name, value, null);
+        if (split != null) content.Children.Add(OneLine(split));
         if (limit is { } cap) content.Children.Add(LimitBar(month.Cost, cap, new Thickness(0, Space.XS, 0, 0)));
         var spend = new Button
         {
@@ -642,8 +662,26 @@ public sealed class HomePage : PageBase
             details.ShowAt(spend);
         };
         AutomationProperties.SetName(spend, $"{L("花费", "Spend")}, {L("本月", "This month")} {value}");
-        if (split != null) AutomationProperties.SetFullDescription(spend, SplitText(month));
+        if (split != null)
+        {
+            AutomationProperties.SetFullDescription(spend, split);
+            ToolTipService.SetToolTip(spend, split);
+        }
         return spend;
+    }
+
+    /// <summary>
+    /// What the month's spend went to, always on one line, as the other figures' lines are: where its column has no room for
+    /// both parts ("Speech $0.19 · Clean-up $0.10") it's the first. The tooltip, Narrator and what a click opens have both.
+    /// </summary>
+    private static Grid OneLine(string split)
+    {
+        var text = Ui.Text(split, TextRole.Caption, Ui.Secondary);
+        // A grid, so that the width to fit is the column's and not the text's own.
+        var line = new Grid { Children = { text } };
+        var whole = TextFit.Width(text, split);
+        line.SizeChanged += (_, e) => text.Text = whole <= e.NewSize.Width ? split : split.Split(" · ")[0];
+        return line;
     }
 
     /// <summary>

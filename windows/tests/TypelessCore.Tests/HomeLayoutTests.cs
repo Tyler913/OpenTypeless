@@ -14,11 +14,15 @@ public class HomeLayoutTests
     }
 
     [Fact]
-    public void TheChartStandsBesideTheTimeSavedWhereThereIsRoom()
+    public void TheFiguresAndTheChartStandAbreastWhereThereIsRoom()
     {
         foreach (var item in Cases()["abreast"]!.AsArray())
         {
             Assert.Equal((bool)item!["abreast"]!, HomeLayout.IsAbreast((double)item["width"]!));
+        }
+        foreach (var item in Cases()["saved"]!.AsArray())
+        {
+            Assert.Equal((double)item!["saved"]!, HomeLayout.SavedColumn((double)item["width"]!, (double)item["inset"]!), 2);
         }
     }
 

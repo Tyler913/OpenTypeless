@@ -11,8 +11,9 @@ import TypelessCore
 // MARK: - The band's columns
 
 /// The band's four columns, for seven views in this order: the time saved, the chart, the rule under them, and four figures.
-/// Abreast, the time saved has the first column, level with the chart's middle, the chart the other three, and each figure one.
-/// On a narrow page (`HomeLayout.isAbreast`) all stand under one another, the figures two and two.
+/// Abreast (`HomeLayout.isAbreast`), the time saved has the first column, level with the chart's middle, the chart the other
+/// three, and each figure one. On a narrow page the time saved keeps its own width (`HomeLayout.savedColumn`) and the figures
+/// stand two and two; narrower still, the chart stands under the time saved.
 struct BandColumns: Layout {
     private struct Place {
         var frames: [CGRect] = []
@@ -26,34 +27,37 @@ struct BandColumns: Layout {
     private func place(_ subviews: Subviews, width: CGFloat) -> Place {
         guard subviews.count == 7 else { return Place() }
         let gap = CGFloat(HomeLayout.figureGap)
-        let abreast = HomeLayout.isAbreast(width: Double(width + 2 * Sheet.panelInset))
+        let page = Double(width + 2 * Sheet.panelInset)
+        let abreast = HomeLayout.isAbreast(width: page)
+        let first = CGFloat(HomeLayout.savedColumn(width: page, inset: Double(Sheet.panelInset)))
         var place = Place()
         var y: CGFloat = 0
         let column = max(0, (width - 3 * gap) / 4)
-        if abreast {
-            let chartWidth = 3 * column + 2 * gap
-            let saved = height(subviews[0], column)
+        if first > 0 {
+            let chartWidth = max(0, width - first - gap)
+            let saved = height(subviews[0], first)
             let chart = height(subviews[1], chartWidth)
             let tall = max(saved, chart)
-            place.frames.append(CGRect(x: 0, y: (tall - saved) / 2, width: column, height: saved))
-            place.frames.append(CGRect(x: column + gap, y: 0, width: chartWidth, height: chart))
+            place.frames.append(CGRect(x: 0, y: (tall - saved) / 2, width: first, height: saved))
+            place.frames.append(CGRect(x: first + gap, y: 0, width: chartWidth, height: chart))
             y = tall
         } else {
             let saved = height(subviews[0], width)
             let chart = height(subviews[1], width)
-            place.frames.append(CGRect(x: 0, y: Space.s, width: width, height: saved))
-            place.frames.append(CGRect(x: 0, y: Space.s + saved + Space.m, width: width, height: chart))
-            y = Space.s + saved + Space.m + chart
+            place.frames.append(CGRect(x: 0, y: 0, width: width, height: saved))
+            place.frames.append(CGRect(x: 0, y: saved + Space.m, width: width, height: chart))
+            y = saved + Space.m + chart
         }
-        y += Space.l
+        // The bars stand 6 in from the chart's own edges, so it's as far to the rule as to the words over them.
+        y += Space.s
         place.frames.append(CGRect(x: 0, y: y, width: width, height: 1))
         y += 1 + Space.m
         let perRow = abreast ? 4 : 2
         let figure = abreast ? column : max(0, (width - gap) / 2)
-        for first in stride(from: 0, to: 4, by: perRow) {
-            let row = Array(first..<(first + perRow))
+        for start in stride(from: 0, to: 4, by: perRow) {
+            let row = Array(start..<(start + perRow))
             let heights = row.map { self.height(subviews[3 + $0], figure) }
-            if first > 0 { y += Space.l }
+            if start > 0 { y += Space.l }
             for (index, tall) in heights.enumerated() {
                 place.frames.append(CGRect(x: CGFloat(index) * (figure + gap), y: y, width: figure, height: tall))
             }
@@ -88,7 +92,7 @@ struct BandChart: View {
 
     var body: some View {
         let month = VoiceMonth(ledger: ledger, today: today)
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.s) {
             choice
                 .help(settings.homeChart == .days ? month.average ?? "" : "")
             if settings.homeChart == .weeks {
@@ -268,7 +272,8 @@ struct DayBubble: View {
 // MARK: - The figures
 
 /// A figure of the band: what it counts, the figure with its unit small beside it, and a line under it. `accessory` stands after
-/// the title, `under` below the line.
+/// the title, `under` below the line. A `line` too long for its column is its first part ("Speech $0.19" of "Speech $0.19 ·
+/// Clean-up $0.10"), so the four figures keep one height; all of it is the tooltip.
 private struct BandFigure<Accessory: View, Under: View>: View {
     let title: String
     let value: String
@@ -286,21 +291,38 @@ private struct BandFigure<Accessory: View, Under: View>: View {
                     .fitProbe(title, .detail)
                 accessory
             }
+            // One height for all four: the spend's has buttons in it, and its figure stood a point lower than the others.
+            .frame(height: Space.l)
             FigureText(value: value, style: .title2)
                 .fixedSize()
             if let line, !line.isEmpty {
-                Text(line)
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(line, .detail)
+                let first = line.components(separatedBy: " · ")[0]
+                if first == line {
+                    caption(line, lines: 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        caption(line)
+                        caption(first)
+                    }
+                    .help(line)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(line)
+                }
             }
             under
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
+    }
+
+    private func caption(_ line: String, lines: Int = 1) -> some View {
+        Text(line)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(lines)
+            .fitProbe(line, .detail)
     }
 }
 
@@ -374,8 +396,6 @@ struct SpendFigure: View {
                 SpendPeriodMenu(period: $period)
                 HelpTip(text: help, topic: L("花费", "Spend"))
             }
-            // A line of text's height, as the other figures' titles.
-            .frame(height: Space.l)
         } under: {
             if let limit {
                 LimitBar(spent: totals.cost, limit: limit)

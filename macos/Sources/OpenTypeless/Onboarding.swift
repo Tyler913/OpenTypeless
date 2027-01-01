@@ -340,7 +340,7 @@ private struct StepsWash: View {
 
 /// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of every
 /// step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a dictation as
-/// it was said and as it lands, and three chips for what the app is.
+/// it was said and as it lands, in the middle of what's left between the promise and the footer.
 private struct WelcomeStep: View {
     var body: some View {
         VStack(spacing: 0) {
@@ -353,29 +353,33 @@ private struct WelcomeStep: View {
             }
             .padding(.top, StepFrame.titleTop)
             Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."))
-                .textStyle(.body)
+                // 14, as on Windows.
+                .textStyle(.rowTitle)
                 .foregroundStyle(Sheet.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: BeforeAfterCard.width)
+                // Narrower than the other steps' lines: a second line has more than a word or two (German).
+                .frame(maxWidth: 460)
                 .padding(.top, Space.s)
-            BeforeAfterCard()
-                .padding(.top, Space.xxxl)
-            Spacer(minLength: Space.l)
+            Spacer(minLength: Space.xl)
+            BeforeAfter()
+            Spacer(minLength: Space.xl)
         }
         .padding(.horizontal, StepFrame.side)
+        // The step scrolls, so the room it has is the scroll view's, not what it's offered.
+        .containerRelativeFrame(.vertical)
     }
 }
 
-/// A dictation before and after clean-up, on one card: what was said (the clean-up strength sample's raw line), its
-/// fillers struck through one by one, 120 ms apart, and under it the cleaned line sliding in, in reading ink. The
-/// strikes are `CleanupDiff`'s removed runs, as History draws them. The result is Standard's, the strength the app starts
-/// with (WO-183: Polished's says it a little differently, which the app wouldn't); the words that stay are in the primary
-/// colour, only the dropped ones are grey. With Reduce Motion, and in the snapshots, it is
-/// drawn finished.
-private struct BeforeAfterCard: View {
-    static let width: CGFloat = 520
-    static let height: CGFloat = 132
+/// A dictation before and after clean-up, open on the page: the voice's three amber bars, what was said (the clean-up
+/// strength sample's raw line), quiet, its fillers struck through one by one, 120 ms apart, and under it the cleaned line
+/// sliding in, the largest text but the name, the crimson caret after its last letter. They are the logo's own marks, in
+/// what they mean everywhere. The strikes are `CleanupDiff`'s removed runs, as History draws them. The result is
+/// Standard's, the strength the app starts with (WO-183: Polished's says it a little differently, which the app wouldn't).
+/// With Reduce Motion, and in the snapshots, it is drawn finished. As Windows' `BeforeAfter`.
+private struct BeforeAfter: View {
+    /// The stage's bars, three times as large.
+    private static let bars: [CGFloat] = [21, 42, 30]
 
     @State private var struck = 0
     @State private var cleanedShown = false
@@ -411,39 +415,48 @@ private struct BeforeAfterCard: View {
             let isStruck = run.step > 0 && run.step <= struck
             return line + Text(verbatim: run.text)
                 .strikethrough(isStruck)
-                .foregroundColor(isStruck ? Sheet.secondary : Color.primary)
         }
     }
 
     var body: some View {
-        FeatureCard {
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                Image(systemName: "waveform")
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(Brand.voiceFill)
-                    .frame(width: IconSize.hero)
-                rawLine
-                    .textStyle(.body)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                Image(systemName: "text.cursor")
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(Brand.caret)
-                    .frame(width: IconSize.hero)
-                Text(cleaned)
-                    .textStyle(.reading)
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .opacity(cleanedShown ? 1 : 0)
-            .offset(y: cleanedShown ? 0 : Space.s)
+        VStack(spacing: 0) {
+            voice.padding(.bottom, 20)
+            rawLine
+                .textStyle(.rowTitle)
+                .foregroundStyle(Sheet.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            result
+                .padding(.top, Space.xl)
+                .opacity(cleanedShown ? 1 : 0)
+                .offset(y: cleanedShown ? 0 : Space.s)
         }
-        .frame(width: Self.width)
-        .frame(minHeight: Self.height)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(raw) → \(cleaned)"))
         .task { await play() }
+    }
+
+    private var voice: some View {
+        HStack(spacing: 6) { // spacing-exempt: a glyph, not a layout
+            ForEach(Self.bars, id: \.self) { height in
+                Capsule().fill(Brand.voiceFill).frame(width: 9, height: height)
+            }
+        }
+    }
+
+    /// One line in every language, so the caret stands after the last letter; set a little smaller where it wouldn't fit.
+    private var result: some View {
+        HStack(spacing: 3) { // spacing-exempt: a caret after a letter, not a layout
+            Text(cleaned)
+                .font(.system(size: 26)) // token-exempt: the one sentence of the one picture, between the stage's 17 and the title's 28
+                .tracking(-0.25)
+                .foregroundStyle(Sheet.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Capsule().fill(Brand.caret).frame(width: 2, height: 28)
+        }
+        .frame(minHeight: 36)
     }
 
     private func play() async {
@@ -757,7 +770,7 @@ private struct TryStep: View {
                     .foregroundStyle(Sheet.secondary))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: BeforeAfterCard.width)
+                    .frame(maxWidth: 520)
             }
         }
     }

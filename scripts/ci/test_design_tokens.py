@@ -69,7 +69,7 @@ PAGE_HUES = tuple(f"hue.{page}" for page in ("history", "general", "shortcut", "
 MONOGRAM_HUES = tuple(f"monogram.{n}" for n in range(1, 9))
 # Round 9b judge ("a Dark hue ramp"): each page hue lifted for a glyph on a dark surface, `hue.<page>.dark`.
 PAGE_HUES_DARK = tuple(f"{name}.dark" for name in PAGE_HUES)
-# What a lifted glyph sits on in Dark: the macOS card and the Windows one, and an "on" mode tile of the menu-bar panel,
+# What a lifted glyph sits on in Dark: the macOS card and the Windows one, and an "on" mode tile,
 # ink (Dark #E6E6EA) at 10 % over the macOS card.
 DARK_GLYPH_CARDS = {"the macOS card": 0x1F1F22, "the Windows card": 0x2B2B2B}
 DARK_ON_TILE = (0xE6E6EA, 0.10, 0x1F1F22)

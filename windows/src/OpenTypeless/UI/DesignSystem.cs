@@ -313,6 +313,7 @@ public static class Sheet
     public static Brush SecondaryBrush => Brand.Theme("SheetSecondaryBrush", "TextFillColorSecondaryBrush");
     public static Brush PromptBrush => Brand.Theme("SheetPromptBrush", "TextFillColorSecondaryBrush");
     public static Brush ControlFillBrush => Brand.Theme("SheetControlFillBrush", "ControlFillColorDefaultBrush");
+    public static Brush ControlFillHoverBrush => Brand.Theme("SheetControlFillHoverBrush", "ControlFillColorSecondaryBrush");
     public static Brush FieldBrush => Brand.Theme("SheetFieldBrush", "ControlFillColorDefaultBrush");
     public static Brush FieldBorderBrush => Brand.Theme("SheetFieldBorderBrush", "ControlStrongStrokeColorDefaultBrush");
     public static Brush TrackBrush => Brand.Theme("SheetTrackBrush", "ControlFillColorDefaultBrush");

@@ -398,9 +398,8 @@ public enum AppProfileSummary {
 }
 
 
-/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the speaker's own order, which is
-/// the array's (WO-188; it was their keys' slots' before), and at most `CustomModes.limit`, so the tile is bounded however
-/// many modes there are.
+/// The speaker's own modes that the menu-bar panel can list (WO-154): those that are on, in the speaker's own order, which is
+/// the array's (WO-188; it was their keys' slots' before), and at most `CustomModes.limit`.
 public enum PanelModeList {
     /// `slots` no longer decides anything: a mode's key slot is where its key is kept, not its place in the list.
     public static func rows(modes: [CustomMode], slots _: [Int: String] = [:]) -> [CustomMode] {
@@ -411,11 +410,12 @@ public enum PanelModeList {
     /// quick look and a quick switch, and stays short enough that nothing in it is out of sight.
     public static let most = 3
 
-    /// How many of `count` listed modes the tile shows, and how many it leaves to its "All modes ›" row (which lands on
-    /// Keys & modes › Modes). `more` is 0 when all show.
-    public static func shown(count: Int) -> (rows: Int, more: Int) {
-        let listed = max(0, count)
-        let rows = min(listed, most)
-        return (rows: rows, more: listed - rows)
+    /// The ones of `rows` that the panel shows: the first `most`. The mode that runs in the app in front (`front`, its ID) is
+    /// always one of them, in the last one's place when it comes later, so the panel never has to say in words what runs
+    /// here. The others are behind "All modes ›".
+    public static func shown(_ rows: [CustomMode], front: String?) -> [CustomMode] {
+        var shown = Array(rows.prefix(most))
+        if let front, let later = rows.dropFirst(most).first(where: { $0.id == front }) { shown[shown.count - 1] = later }
+        return shown
     }
 }

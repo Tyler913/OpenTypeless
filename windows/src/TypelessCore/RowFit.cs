@@ -269,6 +269,20 @@ public static class RowFit
     public static double ActivityIdealHeight(double width, double monthRow) =>
         ActivityGridHeight(Math.Min(ActivityIdealMaxCell, ActivityGrid(width, 0, monthRow).Cell), monthRow);
 
+    /// <summary>
+    /// A one-line row of the panel, whose name leads and whose state or key ends it, <paramref name="gap"/> apart: how wide the
+    /// name and what stands beside it (<paramref name="beside"/>, 0 for nothing) may be in <paramref name="room"/>. Both whole
+    /// where all three fit. Else the end gives way first, down to two fifths of the row, and then the name: what's beside it
+    /// is short and says where, and the tooltip has the whole name. The end takes what's left.
+    /// </summary>
+    public static (double Name, double Beside) PanelRow(double room, double name, double beside, double end, double gap)
+    {
+        if (name + beside + gap + end <= room) return (name, beside);
+        var lead = Math.Max(room * 0.6, room - gap - end);
+        var kept = Math.Min(beside, lead / 2);
+        return (Math.Min(name, lead - kept), kept);
+    }
+
     private static bool IsBreakingSpace(int value) => value switch
     {
         0x00A0 or 0x2007 or 0x202F => false, // no-break spaces ("0,14 $", "Note :")

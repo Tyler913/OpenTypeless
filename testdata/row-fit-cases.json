@@ -122,5 +122,13 @@
     {"name": "Home's default size on macOS: one more week rather than past the height", "width": 485, "height": 157, "monthRow": 16, "weeks": 23, "cell": 16.8261, "idealHeight": 112.75},
     {"name": "Home's default size on Windows: one more week rather than past the height", "width": 487, "height": 164, "monthRow": 20, "weeks": 22, "cell": 17.8182, "idealHeight": 117.1875},
     {"name": "stacked, the height rounded up a little: the same weeks", "width": 560, "height": 114, "monthRow": 16, "weeks": 37, "cell": 11.3514, "idealHeight": 113.4595}
+  ],
+  "panelRow": [
+    { "name": "all fit", "room": 300, "title": 90, "beside": 60, "end": 100, "gap": 10, "titleGiven": 90, "besideGiven": 60 },
+    { "name": "the end gives way, the name is whole", "room": 300, "title": 150, "beside": 0, "end": 200, "gap": 10, "titleGiven": 150, "besideGiven": 0 },
+    { "name": "a long name keeps three fifths", "room": 300, "title": 250, "beside": 0, "end": 200, "gap": 10, "titleGiven": 180, "besideGiven": 0 },
+    { "name": "beside a short end it keeps more", "room": 300, "title": 280, "beside": 0, "end": 40, "gap": 10, "titleGiven": 250, "besideGiven": 0 },
+    { "name": "the name trims before what's beside it", "room": 300, "title": 170, "beside": 70, "end": 90, "gap": 10, "titleGiven": 130, "besideGiven": 70 },
+    { "name": "what's beside it takes half at most", "room": 300, "title": 170, "beside": 200, "end": 90, "gap": 10, "titleGiven": 100, "besideGiven": 100 }
   ]
 }

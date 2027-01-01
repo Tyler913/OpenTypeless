@@ -216,6 +216,18 @@ public enum RowFit {
         return activityGridHeight(cell: cell, monthRow: monthRow)
     }
 
+    /// A one-line row of the panel, whose name leads and whose state or key ends it, `gap` apart: how wide the name and what
+    /// stands beside it (`beside`, 0 for nothing) may be in `room`. Both whole where all three fit. Else the end gives way
+    /// first, down to two fifths of the row, and then the name: what's beside it is short and says where, and the tooltip has
+    /// the whole name. The end takes what's left.
+    public static func panelRow(room: Double, name: Double, beside: Double, end: Double,
+                                gap: Double) -> (name: Double, beside: Double) {
+        if name + beside + gap + end <= room { return (name: name, beside: beside) }
+        let lead = max(room * 0.6, room - gap - end)
+        let kept = min(beside, lead / 2)
+        return (name: min(name, lead - kept), beside: kept)
+    }
+
     private static func isBreakingSpace(_ value: UInt32) -> Bool {
         switch value {
         case 0x00A0, 0x2007, 0x202F: return false // no-break spaces ("0,14 $", "Note :")

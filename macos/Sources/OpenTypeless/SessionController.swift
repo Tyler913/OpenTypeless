@@ -1951,7 +1951,7 @@ final class SessionController: ObservableObject {
     /// the Ask shortcut is let go of.
     private func readAskSelection() {
         let front = NSWorkspace.shared.frontmostApplication
-        // The keys to wait for before ⌘C: the Ask shortcut's, or the hotkey's from the panel's tile (none held then).
+        // The keys to wait for before ⌘C: the Ask shortcut's, or the hotkey's from the panel (none held then).
         let keys = settings.shortcut(for: .ask) ?? settings.hotkey
         let timeout = TimeInterval(max(1, settings.maxRecordingMinutes) * 60 + 10)
         selectionRead = Task {

@@ -105,7 +105,7 @@ is PROMPT_MIN to PROMPT_MAX to the field's fill. The colour in the code says not
 in that column) is at least HELP_MIN.
 
 One line (WO-223): the texts that have the room for one line and once took two (ONE_LINE), by the height of their
-rectangles in `textrects.txt`: the panel's "Fn + ⇧ → Englisch", and a mode's name in the panel and on Modes.
+rectangles in `textrects.txt`: the panel's "→ Englisch" beside Translate, and a mode's name in the panel and on Modes.
 """
 import argparse
 import fnmatch
@@ -277,13 +277,13 @@ HOME_TEACH_PICTURES = ("default-en-home-teach.png", "narrow-de-home-teach.png")
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
 # (`history-question-<lang>.png`) and General with the sync row on a sample folder (`general-sync-on-<lang>.png`). Not
-# live. Then the panel's Ask tile (`popover-<lang>-ask.png`) after its other states.
+# live. Then the panel's Ask with its key (`popover-<lang>-ask.png`) after its other states.
 SWITCHED_ON_PICTURES = {"modes": "shortcut-ask-set", "history": "history-question", "settings-general": "general-sync-on"}
 # Then General with the sync row once the last sync kept older versions, and the list its Show opens (WO-86), made up.
 SYNC_KEPT_PAGE = "settings-general"
 SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
-# And in English the panel with six modes, three listed over "All modes ›" (WO-193), its picture after the Ask tile's.
+# And in English the panel with six modes, three listed and the rest behind "All modes ›" (WO-193), one built-in mode on and two off.
 POPOVER_MODES = "modes"
 # Then, on Modes, the speaker's own modes (WO-125, WO-216), sample modes, in every off-screen scenario: the list beside the
 # first one's pane, its instruction a long one, at the size the window opens at (`modes-own-<lang>.png`); at the minimum, where

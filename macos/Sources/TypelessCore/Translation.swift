@@ -139,23 +139,20 @@ public struct TranslationTarget: Hashable, Sendable {
         return String(result)
     }
 
-    /// A chord and where it translates into, as the panel's tile says it: "Fn + ⇧ → Englisch", the arrow kept with the
+    /// A chord and where it translates into, as Home's tile and the panel's tooltip say it: "Fn + ⇧ → Englisch", the arrow kept with the
     /// target (a no-break space) and the target one unbreakable run, so a line may break only inside the keys.
     public static func chordCaption(keys: String, into name: String) -> String {
         keys + " →\u{00A0}" + unbreakable(name)
     }
 
-    /// The panel's tile's caption on one line (WO-204), the most of it that `fits`: the whole chord and the target
-    /// ("Fn + ⇧ → Englisch"), the key added to the dictation key ("+ Shift → English"), the target alone, else its short
-    /// name ("+ Shift → ZH"). What's left out is in the tile's tooltip.
-    public func panelCaption(keys: String, chord: String, in ui: AppLanguage = AppLanguage.resolved,
-                             fits: (String) -> Bool) -> String {
-        let name = localizedName(in: ui)
-        let added = "+ " + chord
-        let last = Self.chordCaption(keys: added, into: language?.badge ?? String(id.prefix(10)))
-        let ways = [Self.chordCaption(keys: keys, into: name), Self.chordCaption(keys: added, into: name),
-                    "→\u{00A0}" + Self.unbreakable(name)]
-        return ways.first(where: fits) ?? last
+    /// What Translate's row in the panel says beside its name, where it translates into ("→ English"), and at its end, the
+    /// first of `ends` (the whole chord, then what it adds to the dictation key, "+ ⇧") that `fits` with it. When none
+    /// does, the language's short name ("→ ZH") and the last. The row's tooltip says all of it.
+    public func panelWords(ends: [String], in ui: AppLanguage = AppLanguage.resolved,
+                           fits: (String, String) -> Bool) -> (target: String, end: String) {
+        let target = "→\u{00A0}" + Self.unbreakable(localizedName(in: ui))
+        for end in ends where fits(target, end) { return (target: target, end: end) }
+        return (target: "→\u{00A0}" + (language?.badge ?? String(id.prefix(10))), end: ends.last ?? "")
     }
 
     /// What the recording capsule shows while it records or processes a translation.

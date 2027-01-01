@@ -171,22 +171,25 @@ public sealed record TranslationTarget
     }
 
     /// <summary>
-    /// A chord and where it translates into, as the panel's tile says it: "Right Alt + Shift → Englisch", the arrow kept
+    /// A chord and where it translates into, as Home's tile and the panel's tooltip say it: "Right Alt + Shift → Englisch", the arrow kept
     /// with the target (a no-break space) and the target one unbreakable run, so a line may break only inside the keys.
     /// </summary>
     public static string ChordCaption(string keys, string name) => keys + " →\u00A0" + Unbreakable(name);
 
     /// <summary>
-    /// The panel's tile's caption on one line (WO-204), the most of it that <paramref name="fits"/>: the whole chord and the
-    /// target ("Fn + ⇧ → Englisch"), the key added to the dictation key ("+ Shift → English"), the target alone, else its
-    /// short name ("+ Shift → ZH"). What's left out is in the tile's tooltip.
+    /// What Translate's row in the panel says beside its name, where it translates into ("→ English"), and at its end, the
+    /// first of <paramref name="ends"/> (the whole chord, then what it adds to the dictation key, "+ Shift") that
+    /// <paramref name="fits"/> with it. When none does, the language's short name ("→ ZH") and the last. The row's tooltip
+    /// says all of it.
     /// </summary>
-    public string PanelCaption(string keys, string chord, AppLanguage ui, Func<string, bool> fits)
+    public (string Target, string End) PanelWords(IReadOnlyList<string> ends, AppLanguage ui, Func<string, string, bool> fits)
     {
-        var name = LocalizedName(ui);
-        var added = "+ " + chord;
-        string[] ways = [ChordCaption(keys, name), ChordCaption(added, name), "→\u00A0" + Unbreakable(name)];
-        return ways.FirstOrDefault(fits) ?? ChordCaption(added, Language?.Badge() ?? Prefix(Id, 10));
+        var target = "→\u00A0" + Unbreakable(LocalizedName(ui));
+        foreach (var end in ends)
+        {
+            if (fits(target, end)) return (target, end);
+        }
+        return ("→\u00A0" + (Language?.Badge() ?? Prefix(Id, 10)), ends[^1]);
     }
 
     /// <summary>What the recording capsule shows while it records or processes a translation.</summary>

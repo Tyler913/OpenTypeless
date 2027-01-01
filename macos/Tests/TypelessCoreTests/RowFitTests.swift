@@ -86,6 +86,17 @@ import Testing
         let idealHeight: Double
     }
 
+    struct PanelRowCase: Decodable {
+        let name: String
+        let room: Double
+        let title: Double
+        let beside: Double
+        let end: Double
+        let gap: Double
+        let titleGiven: Double
+        let besideGiven: Double
+    }
+
     struct File: Decodable {
         let words: [WordCase]
         let need: [NeedCase]
@@ -96,6 +107,7 @@ import Testing
         let breaks: [BreakCase]
         let tileColumns: [TileCase]
         let activityGrid: [ActivityCase]
+        let panelRow: [PanelRowCase]
     }
 
     /// testdata/row-fit-cases.json, shared with the Windows tests.
@@ -112,6 +124,15 @@ import Testing
         for item in file.words {
             #expect(RowFit.words(item.text) == item.words, "\(item.text)")
             #expect(RowFit.widestWord(item.text) == item.widest, "\(item.text)")
+        }
+    }
+
+    /// A row of the panel: the end gives way, then the name.
+    @Test func panelRow() throws {
+        for item in try Self.cases().panelRow {
+            let given = RowFit.panelRow(room: item.room, name: item.title, beside: item.beside, end: item.end, gap: item.gap)
+            #expect(given.name == item.titleGiven, "\(item.name)")
+            #expect(given.beside == item.besideGiven, "\(item.name)")
         }
     }
 

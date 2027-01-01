@@ -20,7 +20,7 @@ It writes `wordbreaks.txt` too (WO-63): every wrapped text a line broke inside a
 `<picture>\t<text>\t<word>`, listed under "Broken inside a word (Windows)".
 
 The macOS app writes both files in its off-screen scenarios too (WO-66, `FitProbe.swift`), for the texts that carry
-its probe (settings rows, the panel's and Home's mode tiles and Recent rows, the Apps rows, the Models details,
+its probe (settings rows, the panel's modes, Home's mode tiles, their Recent rows, the Apps rows, the Models details,
 History's rows, the Scratchpad's notes and the HUD's notices; WO-72 tags the dictation previews `expected` too),
 measured by SwiftUI's own layout. A live macOS run writes `window-sizes.txt`: the size each resized window was asked
 for, fitted to the screen (WO-72), which check_snapshots.py checks the pictures against. They are
@@ -692,7 +692,7 @@ def trimmed_report(results, platform="Windows"):
     expected ones (WO-72: dictation previews, which must be cut), counted with a few shown, so dozens of previews don't
     hide a real trim."""
     if platform == "macOS":
-        what = ("Every probed `Text` (`FitProbe.swift`: settings rows, the panel's and Home's mode tiles and Recent "
+        what = ("Every probed `Text` (`FitProbe.swift`: settings rows, the panel's modes, Home's mode tiles, their Recent "
                 "rows, the Apps rows, the Models details, History's rows, the Scratchpad's notes, the HUD's notices) "
                 "that needs more height than its frame at its width, so it is cut off, in each off-screen picture")
         sizes = ""

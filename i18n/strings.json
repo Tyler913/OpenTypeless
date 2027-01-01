@@ -10511,14 +10511,14 @@
     "fr": "Impossible d’exporter le texte",
     "de": "Text konnte nicht exportiert werden"
   },
-  "In {0}: {1}": {
-    "ja": "{0} では: {1}",
-    "ko": "{0}에서: {1}",
-    "es": "En {0}: {1}",
-    "pt": "Em {0}: {1}",
-    "ru": "В {0}: {1}",
-    "fr": "Dans {0} : {1}",
-    "de": "In {0}: {1}"
+  "in {0}": {
+    "ja": "{0} で",
+    "ko": "{0}에서",
+    "es": "en {0}",
+    "pt": "em {0}",
+    "ru": "в {0}",
+    "fr": "dans {0}",
+    "de": "in {0}"
   },
   "“{0}” took too long to answer — try again, or choose a faster clean-up model": {
     "ja": "「{0}」の回答に時間がかかりすぎました。もう一度試すか、より速い整形モデルを選んでください",

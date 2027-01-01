@@ -1805,19 +1805,18 @@ class InkChecks(unittest.TestCase):
             self.assertIn(f"measured: .{mark})", (sources / "DesignSystem.swift").read_text(encoding="utf-8"))
 
     def test_what_has_room_for_one_line_stands_on_one(self):
-        # WO-223: the panel's "Fn + ⇧ → Englisch" was measured with 8 points the tile didn't have, and took two lines.
+        # WO-223: the panel's "→ Englisch" was once measured with 8 points its place didn't have, and took two lines.
         def errors(*lines):
             (folder / check_snapshots.TEXT_RECTS_FILE).write_text(
                 "".join(f"{picture}\t{text}\t48\t100\t140\t{100 + height}\t340\t513\n" for picture, text, height in lines),
                 encoding="utf-8")
             return check_snapshots.one_line_errors(folder)
 
-        translate, name = "Fn + ⇧ → Englisch", "Förmliche E-Mail-Antwort"
+        translate, name = "→ Englisch", "Förmliche E-Mail-Antwort"
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             self.assertEqual(check_snapshots.one_line_errors(folder), [])  # an app that wrote no rectangles
             self.assertEqual(errors(("popover-de.png", "Übersetzen", 17), ("popover-de.png", translate, 14)), [])
-            self.assertEqual(errors(("popover-de.png", "+ Shift → Englisch", 16)), [])
             self.assertEqual(errors(("popover-de.png", translate, 28)),
                              [f"popover-de.png: “{translate}” is 28 tall, over 22: on two lines, with room for one"])
             self.assertEqual(len(check(folder, "de")) - len([e for e in check(folder, "de") if "over 22" not in e]), 1)

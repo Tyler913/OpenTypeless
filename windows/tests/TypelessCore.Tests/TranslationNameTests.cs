@@ -58,16 +58,18 @@ public class TranslationNameTests
             Assert.Equal((string)item!["caption"]!, TranslationTarget.ChordCaption((string)item["keys"]!, (string)item["name"]!));
     }
 
-    /// <summary>The panel's tile says on one line what has room there (WO-204).</summary>
+    /// <summary>Translate's row in the panel says what has room there (WO-204).</summary>
     [Fact]
-    public void ThePanelsCaptionFits()
+    public void ThePanelsWordsFit()
     {
         foreach (var item in Cases()["panel"]!.AsArray())
         {
             var room = (int)item!["room"]!;
             var target = TranslationTarget.From((string)item["id"]!)!;
-            Assert.Equal((string)item["caption"]!, target.PanelCaption((string)item["keys"]!, (string)item["chord"]!, Ui((string)item["ui"]!),
-                                                                       text => text.Count(character => character != '\u2060') <= room));
+            var ends = item["ends"]!.AsArray().Select(end => (string)end!).ToList();
+            var words = target.PanelWords(ends, Ui((string)item["ui"]!),
+                                          (name, end) => (name + end).Count(character => character != '\u2060') <= room);
+            Assert.Equal(((string)item["target"]!, (string)item["end"]!), words);
         }
     }
 }

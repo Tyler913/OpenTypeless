@@ -260,7 +260,7 @@ public static class UISnapshots
                     LogPanel(busy, "-" + name);
                     busy.Dismiss();
                 }
-                // WO-84: the panel's Ask tile with its key, which says "Set a key" without one (WO-98; put back after).
+                // WO-84: the panel's Ask with its key, which says "Set a key" without one (WO-98; put back after).
                 var askBefore = settings.Shortcut(ShortcutAction.Ask);
                 settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
                 try
@@ -276,10 +276,13 @@ public static class UISnapshots
                 {
                     settings.SetShortcut(ShortcutAction.Ask, askBefore);
                 }
-                // WO-193: the panel with six modes, three of them listed over "All modes ›".
+                // WO-193: the panel with six modes, three of them listed and the rest behind "All modes ›"; of the built-in
+                // ones Edit selection is on and the other two off, so one picture has both looks of a row.
                 if (language == AppLanguage.En)
                 {
                     var restoreSix = settings.ShowSnapshotModes(FullModes, SampleModeKeys);
+                    var switchesBefore = (settings.CommandModeEnabled, settings.TranslationEnabled, settings.LivePreview);
+                    (settings.CommandModeEnabled, settings.TranslationEnabled, settings.LivePreview) = (true, false, false);
                     try
                     {
                         var modesPanel = new PopoverWindow(controller, _ => { }, () => { });
@@ -291,6 +294,7 @@ public static class UISnapshots
                     }
                     finally
                     {
+                        (settings.CommandModeEnabled, settings.TranslationEnabled, settings.LivePreview) = switchesBefore;
                         restoreSix();
                     }
                 }

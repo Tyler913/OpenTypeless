@@ -55,6 +55,17 @@ public class RowFitTests
         Assert.False(RowFit.Stacks(double.PositiveInfinity, 0, 400, 120));
     }
 
+    /// <summary>A row of the panel: the end gives way, then the name.</summary>
+    [Fact]
+    public void PanelRow()
+    {
+        foreach (var item in Cases()["panelRow"]!.AsArray())
+        {
+            var given = RowFit.PanelRow((double)item!["room"]!, (double)item["title"]!, (double)item["beside"]!, (double)item["end"]!, (double)item["gap"]!);
+            Assert.Equal(((double)item["titleGiven"]!, (double)item["besideGiven"]!), given);
+        }
+    }
+
     /// <summary>WO-132: Home's tiles, at most 4 across, full rows first, each a column's share of the whole width.</summary>
     [Fact]
     public void TileColumns()

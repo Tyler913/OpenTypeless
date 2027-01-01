@@ -2229,7 +2229,7 @@ public sealed partial class SessionController
     {
         var cancel = new CancellationTokenSource();
         _selectionCancel = cancel;
-        // The keys to wait for before Ctrl+C: the Ask shortcut's, or the hotkey's from the panel's tile (none held then).
+        // The keys to wait for before Ctrl+C: the Ask shortcut's, or the hotkey's from the panel (none held then).
         var keys = _settings.Shortcut(ShortcutAction.Ask) ?? _settings.Hotkey;
         var timeout = TimeSpan.FromMinutes(Math.Max(1, _settings.MaxRecordingMinutes)) + TimeSpan.FromSeconds(10);
         _selection = Run();

@@ -973,7 +973,11 @@ enum UISnapshots {
         defer { restoreFull() }
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
                           to: dir.appendingPathComponent("modes-custom-modes-full-\(language.rawValue).png"))
-        // WO-193: the panel with six modes, three of them listed over "All modes ›".
+        // WO-193: the panel with six modes, three of them listed and the rest behind "All modes ›"; of the built-in ones Edit
+        // selection is on and the other two off, so one picture has both looks of a row.
+        let switches = (settings.commandModeEnabled, settings.translationEnabled, settings.livePreview)
+        (settings.commandModeEnabled, settings.translationEnabled, settings.livePreview) = (true, false, false)
+        defer { (settings.commandModeEnabled, settings.translationEnabled, settings.livePreview) = switches }
         let panel = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
             .background(Color(nsColor: .windowBackgroundColor))
         let panelHost = NSHostingView(rootView: activeLook(panel))
@@ -1288,7 +1292,7 @@ enum UISnapshots {
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
     /// - `shortcut-ask-set-<lang>.png`: Modes on Ask, its key right ⌥, one of its ready-made keys (WO-105).
-    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key", WO-98, WO-104).
+    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
     private static func captureAskAndSync(language: AppLanguage, controller: SessionController, dir: URL) throws {

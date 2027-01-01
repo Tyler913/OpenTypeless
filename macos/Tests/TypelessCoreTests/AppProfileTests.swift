@@ -178,18 +178,15 @@ import Testing
         }
     }
 
-    /// WO-193: how many of the listed modes the panel shows, and how many it leaves to "All modes ›".
+    /// WO-193: which of the listed modes the panel shows: three, the one that runs in the app in front among them.
     @Test func panelShownFollowsSharedCases() throws {
         let section = try Self.cases()["panelShown"] as! [String: Any]
         let cases = section["cases"] as! [[String: Any]]
         #expect(cases.count >= 7)
         for item in cases {
-            let count = (item["count"] as! NSNumber).intValue
-            let shown = PanelModeList.shown(count: count)
-            let name = "\(count)"
-            #expect(shown.rows == (item["rows"] as! NSNumber).intValue, "\(name)")
-            #expect(shown.more == (item["more"] as! NSNumber).intValue, "\(name)")
-            #expect(shown.rows + shown.more == count, "\(name)")
+            let rows = (item["rows"] as! [String]).map { CustomMode(id: $0, name: $0, instruction: "") }
+            let shown = PanelModeList.shown(rows, front: item["front"] as? String)
+            #expect(shown.map(\.id) == item["expected"] as! [String], "\(item)")
         }
     }
 

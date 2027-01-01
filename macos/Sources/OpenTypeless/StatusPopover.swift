@@ -17,7 +17,7 @@ final class StatusPopover: NSObject, NSPopoverDelegate {
     /// Shown and done animating in, so a new size can't knock it off the status item.
     private var settled = false
     private var changes: AnyCancellable?
-    static let width: CGFloat = 340
+    static let width: CGFloat = 360
 
     var isShown: Bool { popover.isShown }
     var window: NSWindow? { host.view.window }

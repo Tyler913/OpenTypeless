@@ -46,6 +46,7 @@ internal static class ModePage
         foreach (var control in end)
         {
             if (control is Control shaped) Sheet.Shape(shaped);
+            if (control is ToggleSwitch toggle) CardRow.AlignSwitchEdge(toggle);
             controls.Children.Add(control);
         }
         name.VerticalAlignment = VerticalAlignment.Center;
@@ -271,8 +272,8 @@ internal sealed class DictatePage : BuiltInPage
         Trial.KeepRoomFor(PolishStrengths.All.Select(StrengthText.Result));
         var strength = new CardSection { Title = UiLines.StrengthTitle, Help = StrengthText.Help };
         strength.Body.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
-        Runs.Add(KeyRow(ShortcutPage.DictationKeyHelp));
-        Runs.Add(ModelRow);
+        Runs.Add(KeyRow(ShortcutPage.DictationKeyHelp), wide: true);
+        Runs.Add(ModelRow, wide: true);
         var style = Sheet.Link(L("你的偏好和风格", "Your preferences and style") + " ›", () => Window.Navigate(SettingsPage.You));
         style.HorizontalAlignment = HorizontalAlignment.Left;
         Runs.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { style } }, wide: true);
@@ -316,9 +317,9 @@ internal sealed class AskPage : BuiltInPage
         Trial.ShowSample(ModeSamples.AskNext, after: ModeSamples.Ask);
         _asked.Accessory = History();
         _aboutMe = new CardRow { Title = AboutMeText.Heading, Help = AboutMeText.Caption };
-        Runs.Add(KeyRow());
-        Runs.Add(ModelRow);
-        Runs.Add(_aboutMe);
+        Runs.Add(KeyRow(), wide: true);
+        Runs.Add(ModelRow, wide: true);
+        Runs.Add(_aboutMe, wide: true);
         var selected = Ui.Text(L("有选中就一起问", "Goes with the question"), TextRole.Detail, Sheet.SecondaryBrush);
         Runs.Add(new CardRow
         {
@@ -326,7 +327,7 @@ internal sealed class AskPage : BuiltInPage
             Help = L("提问时如果选中了文字，问题就是关于它的；选中的文字会一起发给整理服务商，不会被替换。",
                      "When some text is selected as you ask, the question is about it: it goes to the clean-up provider with the question, and is never replaced."),
             Trailing = selected,
-        });
+        }, wide: true);
         Build(ShortcutAction.Ask.Subtitle(), null, _asked);
         Refresh();
         HistoryStore.Shared.Changed += ShowAsked;
@@ -465,8 +466,8 @@ internal sealed class EditPage : BuiltInPage
         _chord = ChordBox(() => Settings.CommandChord, chord => Settings.CommandChord = chord);
         _chordRow = ChordRow(_chord);
         Trial.ShowSample(ModeSamples.Edit);
-        Runs.Add(_chordRow);
-        Runs.Add(ModelRow);
+        Runs.Add(_chordRow, wide: true);
+        Runs.Add(ModelRow, wide: true);
         Build(L("比如说“正式一点”“翻译成英文”或“修正语法”，松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
                 "Say for example “more formal”, “translate to English” or “fix the grammar”: when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
               + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
@@ -500,9 +501,9 @@ internal sealed class TranslatePage : BuiltInPage
     {
         _on = ModePage.Switch(Mode.Title(), Settings.TranslationEnabled, on => Settings.TranslationEnabled = on);
         _chord = ChordBox(() => Settings.TranslationChord, chord => Settings.TranslationChord = chord);
-        foreach (var row in _languages.Rows) Runs.Add(row);
-        Runs.Add(ChordRow(_chord));
-        Runs.Add(ModelRow);
+        foreach (var row in _languages.Rows) Runs.Add(row, wide: true);
+        Runs.Add(ChordRow(_chord), wide: true);
+        Runs.Add(ModelRow, wide: true);
         Build(L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
                 "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."),
               _on);

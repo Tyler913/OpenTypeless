@@ -371,8 +371,7 @@ struct ShortcutPage: View {
     // MARK: The shortcuts
 
     /// The dictation key as the section's first row (round 11: the round 9 hero flattened): its keys as a chip that opens
-    /// the ready-made keys, Record and (once changed) Reset before it, always in sight (round 11a: they showed only under
-    /// the pointer). Under it the ready-made keys side by side, one click each, as 2.15.0's key caps were. Then, with Fn,
+    /// the ready-made keys, Record and (once changed) Reset. Under it the ready-made keys side by side, one click each, as 2.15.0's key caps were. Then, with Fn,
     /// the emoji-picker hint; and how the key works as the card's foot (WO-169).
     private var dictationSection: some View {
         let hotkey = settings.hotkey
@@ -420,15 +419,8 @@ struct ShortcutPage: View {
         var actions: [RowAction] = []
         if recording {
             actions.append(RowAction(title: L("取消", "Cancel")) { self.recorder.stop() })
-        } else {
-            actions.append(RowAction(title: L("录制", "Record"), label: L("录制快捷键", "Record shortcut")) { self.recordHotkey() })
-            if settings.hotkey != .fn {
-                actions.append(RowAction(title: L("恢复默认", "Reset")) {
-                    self.recorder.stop()
-                    self.settings.hotkey = .fn
-                })
-            }
         }
+        // Record and Reset are in the key's own menu (4.10): beside it they said twice what the chip does.
         // What the key can be, behind the row's "?" (WO-169: it was a line under the card).
         return ShortcutRow(title: title,
                            help: Self.dictationKeyHelp,
@@ -508,11 +500,17 @@ struct ShortcutPage: View {
             .labelsHidden()
             Divider()
             Button(L("录制快捷键", "Record shortcut")) { recordHotkey() }
+            if hotkey != .fn {
+                Button(L("恢复默认", "Reset")) {
+                    recorder.stop()
+                    settings.hotkey = .fn
+                }
+            }
         } label: {
             KeyCaps(caps: hotkey.keyCaps)
         }
         .menuStyle(.button)
-        .buttonStyle(SheetButtonStyle(popUp: true))
+        .buttonStyle(SheetButtonStyle(popUp: true, keys: true))
         .menuIndicator(.hidden)
         .fixedSize()
         .overlay {
@@ -1022,7 +1020,7 @@ struct ShortcutPage: View {
             if let shortcut { KeyCaps(caps: shortcut.keyCaps) } else { Text(value) }
         }
         .menuStyle(.button)
-        .buttonStyle(SheetButtonStyle(popUp: true))
+        .buttonStyle(SheetButtonStyle(popUp: true, keys: shortcut != nil))
         .menuIndicator(.hidden)
         .fixedSize()
         .help(value)
@@ -1628,7 +1626,7 @@ extension View {
             .textStyle(.body)
             .padding(.horizontal, Space.s)
             .frame(height: Sheet.controlHeight)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .sheetFieldGround()
     }
 }
 
@@ -1655,6 +1653,7 @@ private struct ShortcutChip: View {
     let caps: [String]?
     let recording: Bool
     let action: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
@@ -1671,14 +1670,17 @@ private struct ShortcutChip: View {
             }
             .padding(.horizontal, recording || unset ? Space.m : Space.xs)
             .frame(height: Sheet.controlHeight)
-            .background(shape.fill(unset ? Color.clear : Sheet.controlFill))
+            // Key caps are keys already: nothing behind them but the hover fill (4.10).
+            .background(shape.fill(recording ? Sheet.controlFill : hovering ? Sheet.controlFillHover : Color.clear))
             .overlay(
                 shape.strokeBorder(recording ? Brand.voice : unset ? Sheet.hairline : Color.clear,
                                    style: StrokeStyle(lineWidth: 1, dash: unset ? [3, 2] : [CGFloat]()))
             )
             .contentShape(shape)
+            .onHover { self.hovering = $0 }
         }
         .buttonStyle(.plain)
+        .padding(.trailing, recording || unset ? 0 : -Space.xs)
         // Its own size, always (WO-110): beside a long title the title wraps, never the chip ("Non…" for "Non défini").
         .fixedSize()
         .help(recording ? L("Esc 取消", "Esc to cancel") : L("录制快捷键", "Record shortcut"))

@@ -74,7 +74,7 @@ LIVE_OPENING = {f"opening-en-{page}.png" for page in PAGES} | {"opening-en-model
 
 def picture(name, width=None, height=None, scale=1):
     """A picture with something visible in it, as big as the app draws the one of that name at `scale`: a Settings page
-    960 × 660 at the default size (scrolled to its end too), 860 × 540 at the minimum, 1600 × 1000 wide; the panel 340 ×
+    960 × 660 at the default size (scrolled to its end too), 860 × 540 at the minimum, 1600 × 1000 wide; the panel 360 ×
     500 with its ink in the middle, away from its sides (WO-176); 32 × 32 for the rest (at any scale). A page scrolled to its end (`bottom-*`) or to its links at the minimum (`links-*`, 860 ×
     540) has its lower half grey, so it differs from the page's first screen as a scrolled page does. One landed on a
     row in the middle (`landed-*`) has its middle half grey, so it differs from both the first screen and the end."""
@@ -88,7 +88,7 @@ def picture(name, width=None, height=None, scale=1):
         kind = name.rsplit("-", 1)[0]
     panel = kind == "popover"
     if width is None:
-        width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else round(340 * scale) if panel else 32
+        width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else round(360 * scale) if panel else 32
     if height is None:
         height = round(WINDOW_HEIGHTS[kind] * scale) if kind in WINDOW_PICTURES else round(500 * scale) if panel else 32
     image = Image.new("RGB", (width, height), "white")
@@ -1713,6 +1713,10 @@ class InkChecks(unittest.TestCase):
             errors = check_snapshots.onboarding_title_errors(folder, "en")
             self.assertEqual(len(errors), 1, errors)
             self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts at"), errors)
+            # 4.10: a step with nothing on it (Windows' first one, until then).
+            rects.write_text("".join(steps[2:] + [line(4, "You're all set", 230, 62, 410)]), encoding="utf-8")
+            self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"),
+                             ["onboarding-en-1.png: nothing is drawn on this step"])
 
     def test_a_number_box_has_its_number_and_unit_on_one_line_and_no_row_an_empty_one(self):
         # WO-184: Windows drew the number 3 px over its unit, and left an empty line under "Other audio".

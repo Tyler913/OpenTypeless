@@ -432,7 +432,7 @@ public sealed class OnboardingWindow : Window
     /// <summary>
     /// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of
     /// every step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a
-    /// dictation as it was said and as it lands, and three chips for what the app is.
+    /// dictation as it was said and as it lands.
     /// </summary>
     private FrameworkElement WelcomeStep()
     {
@@ -441,6 +441,19 @@ public sealed class OnboardingWindow : Window
         var name = Ui.Text("OpenTypeless", TextRole.Title);
         name.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        hero.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, TitleTop, 0, 0),
+            Children = { new AppTile { TileSize = 32, VerticalAlignment = VerticalAlignment.Center }, name },
+        });
+        var tagline = Centered(Ui.Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."),
+                                       TextRole.Body, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth);
+        tagline.Margin = new Thickness(0, Space.S, 0, 0);
+        hero.Children.Add(tagline);
+        hero.Children.Add(new BeforeAfter { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, Space.XXXL, 0, 0) });
         return hero;
     }
 
@@ -511,6 +524,7 @@ public sealed class OnboardingWindow : Window
 
         // Key
         var key = new PasswordBox { PlaceholderText = _provider.KeyPlaceholder(), Password = _key };
+        Sheet.ShapeField(key);
         key.PasswordChanged += (_, _) =>
         {
             _key = key.Password;
@@ -525,7 +539,7 @@ public sealed class OnboardingWindow : Window
             // Not while the arrow keys are moving the provider choice: the focus stays on the tiles then.
             if (!focusChoice) key.Focus(FocusState.Programmatic);
         };
-        var paste = new Button { Content = L("粘贴", "Paste") };
+        var paste = new Button { Content = L("粘贴", "Paste"), VerticalAlignment = VerticalAlignment.Stretch };
         paste.Click += async (_, _) =>
         {
             var content = Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
@@ -818,6 +832,7 @@ public sealed class OnboardingWindow : Window
             Height = needsMicrophone ? 88 : 120,
         };
         ScrollViewer.SetVerticalScrollBarVisibility(_tryBox, ScrollBarVisibility.Auto);
+        Sheet.ShapeField(_tryBox);
         var box = _tryBox;
         box.TextChanged += (_, _) =>
         {
@@ -1028,8 +1043,6 @@ public sealed class OnboardingWindow : Window
             Content = label,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        // WO-119: the app's accent is ink, so the template's own accent text ramp drew the link in the body's ink (RGB
-        // 35,35,38, the same as "Ask" beside it). The link takes the system's link colour instead; the label inherits it.
         LinkColours(link);
         link.PointerEntered += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
         link.PointerExited += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
@@ -1048,7 +1061,7 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkle of their rows, a link (the system's link colour, as the
+    /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkle of their rows, a link (in ink, as the
     /// line's last link) that closes the guide and lands on Modes › Your modes, as the panel's tile lands.
     /// </summary>
     private StackPanel YourModes()
@@ -1090,65 +1103,15 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// Gives <paramref name="link"/> the system's link colour, as macOS' <c>.link</c> (WO-119): WinUI's
-    /// AccentTextFillColorPrimaryBrush ramp (rest, pointer over, pressed), worked out from the system's own accent, as
-    /// WinUI's default dictionaries do (Dark2, Dark3, Dark1 in light; Light3, Light3, Light2 in dark), because the app's
-    /// dictionaries set that ramp to ink. An accent with no colour in it (a grey one) would still read as body text, so
-    /// it falls back to Windows' default blue. Set per theme, so it follows a theme change; high contrast keeps the
-    /// template's system colours.
+    /// Gives <paramref name="link"/> the app's ink (4.10): the system's blue was the one colour on the page that means
+    /// nothing. It's told from the words beside it by its "›" and the line under it where the pointer is. High contrast
+    /// keeps the template's system colours.
     /// </summary>
     private static void LinkColours(HyperlinkButton link)
     {
         if (Brand.HighContrast) return;
-        global::Windows.UI.Color[] ramp;
-        try
-        {
-            var system = new global::Windows.UI.ViewManagement.UISettings();
-            ramp =
-            [
-                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentDark1),
-                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentDark2),
-                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentDark3),
-                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentLight2),
-                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentLight3),
-            ];
-        }
-        catch (Exception)
-        {
-            ramp = [];
-        }
-        if (ramp.Length != 5 || !ramp.All(HasColour)) ramp = DefaultLinkRamp;
-        // [0] Dark1, [1] Dark2, [2] Dark3, [3] Light2, [4] Light3.
-        (string Theme, global::Windows.UI.Color Normal, global::Windows.UI.Color Over, global::Windows.UI.Color Pressed)[] themes =
-        [
-            ("Light", ramp[1], ramp[2], ramp[0]),
-            ("Dark", ramp[4], ramp[4], ramp[3]),
-        ];
-        foreach (var theme in themes)
-        {
-            var brushes = new ResourceDictionary
-            {
-                ["HyperlinkButtonForeground"] = new SolidColorBrush(theme.Normal),
-                ["HyperlinkButtonForegroundPointerOver"] = new SolidColorBrush(theme.Over),
-                ["HyperlinkButtonForegroundPressed"] = new SolidColorBrush(theme.Pressed),
-            };
-            link.Resources.ThemeDictionaries[theme.Theme] = brushes;
-        }
+        foreach (var state in new[] { "", "PointerOver", "Pressed" }) link.Resources["HyperlinkButtonForeground" + state] = Brand.InkBrush;
     }
-
-    /// <summary>Windows' default accent ramp (#0078D4): Dark1, Dark2, Dark3, Light2, Light3.</summary>
-    private static readonly global::Windows.UI.Color[] DefaultLinkRamp =
-    [
-        global::Windows.UI.Color.FromArgb(255, 0x00, 0x5A, 0x9E),
-        global::Windows.UI.Color.FromArgb(255, 0x00, 0x42, 0x75),
-        global::Windows.UI.Color.FromArgb(255, 0x00, 0x26, 0x42),
-        global::Windows.UI.Color.FromArgb(255, 0x76, 0xB9, 0xED),
-        global::Windows.UI.Color.FromArgb(255, 0xA6, 0xD8, 0xFF),
-    ];
-
-    /// <summary>Whether <paramref name="colour"/> has some colour in it: its channels at least 24 apart.</summary>
-    private static bool HasColour(global::Windows.UI.Color colour) =>
-        Math.Max(colour.R, Math.Max(colour.G, colour.B)) - Math.Min(colour.R, Math.Min(colour.G, colour.B)) >= 24;
 
     /// <summary>
     /// The key's column in a gesture's row: a key, the room round it and its 2-px ring. Any narrower and WinUI cuts the
@@ -1180,7 +1143,7 @@ public sealed class OnboardingWindow : Window
         var row = new Grid
         {
             ColumnSpacing = Space.L,
-            Padding = new Thickness(Space.L, Space.XS, Space.L, Space.XS),
+            Padding = new Thickness(Space.L, Space.S, Space.L, Space.S),
             MinHeight = KeyCapLarge.KeyHeight + 4 * Space.XS,
             ColumnDefinitions =
             {

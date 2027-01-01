@@ -1121,7 +1121,7 @@ internal sealed class ModelChip : UserControl
 
 /// <summary>
 /// A choice of a few options as segments, as macOS draws a segmented control (round 9b): the options side by side on
-/// the neutral tile, the chosen one raised on the card's fill and stroke. For Engine and Clean up with AI, which a
+/// a track, the chosen one on a white thumb (<see cref="Sheet.ShapeSegment"/>). For Engine and Clean up with AI, which a
 /// drop-down and a SelectorBar drew as a list and as the page's tabs. Each segment is a button; Narrator hears which is
 /// chosen as its status.
 /// </summary>
@@ -1152,14 +1152,8 @@ internal sealed class SegmentedChoice : UserControl
         for (var i = 0; i < labels.Count; i++)
         {
             var index = i;
-            var segment = new Button
-            {
-                Content = labels[i],
-                MinWidth = 0,
-                MinHeight = 0,
-                Padding = new Thickness(Space.M, 2, Space.M, 2),
-                CornerRadius = new CornerRadius(Radius.Control),
-            };
+            var segment = new Button { Content = labels[i] };
+            Sheet.ShapeSegment(segment);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, labels[i]);
             segment.Click += (_, _) =>
             {
@@ -1171,18 +1165,10 @@ internal sealed class SegmentedChoice : UserControl
             _segments.Add(segment);
             row.Children.Add(segment);
         }
-        // On the sheet's control fill (round 11 §2), the chosen segment raised on the card's fill and stroke.
-        var track = new Border
-        {
-            Padding = new Thickness(2),
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            Background = Sheet.ControlFillBrush,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = row,
-        };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, name);
-        Content = track;
+        Content = Sheet.SegmentTrack(row);
         Apply();
+        ActualThemeChanged += (_, _) => Apply();
     }
 
     private void Apply()
@@ -1191,10 +1177,7 @@ internal sealed class SegmentedChoice : UserControl
         {
             var segment = _segments[i];
             var chosen = i == _selected;
-            segment.Background = chosen ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            segment.BorderBrush = chosen ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            segment.BorderThickness = new Thickness(1);
-            segment.Foreground = chosen ? Ui.Primary : Ui.Secondary;
+            Sheet.PaintSegment(segment, chosen);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, chosen ? L("已选择", "Selected") : "");
         }
     }

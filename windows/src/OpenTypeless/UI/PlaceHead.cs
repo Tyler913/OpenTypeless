@@ -47,18 +47,13 @@ internal sealed class PlaceHead : UserControl
             text.MaxLines = 1;
             var dot = new Ellipse
             {
-                Width = Dot, Height = Dot, Fill = Brand.WarningBrush, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
+                Width = Dot, Height = Dot, Fill = Brand.WarningFillBrush, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
             };
             var tab = new Button
             {
                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { text, dot } },
-                MinWidth = 0,
-                MinHeight = 0,
-                Height = Sheet.ControlHeight - 4,
-                Padding = new Thickness(Space.M, 0, Space.M, 0),
-                CornerRadius = new CornerRadius(Radius.Control),
-                BorderThickness = new Thickness(1),
             };
+            Sheet.ShapeSegment(tab);
             AutomationProperties.SetName(tab, page.Title());
             // The page's one-line description, which Narrator reads with the other pages' titles.
             AutomationProperties.SetHelpText(tab, PageHue.Subtitle(page));
@@ -69,14 +64,7 @@ internal sealed class PlaceHead : UserControl
             _tabs[page] = (tab, text, dot);
             row.Children.Add(tab);
         }
-        var track = new Border
-        {
-            Padding = new Thickness(2),
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            Background = Sheet.ControlFillBrush,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = row,
-        };
+        var track = Sheet.SegmentTrack(row);
         AutomationProperties.SetName(this, place.Title());
         Grid.SetColumn(track, 1);
         // On the frame of the pages under it (PageBase), so the tabs end where their cards do.
@@ -115,8 +103,7 @@ internal sealed class PlaceHead : UserControl
         foreach (var (page, (tab, text, dot)) in _tabs)
         {
             var chosen = page == _chosen;
-            tab.Background = chosen ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            tab.BorderBrush = chosen ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            Sheet.PaintSegment(tab, chosen);
             text.Foreground = chosen ? Sheet.PrimaryBrush : Sheet.SecondaryBrush;
             string[] status = [.. chosen ? new[] { L("已选择", "Selected") } : [],
                                .. dot.Visibility == Visibility.Visible ? new[] { L("需要处理", "Needs attention") } : []];

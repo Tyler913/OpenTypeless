@@ -585,7 +585,7 @@ struct SetupChecklist: View {
                     .foregroundStyle(Brand.ink)
                     .accessibilityLabel(L("已完成", "Done"))
             case .blocking:
-                Circle().fill(Brand.warning).frame(width: Space.s, height: Space.s)
+                Circle().fill(Brand.warningFill).frame(width: Space.s, height: Space.s)
                     .accessibilityLabel(L("听写需要它", "Needed for dictation"))
             case .todo:
                 Circle().strokeBorder(.tertiary, lineWidth: 1.5)

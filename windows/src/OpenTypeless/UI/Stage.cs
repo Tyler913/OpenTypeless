@@ -422,6 +422,8 @@ internal sealed class StageSides : Panel
 {
     /// <summary>A side's parts: the heading, what came before, the words, the foot.</summary>
     private const int Rows = 4;
+    /// <summary>How much higher the first baseline of <see cref="TextRole.Reading"/> is in its line than <see cref="TextRole.Stage"/>'s.</summary>
+    private const double FirstLineDrop = 5;
     private readonly bool _framed;
     private readonly Windows.Foundation.Rect[] _places = new Windows.Foundation.Rect[2 * Rows];
     private bool _saidIsShown = true;
@@ -462,13 +464,15 @@ internal sealed class StageSides : Panel
         double Width(int index) => index == 0 ? split.Said + StageLayout.Gap - Space.S : index < Rows ? split.Said : split.Got;
         var heights = new double[2 * Rows];
         for (var i = 0; i < heights.Length; i++) heights[i] = Tall(i, Width(i));
+        // What's said is set smaller than what's written: a little lower, so their first lines stand on one baseline.
+        double Drop(int index) => index is 1 or 2 && heights[index] > 0 ? FirstLineDrop : 0;
         // A row's two parts start on one line, and the next row under the taller of them.
-        double Row(int row) => Math.Max(heights[row], heights[row + Rows]);
+        double Row(int row) => Math.Max(heights[row] + Drop(row), heights[row + Rows]);
         var before = Row(0) + Space.S;
         var words = before + (Row(1) > 0 ? Row(1) + Space.L : 0);
         var foot = words + Row(2) + 20;
         double[] tops = [0, before, words, foot];
-        for (var i = 0; i < heights.Length; i++) _places[i] = new(i < Rows ? 0 : split.Said + StageLayout.Gap, tops[i % Rows], Width(i), heights[i]);
+        for (var i = 0; i < heights.Length; i++) _places[i] = new(i < Rows ? 0 : split.Said + StageLayout.Gap, tops[i % Rows] + Drop(i), Width(i), heights[i]);
         return Row(3) > 0 ? foot + Row(3) : foot - 20;
     }
 

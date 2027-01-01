@@ -444,10 +444,7 @@ struct SheetSegmented<Value: Hashable>: View {
                         .padding(.horizontal, Space.m)
                         .frame(height: Sheet.controlHeight - 4)
                         .background {
-                            if chosen {
-                                let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
-                                shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
-                            }
+                            if chosen { SegmentThumb() }
                         }
                         .contentShape(Rectangle())
                 }
@@ -456,8 +453,7 @@ struct SheetSegmented<Value: Hashable>: View {
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .segmentTrack()
         .opacity(isEnabled ? 1 : 0.5)
         .animation(Motion.choice, value: selection)
         .fixedSize()

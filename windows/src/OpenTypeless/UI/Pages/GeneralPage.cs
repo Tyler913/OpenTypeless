@@ -102,8 +102,9 @@ public sealed class GeneralPage : PageBase
         _permissions = new CardSection { Title = L("权限", "Permissions") };
         _microphone = new CardSection { Title = L("麦克风", "Microphone") };
         _micPicker = new ComboBox { MinWidth = 0, MaxWidth = MicrophonePickerMaxWidth };
-        _meter = new LevelMeter { Width = Space.XXXL * 2 };
-        _testButton = new Button();
+        _meter = new LevelMeter { VerticalAlignment = VerticalAlignment.Center };
+        // As wide saying Stop as Test, so the bars stay where they are when it's pressed.
+        _testButton = new Button { MinWidth = TestButtonWidth };
 
         // Permissions (round 11): a row each, "✓ Allowed" at the end, or "Needed for dictation" and Grant…, in a fold while
         // both are allowed (ShowPermissions, WO-184). Keyboard & paste is always in place on Windows (nothing to grant).
@@ -259,7 +260,9 @@ public sealed class GeneralPage : PageBase
         _testRow = new CardRow
         {
             Glyph = Glyphs.MicPulse, Title = L("测试麦克风", "Test microphone"),
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _meter, _testButton } },
+            // Always there, so the row is as tall under test as at rest (4.10: it grew a line, and the page jumped).
+            Subtitle = L("说话时音量条会跳动", "Speak, and the bars light up"),
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, Children = { _meter, _testButton } },
         };
         _microphone.Body.Add(_testRow);
         _microphone.Body.Add(new CardRow
@@ -607,6 +610,7 @@ public sealed class GeneralPage : PageBase
     /// (which cuts a long name in the middle), up to this; a device's name is long, and a column about 400 wide.
     /// </summary>
     private const double MicrophonePickerMaxWidth = 260;
+    private const double TestButtonWidth = 68;
 
     /// <summary>
     /// Typing speed's field width at least (<see cref="Sheet.NumberField"/>): three digits, the longest unit ("Wörter/Min.")
@@ -947,8 +951,6 @@ public sealed class GeneralPage : PageBase
         // Always in the row (round-9 judge), flat at rest, so the row shows what Test does before it's pressed. As on macOS.
         if (!_tester.IsRunning) _meter.Set(0, 0);
         _testButton.Content = _tester.IsRunning ? L("停止", "Stop") : L("测试", "Test");
-        var subtitle = _tester.IsRunning ? L("说几句话，音量条应该随你的声音起伏", "Say something: the bar should rise and fall with your voice") : "";
-        if (_testRow.Subtitle != subtitle) _testRow.Subtitle = subtitle;
         RefreshMicrophoneFooter();
     }
 
@@ -1012,7 +1014,7 @@ public sealed class GeneralPage : PageBase
         var dot = new Border
         {
             Width = 6, Height = 6, CornerRadius = new CornerRadius(3),
-            Background = Brand.WarningBrush, VerticalAlignment = VerticalAlignment.Center,
+            Background = Brand.WarningFillBrush, VerticalAlignment = VerticalAlignment.Center,
         };
         var needed = Ui.Text(L("听写需要它", "Needed for dictation"), TextRole.RowTitle, Sheet.SecondaryBrush);
         needed.VerticalAlignment = VerticalAlignment.Center;

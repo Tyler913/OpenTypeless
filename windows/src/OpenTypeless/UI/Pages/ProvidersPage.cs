@@ -687,6 +687,8 @@ internal sealed class ProviderRow : UserControl
         field.MinWidth = 0;
         field.MinHeight = Sheet.ControlHeight;
         field.Height = Sheet.ControlHeight;
+        // A PasswordBox draws its edge at the theme's least height whatever its own: 32 in 28 cut the bottom edge off.
+        field.Resources["TextControlThemeMinHeight"] = Sheet.ControlHeight;
         field.CornerRadius = new CornerRadius(Sheet.ControlRadius);
         field.Padding = new Thickness(Space.S, 2, Space.S, 2);
         field.FontSize = Ui.SizeOf(TextRole.RowTitle);

@@ -503,7 +503,7 @@ private struct TryItCard: View {
                                           style: .reading, wraps: true))
                     .accessibilityLabel(L("在这里试试", "Try it here"))
                     .frame(height: 120)
-                    .background(field.fill(Sheet.controlFill))
+                    .background(field.fill(Sheet.field))
                     // The text-field look: a 1 pt hairline at rest; focused, a 1.5 pt ink ring at 35 % and a 3 pt halo of ink
                     // at 8 % outside it, an invitation rather than the grey border that read as disabled.
                     .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10),
@@ -628,17 +628,16 @@ struct DictationTips: View {
                 }
             }
         case .columns:
-            HomeCard {
-                Group {
-                    if self.columnsFit {
-                        self.columns
-                    } else {
-                        self.stacked
-                    }
+            // On the page itself (4.10): a card for each of Home's parts was boxes all the way down.
+            Group {
+                if self.columnsFit {
+                    self.columns
+                } else {
+                    self.stacked
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
         }
     }
 
@@ -646,22 +645,16 @@ struct DictationTips: View {
     /// and the hairlines (3.17.0: at the minimum, a German line four lines deep in a 130-wide column). Where they don't,
     /// they stack. The same rule as Windows' `TipsPanel`. Not yet measured, side by side.
     private var columnsFit: Bool {
-        RowFit.columnsFit(width: Double(self.width), count: self.tips.count, inset: Double(Space.l), divider: 1)
+        RowFit.columnsFit(width: Double(self.width), count: self.tips.count, inset: Double(Sheet.panelInset), divider: 1)
     }
 
-    /// Side by side, divided by hairlines; the titles as tall as the tallest, so the lines start level (WO-54).
+    /// Side by side, with no lines between them; the titles as tall as the tallest, so the lines start level (WO-54).
     private var columns: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(Array(self.tips.enumerated()), id: \.offset) { index, tip in
-                if index > 0 {
-                    Rectangle()
-                        .fill(Theme.hairline)
-                        .frame(width: 1)
-                        .frame(maxHeight: .infinity)
-                        .padding(.vertical, Space.l)
-                }
                 self.tipView(tip, index: index, level: true)
-                    .padding(Space.l)
+                    .padding(.vertical, Space.s)
+                    .padding(.horizontal, Sheet.panelInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
@@ -677,14 +670,14 @@ struct DictationTips: View {
                         .fill(Theme.hairline)
                         .frame(height: 1)
                         .padding(.vertical, Space.m)
-                        .padding(.horizontal, Space.l)
+                        .padding(.horizontal, Sheet.panelInset)
                 }
                 self.tipView(tip, index: index, level: false)
-                    .padding(.horizontal, Space.l)
+                    .padding(.horizontal, Sheet.panelInset)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.vertical, Space.l)
+        .padding(.vertical, Space.s)
     }
 
     /// A tip: the outline icon in ink, the title and the line under it. `level`: the title as tall as the tallest

@@ -24,20 +24,26 @@
                     <SolidColorBrush x:Key="BrandVoiceFillBrush" Color="#FFA000" />
                     <SolidColorBrush x:Key="BrandCaretBrush" Color="#D41239" />
                     <SolidColorBrush x:Key="BrandWarningBrush" Color="#8A6700" />
+                    <SolidColorBrush x:Key="BrandWarningFillBrush" Color="#EBA500" />
 
                     <!-- The quiet sheet (round 11, UI/DesignSystem.cs `Sheet`): the settings pages' colours. -->
-                    <SolidColorBrush x:Key="SheetPageBrush" Color="#F4F4F2" />
-                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#EDEDEA" />
-                    <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#1C1C1C" />
-                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#626262" />
-                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#F0F0EE" />
-                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#E6E6E3" />
+                    <SolidColorBrush x:Key="SheetPageBrush" Color="#F5F5F7" />
+                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#ECECEF" />
+                    <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#1C1C1E" />
+                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#626267" />
+                    <SolidColorBrush x:Key="SheetPromptBrush" Color="#626267" />
+                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#F0F0F3" />
+                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#E6E6EA" />
                     <SolidColorBrush x:Key="SheetAccentBrush" Color="#3E9B6E" />
                     <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#DCDCD9" />
+                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#D9D9DE" />
                     <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="SheetPanelBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#E4E4E1" />
+                    <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#EBEBEE" />
+                    <SolidColorBrush x:Key="SheetFieldBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SheetFieldBorderBrush" Color="#DADADF" />
+                    <SolidColorBrush x:Key="SheetTrackBrush" Color="#EAEAEE" />
+                    <SolidColorBrush x:Key="SheetThumbBrush" Color="#FFFFFF" />
 
                     <Color x:Key="SystemAccentColor">#2C2C30</Color>
                     <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
@@ -62,19 +68,25 @@
                     <SolidColorBrush x:Key="BrandVoiceFillBrush" Color="#FFB020" />
                     <SolidColorBrush x:Key="BrandCaretBrush" Color="#FF4D6A" />
                     <SolidColorBrush x:Key="BrandWarningBrush" Color="#FFD60A" />
+                    <SolidColorBrush x:Key="BrandWarningFillBrush" Color="#FFD60A" />
 
-                    <SolidColorBrush x:Key="SheetPageBrush" Color="#151515" />
-                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#2B2B2B" />
-                    <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#EDEDED" />
-                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#A9A9A9" />
-                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#2C2C2C" />
-                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#363636" />
+                    <SolidColorBrush x:Key="SheetPageBrush" Color="#151517" />
+                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#2B2B2F" />
+                    <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#EDEDEF" />
+                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#A9A9AE" />
+                    <SolidColorBrush x:Key="SheetPromptBrush" Color="#96969C" />
+                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#2D2D31" />
+                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#38383D" />
                     <SolidColorBrush x:Key="SheetAccentBrush" Color="#5FB38A" />
                     <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#F2F2F2" />
-                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#3A3A3A" />
-                    <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#9A9A9A" />
-                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#1F1F1F" />
-                    <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#2A2A2A" />
+                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#3B3B40" />
+                    <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#9B9BA0" />
+                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#1F1F22" />
+                    <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#28282B" />
+                    <SolidColorBrush x:Key="SheetFieldBrush" Color="#19191B" />
+                    <SolidColorBrush x:Key="SheetFieldBorderBrush" Color="#3A3A3F" />
+                    <SolidColorBrush x:Key="SheetTrackBrush" Color="#2A2A2E" />
+                    <SolidColorBrush x:Key="SheetThumbBrush" Color="#48484E" />
 
                     <Color x:Key="SystemAccentColor">#E6E6EA</Color>
                     <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
@@ -214,6 +226,58 @@
                                         </Thumb.Template>
                                     </Thumb>
                                 </Grid>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!--
+                One of a few choices side by side (4.10, UI/DesignSystem.cs Sheet.ShapeSegment): what's behind the text is the
+                button's own Background and BorderBrush (the chosen one's thumb), with a faint ink fill under it while the
+                pointer is over it. Never in high contrast, where the brushes it names don't exist.
+            -->
+            <Style x:Key="SheetSegmentStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FocusVisualMargin" Value="-2" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="Root" Background="Transparent">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Hover.Opacity" Value="0.05" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Hover.Opacity" Value="0.09" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Opacity" Value="0.4" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border x:Name="Hover" Background="{ThemeResource SheetPrimaryBrush}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}" BackgroundSizing="OuterBorderEdge"
+                                        CornerRadius="{TemplateBinding CornerRadius}" />
+                                <ContentPresenter x:Name="ContentPresenter" Margin="{TemplateBinding Padding}"
+                                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  Foreground="{TemplateBinding Foreground}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                             </Grid>
                         </ControlTemplate>
                     </Setter.Value>

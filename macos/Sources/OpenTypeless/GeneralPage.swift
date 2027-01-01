@@ -169,12 +169,11 @@ struct GeneralPage: View {
             }
             CardDivider()
             CardRow(icon: "waveform", title: L("测试麦克风", "Test microphone"),
-                    subtitle: tester.isRunning ? L("说几句话，音量条应该随你的声音起伏", "Say something: the bar should rise and fall with your voice") : nil) {
+                    subtitle: L("说话时音量条会跳动", "Speak, and the bars light up")) {
                 HStack(spacing: Sheet.controlGap) {
                     // Always in the row (round-9 judge), flat at rest, so the row shows what Test does before it's
                     // pressed; it moves only while testing.
                     LevelMeter(level: tester.isRunning ? tester.level : 0, peak: tester.isRunning ? tester.peak : 0)
-                        .frame(width: Space.xxxl * 2)
                         .accessibilityHidden(!tester.isRunning)
                     Button(tester.isRunning ? L("停止", "Stop") : L("测试", "Test")) {
                         if tester.isRunning { tester.stop() } else { tester.start(deviceUID: selectedMicrophoneUID) }
@@ -519,7 +518,7 @@ private struct PermissionRow: View {
             } else {
                 HStack(spacing: Sheet.controlGap) {
                     HStack(spacing: Space.s) {
-                        Circle().fill(Brand.warning).frame(width: 6, height: 6).accessibilityHidden(true)
+                        Circle().fill(Brand.warningFill).frame(width: 6, height: 6).accessibilityHidden(true)
                         Text(L("听写需要它", "Needed for dictation"))
                             .textStyle(.body)
                             .foregroundStyle(Sheet.secondary)

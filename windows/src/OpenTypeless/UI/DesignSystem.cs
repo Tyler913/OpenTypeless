@@ -51,6 +51,8 @@ public static class Brand
     public static readonly (uint Light, uint Dark) Caret = (0xD41239, 0xFF4D6A); // token: caret
     /// <summary>The setup-warning dot, and a warning glyph's tint.</summary>
     public static readonly (uint Light, uint Dark) Warning = (0x8A6700, 0xFFD60A); // token: warning
+    /// <summary>A warning's dot and its sign (4.10): the text's dark gold is a brown speck at 6 px. Never a text colour.</summary>
+    public static readonly (uint Light, uint Dark) WarningFill = (0xEBA500, 0xFFD60A); // token: warningFill
     /// <summary>
     /// The soft selection: ink at 8 % in Light, white at 16 % in Dark. The setting a search result, a Fix or the launch
     /// lands on is lit with it for <see cref="Motion.Feedback"/> (WO-22); macOS's selected sidebar row is drawn in it too.
@@ -92,6 +94,7 @@ public static class Brand
     public static Brush VoiceFillBrush => Theme("BrandVoiceFillBrush");
     public static Brush CaretBrush => Theme("BrandCaretBrush");
     public static Brush WarningBrush => Theme("BrandWarningBrush", "SystemFillColorCautionBrush");
+    public static Brush WarningFillBrush => Theme("BrandWarningFillBrush", "SystemFillColorCautionBrush");
 
     /// <summary><see cref="Selection"/> in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
     public static SolidColorBrush SelectionBrush(ElementTheme theme) =>
@@ -227,27 +230,36 @@ public static class KeyCapColors
 public static class Sheet
 {
     /// <summary>The page behind the sections.</summary>
-    public static readonly (uint Light, uint Dark) Page = (0xF4F4F2, 0x151515); // token: sheet.page
+    public static readonly (uint Light, uint Dark) Page = (0xF5F5F7, 0x151517); // token: sheet.page
     /// <summary>A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.</summary>
-    public static readonly (uint Light, uint Dark) Panel = (0xFFFFFF, 0x1F1F1F); // token: sheet.panel
-    public static readonly (uint Light, uint Dark) PanelBorder = (0xE4E4E1, 0x2A2A2A); // token: sheet.panelBorder
+    public static readonly (uint Light, uint Dark) Panel = (0xFFFFFF, 0x1F1F22); // token: sheet.panel
+    public static readonly (uint Light, uint Dark) PanelBorder = (0xEBEBEE, 0x28282B); // token: sheet.panelBorder
     /// <summary>The 1 px line on top of every row (and under a section's label, the first row's line).</summary>
-    public static readonly (uint Light, uint Dark) Hairline = (0xEDEDEA, 0x2B2B2B); // token: sheet.hairline
+    public static readonly (uint Light, uint Dark) Hairline = (0xECECEF, 0x2B2B2F); // token: sheet.hairline
     /// <summary>A row's title, a control's value.</summary>
-    public static readonly (uint Light, uint Dark) Primary = (0x1C1C1C, 0xEDEDED); // token: sheet.primary
+    public static readonly (uint Light, uint Dark) Primary = (0x1C1C1E, 0xEDEDEF); // token: sheet.primary
     /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
     /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
-    public static readonly (uint Light, uint Dark) Secondary = (0x626262, 0xA9A9A9); // token: sheet.secondary
-    /// <summary>The fill of a pop-up, a button and a field (no border).</summary>
-    public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0EE, 0x2C2C2C); // token: sheet.controlFill
-    public static readonly (uint Light, uint Dark) ControlFillHover = (0xE6E6E3, 0x363636); // token: sheet.controlFillHover
+    public static readonly (uint Light, uint Dark) Secondary = (0x626267, 0xA9A9AE); // token: sheet.secondary
+    /// <summary>What an empty field says: as <see cref="Secondary"/>, a step quieter on the fields' deep grey in Dark, so it doesn't read as typed.</summary>
+    public static readonly (uint Light, uint Dark) Prompt = (0x626267, 0x96969C); // token: sheet.prompt
+    /// <summary>The fill of a pop-up and a button: what's pressed is filled and has no edge, what's typed in
+    /// (<see cref="Field"/>) has an edge, so a form doesn't read as a stack of grey blocks (4.10).</summary>
+    public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0F3, 0x2D2D31); // token: sheet.controlFill
+    public static readonly (uint Light, uint Dark) ControlFillHover = (0xE6E6EA, 0x38383D); // token: sheet.controlFillHover
+    /// <summary>A field's ground and its edge at rest (4.10); typed in, the edge is ink.</summary>
+    public static readonly (uint Light, uint Dark) Field = (0xFFFFFF, 0x19191B); // token: sheet.field
+    public static readonly (uint Light, uint Dark) FieldBorder = (0xDADADF, 0x3A3A3F); // token: sheet.fieldBorder
+    /// <summary>A row of segments or tabs (4.10): the track they stand in, and the chosen one on it, white and lifted by a faint edge.</summary>
+    public static readonly (uint Light, uint Dark) Track = (0xEAEAEE, 0x2A2A2E); // token: sheet.track
+    public static readonly (uint Light, uint Dark) Thumb = (0xFFFFFF, 0x48484E); // token: sheet.thumb
     /// <summary>An "on" switch's track and the selection: a calm green.</summary>
     public static readonly (uint Light, uint Dark) Accent = (0x3E9B6E, 0x5FB38A); // token: sheet.accent
     /// <summary>An "on" switch's knob, and text on an <see cref="Accent"/> fill.</summary>
     public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0xF2F2F2); // token: sheet.onAccent
     /// <summary>An "off" switch: a neutral track and knob.</summary>
-    public static readonly (uint Light, uint Dark) SwitchOff = (0xDCDCD9, 0x3A3A3A); // token: sheet.switchOff
-    public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9A9A9A); // token: sheet.switchOffKnob
+    public static readonly (uint Light, uint Dark) SwitchOff = (0xD9D9DE, 0x3B3B40); // token: sheet.switchOff
+    public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9B9BA0); // token: sheet.switchOffKnob
 
     /// <summary>The page's column: centred, at most this wide, <see cref="Padding"/> in from the content area's sides.</summary>
     public const double ColumnMax = 960; // metric: sheet.columnMax
@@ -293,7 +305,13 @@ public static class Sheet
     public static Brush HairlineBrush => Brand.Theme("SheetHairlineBrush", "DividerStrokeColorDefaultBrush");
     public static Brush PrimaryBrush => Brand.Theme("SheetPrimaryBrush", "TextFillColorPrimaryBrush");
     public static Brush SecondaryBrush => Brand.Theme("SheetSecondaryBrush", "TextFillColorSecondaryBrush");
+    public static Brush PromptBrush => Brand.Theme("SheetPromptBrush", "TextFillColorSecondaryBrush");
     public static Brush ControlFillBrush => Brand.Theme("SheetControlFillBrush", "ControlFillColorDefaultBrush");
+    public static Brush FieldBrush => Brand.Theme("SheetFieldBrush", "ControlFillColorDefaultBrush");
+    public static Brush FieldBorderBrush => Brand.Theme("SheetFieldBorderBrush", "ControlStrongStrokeColorDefaultBrush");
+    public static Brush TrackBrush => Brand.Theme("SheetTrackBrush", "ControlFillColorDefaultBrush");
+    public static Brush SwitchOffBrush => Brand.Theme("SheetSwitchOffBrush", "ControlFillColorDefaultBrush");
+    public static Brush ThumbBrush => Brand.Theme("SheetThumbBrush", "CardBackgroundFillColorDefaultBrush");
     /// <summary>A section's panel and its edge (3.0); in high contrast the system's card brushes.</summary>
     public static Brush PanelBrush => Brand.Theme("SheetPanelBrush", "CardBackgroundFillColorDefaultBrush");
     public static Brush PanelBorderBrush => Brand.Theme("SheetPanelBorderBrush", "CardStrokeColorDefaultBrush");
@@ -301,7 +319,7 @@ public static class Sheet
     /// <summary>
     /// The system controls' own brushes re-keyed to the sheet's (WinUI's lightweight styling), for a sheet page's
     /// resources: buttons and pop-ups filled with <see cref="ControlFill"/> and no border, fields the same, the text in
-    /// <see cref="Primary"/> and their placeholders in <see cref="Secondary"/>, and a message bar (InfoBar) flat, a hairline box with no fill. Controls with a style of
+    /// <see cref="Primary"/> and their placeholders in <see cref="Prompt"/>, and a message bar (InfoBar) flat, a hairline box with no fill. Controls with a style of
     /// their own (the accent button) keep it. Null in high contrast, which keeps the system's colours.
     /// </summary>
     public static ResourceDictionary? PageResources()
@@ -317,14 +335,12 @@ public static class Sheet
             {
                 foreach (var key in keys) dictionary[key] = brush;
             }
-            Set(Of(ControlFill), "ButtonBackground", "ComboBoxBackground", "ComboBoxBackgroundFocused",
-                "TextControlBackground", "TextControlBackgroundFocused", "ToggleButtonBackground");
+            Set(Of(ControlFill), "ButtonBackground", "ComboBoxBackground", "ComboBoxBackgroundFocused", "ToggleButtonBackground");
             Set(Of(ControlFillHover), "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "ComboBoxBackgroundPointerOver",
-                "ComboBoxBackgroundPressed", "TextControlBackgroundPointerOver", "ToggleButtonBackgroundPointerOver",
-                "ToggleButtonBackgroundPressed");
+                "ComboBoxBackgroundPressed", "ToggleButtonBackgroundPointerOver", "ToggleButtonBackgroundPressed");
             Set(clear, "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled",
                 "ComboBoxBorderBrush", "ComboBoxBorderBrushPointerOver", "ComboBoxBorderBrushPressed", "ComboBoxBorderBrushFocused",
-                "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "ToggleButtonBorderBrush",
+                "ToggleButtonBorderBrush",
                 "ToggleButtonBorderBrushPointerOver", "ToggleButtonBorderBrushPressed",
                 "InfoBarErrorSeverityBackgroundBrush", "InfoBarWarningSeverityBackgroundBrush",
                 "InfoBarSuccessSeverityBackgroundBrush", "InfoBarInformationalSeverityBackgroundBrush");
@@ -332,10 +348,11 @@ public static class Sheet
                 "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed", "ComboBoxForegroundFocused", "ToggleButtonForeground",
                 "ToggleButtonForegroundPointerOver", "ToggleButtonForegroundPressed");
             Set(Of(Secondary), "ComboBoxDropDownGlyphForeground", "ComboBoxDropDownGlyphForegroundFocused");
-            // A field's placeholder in the secondary colour, as macOS draws a prompt, so an empty field doesn't read as typed.
-            Set(Of(Secondary), "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver",
+            // A field's placeholder in its own colour, as macOS draws a prompt, so an empty field doesn't read as typed.
+            Set(Of(Prompt), "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver",
                 "TextControlPlaceholderForegroundFocused", "TextControlPlaceholderForegroundDisabled");
             Set(Of(Hairline), "InfoBarBorderBrush");
+            SetFieldKeys(dictionary, theme);
             resources.ThemeDictionaries[name] = dictionary;
         }
         // The keys above don't reach a field's placeholder: the TextBox template falls back to the app's own
@@ -346,11 +363,129 @@ public static class Sheet
             resources[typeof(TextBox)] = new Style(typeof(TextBox))
             {
                 BasedOn = basedOn,
-                Setters = { new Setter(TextBox.PlaceholderForegroundProperty, SecondaryBrush) },
+                Setters = { new Setter(TextBox.PlaceholderForegroundProperty, PromptBrush) },
             };
         }
         return resources;
     }
+
+    /// <summary>
+    /// A page whose buttons and pop-ups stand on its ground, not in a card (History): over <see cref="PageResources"/>, the
+    /// buttons white with a field's edge. Null in high contrast.
+    /// </summary>
+    public static ResourceDictionary? OnPageResources()
+    {
+        if (Brand.HighContrast) return null;
+        var resources = new ResourceDictionary();
+        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
+        {
+            SolidColorBrush Of((uint Light, uint Dark) token, double opacity = 1) => new(Brand.Of(token, theme)) { Opacity = opacity };
+            // Dark: the panel's step over the page; the field's own is a shade under it and would read as a hole.
+            var face = theme == ElementTheme.Dark ? Panel : Field;
+            resources.ThemeDictionaries[name] = new ResourceDictionary
+            {
+                ["ButtonBackground"] = Of(face),
+                ["ButtonBackgroundPointerOver"] = Of(ControlFill),
+                ["ButtonBackgroundPressed"] = Of(ControlFillHover),
+                ["ButtonBorderBrush"] = Of(FieldBorder),
+                ["ButtonBorderBrushPointerOver"] = Of(FieldBorder),
+                ["ButtonBorderBrushPressed"] = Of(FieldBorder),
+                ["ButtonBorderBrushDisabled"] = Of(FieldBorder, 0.5),
+            };
+        }
+        return resources;
+    }
+
+    /// <summary>
+    /// A field's look in its four states (4.10): <see cref="Field"/> in a 1 px <see cref="FieldBorder"/>, a darker edge under
+    /// the pointer, an ink one while it's typed in. WinUI's own heavy line under a field goes: at rest it read as a shadow,
+    /// and nothing else on the page has one.
+    /// </summary>
+    private static void SetFieldKeys(ResourceDictionary dictionary, ElementTheme theme)
+    {
+        SolidColorBrush Of((uint Light, uint Dark) token, double opacity = 1) => new(Brand.Of(token, theme)) { Opacity = opacity };
+        foreach (var state in new[] { "", "PointerOver", "Focused" }) dictionary["TextControlBackground" + state] = Of(Field);
+        dictionary["TextControlBorderBrush"] = Of(FieldBorder);
+        dictionary["TextControlBorderBrushPointerOver"] = Of(Secondary, 0.5);
+        dictionary["TextControlBorderBrushFocused"] = Of(Brand.Ink);
+        dictionary["TextControlBorderThemeThickness"] = new Thickness(1);
+        dictionary["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
+    }
+
+    /// <summary>
+    /// The sheet's field look for a box that stands on no sheet page: the sidebar's search (<see cref="PageResources"/> gives
+    /// it to a page's boxes). Nothing in high contrast.
+    /// </summary>
+    public static void ShapeField(Control box)
+    {
+        if (Brand.HighContrast) return;
+        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
+        {
+            var dictionary = new ResourceDictionary();
+            SetFieldKeys(dictionary, theme);
+            box.Resources.ThemeDictionaries[name] = dictionary;
+        }
+        box.CornerRadius = new CornerRadius(ControlRadius);
+    }
+
+    /// <summary>
+    /// One of a few choices side by side (4.10: <see cref="SegmentedChoice"/>, a place's tabs, the panel's Clean-up), as macOS
+    /// draws it: text on the track, a faint fill under the pointer, and the chosen one on a white thumb
+    /// (<see cref="PaintSegment"/>). App.xaml's SheetSegmentStyle draws it: WinUI's own button put its edge and its heavy
+    /// bottom line on whichever segment the pointer was over, which looked like a second choice.
+    /// </summary>
+    public static void ShapeSegment(Button segment)
+    {
+        if (!Brand.HighContrast && Palette.Resource<Style?>("SheetSegmentStyle", null) is { } style) segment.Style = style;
+        segment.MinWidth = 0;
+        segment.MinHeight = 0;
+        segment.Height = ControlHeight - 4;
+        segment.Padding = new Thickness(Space.M, 0, Space.M, 0);
+        segment.CornerRadius = new CornerRadius(ControlRadius - 2);
+        segment.BorderThickness = new Thickness(1);
+    }
+
+    /// <summary>The chosen segment's thumb, or nothing behind another.</summary>
+    public static void PaintSegment(Button segment, bool chosen)
+    {
+        var clear = new SolidColorBrush(Colors.Transparent);
+        segment.Background = chosen ? ThumbBrush : clear;
+        segment.BorderBrush = !chosen ? clear
+            : Brand.HighContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush")
+            : new SolidColorBrush(Color.FromArgb(0x12, 0, 0, 0));
+        segment.Foreground = chosen ? PrimaryBrush : SecondaryBrush;
+    }
+
+    /// <summary>
+    /// A shortcut's key caps to press (4.10): the caps alone, and a menu's chevron after them, with the controls' hover fill round
+    /// them only under the pointer. On the control fill they were a box in a box. Its edge is there and clear, so an amber one
+    /// (the key is held) moves nothing. High contrast keeps the system's button.
+    /// </summary>
+    public static void ShapeKeyChip(Button chip)
+    {
+        chip.MinWidth = 0;
+        chip.MinHeight = ControlHeight;
+        chip.Height = ControlHeight;
+        chip.CornerRadius = new CornerRadius(ControlRadius);
+        chip.Padding = new Thickness(Space.XS, 0, Space.XS, 0);
+        chip.VerticalAlignment = VerticalAlignment.Center;
+        if (Brand.HighContrast) return;
+        chip.Background = new SolidColorBrush(Colors.Transparent);
+        chip.BorderBrush = new SolidColorBrush(Colors.Transparent);
+        chip.BorderThickness = new Thickness(1);
+        // What's in it ends on the row's edge; the hover fill reaches past it, as a link's does.
+        chip.Margin = new Thickness(0, 0, -Space.XS - 1, 0);
+    }
+
+    /// <summary>The track a row of segments stands in.</summary>
+    public static Border SegmentTrack(UIElement segments) => new()
+    {
+        Padding = new Thickness(2),
+        CornerRadius = new CornerRadius(ControlRadius),
+        Background = TrackBrush,
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = segments,
+    };
 
     /// <summary>App.xaml's switch for a sheet (28 × 16, the calm green when on); null in high contrast, which keeps the system's.</summary>
     public static Style? SwitchStyle => Brand.HighContrast ? null : Palette.Resource<Style?>("SheetToggleSwitchStyle", null);
@@ -376,6 +511,9 @@ public static class Sheet
         control.Height = ControlHeight;
         control.FontSize = Ui.SizeOf(TextRole.RowTitle);
         control.VerticalAlignment = VerticalAlignment.Center;
+        // No edge, so the fill ends where the switches and the hairlines do (a clear 1 px edge left it a pixel short of them).
+        if (!Brand.HighContrast && control.ReadLocalValue(Control.BorderThicknessProperty) == DependencyProperty.UnsetValue)
+            control.BorderThickness = new Thickness(0);
         if (control is ComboBox) control.Padding = new Thickness(Space.M, 0, 0, 0);
         else if (control.ReadLocalValue(Control.PaddingProperty) == DependencyProperty.UnsetValue) control.Padding = new Thickness(Space.M, 0, Space.M, 0);
     }
@@ -480,7 +618,9 @@ public static class Sheet
         label.VerticalAlignment = VerticalAlignment.Center;
         return new Border
         {
-            Background = ControlFillBrush,
+            Background = FieldBrush,
+            BorderBrush = FieldBorderBrush,
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(ControlRadius),
             Padding = new Thickness(0, 0, Space.M, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -568,7 +708,9 @@ public static class Sheet
         grid.Children.Add(stepper);
         return new Border
         {
-            Background = ControlFillBrush,
+            Background = FieldBrush,
+            BorderBrush = FieldBorderBrush,
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(ControlRadius),
             Height = ControlHeight,
             MinWidth = width,
@@ -657,8 +799,8 @@ public enum TextRole
 /// A multi-line box's edges fade where there's more text past them (WO-137), as the HUD's long answer does (WO-130) and
 /// macOS' EditorEdgeFade: two <see cref="FadeHeight"/>-tall overlays on the box's top and bottom edges, each a vertical
 /// gradient from the box's fill to the same colour at alpha 0. The top one shows while the text is scrolled away from its
-/// start, the bottom one while there's more below; a box whose text fits shows neither. The fill is the sheet's control
-/// fill (<see cref="Sheet.PageResources"/>), its hover fill while the pointer is over an unfocused box. None in high
+/// start, the bottom one while there's more below; a box whose text fits shows neither. The fill is the sheet's field
+/// (<see cref="Sheet.PageResources"/>). None in high
 /// contrast, which keeps the system's own brushes.
 /// </summary>
 public static class EditorFade
@@ -677,7 +819,6 @@ public static class EditorFade
         host.Children.Add(bottom);
         ScrollViewer? scroll = null;
         uint? painted = null;
-        var hover = false;
         void Update()
         {
             if (scroll is null) return;
@@ -687,7 +828,7 @@ public static class EditorFade
             var showBottom = !Brand.HighContrast && visible > 0 && offset + visible < scroll.ExtentHeight - 0.5;
             if (showTop || showBottom)
             {
-                var token = hover && box.FocusState == FocusState.Unfocused ? Sheet.ControlFillHover : Sheet.ControlFill;
+                var token = Sheet.Field;
                 var theme = box.ActualTheme == ElementTheme.Dark ? ElementTheme.Dark : ElementTheme.Light;
                 var rgb = theme == ElementTheme.Dark ? token.Dark : token.Light;
                 if (painted != rgb)
@@ -717,16 +858,6 @@ public static class EditorFade
         box.GotFocus += (_, _) => Update();
         box.LostFocus += (_, _) => Update();
         box.ActualThemeChanged += (_, _) => Update();
-        box.PointerEntered += (_, _) =>
-        {
-            hover = true;
-            Update();
-        };
-        box.PointerExited += (_, _) =>
-        {
-            hover = false;
-            Update();
-        };
         return host;
     }
 
@@ -1330,8 +1461,8 @@ public static class Card
     /// <summary>A card. <paramref name="large"/> is kept for the pages that ask for it; every card now has the same corners.</summary>
     public static Border Make(UIElement? child = null, bool large = false) => new()
     {
-        Background = Palette.Theme("CardBackgroundFillColorDefaultBrush"),
-        BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
+        Background = Sheet.PanelBrush,
+        BorderBrush = Sheet.PanelBorderBrush,
         BorderThickness = new Thickness(1),
         CornerRadius = LargeRadius,
         Child = child,
@@ -1627,12 +1758,15 @@ public sealed class CardSection : UserControl
         };
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
-        Heading = new Grid { Children = { _title }, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
+        // As tall with a "?" as without, so two sections side by side start on one line (4.10: Words' stood 1 px apart).
+        Heading = new Grid { Children = { _title }, MinHeight = HeadingHeight, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
+        _title.VerticalAlignment = VerticalAlignment.Center;
         _stack = new StackPanel { Spacing = Sheet.LabelGap, Children = { Heading, card, _footer } };
         Content = _stack;
     }
 
     private readonly StackPanel _stack;
+    private const double HeadingHeight = 20;
 
     /// <summary>
     /// What stands between the title and the panel as a card of its own (a mode's <see cref="Stage"/>), <see cref="Space.L"/> over
@@ -3366,6 +3500,7 @@ public sealed class KeyCaps : UserControl
         var highContrast = Brand.HighContrast;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = _large ? Space.S : Space.XS, HorizontalAlignment = HorizontalAlignment.Center };
         var isTight = !_large && _caps.Count > 2;
+        var corners = new CornerRadius(_large ? Radius.Overlay : Radius.Keycap);
         foreach (var cap in _caps)
         {
             var label = new TextBlock
@@ -3383,22 +3518,21 @@ public sealed class KeyCaps : UserControl
                 MinWidth = _large ? 44 : isTight ? 20 : 24,
                 MinHeight = _large ? 38 : 24,
                 Padding = new Thickness(_large ? 14 : isTight ? 4 : 7, 0, _large ? 14 : isTight ? 4 : 7, 0),
-                CornerRadius = new CornerRadius(Radius.Keycap),
+                CornerRadius = corners,
                 Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
                 BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),
                 BorderThickness = new Thickness(1),
-                // In Dark the hairline lies on the face, as on macOS (#4E4E52 there). Inside the border (WinUI's default)
-                // its white at 10 % fell on the lip's black at 45 % and came out as the module's own grey: no edge at
-                // all. Light keeps the default, where the lip under the hairline is what gives the key its edge.
-                BackgroundSizing = theme == ElementTheme.Dark && !highContrast
-                    ? Microsoft.UI.Xaml.Controls.BackgroundSizing.OuterBorderEdge
-                    : Microsoft.UI.Xaml.Controls.BackgroundSizing.InnerBorderEdge,
+                // The hairline lies on the face, as on macOS. Inside the border (WinUI's default) it fell on the lip, and the
+                // two together drew a hard dark outline all round the key in Light (4.10) and none at all in Dark.
+                BackgroundSizing = highContrast
+                    ? Microsoft.UI.Xaml.Controls.BackgroundSizing.InnerBorderEdge
+                    : Microsoft.UI.Xaml.Controls.BackgroundSizing.OuterBorderEdge,
                 Child = label,
             };
             // The lip: the key's own shape 1.5 px lower, showing under the face's bottom edge.
             row.Children.Add(new Border
             {
-                CornerRadius = new CornerRadius(Radius.Keycap),
+                CornerRadius = corners,
                 Padding = new Thickness(0, 0, 0, 1.5),
                 Background = highContrast ? null : KeyCapColors.Brush(KeyCapColors.Lip, theme),
                 Child = face,
@@ -3611,52 +3745,48 @@ public static class Formatting
     }
 }
 
-/// <summary>A horizontal input level bar (green → red) with a peak marker.</summary>
+/// <summary>
+/// The microphone's level as the app draws a voice everywhere (4.10): a row of thin bars that light up from the left in the
+/// voice's amber as it gets louder, the loudest few in the caret's crimson, where a recording clips; the bar at the loudest
+/// moment stays half lit. Unlit at rest. It was a flat grey track with a sliver of green in it. As macOS' LevelMeter.
+/// </summary>
 public sealed class LevelMeter : UserControl
 {
-    private const double BarHeight = 8;
-    private readonly Border _track = new() { Height = BarHeight, CornerRadius = new CornerRadius(BarHeight / 2) };
-    private readonly Border _fill = new() { Height = BarHeight, CornerRadius = new CornerRadius(BarHeight / 2), HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Border _peak = new() { Width = 2, Height = BarHeight, CornerRadius = new CornerRadius(1), HorizontalAlignment = HorizontalAlignment.Left };
-    private float _level, _peakLevel;
+    private const int Count = 20;
+    private const int Loud = 17;
+    private const double BarWidth = 3;
+    private const double BarHeight = 14;
+    private readonly Border[] _bars = new Border[Count];
+    private int _lit = -1, _mark = -1;
 
     public LevelMeter()
     {
-        _track.Background = Palette.Brush(Tint.Gray, 0.2);
-        _peak.Background = Ui.Secondary;
-        Content = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { _track, _fill, _peak } };
-        SizeChanged += (_, _) => Update();
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        for (var i = 0; i < Count; i++)
+        {
+            row.Children.Add(_bars[i] = new Border { Width = BarWidth, Height = BarHeight, CornerRadius = new CornerRadius(BarWidth / 2) });
+        }
+        Content = row;
+        Set(0, 0);
+        ActualThemeChanged += (_, _) => Paint();
     }
 
     public void Set(float level, float peak)
     {
-        _level = Math.Clamp(level, 0, 1);
-        _peakLevel = Math.Clamp(peak, 0, 1);
-        Update();
+        var lit = (int)Math.Round(Math.Clamp(level, 0, 1) * Count);
+        var mark = peak > 0.02 ? Math.Max(lit, (int)Math.Round(Math.Clamp(peak, 0, 1) * Count)) - 1 : -1;
+        if (lit == _lit && mark == _mark) return;
+        (_lit, _mark) = (lit, mark);
+        Paint();
     }
 
-    private void Update()
+    private void Paint()
     {
-        var width = ActualWidth > 0 ? ActualWidth : Width;
-        if (double.IsNaN(width) || width <= 0) return;
-        // Colours are laid out over the whole track, so a low level stays green and only a loud one reaches red.
-        _fill.Background = new LinearGradientBrush
+        for (var i = 0; i < Count; i++)
         {
-            MappingMode = BrushMappingMode.Absolute,
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(width, 0),
-            GradientStops =
-            {
-                new GradientStop { Color = Palette.Of(Tint.Green), Offset = 0 },
-                new GradientStop { Color = Palette.Of(Tint.Green), Offset = 0.45 },
-                new GradientStop { Color = Color.FromArgb(255, 255, 204, 0), Offset = 0.65 },
-                new GradientStop { Color = Palette.Of(Tint.Orange), Offset = 0.82 },
-                new GradientStop { Color = Palette.Of(Tint.Red), Offset = 1 },
-            },
-        };
-        _fill.Width = width * _level;
-        _fill.Visibility = _level > 0.005 ? Visibility.Visible : Visibility.Collapsed;
-        _peak.Margin = new Thickness(Math.Max(0, width * _peakLevel - 2), 0, 0, 0);
-        _peak.Visibility = _peakLevel > 0.02 ? Visibility.Visible : Visibility.Collapsed;
+            var on = i < _lit;
+            _bars[i].Background = on || i == _mark ? (i >= Loud ? Brand.CaretBrush : Brand.VoiceFillBrush) : Sheet.SwitchOffBrush;
+            _bars[i].Opacity = on || i != _mark ? 1 : 0.5;
+        }
     }
 }

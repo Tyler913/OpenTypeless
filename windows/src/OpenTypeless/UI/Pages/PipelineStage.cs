@@ -65,7 +65,7 @@ internal sealed class PipelineStage : UserControl
 /// </summary>
 internal sealed class ModelCard : UserControl
 {
-    private const double Corner = 10; // metric: radius.keycapLarge
+    private const double Corner = Sheet.ControlRadius;
     private readonly Border _mark = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _name = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush);
     private readonly TextBlock _line = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
@@ -86,8 +86,8 @@ internal sealed class ModelCard : UserControl
         var row = new Grid
         {
             ColumnSpacing = Space.M,
-            MinHeight = 62, // 64 with the border
-            Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
+            MinHeight = 48,
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
@@ -96,14 +96,8 @@ internal sealed class ModelCard : UserControl
             Children = { _mark, texts, change },
         };
         _box = new Grid { Children = { row } };
-        Content = new Border
-        {
-            Background = Sheet.PanelBrush,
-            BorderBrush = Sheet.PanelBorderBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(Corner),
-            Child = _box,
-        };
+        // No box of its own (4.10): the stage is one already, and the lines of the way say where a step begins.
+        Content = _box;
     }
 
     /// <param name="mark">The model's mark.</param>
@@ -128,7 +122,7 @@ internal sealed class ModelCard : UserControl
     {
         if (_highlight == null)
         {
-            _highlight = new LandingHighlight(new Thickness(0), new CornerRadius(Corner - 1));
+            _highlight = new LandingHighlight(new Thickness(0), new CornerRadius(Corner));
             _box.Children.Insert(0, _highlight.Fill);
         }
         _highlight.Light(hold);
@@ -145,6 +139,8 @@ internal sealed class PipelinePath : Panel
     private const double LineInset = Space.S;
     private const double Hairline = 1;
     private const double MostModel = 340;
+    /// <summary>A model's mark, which the way goes through.</summary>
+    private const double Mark = 28;
 
     private readonly FrameworkElement _voice, _speech, _cleanUp, _caret;
     private readonly Rectangle[] _lines = [Line(), Line(), Line()];
@@ -218,7 +214,9 @@ internal sealed class PipelinePath : Panel
         End(_voice, 0, tall / 2);
         End(_caret, width - end, under + tall / 2);
         Across(_lines[0], end, left, tall / 2);
-        _lines[1].Arrange(new Windows.Foundation.Rect(Math.Round(width / 2), tall + LineInset / 2, Hairline, Space.XL - LineInset));
+        // From the first model's mark down to the second's.
+        var (from, to) = (tall / 2 + Mark / 2 + Space.XS, under + tall / 2 - Mark / 2 - Space.XS);
+        _lines[1].Arrange(new Windows.Foundation.Rect(Math.Round(left + Space.S + Mark / 2), from, Hairline, Math.Max(0, to - from)));
         Across(_lines[2], left + _model, width - end, under + tall / 2);
         return finalSize;
     }

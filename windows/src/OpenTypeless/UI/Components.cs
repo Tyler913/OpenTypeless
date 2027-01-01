@@ -268,6 +268,8 @@ public sealed class KeyCapLarge : UserControl
             Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
             BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),
             BorderThickness = new Thickness(1),
+            // The hairline lies on the face, not on the lip (KeyCaps).
+            BackgroundSizing = highContrast ? BackgroundSizing.InnerBorderEdge : BackgroundSizing.OuterBorderEdge,
             Child = lines,
         };
         // The lip: the key's own shape 2 px lower; held down, the face drops onto it.
@@ -573,7 +575,7 @@ public sealed class SetupChecklist : UserControl
         var head = new Grid
         {
             ColumnSpacing = Space.S,
-            Margin = new Thickness(0, 0, 0, Space.XS),
+            Margin = new Thickness(0, 0, 0, Space.S),
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
@@ -621,6 +623,7 @@ public sealed class SetupChecklist : UserControl
         if (item.State != StepState.Done && item.ActionTitle is { } label && item.Action is { } action)
         {
             var button = new Button { Content = label, VerticalAlignment = VerticalAlignment.Center };
+            Sheet.Shape(button);
             button.Click += (_, _) => action();
             AutomationProperties.SetName(button, $"{label}, {item.Title}");
             Grid.SetColumn(button, 2);
@@ -639,7 +642,7 @@ public sealed class SetupChecklist : UserControl
                 AutomationProperties.SetName(mark, L("已完成", "Done"));
                 break;
             case StepState.Blocking:
-                mark = new Ellipse { Width = Space.S, Height = Space.S, Fill = Brand.WarningBrush };
+                mark = new Ellipse { Width = Space.S, Height = Space.S, Fill = Brand.WarningFillBrush };
                 ToolTipService.SetToolTip(mark, L("听写需要它", "Needed for dictation"));
                 AutomationProperties.SetName(mark, L("听写需要它", "Needed for dictation"));
                 break;

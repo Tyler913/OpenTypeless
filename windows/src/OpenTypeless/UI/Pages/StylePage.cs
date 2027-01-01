@@ -201,7 +201,7 @@ public sealed class StylePage : PageBase
     private void BuildYou()
     {
         _hasYou = true;
-        // The field on the sheet's control fill (round 11), short while it's empty and not being typed in, with examples under
+        // The field, short while it's empty and not being typed in, with examples under
         // it as chips that add their line. As on macOS.
         var instructions = Editor(_settings.ExtraInstructions, 96,
                                   L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
@@ -220,7 +220,7 @@ public sealed class StylePage : PageBase
             if (!learnStyle.IsOn) StyleLearner.Shared.SwitchedOff();
             UpdateStyle();
         };
-        _styleNote = Editor(_settings.StyleNote, 96, L("学到的写作习惯会显示在这里，你也可以自己修改。",
+        _styleNote = Editor(_settings.StyleNote, 120, L("学到的写作习惯会显示在这里，你也可以自己修改。",
                                                        "What's learned about how you write shows here. You can edit it too."),
                             text => _settings.StyleNote = text);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_styleNote, learnTitle);
@@ -292,7 +292,7 @@ public sealed class StylePage : PageBase
     // MARK: Vocabulary rows
 
     /// <summary>
-    /// The add field at the top of the vocabulary (round 11): a + and the box on the sheet's control fill across the row,
+    /// The add field at the top of the vocabulary (round 11): a + and the box in a field's white and edge across the row,
     /// adding what's typed on Enter or at a comma (a pasted list is split at commas, 、 and line breaks), what couldn't go
     /// in under it. The stored value stays the comma-separated string the prompts and VocabularyHints read; adding goes
     /// through ImportVocabulary, so duplicates and over-long terms are left out as an import leaves them out. The same as
@@ -325,14 +325,14 @@ public sealed class StylePage : PageBase
         inside.Children.Add(_addTerm);
         _addField.MinHeight = Sheet.ControlHeight;
         _addField.CornerRadius = new CornerRadius(Sheet.ControlRadius);
-        _addField.Background = Sheet.ControlFillBrush;
+        _addField.Background = Sheet.FieldBrush;
         _addField.BorderThickness = new Thickness(1);
-        _addField.BorderBrush = clear;
+        _addField.BorderBrush = Sheet.FieldBorderBrush;
         _addField.Padding = new Thickness(Space.M, 0, Space.M, 0);
         _addField.Child = inside;
-        // The accent's edge while it has the focus, none at rest.
-        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Brand.Brush(Sheet.Accent, Brand.ThemeOf(_addField), 0.6);
-        _addTerm.LostFocus += (_, _) => _addField.BorderBrush = clear;
+        // An ink edge while it's typed in, as every field.
+        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Brand.InkBrush;
+        _addTerm.LostFocus += (_, _) => _addField.BorderBrush = Sheet.FieldBorderBrush;
         _addTerm.KeyDown += (_, e) =>
         {
             if (e.Key == Windows.System.VirtualKey.Escape && _addTerm.Text.Length > 0)

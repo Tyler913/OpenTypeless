@@ -5,7 +5,7 @@ import TypelessCore
 
 // MARK: - The way of a dictation (4.0)
 
-/// AI providers' stage: the way from your voice to the cursor, with the two models it goes through as cards on it, each
+/// AI providers' stage: the way from your voice to the cursor, with the two models it goes through on it (4.10: no cards on the card), each
 /// with Change. Beside each other where the page has room, one under the other where it hasn't. Two cards always. Windows:
 /// `ModelFlow`.
 struct ModelFlow<Cards: View>: View {
@@ -192,10 +192,9 @@ struct FlowCard<Mark: View, Trailing: View>: View {
             .help([name, help].compactMap { $0 }.joined(separator: "\n\n"))
             trailing.fixedSize()
         }
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s)
-        .frame(maxWidth: .infinity, minHeight: 64, maxHeight: .infinity)
-        .background { CardSurface(radius: Radius.control + Space.xs) }
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, Space.xs)
+        .frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(section)
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))

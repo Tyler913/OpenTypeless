@@ -74,6 +74,8 @@ enum Brand {
     static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
     /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.
     static let warning = Color.dynamic(light: 0x8A6700, dark: 0xFFD60A) // token: warning
+    /// A warning's dot and its sign (4.10): the text's dark gold is a brown speck at 6 pt. Never a text colour.
+    static let warningFill = Color.dynamic(light: 0xEBA500, dark: 0xFFD60A) // token: warningFill
     /// The soft selection: the selected sidebar row and search result, and the row a search or a Fix lands on. Ink at 8 %
     /// in Light mode; white at 16 % in Dark mode (on the dark sidebar, #141414, white at 10 % came to only #2C2C2C, a step
     /// the eye barely finds; 16 % gives about #3A3A3A).
@@ -152,13 +154,13 @@ enum HueGlyph {
 /// hairline (`Theme.cardBorder`) and, in Light mode only, `shadow`, so a card is raised off the page as on Windows,
 /// where the system's card brushes on Mica already do this.
 enum Surface {
-    static let canvas = Color.dynamic(light: 0xF3F3F5, dark: 0x1C1C1E) // token: surface.canvas
-    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x2A2A2D) // token: surface.card
+    static let canvas = Color.dynamic(light: 0xF5F5F7, dark: 0x151517) // token: surface.canvas
+    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F22) // token: surface.card
     /// The settings sidebar (WO-43): opaque and a step dimmer than the canvas, as Linear's sidebar, in place of the
     /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
     /// sidebar flashed dark and grey as the window opened from the menu-bar panel. In Light a single step under the
     /// canvas (round 9b judge: #E9E9EC made a third grey beside the canvas and the white cards).
-    static let sidebar = Color.dynamic(light: 0xEEEEF1, dark: 0x151517) // token: surface.sidebar
+    static let sidebar = Color.dynamic(light: 0xEFEFF2, dark: 0x0F0F11) // token: surface.sidebar
     /// A card's shadow: black at 5 %, 1 pt down, 3 pt blur; none in Dark mode.
     static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.05, darkOpacity: 0.0) // token: shadow.card
 }
@@ -170,34 +172,44 @@ enum Surface {
 /// switch and `SheetButtonStyle`) take these whenever they are on a sheet (`\.settingsCards`, set by `PageScaffold`).
 enum Sheet {
     /// The page behind the sections.
-    static let page = Color.dynamic(light: 0xF4F4F2, dark: 0x151515) // token: sheet.page
+    static let page = Color.dynamic(light: 0xF5F5F7, dark: 0x151517) // token: sheet.page
     /// A section's panel (3.0): the rounded group its rows stand in, a step off the page. It stands by light (4.0,
     /// `CardSurface`), with no outline; `panelBorder` is for what floats over a page and a mark's tile. Windows keeps it round
     /// its panels too, where the system draws so soft a shadow too faint on some screens.
-    static let panel = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F1F) // token: sheet.panel
-    static let panelBorder = Color.dynamic(light: 0xE4E4E1, dark: 0x2A2A2A) // token: sheet.panelBorder
+    static let panel = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F22) // token: sheet.panel
+    static let panelBorder = Color.dynamic(light: 0xEBEBEE, dark: 0x28282B) // token: sheet.panelBorder
     /// The light round a card (4.0): half a point of it outside the card in Light mode, over `shadow.card`; one in Dark, which
     /// has no shadow. macOS only.
     static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.04) // token: card.lift
     /// The 1 px line on top of every row (and under a section's label, the first row's line).
-    static let hairline = Color.dynamic(light: 0xEDEDEA, dark: 0x2B2B2B) // token: sheet.hairline
+    static let hairline = Color.dynamic(light: 0xECECEF, dark: 0x2B2B2F) // token: sheet.hairline
     /// A row's title, a control's value.
-    static let primary = Color.dynamic(light: 0x1C1C1C, dark: 0xEDEDED) // token: sheet.primary
+    static let primary = Color.dynamic(light: 0x1C1C1E, dark: 0xEDEDEF) // token: sheet.primary
     /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: the quiet text of the
     /// whole app (WO-192; the system's own is about 3.9:1 on white), at least 4.5:1 on every ground it stands on
     /// (test_design_tokens.py). `.secondary` is this one too on a sheet page and in History, which set it as theirs.
     /// `.tertiary` is for glyphs, separators and placeholders only.
-    static let secondary = Color.dynamic(light: 0x626262, dark: 0xA9A9A9) // token: sheet.secondary
-    /// The fill of a pop-up, a button and a field (no border).
-    static let controlFill = Color.dynamic(light: 0xF0F0EE, dark: 0x2C2C2C) // token: sheet.controlFill
-    static let controlFillHover = Color.dynamic(light: 0xE6E6E3, dark: 0x363636) // token: sheet.controlFillHover
+    static let secondary = Color.dynamic(light: 0x626267, dark: 0xA9A9AE) // token: sheet.secondary
+    /// What an empty field says: as `secondary`, a step quieter on the fields' deep grey in Dark, so it doesn't read as typed.
+    static let prompt = Color.dynamic(light: 0x626267, dark: 0x96969C) // token: sheet.prompt
+    /// The fill of what is pressed: a pop-up and a button (no border). What is typed in has an edge instead (`field`).
+    static let controlFill = Color.dynamic(light: 0xF0F0F3, dark: 0x2D2D31) // token: sheet.controlFill
+    static let controlFillHover = Color.dynamic(light: 0xE6E6EA, dark: 0x38383D) // token: sheet.controlFillHover
+    /// What is typed in (4.10): white in Light and sunk a step in Dark, inside a one-point edge (`sheetFieldGround`), so a
+    /// field never reads as a grey slab or as a button.
+    static let field = Color.dynamic(light: 0xFFFFFF, dark: 0x19191B) // token: sheet.field
+    static let fieldBorder = Color.dynamic(light: 0xDADADF, dark: 0x3A3A3F) // token: sheet.fieldBorder
+    /// A row of segments: the track, and the chosen one raised on it (`SegmentThumb`). The track is also a selected
+    /// entry's ground in History.
+    static let track = Color.dynamic(light: 0xEAEAEE, dark: 0x2A2A2E) // token: sheet.track
+    static let thumb = Color.dynamic(light: 0xFFFFFF, dark: 0x48484E) // token: sheet.thumb
     /// An "on" switch's track and the selection: a calm green.
     static let accent = Color.dynamic(light: 0x3E9B6E, dark: 0x5FB38A) // token: sheet.accent
     /// An "on" switch's knob, and text on an `accent` fill.
     static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xF2F2F2) // token: sheet.onAccent
     /// An "off" switch: a neutral track and knob.
-    static let switchOff = Color.dynamic(light: 0xDCDCD9, dark: 0x3A3A3A) // token: sheet.switchOff
-    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
+    static let switchOff = Color.dynamic(light: 0xD9D9DE, dark: 0x3B3B40) // token: sheet.switchOff
+    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9B9BA0) // token: sheet.switchOffKnob
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
     static let columnMax: CGFloat = 960 // metric: sheet.columnMax
@@ -1706,11 +1718,16 @@ struct Banner<Trailing: View>: View {
     let text: String
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsCards) private var onSheet
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// What the ground and its edge are washed with: the capsule's yellow for a warning, the state's own colour otherwise.
+    private var tint: Color { symbol == "exclamationmark.triangle.fill" ? HUDColors.warning : color }
 
     var body: some View {
         if onSheet {
-            // On a sheet (round 11): flat, a 1 px outline in the state's colour round the text, no fill.
-            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+            // On a sheet: the state's colour as a light wash inside an edge of it (4.10). A warning is a clear yellow: its
+            // text colour thinned out read as khaki.
+            let shape = RoundedRectangle(cornerRadius: Sheet.panelRadius, style: .continuous)
             HStack(alignment: .center, spacing: Sheet.controlGap) {
                 Image(systemName: symbol)
                     .symbolRenderingMode(symbol == "exclamationmark.triangle.fill" ? SymbolRenderingMode.multicolor : SymbolRenderingMode.monochrome)
@@ -1725,7 +1742,8 @@ struct Banner<Trailing: View>: View {
             }
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
-            .overlay(shape.strokeBorder(color.opacity(0.45), lineWidth: 1).allowsHitTesting(false))
+            .background(shape.fill(tint.opacity(0.14)))
+            .overlay(shape.strokeBorder(tint.opacity(colorScheme == .dark ? 0.28 : 0.45), lineWidth: 1).allowsHitTesting(false))
         } else {
             let shape = RoundedRectangle(cornerRadius: Radius.banner, style: .continuous)
             HStack(alignment: .center, spacing: 10) {
@@ -1739,8 +1757,8 @@ struct Banner<Trailing: View>: View {
             }
             .padding(.horizontal, Space.m)
             .padding(.vertical, 9)
-            .background(shape.fill(Color.primary.opacity(0.05)))
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.08)))
+            .background(shape.fill(tint.opacity(0.14)))
+            .overlay(shape.strokeBorder(tint.opacity(colorScheme == .dark ? 0.28 : 0.45)))
         }
     }
 }
@@ -1836,18 +1854,23 @@ struct SheetHairline: View {
 /// pointer), no border, 13 pt text. `popUp` is a menu's look: the value in a softer colour and a small chevron after it.
 /// `prominent` fills it with the accent, for the one action that must stand out (Restart to update). `PageScaffold` sets
 /// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.
+///
+/// `keys` (4.10) is a pop-up whose value is key caps: they're keys already, so nothing stands behind them but the hover
+/// fill, and the chevron ends on the row's edge.
 struct SheetButtonStyle: ButtonStyle {
     var popUp = false
     var prominent = false
+    var keys = false
 
     func makeBody(configuration: Configuration) -> some View {
-        SheetButtonBody(configuration: configuration, popUp: popUp, prominent: prominent)
+        SheetButtonBody(configuration: configuration, popUp: popUp, prominent: prominent, keys: keys)
     }
 
     private struct SheetButtonBody: View {
         let configuration: Configuration
         let popUp: Bool
         let prominent: Bool
+        let keys: Bool
         @Environment(\.isEnabled) private var isEnabled
         @State private var hovering = false
 
@@ -1867,21 +1890,50 @@ struct SheetButtonStyle: ButtonStyle {
             }
             .textStyle(.body)
             .foregroundStyle(prominent ? Sheet.onAccent : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
-            .padding(.leading, popUp ? 10 : Space.m)
-            .padding(.trailing, popUp ? Space.s : Space.m)
+            .padding(.leading, keys ? Space.xs : popUp ? 10 : Space.m)
+            .padding(.trailing, keys ? Space.xs : popUp ? Space.s : Space.m)
             .frame(height: Sheet.controlHeight)
             .background {
                 if prominent {
                     shape.fill(Sheet.accent.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
                 } else {
-                    shape.fill(hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
+                    shape.fill(hovering || pressed ? Sheet.controlFillHover : keys ? Color.clear : Sheet.controlFill)
                         .overlay(shape.fill(Color.primary.opacity(pressed ? 0.06 : 0)))
                 }
             }
             .contentShape(shape)
             .opacity(isEnabled ? 1 : 0.4)
             .onHover { hovering = $0 }
+            .padding(.trailing, keys ? -Space.xs : 0)
         }
+    }
+}
+
+extension View {
+    /// The ground of what is typed in (4.10): the field's fill inside a one-point edge, ink while it has the focus. On the
+    /// field after its own padding and height.
+    func sheetFieldGround(focused: Bool = false, radius: CGFloat = Sheet.controlRadius) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(shape.fill(Sheet.field))
+            .overlay(shape.strokeBorder(focused ? Brand.ink.opacity(0.55) : Sheet.fieldBorder, lineWidth: 1)
+                .allowsHitTesting(false))
+    }
+
+    /// The track a row of segments stands in.
+    func segmentTrack(radius: CGFloat = Sheet.controlRadius) -> some View {
+        padding(2)
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Sheet.track))
+    }
+}
+
+/// The chosen segment, raised on its track by light alone: no outline, which read as a second box in the first.
+struct SegmentThumb: View {
+    var radius: CGFloat = Sheet.controlRadius - 2
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Sheet.thumb)
+            .shadow(color: .black.opacity(0.14), radius: 1, x: 0, y: 0.5)
     }
 }
 
@@ -2009,7 +2061,7 @@ struct SheetNumberField: View {
         .padding(.leading, 10)
         .padding(.trailing, Space.xs)
         .frame(height: Sheet.controlHeight)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .sheetFieldGround()
         .fixedSize()
         .accessibilityElement(children: .contain)
     }
@@ -2449,7 +2501,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     }
 }
 
-/// What an empty field says, in the secondary colour (WO-223): a text of ours over the field, since SwiftUI draws a field's own
+/// What an empty field says, in `Sheet.prompt` (WO-223): a text of ours over the field, since SwiftUI draws a field's own
 /// `prompt:` as dark as something typed, whatever colour it's given (9.7:1 beside 5.3:1). Every field's goes through here, a
 /// `TextEditor`'s too, and `check_snapshots.py` measures it in the pictures. The field itself gets neither a title nor a
 /// prompt (`TextField("", …)`), which it would draw under this one.
@@ -2499,7 +2551,7 @@ struct FieldPrompt: ViewModifier {
 
     private var text: some View {
         Text(prompt)
-            .foregroundStyle(Sheet.secondary)
+            .foregroundStyle(Sheet.prompt)
             .lineLimit(wraps ? nil : 1)
             .textRect(prompt, measured: .prompt)
             .allowsHitTesting(false)
@@ -2515,8 +2567,8 @@ extension View {
     }
 }
 
-/// A list's search field on a sheet (WO-51): a magnifier and the text on the control fill, the control's height and
-/// corners, an accent ring while it has the focus (as the vocabulary's add field), a ✕ that clears it, and Esc clears it.
+/// A list's search field on a sheet (WO-51): a magnifier and the text on the field's ground, the control's height and
+/// corners, an ink edge while it has the focus (as the vocabulary's add field), a ✕ that clears it, and Esc clears it.
 struct SheetSearchField: View {
     let prompt: String
     @Binding var text: String
@@ -2550,8 +2602,7 @@ struct SheetSearchField: View {
         }
         .padding(.horizontal, Space.m)
         .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
-        .background(shape.fill(Sheet.controlFill))
-        .overlay(shape.strokeBorder(Sheet.accent.opacity(focused ? 0.6 : 0), lineWidth: 1))
+        .sheetFieldGround(focused: focused)
         .contentShape(shape)
         .onTapGesture { focused = true }
         .animation(Motion.reduced ? nil : Motion.quick, value: focused)
@@ -2590,30 +2641,32 @@ extension Date {
     }
 }
 
-/// A horizontal input level bar (green → red) with a peak marker.
+/// The microphone's level as a row of bars (4.10; it was a grey bar with a sliver of green in it): they light up in the
+/// voice's amber as you speak, the last few in the caret's crimson when it's too loud, and the peak's bar stays half lit.
+/// The same width at rest, so nothing in the row moves. As Windows' `LevelMeter`.
 struct LevelMeter: View {
     let level: Float
     let peak: Float
 
+    private static let count = 20
+    private static let loud = 17
+    private static let barWidth: CGFloat = 3
+    private static let barHeight: CGFloat = 14
+
     var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.08))
+        let lit = Int((min(1, max(0, level)) * Float(Self.count)).rounded())
+        let mark = peak > 0.02 ? max(lit, Int((min(1, peak) * Float(Self.count)).rounded())) - 1 : -1
+        HStack(spacing: 2) {
+            ForEach(0..<Self.count, id: \.self) { index in
+                let on = index < lit
                 Capsule()
-                    .fill(LinearGradient(colors: [.green, .green, .yellow, .orange, .red], startPoint: .leading, endPoint: .trailing))
-                    .mask(alignment: .leading) {
-                        Rectangle().frame(width: width * CGFloat(min(1, max(0, level))))
-                    }
-                Capsule()
-                    .fill(Color.primary.opacity(0.55))
-                    .frame(width: 2)
-                    .offset(x: max(0, width * CGFloat(min(1, peak)) - 2))
-                    .opacity(peak > 0.02 ? 1 : 0)
+                    .fill(on || index == mark ? (index >= Self.loud ? Brand.caret : Brand.voiceFill) : Sheet.switchOff)
+                    .opacity(on || index != mark ? 1 : 0.5)
+                    .frame(width: Self.barWidth, height: Self.barHeight)
             }
         }
-        .frame(height: 8)
-        .animation(.linear(duration: 0.08), value: level)
+        .fixedSize()
+        .animation(.linear(duration: 0.08), value: lit)
     }
 }
 

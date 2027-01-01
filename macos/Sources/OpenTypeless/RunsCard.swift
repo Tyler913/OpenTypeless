@@ -35,9 +35,10 @@ struct RunsCard<Rows: View>: View {
 }
 
 /// A row of a `RunsCard`: a `CardRow`, or anything else (a row with a note under it: put both in a `VStack(spacing: 0)`).
-/// `wide`: on a line of its own.
+/// `wide`: on a line of its own, as on every other card (4.10: two side by side, one with a second line and one without,
+/// never lined up); off, beside the next such row where there's room.
 struct RunsRow<Content: View>: View {
-    var wide = false
+    var wide = true
     @ViewBuilder var content: Content
 
     var body: some View {

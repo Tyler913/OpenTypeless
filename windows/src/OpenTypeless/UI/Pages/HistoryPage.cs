@@ -201,9 +201,9 @@ public sealed class HistoryPage : PageBase
         _window = window;
         _controller = controller;
         _files = controller.Files;
-        // The sheet's control colours (round 11): its buttons, pop-ups and the search box filled and borderless, before
-        // they're laid out. (History isn't a settings sheet, so the page itself doesn't add them.)
-        if (Sheet.PageResources() is { } sheet) Resources.MergedDictionaries.Add(sheet);
+        // Its buttons and pop-ups stand on the page itself, not in a card: white with an edge, as the search box beside them
+        // (4.10; on the page's grey the controls' own grey was all but gone).
+        if (Sheet.OnPageResources() is { } onPage) Resources.MergedDictionaries.Add(onPage);
         _list = new ListView
         {
             SelectionMode = ListViewSelectionMode.Single,
@@ -219,7 +219,7 @@ public sealed class HistoryPage : PageBase
         InstallUndoKeys();
         InstallChangeKeys();
         // The selected entry on the control's fill (round 11), no card; its corners are set on each row.
-        var selectedFill = Sheet.ControlFillBrush;
+        var selectedFill = Sheet.TrackBrush;
         _list.Resources["ListViewItemBackgroundSelected"] = selectedFill;
         _list.Resources["ListViewItemBackgroundSelectedPointerOver"] = selectedFill;
         _list.Resources["ListViewItemBackgroundSelectedPressed"] = selectedFill;
@@ -746,7 +746,7 @@ public sealed class HistoryPage : PageBase
     };
 
     /// <summary>
-    /// A filter chip (WO-99): its kind's name on the control's fill, inverted while it's on. Its name and tooltip say how
+    /// A filter chip (WO-99): its kind's name in a field's white and edge, inverted while it's on. Its name and tooltip say how
     /// many records it holds ("Questions: 3"). As macOS.
     /// </summary>
     private static Button FilterChip(string title, int count, bool selected, Action choose)
@@ -763,8 +763,9 @@ public sealed class HistoryPage : PageBase
             MinWidth = 0,
             Padding = new Thickness(Space.M, 0, Space.M, 0),
             CornerRadius = new CornerRadius(ChipHeight / 2),
-            BorderThickness = new Thickness(0),
-            Background = selected ? Sheet.PrimaryBrush : Sheet.ControlFillBrush,
+            BorderThickness = new Thickness(1),
+            BorderBrush = selected ? Sheet.PrimaryBrush : Sheet.FieldBorderBrush,
+            Background = selected ? Sheet.PrimaryBrush : Sheet.FieldBrush,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
         if (selected)
@@ -772,6 +773,8 @@ public sealed class HistoryPage : PageBase
             // On, it keeps its inverted fill under the pointer too.
             chip.Resources["ButtonBackgroundPointerOver"] = Sheet.PrimaryBrush;
             chip.Resources["ButtonBackgroundPressed"] = Sheet.PrimaryBrush;
+            chip.Resources["ButtonBorderBrushPointerOver"] = Sheet.PrimaryBrush;
+            chip.Resources["ButtonBorderBrushPressed"] = Sheet.PrimaryBrush;
             chip.Resources["ButtonForegroundPointerOver"] = Sheet.PageBrush;
             chip.Resources["ButtonForegroundPressed"] = Sheet.PageBrush;
         }
@@ -1538,8 +1541,10 @@ public sealed class HistoryPage : PageBase
     {
         Child = content,
         Padding = new Thickness(Space.M),
-        CornerRadius = new CornerRadius(Sheet.ControlRadius),
-        Background = Sheet.ControlFillBrush,
+        CornerRadius = new CornerRadius(Radius.Overlay),
+        Background = Sheet.PanelBrush,
+        BorderBrush = Sheet.PanelBorderBrush,
+        BorderThickness = new Thickness(1),
     };
 
     /// <summary>"Details" (round 9b): the facts the chips leave out, as caption pairs in two columns, name and value.</summary>
@@ -2428,7 +2433,7 @@ public sealed class HistoryPage : PageBase
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             BorderThickness = new Thickness(0),
             // The turn shown on the selected entry's fill; the others quiet until the pointer is over them.
-            Background = current ? Sheet.ControlFillBrush : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            Background = current ? Sheet.TrackBrush : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };
         ToolTipService.SetToolTip(button, marker);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{UsageFormat.Count(number)}. {questionText}");

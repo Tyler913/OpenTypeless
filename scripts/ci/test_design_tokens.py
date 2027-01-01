@@ -71,8 +71,8 @@ MONOGRAM_HUES = tuple(f"monogram.{n}" for n in range(1, 9))
 PAGE_HUES_DARK = tuple(f"{name}.dark" for name in PAGE_HUES)
 # What a lifted glyph sits on in Dark: the macOS card and the Windows one, and an "on" mode tile of the menu-bar panel,
 # ink (Dark #E6E6EA) at 10 % over the macOS card.
-DARK_GLYPH_CARDS = {"the macOS card": 0x2A2A2D, "the Windows card": 0x2B2B2B}
-DARK_ON_TILE = (0xE6E6EA, 0.10, 0x2A2A2D)
+DARK_GLYPH_CARDS = {"the macOS card": 0x1F1F22, "the Windows card": 0x2B2B2B}
+DARK_ON_TILE = (0xE6E6EA, 0.10, 0x1F1F22)
 # How far a lifted glyph may turn from its page hue, in degrees.
 LIFTED_HUE_TURN = 5
 # The brand's state colours, which no hue may come near: amber (voiceFill, about 38°) and crimson (caret, about 348°).
@@ -101,8 +101,9 @@ REQUIRED_TOKENS = {
 # system's card brushes on Mica) and its own switch (WO-37; Windows' ToggleSwitch draws from the accent ramp).
 # Round 11 (design-direction-round11.md §3): the quiet sheet's colours on the settings pages, the same names and values on
 # both (macOS' `Sheet`, Windows' `Sheet` and App.xaml's `Sheet…Brush` brushes).
-SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.controlFill",
-                "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob"}
+SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.prompt", "sheet.controlFill",
+                "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob",
+                "sheet.panel", "sheet.panelBorder", "sheet.field", "sheet.fieldBorder", "sheet.track", "sheet.thumb"}
 REQUIRED_TOKENS |= SHEET_TOKENS
 REQUIRED_PLATFORM_TOKENS = {
     "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card",
@@ -124,6 +125,7 @@ MACOS_DARK_FORM_ROW = 0x2C2C2E
 XAML_BRAND_BRUSHES = {
     "BrandInkBrush": "ink", "BrandOnInkBrush": "onInk", "BrandVoiceBrush": "voice",
     "BrandVoiceFillBrush": "voiceFill", "BrandCaretBrush": "caret", "BrandWarningBrush": "warning",
+    "BrandWarningFillBrush": "warningFill",
     # Round 11: the quiet sheet's colours, as brushes for the settings pages' controls (SheetToggleSwitchStyle, Sheet.*Brush).
     "SheetPageBrush": "sheet.page", "SheetHairlineBrush": "sheet.hairline", "SheetPrimaryBrush": "sheet.primary",
     "SheetSecondaryBrush": "sheet.secondary", "SheetControlFillBrush": "sheet.controlFill",
@@ -131,6 +133,9 @@ XAML_BRAND_BRUSHES = {
     "SheetOnAccentBrush": "sheet.onAccent", "SheetSwitchOffBrush": "sheet.switchOff", "SheetSwitchOffKnobBrush": "sheet.switchOffKnob",
     # 3.0: a section's panel.
     "SheetPanelBrush": "sheet.panel", "SheetPanelBorderBrush": "sheet.panelBorder",
+    # 4.10: what is typed in, and a row of segments.
+    "SheetPromptBrush": "sheet.prompt", "SheetFieldBrush": "sheet.field", "SheetFieldBorderBrush": "sheet.fieldBorder",
+    "SheetTrackBrush": "sheet.track", "SheetThumbBrush": "sheet.thumb",
 }
 
 # Numbers that differ by design (DESIGN.md §UI): name -> (macOS, Windows). Anything not here must be equal.
@@ -665,7 +670,8 @@ def quiet_grounds(tokens):
 
     return {
         "a sheet page": solid("sheet.page"), "a panel": solid("sheet.panel"), "a control": solid("sheet.controlFill"),
-        "a control under the pointer": solid("sheet.controlFillHover"), "the canvas": solid("surface.canvas"),
+        "a control under the pointer": solid("sheet.controlFillHover"), "a field": solid("sheet.field"),
+        "a track": solid("sheet.track"), "the canvas": solid("surface.canvas"),
         "a card": solid("surface.card"), "the sidebar": solid("surface.sidebar"),
         # The status chip, and the selected search result's path.
         "the sidebar's chip": over("tile", "surface.sidebar"), "the sidebar's selection": over("selection.soft", "surface.sidebar"),

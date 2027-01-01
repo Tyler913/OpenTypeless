@@ -166,7 +166,9 @@ public static class UISnapshots
                 var (_, defaultWidth, defaultHeight) = OneColumnSize;
                 window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
-                await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
+                await CaptureSearch(window, SearchQuery(language), Path.Combine(directory, $"search-{language.RawValue()}.png"));
+                // A search no setting matches: what it says, and the way on to History.
+                if (language == AppLanguage.En) await CaptureSearch(window, SettingsIndexMiss, Path.Combine(directory, "search-none-en.png"));
                 await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-settings-ai.png"));
                 if (crowded)
                 {
@@ -570,21 +572,28 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// Recording &amp; text behind the search box, which holds the start of the Microphone section's title (three letters; two
-    /// characters in Chinese, Japanese and Korean) with its suggestions open. The suggestions are a popup, which a
-    /// capture of the window leaves out, so the open popups are drawn over it where they are.
+    /// Recording &amp; text behind the search box, which holds <paramref name="query"/> with its suggestions open. The
+    /// suggestions are a popup, which a capture of the window leaves out, so the open popups are drawn over it where they are.
     /// </summary>
-    private static async Task CaptureSearch(SettingsWindow window, AppLanguage language, string path)
+    private static async Task CaptureSearch(SettingsWindow window, string query, string path)
     {
         window.Navigate(SettingsPage.Recording);
         await Task.Delay(600);
-        var title = L("麦克风", "Microphone");
-        var length = language is AppLanguage.Zh or AppLanguage.Ja or AppLanguage.Ko ? 2 : 3;
-        window.SearchForSnapshot(title[..Math.Min(length, title.Length)]);
+        window.SearchForSnapshot(query);
         await Task.Delay(600);
         await Capture((FrameworkElement)window.Content, path, popups: true);
         window.ClearSearch();
     }
+
+    /// <summary>What the search's picture types: the start of the Microphone section's title (three letters; two characters in Chinese, Japanese and Korean).</summary>
+    private static string SearchQuery(AppLanguage language)
+    {
+        var title = L("麦克风", "Microphone");
+        return title[..Math.Min(language is AppLanguage.Zh or AppLanguage.Ja or AppLanguage.Ko ? 2 : 3, title.Length)];
+    }
+
+    /// <summary>A word of someone's dictations that no setting is found by; the same on macOS.</summary>
+    private const string SettingsIndexMiss = "invoice";
 
     /// <summary>
     /// Recording &amp; text landed on Microphone › Input device, in the middle of the page: scrolled to the row, its

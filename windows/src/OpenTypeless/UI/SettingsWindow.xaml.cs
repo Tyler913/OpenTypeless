@@ -38,7 +38,7 @@ public sealed partial class SettingsWindow : Window
     private bool _allowClose;
     /// <summary>
     /// Find a setting (WO-22): the sidebar's search box, under the app's name. Its suggestions are the settings index's
-    /// results (SettingsIndex), each its title over "Page › Section"; Enter or a click opens one, landing on it.
+    /// results (SettingsIndex), drawn by <see cref="SettingsSearchResults"/>; Enter or a click opens one, landing on it.
     /// </summary>
     private readonly AutoSuggestBox _search = new()
     {
@@ -48,13 +48,7 @@ public sealed partial class SettingsWindow : Window
         UpdateTextOnSelect = false,
     };
 
-    /// <summary>
-    /// How wide the suggestions are, at least, from the box's left edge (WO-26): the box is the sidebar's width, which
-    /// broke a result's title and path over several lines. The longest titles and paths in the settings index fit on one
-    /// line each at this width (the report gives their measured widths); a longer one ends in an ellipsis, and its
-    /// suggestion's tooltip gives it whole.
-    /// </summary>
-    private const double ResultsWidth = 432;
+    private readonly SettingsSearchResults _results;
 
     /// <summary>How long after the last keystroke the result count is said: each keystroke's own announcement cut off Narrator's echo of the letter typed.</summary>
     private static readonly TimeSpan AnnounceDelay = TimeSpan.FromMilliseconds(300);
@@ -127,8 +121,8 @@ public sealed partial class SettingsWindow : Window
         // but on History, whose own search box takes it. Ctrl+1…6 open the places (BuildNavigation).
         _search.TextChanged += OnSearchTextChanged;
         _search.QuerySubmitted += OnSearchSubmitted;
-        _search.Loaded += (_, _) => WidenSuggestions();
         Sheet.ShapeField(_search);
+        _results = new SettingsSearchResults(_search);
         Nav.AutoSuggestBox = _search;
         PaintLayer();
         Layer.ActualThemeChanged += (_, _) => PaintLayer();
@@ -299,105 +293,40 @@ public sealed partial class SettingsWindow : Window
     /// <summary>Whether <paramref name="page"/> is the page selected and shown now, built and in the window.</summary>
     private bool Shows(SettingsPage page) => PageHost.Content is PageBase shown && shown.PageId == _page && shown.Holds(page);
 
-    /// <summary>What the search box suggests for <paramref name="text"/>: the matching settings, or a line saying none match.</summary>
+    /// <summary>What the search box suggests for <paramref name="text"/>: the matching settings, or a line saying none match, and the way on to History.</summary>
     internal void ShowResults(string text)
     {
         var query = text.Trim();
         _announce.Stop();
         if (query.Length == 0)
         {
-            _search.ItemsSource = null;
-            _search.IsSuggestionListOpen = false;
+            _results.Hide();
             return;
         }
-        var results = SettingsIndex.Search(text, Localization.Resolved, modes: ModeNames());
-        var items = new List<object>();
-        if (results.Count == 0)
-        {
-            var none = Ui.Text(L($"没有符合「{query}」的设置", $"No settings match “{query}”"), TextRole.Body, Ui.Secondary, wrap: true);
-            none.IsHitTestVisible = false;
-            items.Add(none);
-        }
-        foreach (var result in results) items.Add(SuggestionView(result));
-        _search.ItemsSource = items;
-        WidenSuggestions();
-        _search.IsSuggestionListOpen = true;
+        _results.Show(query, FindSettings(text));
         if (!UISnapshots.Active) _announce.Start();
     }
 
+    /// <summary>The settings matching <paramref name="text"/>, in the UI language, best first.</summary>
+    private List<SettingsIndex.Result> FindSettings(string text) => SettingsIndex.Search(text, Localization.Resolved, modes: ModeNames());
+
     /// <summary>
-    /// "{n} settings found", or that none match, once typing pauses (<see cref="AnnounceDelay"/> after the last change),
-    /// in its turn rather than over what Narrator is saying, so it never cuts off the echo of a letter. Arrowing through
-    /// the suggestions is said by the box itself, at once.
+    /// "{n} settings found", or that none match, and then what Enter opens now, once typing pauses (<see cref="AnnounceDelay"/>
+    /// after the last change), in its turn rather than over what Narrator is saying, so it never cuts off the echo of a
+    /// letter. Arrowing through the suggestions is said by the box itself, at once.
     /// </summary>
     private void AnnounceResults()
     {
         var query = _search.Text.Trim();
         if (query.Length == 0 || UISnapshots.Active) return;
-        var count = SettingsIndex.Search(_search.Text, Localization.Resolved, modes: ModeNames()).Count;
-        PageBase.Announce(_search, count switch
+        var count = FindSettings(_search.Text).Count;
+        var found = count switch
         {
-            0 => L($"没有符合「{query}」的设置", $"No settings match “{query}”"),
+            0 => SettingsSearchResults.NoMatch(query),
             1 => L("找到 1 个设置", "1 setting found"),
             _ => L($"找到 {count} 个设置", $"{count} settings found"),
-        }, important: false);
-    }
-
-    /// <summary>
-    /// Gives the suggestions' panel (the child of the box's own popup) and the list in it at least <see cref="ResultsWidth"/>:
-    /// the box sizes them to its own width, and a minimum width outranks a width in layout, so the panel keeps its left
-    /// edge under the box's and grows to the right, over the page. If the box's template has no popup there, nothing
-    /// changes and each line ends in an ellipsis instead (<see cref="SuggestionView"/>).
-    /// </summary>
-    private void WidenSuggestions()
-    {
-        foreach (var popup in PageBase.Descendants<Microsoft.UI.Xaml.Controls.Primitives.Popup>(_search))
-        {
-            if (popup.Child is not FrameworkElement panel) continue;
-            panel.MinWidth = Math.Max(panel.MinWidth, ResultsWidth);
-            // The list inside, less the panel's own border and padding, in case the box sizes the list rather than the panel.
-            var inset = panel is Border border
-                ? border.BorderThickness.Left + border.BorderThickness.Right + border.Padding.Left + border.Padding.Right
-                : 0;
-            foreach (var list in PageBase.Descendants<ListView>(panel)) list.MinWidth = Math.Max(list.MinWidth, ResultsWidth - inset);
-        }
-    }
-
-    /// <summary>
-    /// A suggestion: the page's icon, the setting's title, and "Page › Section" under it in the secondary colour, each on
-    /// one line (WO-26). A line too long for the suggestions' width ends in an ellipsis, and the suggestion's tooltip then
-    /// gives the title and path whole.
-    /// </summary>
-    private static FrameworkElement SuggestionView(SettingsIndex.Result result)
-    {
-        var page = SettingsPageInfo.Parse(result.Entry.Page) ?? SettingsPage.General;
-        var title = OneLine(Ui.Text(result.Title, TextRole.Body));
-        var path = result.Path.Length > 0 ? OneLine(Ui.Text(result.Path, TextRole.Caption, Ui.Secondary)) : null;
-        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { title } };
-        if (path != null) text.Children.Add(path);
-        // The page's glyph, quiet as the sidebar's (WO-217); a place of one page has the sidebar's own.
-        var icon = Ui.Icon(page.IsTab() && page != SettingsPage.Words ? PageHue.Glyph(page) : page.Place().Glyph(), IconSize.Medium, Ui.Secondary);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        var view = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(0, Space.XS, 0, Space.XS), Tag = result };
-        view.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        view.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetColumn(text, 1);
-        view.Children.Add(icon);
-        view.Children.Add(text);
-        var name = result.Path.Length > 0 ? $"{result.Title}, {result.Path}" : result.Title;
-        AutomationProperties.SetName(view, name);
-        void UpdateTip() => ToolTipService.SetToolTip(view, title.IsTextTrimmed || path is { IsTextTrimmed: true } ? name : null);
-        title.IsTextTrimmedChanged += (_, _) => UpdateTip();
-        if (path != null) path.IsTextTrimmedChanged += (_, _) => UpdateTip();
-        return view;
-    }
-
-    /// <summary><paramref name="block"/> on one line, ending in an ellipsis where it doesn't fit.</summary>
-    private static TextBlock OneLine(TextBlock block)
-    {
-        block.TextWrapping = TextWrapping.NoWrap;
-        block.TextTrimming = TextTrimming.CharacterEllipsis;
-        return block;
+        };
+        PageBase.Announce(_search, _results.ChosenName is { } first ? found + ". " + first : found, important: false);
     }
 
     private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -405,15 +334,27 @@ public sealed partial class SettingsWindow : Window
         if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) ShowResults(sender.Text);
     }
 
-    /// <summary>Enter, or a click on a suggestion: opens the one chosen, or else the best match.</summary>
+    /// <summary>
+    /// Enter, or a click on a suggestion: opens the one chosen, or else the best match (the panel's first row, whatever it
+    /// still shows while the last letter's results are on their way), and where no setting matches, History on these words.
+    /// </summary>
     private void OnSearchSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
-        var result = (args.ChosenSuggestion as FrameworkElement)?.Tag as SettingsIndex.Result
-                     ?? SettingsIndex.Search(args.QueryText, Localization.Resolved, modes: ModeNames()).FirstOrDefault();
-        if (result == null || SettingsPageInfo.Parse(result.Entry.Page) is not { } page) return;
-        ClearSearch();
-        if (result.SectionTitle is { } section) Land(new SettingsAnchor(page, section, result.RowTitle));
-        else Navigate(page);
+        var query = args.QueryText.Trim();
+        var chosen = SettingsSearchResults.Meaning(args.ChosenSuggestion) ?? FindSettings(args.QueryText).FirstOrDefault()
+                     ?? (query.Length > 0 ? new SettingsSearchResults.InHistory(query) : (object?)null);
+        switch (chosen)
+        {
+            case SettingsSearchResults.InHistory words:
+                ClearSearch();
+                SearchHistory(words.Query);
+                break;
+            case SettingsIndex.Result result when SettingsPageInfo.Parse(result.Entry.Page) is { } page:
+                ClearSearch();
+                if (result.SectionTitle is { } section) Land(new SettingsAnchor(page, section, result.RowTitle));
+                else Navigate(page);
+                break;
+        }
     }
 
     /// <summary>The snapshots' search: <paramref name="text"/> typed in the box, its suggestions open (UISnapshots).</summary>
@@ -428,8 +369,7 @@ public sealed partial class SettingsWindow : Window
     {
         _announce.Stop();
         _search.Text = "";
-        _search.ItemsSource = null;
-        _search.IsSuggestionListOpen = false;
+        _results.Hide();
     }
 
     /// <summary>The sheet the pages stand on (4.10): every page's ground, with a hairline and a rounded corner where it meets the title bar and the sidebar.</summary>

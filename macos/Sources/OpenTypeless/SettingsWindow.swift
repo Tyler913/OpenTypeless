@@ -233,8 +233,9 @@ final class SettingsNavigation: ObservableObject {
         page = first
     }
 
-    /// Opens History with `text` in its own search.
+    /// Opens History with `text` in its own search, in place of the sidebar's.
     func searchHistory(_ text: String) {
+        search.clear()
         page = .history
         historyEntry = HistoryEntryRequest(search: text)
     }
@@ -267,8 +268,8 @@ final class SettingsNavigation: ObservableObject {
     }
 }
 
-/// The sidebar's search field and its results (WO-22): the query, the result the arrow keys have selected, and a count
-/// that asks the field for the keyboard focus (⌘F).
+/// The sidebar's search field and its results (WO-22): the query, the row the arrow keys have selected (the results, and
+/// after them the one that looks for the same words in History), and a count that asks the field for the keyboard focus (⌘F).
 @MainActor
 final class SettingsSearch: ObservableObject {
     @Published var query = "" {
@@ -288,7 +289,10 @@ final class SettingsSearch: ObservableObject {
     /// VoiceOver's echo of the letter typed.
     static let announceDelay: TimeInterval = 0.3
 
-    var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// What's looked for: the query without the spaces round it.
+    var words: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var isSearching: Bool { !words.isEmpty }
 
     /// The settings matching the query, in the UI language, best first.
     var results: [SettingsIndex.Result] {
@@ -299,14 +303,19 @@ final class SettingsSearch: ObservableObject {
 
     func clear() { query = "" }
 
-    /// ↓ and ↑ in the field: the selection moves through the results, the field keeps the focus. VoiceOver, which stays
-    /// on the field, is told the result now selected, its title and where it is ("Test microphone, General ›
-    /// Microphone"), as Narrator reads a suggestion of the Windows search box.
+    /// ↓ and ↑ in the field: the selection moves through the rows, the field keeps the focus. VoiceOver, which stays on the
+    /// field, is told the row now selected, a result's title and where it is ("Test microphone, Settings › Recording &
+    /// text"), as Narrator reads a suggestion of the Windows search box.
     func move(by step: Int) {
+        guard isSearching else { return }
         let results = results
-        guard !results.isEmpty else { return }
-        selected = min(max(selected + step, 0), results.count - 1)
-        Self.announce(Self.spoken(results[selected]))
+        selected = min(max(selected + step, 0), results.count)
+        Self.announce(spokenRow(selected, of: results))
+    }
+
+    /// What the row at `index` is called: a result, or after the last of them the way on to History.
+    private func spokenRow(_ index: Int, of results: [SettingsIndex.Result]) -> String {
+        results.indices.contains(index) ? Self.spoken(results[index]) : Self.inHistory(words)
     }
 
     /// What a result is called for VoiceOver: its title, then where it is, if anywhere. The same as the Windows
@@ -315,11 +324,20 @@ final class SettingsSearch: ObservableObject {
         result.path.isEmpty ? result.title : "\(result.title), \(result.path)"
     }
 
-    /// Return in the field: opens the selected result.
+    /// Return in the field: opens the selected result, or History on these words.
     func openSelected() {
+        guard isSearching else { return }
         let results = results
-        guard results.indices.contains(selected) else { return }
-        navigation?.open(results[selected])
+        if results.indices.contains(selected) {
+            navigation?.open(results[selected])
+        } else {
+            navigation?.searchHistory(words)
+        }
+    }
+
+    /// The last row, under the results and where there are none: the same words, looked for in History. As on Windows.
+    static func inHistory(_ query: String) -> String {
+        L("在历史记录中搜索「\(query)」", "Search History for “\(query)”")
     }
 
     /// What the results say when there are none.
@@ -327,19 +345,20 @@ final class SettingsSearch: ObservableObject {
         L("没有符合「\(query)」的设置", "No settings match “\(query)”")
     }
 
-    /// "{n} settings found", or that none match, once typing pauses (`announceDelay` after the last change of the
-    /// query), at the normal priority, so it never cuts off VoiceOver's echo of a letter. ↓ and ↑ are still said at once.
+    /// "{n} settings found", or that none match, and then the first row, which Return opens, once typing pauses
+    /// (`announceDelay` after the last change of the query), at the normal priority, so it never cuts off VoiceOver's echo
+    /// of a letter. ↓ and ↑ are still said at once.
     private func announceResults() {
         pendingAnnouncement?.cancel()
         pendingAnnouncement = nil
         guard isSearching, !UISnapshots.active else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.isSearching else { return }
-            let count = self.results.count
-            let query = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
-            SettingsSearch.announce(count == 0 ? SettingsSearch.noMatch(query)
-                                    : count == 1 ? L("找到 1 个设置", "1 setting found") : L("找到 \(count) 个设置", "\(count) settings found"),
-                                    priority: .medium)
+            let results = self.results
+            let count = results.count
+            let found = count == 0 ? SettingsSearch.noMatch(self.words)
+                : count == 1 ? L("找到 1 个设置", "1 setting found") : L("找到 \(count) 个设置", "\(count) settings found")
+            SettingsSearch.announce(found + ". " + self.spokenRow(self.selected, of: results), priority: .medium)
         }
         pendingAnnouncement = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.announceDelay, execute: work)
@@ -671,52 +690,71 @@ struct SettingsSidebar: View {
     /// field drew at 15 pt, the selection at 10 pt).
     private static let rowMargin: CGFloat = 15
 
-    /// The results: each with its page's symbol, the row's title and where it is under it; the one ↓ and ↑ have
-    /// selected on the soft fill. A click or Return opens it.
+    /// The results: each row's title with the letters typed heavier, and under it where it is, with its page's symbol
+    /// before it, only where that changes, so five settings of one page say it once (VoiceOver hears it with
+    /// each). Last the same words looked for in History, which is there when no setting matches too. The row ↓ and ↑ have
+    /// selected, at first the first, is on the soft fill; a click or Return opens it.
     @ViewBuilder private var results: some View {
         let results = search.results
+        let words = search.words
         if results.isEmpty {
-            Text(SettingsSearch.noMatch(search.query.trimmingCharacters(in: .whitespacesAndNewlines)))
+            Text(SettingsSearch.noMatch(words))
                 .textStyle(.caption)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, Space.xs)
                 .selectionDisabled()
-        } else {
-            ForEach(Array(results.enumerated()), id: \.element) { index, result in
-                let selected = index == search.selected
-                Button { navigation.open(result) } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(result.title)
-                                .fontWeight(selected ? TextStyle.headline.weight : nil)
-                                .lineLimit(2)
-                            if !result.path.isEmpty {
-                                Text(Self.wrappingPath(result))
-                                    .textStyle(.caption)
-                                    .foregroundStyle(Sheet.secondary)
-                                    .lineLimit(2)
-                            }
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: (SettingsPage.parse(result.entry.page) ?? .general).symbol)
-                            .font(.icon(IconSize.medium))
-                            .foregroundStyle(selected ? Brand.ink : Sheet.secondary)
-                            .frame(width: IconSize.large, height: IconSize.large)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .background { if UISnapshots.active && index == results.count - 1 { SidebarProbe(part: .lastRow) } }
-                .modifier(SelectedRowInk(isSelected: selected))
-                .listItemTint(.monochrome)
-                .listRowBackground(SidebarSelection(isSelected: selected))
-                .selectionDisabled()
-                .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+        ForEach(Array(results.enumerated()), id: \.element) { index, result in
+            let names = index == 0 || results[index - 1].path != result.path
+            resultRow(symbol: names ? (SettingsPage.parse(result.entry.page) ?? .general).symbol : nil,
+                      title: Text(result.title, found: words, heavy: TextStyle.headline.font(), wordStarts: true),
+                      path: names && !result.path.isEmpty ? Self.wrappingPath(result) : nil,
+                      spoken: SettingsSearch.spoken(result), selected: index == search.selected) {
+                navigation.open(result)
             }
         }
+        // The sign that it leads to another search stays with the last word.
+        resultRow(symbol: "magnifyingglass", title: Text(verbatim: SettingsSearch.inHistory(words) + "\u{00A0}›"), path: nil,
+                  spoken: SettingsSearch.inHistory(words), selected: search.selected >= results.count, last: true) {
+            navigation.searchHistory(words)
+        }
+    }
+
+    /// A row of the results. Without a `symbol`, its place stays empty and the title keeps its column.
+    private func resultRow(symbol: String?, title: Text, path: String?, spoken: String, selected: Bool,
+                           last: Bool = false, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            Label {
+                VStack(alignment: .leading, spacing: 1) {
+                    title.lineLimit(2)
+                    if let path {
+                        Text(path)
+                            .textStyle(.caption)
+                            .foregroundStyle(Sheet.secondary)
+                            .lineLimit(2)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: symbol ?? "circle")
+                    .font(.icon(IconSize.medium))
+                    .foregroundStyle(selected ? Brand.ink : Sheet.secondary)
+                    .frame(width: IconSize.large, height: IconSize.large)
+                    .opacity(symbol == nil ? 0 : 1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // The snapshots' sidebar.txt: where the last row ends.
+        .background { if UISnapshots.active && last { SidebarProbe(part: .lastRow) } }
+        .modifier(SelectedRowInk(isSelected: selected))
+        .listItemTint(.monochrome)
+        .listRowBackground(SidebarSelection(isSelected: selected))
+        .selectionDisabled()
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

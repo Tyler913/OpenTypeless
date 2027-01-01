@@ -162,11 +162,16 @@ class RepositoryIndex(unittest.TestCase):
         # WO-22 should-fix 3: ↓ / ↑ on macOS announce the result as Narrator reads the Windows suggestion: its title,
         # then its path.
         swift = read(os.path.join(ROOT, "macos/Sources/OpenTypeless/SettingsWindow.swift"))
-        cs = read(os.path.join(ROOT, "windows/src/OpenTypeless/UI/SettingsWindow.xaml.cs"))
+        cs = read(os.path.join(ROOT, "windows/src/OpenTypeless/UI/SettingsSearchResults.cs"))
         self.assertIn('result.path.isEmpty ? result.title : "\\(result.title), \\(result.path)"', swift)
         self.assertIn('result.Path.Length > 0 ? $"{result.Title}, {result.Path}" : result.Title', cs)
         move = swift[swift.index("func move(by step: Int)"):]
-        self.assertIn("Self.announce(Self.spoken(results[selected]))", move[:move.index("\n    }\n")])
+        self.assertIn("Self.announce(spokenRow(selected, of: results))", move[:move.index("\n    }\n")])
+        # The last row, the same words looked for in History: said alike too.
+        row = swift[swift.index("func spokenRow("):]
+        self.assertIn("Self.spoken(results[index]) : Self.inHistory(words)", row[:row.index("\n    }\n")])
+        self.assertIn('L("在历史记录中搜索「\\(query)」", "Search History for “\\(query)”")', swift)
+        self.assertIn('L($"在历史记录中搜索「{query}」", $"Search History for “{query}”")', cs)
 
 
 class Parser(unittest.TestCase):

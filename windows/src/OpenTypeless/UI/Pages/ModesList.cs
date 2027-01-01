@@ -103,8 +103,7 @@ internal sealed class ModesList : UserControl
             Margin = new Thickness(-Space.XS, 0, -Space.XS, 0),
         };
         AutomationProperties.SetName(_list, SettingsPage.Modes.Title());
-        foreach (var key in new[] { "ListViewItemBackgroundSelected", "ListViewItemBackgroundSelectedPointerOver", "ListViewItemBackgroundSelectedPressed" })
-            _list.Resources[key] = Sheet.PanelBrush;
+        Sheet.ShapeChosenRow(_list);
         _list.SelectionChanged += OnSelectionChanged;
         _list.PreviewKeyDown += OnKey;
         _list.PreviewKeyUp += (_, _) => _byArrow = false;

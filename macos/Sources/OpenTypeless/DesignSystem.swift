@@ -197,8 +197,8 @@ enum Sheet {
     /// field never reads as a grey slab or as a button.
     static let field = Color.dynamic(light: 0xFFFFFF, dark: 0x19191B) // token: sheet.field
     static let fieldBorder = Color.dynamic(light: 0xDADADF, dark: 0x3A3A3F) // token: sheet.fieldBorder
-    /// A row of segments: the track, and the chosen one raised on it (`SegmentThumb`). The track is also a selected
-    /// entry's ground in History.
+    /// A row of segments: the track, and the chosen one raised on it (`SegmentThumb`). The track is also the
+    /// ground of a list's chosen row, History's and Modes'.
     static let track = Color.dynamic(light: 0xEAEAEE, dark: 0x2A2A2E) // token: sheet.track
     static let thumb = Color.dynamic(light: 0xFFFFFF, dark: 0x48484E) // token: sheet.thumb
     /// An "on" switch's track and the selection: a calm green.

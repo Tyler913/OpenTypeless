@@ -484,6 +484,20 @@ public static class Sheet
         chip.Margin = new Thickness(0, 0, -Space.XS - 1, 0);
     }
 
+    /// <summary>
+    /// The chosen row of a list that stands on the page (History's entries, Modes' modes): the soft grey and nothing else. White
+    /// is for what's operated, so it's no card; the bar at the edge is the sidebar's alone. High contrast keeps the system's bar.
+    /// </summary>
+    public static void ShapeChosenRow(ListView list)
+    {
+        foreach (var state in new[] { "", "PointerOver", "Pressed" }) list.Resources["ListViewItemBackgroundSelected" + state] = TrackBrush;
+        if (Brand.HighContrast) return;
+        foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled" })
+        {
+            list.Resources["ListViewItemSelectionIndicator" + state + "Brush"] = new SolidColorBrush(Colors.Transparent);
+        }
+    }
+
     /// <summary>The track a row of segments stands in.</summary>
     public static Border SegmentTrack(UIElement segments) => new()
     {

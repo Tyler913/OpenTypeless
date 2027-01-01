@@ -215,19 +215,8 @@ public sealed class HistoryPage : PageBase
         InstallListKeys();
         InstallUndoKeys();
         InstallChangeKeys();
-        // The selected entry on the control's fill (round 11) and nothing else: no card, no bar at its edge. Its corners are
-        // set on each row.
-        var selectedFill = Sheet.TrackBrush;
-        _list.Resources["ListViewItemBackgroundSelected"] = selectedFill;
-        _list.Resources["ListViewItemBackgroundSelectedPointerOver"] = selectedFill;
-        _list.Resources["ListViewItemBackgroundSelectedPressed"] = selectedFill;
-        if (!Brand.HighContrast)
-        {
-            foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled" })
-            {
-                _list.Resources["ListViewItemSelectionIndicator" + state + "Brush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            }
-        }
+        // Its corners are set on each row.
+        Sheet.ShapeChosenRow(_list);
         // The list 12 past the column on each side: an entry's fill, which the item draws 4 inside it, then reaches 8
         // past the text, which stands on the title's edge (round 11a, as a sheet's landed row; RowInset).
         _list.Margin = new Thickness(-RowInset, 0, -RowInset, 0);

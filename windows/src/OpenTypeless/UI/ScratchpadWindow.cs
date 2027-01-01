@@ -255,12 +255,7 @@ public sealed class ScratchpadWindow : Window
 
         _rows.Clear(); // built again: the rows belong to the list before
         _list = new ListView { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0, 0, 0, 8) };
-        // The chosen note is the one on the soft fill, as History's entry: no bar at its edge.
-        if (!Brand.HighContrast)
-        {
-            foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled" })
-                _list.Resources["ListViewItemSelectionIndicator" + state + "Brush"] = new SolidColorBrush(Colors.Transparent);
-        }
+        Sheet.ShapeChosenRow(_list);
         _list.SelectionChanged += (_, _) =>
         {
             // Only a click: the list is also rebuilt and selected from code, which changes nothing here.
@@ -269,6 +264,7 @@ public sealed class ScratchpadWindow : Window
         // Their selection's fill is the theme's.
         _list.ActualThemeChanged += (_, _) =>
         {
+            Sheet.ShapeChosenRow(_list);
             _rows.Clear();
             _list.Items.Clear();
             RefreshList();
@@ -594,7 +590,6 @@ public sealed class ScratchpadWindow : Window
                 Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
                 CornerRadius = new CornerRadius(Radius.Overlay),
             };
-            StyleSelection(row.Item);
         }
         row.Item.Content = Row(title, stamp, preview, chosen, query);
         _rows[note.Id] = (row.Item, says);
@@ -693,15 +688,6 @@ public sealed class ScratchpadWindow : Window
     }
 
     // MARK: - Rows
-
-    /// <summary>The selected row on the soft selection (round 9), not the accent's, in the overlay radius.</summary>
-    private void StyleSelection(ListViewItem item)
-    {
-        var selection = Brand.SelectionBrush(Brand.ThemeOf(_list));
-        item.Resources["ListViewItemBackgroundSelected"] = selection;
-        item.Resources["ListViewItemBackgroundSelectedPointerOver"] = selection;
-        item.Resources["ListViewItemBackgroundSelectedPressed"] = selection;
-    }
 
     /// <summary>
     /// A note in the list, at least 56 tall (round 9 §4.12): its first line on up to two lines ("" for an empty note),

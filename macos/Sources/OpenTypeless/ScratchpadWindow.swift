@@ -526,7 +526,7 @@ struct ScratchpadSidebar: View {
         .buttonStyle(.plain)
         .listRowBackground(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                // The soft selection, as the settings sidebar's and History's, whether or not the list has the focus: the
+                // The soft selection, as the settings sidebar's (this one is glass too), whether or not the list has the focus: the
                 // system's own would be the accent, a near-black slab with white text.
                 .fill(selected ? Brand.selection : Color.clear)
                 .padding(.horizontal, 10) // spacing-exempt: the settings sidebar's selection inset (DESIGN.md, Scratchpad)

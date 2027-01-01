@@ -474,7 +474,7 @@ public static class Sheet
     }
 
     /// <summary>
-    /// The chosen row of a list that stands on the page (History's entries, Modes' modes): the soft grey and nothing else. White
+    /// The chosen row of a list that stands on the page (History's entries, Modes' modes, the Scratchpad's notes): the soft grey and nothing else. White
     /// is for what's operated, so it's no card; the bar at the edge is the sidebar's alone. High contrast keeps the system's bar.
     /// </summary>
     public static void ShapeChosenRow(ListView list)

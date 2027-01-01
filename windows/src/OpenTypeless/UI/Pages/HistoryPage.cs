@@ -90,7 +90,7 @@ public sealed class HistoryPage : PageBase
     private readonly SessionController _controller;
     /// <summary>Export, in the list's head.</summary>
     private readonly DropDownButton _export = new();
-    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Export, IconSize.Medium);
+    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Upload, IconSize.Medium);
     private bool _exporting;
     private readonly FileTranscriber _files;
     private readonly AutoSuggestBox _search = new()
@@ -651,7 +651,7 @@ public sealed class HistoryPage : PageBase
         if (!saved) return;
         Ui.SetGlyph(_exportIcon, Glyphs.CheckMark);
         await Task.Delay(Motion.Feedback);
-        Ui.SetGlyph(_exportIcon, Glyphs.Export);
+        Ui.SetGlyph(_exportIcon, Glyphs.Upload);
     }
 
     /// <summary>Recomputes the space history takes (off the UI thread).</summary>
@@ -2849,14 +2849,15 @@ public sealed class HistoryPage : PageBase
         if (record.IsPlayable) row.Children.Add(PlaybackControl(record));
         var copyIcon = Ui.Icon(Glyphs.Copy, IconSize.Medium);
         var copyText = Ui.Text(L("复制", "Copy"), TextRole.Body);
-        // As wide as the longer of its two words, so nothing moves as it says "Copied".
-        copyText.MinWidth = Math.Ceiling(Math.Max(TextFit.Width(copyText, L("复制", "Copy")), TextFit.Width(copyText, L("已复制", "Copied"))));
         var copy = new Button
         {
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { copyIcon, copyText } },
             IsEnabled = record.CopiedText.Length > 0,
         };
         Sheet.Shape(copy);
+        // As wide as with the longer of its two words, whichever it says in the middle, so nothing moves as it says "Copied".
+        var words = Math.Ceiling(Math.Max(TextFit.Width(copyText, L("复制", "Copy")), TextFit.Width(copyText, L("已复制", "Copied"))));
+        copy.MinWidth = words + IconSize.Medium + Space.S + copy.Padding.Left + copy.Padding.Right + copy.BorderThickness.Left + copy.BorderThickness.Right;
         // On a question it copies the answer (WO-97), and its tooltip says so.
         if (record.CopiesAnswer) ToolTipService.SetToolTip(copy, L("复制答案", "Copy answer"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, L("复制", "Copy"));

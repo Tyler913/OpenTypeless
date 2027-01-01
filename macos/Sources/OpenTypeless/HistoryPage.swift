@@ -1638,7 +1638,16 @@ private struct HistoryDetail: View {
         .fixedSize()
     }
 
-    /// As wide as the longer of its two words, so nothing moves as it says "Copied".
+    private func copyLabel(copied: Bool) -> some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: IconSize.medium)
+            Text(copied ? L("已复制", "Copied") : L("复制", "Copy"))
+        }
+    }
+
+    /// As wide as with the longer of its two words, whichever it says in the middle, so nothing moves as it says "Copied".
     private var copyButton: some View {
         Button {
             // A question's answer (WO-97); the line over the question has its own.
@@ -1649,15 +1658,10 @@ private struct HistoryDetail: View {
                 withAnimation(Motion.reduced ? nil : Motion.quick) { copied = false }
             }
         } label: {
-            HStack(spacing: Space.s) {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: IconSize.medium)
-                ZStack(alignment: .leading) {
-                    Text(L("复制", "Copy")).hidden()
-                    Text(L("已复制", "Copied")).hidden()
-                    Text(copied ? L("已复制", "Copied") : L("复制", "Copy"))
-                }
+            ZStack {
+                copyLabel(copied: false).hidden()
+                copyLabel(copied: true).hidden()
+                copyLabel(copied: copied)
             }
         }
         .buttonStyle(SheetButtonStyle())

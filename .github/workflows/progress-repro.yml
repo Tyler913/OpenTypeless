@@ -1,0 +1,60 @@
+name: Progress bar repro (temporary)
+on:
+  push:
+    branches: [claude/progress-repro]
+permissions:
+  contents: read
+jobs:
+  repro:
+    name: ${{ matrix.code }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { code: old, arch: x64, runner: windows-latest }
+          - { code: new, arch: x64, runner: windows-latest }
+          - { code: new, arch: arm64, runner: windows-11-arm }
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: The pages as in 4.9.1
+        if: matrix.code == 'old'
+        run: |
+          git fetch -q --depth 1 origin f61c8703a5 2>$null
+          git fetch -q --depth 1 origin main
+          git checkout FETCH_HEAD -- src/OpenTypeless/UI/Pages src/OpenTypeless/UI/UISnapshots.cs src/OpenTypeless/Services/Updater.cs
+      - name: Build
+        run: |
+          $platform = if ('${{ matrix.arch }}' -eq 'arm64') { 'ARM64' } else { 'x64' }
+          dotnet publish src\OpenTypeless\OpenTypeless.csproj -c Release -r win-${{ matrix.arch }} -p:Platform=$platform --self-contained -o out --nologo -v quiet *>&1 | Tee-Object build.log
+          if ($LASTEXITCODE) {
+            $tail = ((Select-String -Path build.log -Pattern 'error' | Select-Object -First 15 | ForEach-Object Line) -join '%0A')
+            Write-Output "::error title=Build::$tail"; exit 1
+          }
+      - run: ../scripts/ci/raise_display.ps1
+      - name: Watch the bars
+        run: |
+          $env:PROGRESS_CHECK = "$env:RUNNER_TEMP\progress.txt"
+          $env:OPENTYPELESS_DATA_DIR = "$env:RUNNER_TEMP\data"
+          $app = Start-Process out\OpenTypeless.exe -PassThru
+          if (-not $app.WaitForExit(180000)) { $app.Kill(); Write-Output '::error::hung' }
+          $text = if (Test-Path $env:PROGRESS_CHECK) { Get-Content $env:PROGRESS_CHECK } else { @('no report') }
+          $text
+          foreach ($line in $text) { if ($line) { Write-Output "::notice title=${{ matrix.code }} ${{ matrix.arch }}::$line" } }
+      - name: The snapshots' own check
+        if: matrix.code == 'new'
+        run: |
+          $env:OPENTYPELESS_DATA_DIR = "$env:RUNNER_TEMP\data2"
+          Remove-Item Env:PROGRESS_CHECK -ErrorAction SilentlyContinue
+          $app = Start-Process out\OpenTypeless.exe -ArgumentList '--snapshot-ui', "$env:RUNNER_TEMP\shots", '--lang', 'en', '--light', '--demo' -PassThru
+          if (-not $app.WaitForExit(600000)) { $app.Kill(); Write-Output '::error::hung'; exit 1 }
+          if (Test-Path "$env:RUNNER_TEMP\shots\error.txt") { Write-Output "::error title=Snapshots::$((Get-Content "$env:RUNNER_TEMP\shots\error.txt") -join '%0A')"; exit 1 }
+          Write-Output "::notice title=Snapshots ${{ matrix.arch }}::ok, $((Get-ChildItem "$env:RUNNER_TEMP\shots" -Filter *.png).Count) pictures"

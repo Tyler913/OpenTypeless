@@ -81,6 +81,11 @@ public partial class App : Application
             _ = UIMeasure.Run(measurements);
             return;
         }
+        if (Environment.GetEnvironmentVariable("PROGRESS_CHECK") is { Length: > 0 } check)
+        {
+            _ = ProgressCheck.Run(check);
+            return;
+        }
         if (Program.PasteCheck is { } paste)
         {
             _ = PasteCheck.Run(paste.File, paste.Target);

@@ -271,8 +271,8 @@ MODE_PAGES_PICTURES = ("modes-dictate-en.png", "modes-ask-en.png", "modes-edit-e
                        "narrow-de-modes-dictate.png", "narrow-de-modes-ask.png", "narrow-de-modes-keys.png")
 
 # And Home with its "Teach a mode" (WO-210), which needs no mode of the speaker's own: at the size the window opens at, and in
-# German at the minimum, scrolled to the row, in the same scenario.
-HOME_TEACH_PICTURES = ("default-en-home-teach.png", "narrow-de-home-teach.png")
+# German at the minimum, scrolled to the row, in the same scenario; the first with the band's other chart too, the weeks.
+HOME_TEACH_PICTURES = ("default-en-home-teach.png", "default-en-home-weeks.png", "narrow-de-home-teach.png")
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question

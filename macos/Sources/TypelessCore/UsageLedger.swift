@@ -309,27 +309,6 @@ public struct UsageLedger: Equatable, Sendable {
     /// `estimatedWaitPerDictation` over every day kept.
     public var estimatedWait: Double { Self.estimatedWaitPerDictation(Array(days.values)) }
 
-    /// The current run of days with dictation (still alive when today has none yet, like GitHub's), and the longest.
-    public func streaks(today: CalendarDay) -> (current: Int, longest: Int) {
-        func active(_ day: CalendarDay) -> Bool { (self.day(day)?.dictations ?? 0) > 0 }
-        var current = 0
-        var cursor = active(today) ? today : today.adding(days: -1)
-        while active(cursor) {
-            current += 1
-            cursor = cursor.adding(days: -1)
-        }
-        var longest = 0
-        var run = 0
-        var previous: CalendarDay?
-        for key in days.keys.sorted() {
-            guard (days[key]?.dictations ?? 0) > 0, let date = CalendarDay(key: key) else { continue }
-            run = previous.map { $0.adding(days: 1) == date } == true ? run + 1 : 1
-            longest = max(longest, run)
-            previous = date
-        }
-        return (current, max(longest, current))
-    }
-
     /// GitHub-style activity grid: `weeks` columns of seven days ending with the week that holds `today`, each week
     /// starting on `firstWeekday` (0 = Sunday). Level 0 means no dictation; 1–4 are the quartiles of the busy days
     /// shown, so the shading adapts to how much you talk.

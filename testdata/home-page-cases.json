@@ -1,18 +1,40 @@
 {
-  "about": "4.0 (WO-218): Home's layout (HomeLayout on both platforms). columns: Recent beside Activity on a page so wide, or over it. activity: how many weeks the grid shows and a day's square, to 0.01. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
-  "columns": [
-    {"width": 908, "recent": 552, "activity": 340, "sideBySide": true},
-    {"width": 720, "recent": 364, "activity": 340, "sideBySide": true},
-    {"width": 719, "recent": 719, "activity": 719, "sideBySide": false},
-    {"width": 1200, "recent": 844, "activity": 340, "sideBySide": true}
+  "about": "Home's layout (HomeLayout on both platforms). abreast: whether the band of a page so wide has its chart beside the time saved. bars: a day's bar for its words and the busiest day's, and steps: from one of 30 bars to the next, both to 0.01. activity: how many weeks the grid shows and a day's square, to 0.01. log: the lines for dictations made so many days ago, newest first, 'day 3' the day the fourth opens. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
+  "abreast": [
+    {"width": 890, "abreast": true},
+    {"width": 720, "abreast": true},
+    {"width": 719, "abreast": false},
+    {"width": 596, "abreast": false}
+  ],
+  "bars": [
+    {"words": 1200, "busiest": 1200, "height": 88},
+    {"words": 600, "busiest": 1200, "height": 44},
+    {"words": 5, "busiest": 1200, "height": 7},
+    {"words": 0, "busiest": 1200, "height": 7},
+    {"words": 0, "busiest": 0, "height": 7}
+  ],
+  "steps": [
+    {"width": 634, "step": 21.07},
+    {"width": 596, "step": 19.76},
+    {"width": 320, "step": 10.24}
   ],
   "activity": [
-    {"width": 300, "weeks": 16, "square": 14.19},
+    {"width": 634, "weeks": 51, "square": 9.84},
+    {"width": 596, "weeks": 48, "square": 9.79},
+    {"width": 320, "weeks": 25, "square": 9.6},
+    {"width": 222, "weeks": 16, "square": 10},
     {"width": 0, "weeks": 16, "square": 4},
-    {"width": 329, "weeks": 16, "square": 16},
-    {"width": 547, "weeks": 28, "square": 15.64},
-    {"width": 647, "weeks": 33, "square": 15.85},
-    {"width": 1160, "weeks": 53, "square": 16}
+    {"width": 690, "weeks": 53, "square": 10},
+    {"width": 1160, "weeks": 53, "square": 10}
+  ],
+  "log": [
+    {"daysAgo": [0, 0, 0, 0, 0, 0], "lines": ["0", "1", "2", "3", "4"]},
+    {"daysAgo": [0, 0, 0, 1, 1, 1], "lines": ["0", "1", "2", "day 3", "3"]},
+    {"daysAgo": [1, 1, 1, 1, 1, 1], "lines": ["day 0", "0", "1", "2", "3"]},
+    {"daysAgo": [0, 1, 2, 3, 4], "lines": ["0", "day 1", "1", "day 2", "2"]},
+    {"daysAgo": [2, 3, 5, 9], "lines": ["day 0", "0", "day 1", "1", "day 2", "2"]},
+    {"daysAgo": [-1, 0, 0], "lines": ["0", "1", "2"]},
+    {"daysAgo": [], "lines": []}
   ],
   "strip": [
     {"width": 908, "modes": 6, "need": 140, "perRow": 6, "cell": 151.33},

@@ -344,20 +344,6 @@ public class UsageTests : EnglishUi
     }
 
     [Fact]
-    public void Streaks()
-    {
-        var ledger = new UsageLedger();
-        var today = new DateOnly(2026, 9, 28);
-        Assert.Equal((0, 0), ledger.Streaks(today));
-        foreach (var offset in new[] { 1, 2, 3, 10, 11, 12, 13, 14 }) ledger.AddDictation(today.AddDays(-offset), 10, 5);
-        // Today has nothing yet, so the run up to yesterday still counts.
-        Assert.Equal((3, 5), ledger.Streaks(today));
-        ledger.AddDictation(today, 1, 1);
-        Assert.Equal((4, 5), ledger.Streaks(today));
-        Assert.Equal((0, 5), ledger.Streaks(today.AddDays(2)));
-    }
-
-    [Fact]
     public void HeatmapEndsWithThisWeekAndShadesByQuartile()
     {
         var ledger = new UsageLedger();

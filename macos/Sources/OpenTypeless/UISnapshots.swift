@@ -1067,8 +1067,8 @@ enum UISnapshots {
     nonisolated(unsafe) static var teachesMode = false
 
     /// WO-210 (with `--history-long`, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's own:
-    /// `default-en-home-teach.png` at the size the window opens at, and `narrow-de-home-teach.png` in German at the minimum,
-    /// scrolled to the row. As Windows.
+    /// `default-en-home-teach.png` at the size the window opens at, `default-en-home-weeks.png` with the band's chart by week, and
+    /// `narrow-de-home-teach.png` in German at the minimum, scrolled to the row. As Windows.
     private static func captureHomeTeach(controller: SessionController, dir: URL) throws {
         let restore = AppSettings.shared.showSnapshotModes([], keys: [])
         teachesMode = true
@@ -1080,6 +1080,12 @@ enum UISnapshots {
         home.page = .home
         try save(NSHostingView(rootView: settingsView(home, controller: controller)), size: settingsOpening,
                  to: dir.appendingPathComponent("default-en-home-teach.png"))
+        let chart = AppSettings.shared.homeChart
+        AppSettings.shared.homeChart = .weeks
+        defer { AppSettings.shared.homeChart = chart }
+        try save(NSHostingView(rootView: settingsView(home, controller: controller)), size: settingsOpening,
+                 to: dir.appendingPathComponent("default-en-home-weeks.png"))
+        AppSettings.shared.homeChart = chart
         let language = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
         UserDefaults.standard.set(AppLanguage.de.rawValue, forKey: AppLanguage.defaultsKey)
         defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }

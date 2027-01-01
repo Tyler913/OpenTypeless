@@ -5,286 +5,382 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
-// Home's cards under the stage (4.0, WO-218): Recent beside Activity with its four figures, and the strip of modes.
-// Their widths are `HomeLayout`'s, shared with Windows.
+// What stands in Home's band (the chart and the figures), and under it on the page (the log of the last dictations and the
+// strip of modes). Their measures are `HomeLayout`'s, shared with Windows.
 
-// MARK: - The two columns
+// MARK: - The band's columns
 
-/// Recent beside Activity, both as tall as the taller, or Activity under Recent where the page is narrow
-/// (`HomeLayout.columns`). One view alone has the whole width.
-struct HomeColumns: Layout {
-    private func columns(_ width: CGFloat, _ subviews: Subviews) -> HomeLayout.Columns {
-        guard subviews.count == 2 else {
-            return HomeLayout.Columns(recent: Double(width), activity: Double(width), sideBySide: false)
-        }
-        return HomeLayout.columns(width: Double(width))
+/// The band's four columns, for seven views in this order: the time saved, the chart, the rule under them, and four figures.
+/// Abreast, the time saved has the first column, level with the chart's middle, the chart the other three, and each figure one.
+/// On a narrow page (`HomeLayout.isAbreast`) all stand under one another, the figures two and two.
+struct BandColumns: Layout {
+    private struct Place {
+        var frames: [CGRect] = []
+        var height: CGFloat = 0
     }
 
     private func height(_ view: LayoutSubview, _ width: CGFloat) -> CGFloat {
         view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
     }
 
+    private func place(_ subviews: Subviews, width: CGFloat) -> Place {
+        guard subviews.count == 7 else { return Place() }
+        let gap = CGFloat(HomeLayout.figureGap)
+        let abreast = HomeLayout.isAbreast(width: Double(width + 2 * Sheet.panelInset))
+        var place = Place()
+        var y: CGFloat = 0
+        let column = max(0, (width - 3 * gap) / 4)
+        if abreast {
+            let chartWidth = 3 * column + 2 * gap
+            let saved = height(subviews[0], column)
+            let chart = height(subviews[1], chartWidth)
+            let tall = max(saved, chart)
+            place.frames.append(CGRect(x: 0, y: (tall - saved) / 2, width: column, height: saved))
+            place.frames.append(CGRect(x: column + gap, y: 0, width: chartWidth, height: chart))
+            y = tall
+        } else {
+            let saved = height(subviews[0], width)
+            let chart = height(subviews[1], width)
+            place.frames.append(CGRect(x: 0, y: Space.s, width: width, height: saved))
+            place.frames.append(CGRect(x: 0, y: Space.s + saved + Space.m, width: width, height: chart))
+            y = Space.s + saved + Space.m + chart
+        }
+        y += Space.l
+        place.frames.append(CGRect(x: 0, y: y, width: width, height: 1))
+        y += 1 + Space.m
+        let perRow = abreast ? 4 : 2
+        let figure = abreast ? column : max(0, (width - gap) / 2)
+        for first in stride(from: 0, to: 4, by: perRow) {
+            let row = Array(first..<(first + perRow))
+            let heights = row.map { self.height(subviews[3 + $0], figure) }
+            if first > 0 { y += Space.l }
+            for (index, tall) in heights.enumerated() {
+                place.frames.append(CGRect(x: CGFloat(index) * (figure + gap), y: y, width: figure, height: tall))
+            }
+            y += heights.max() ?? 0
+        }
+        place.height = y
+        return place
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PageFrame.maxWidth
-        let split = columns(width, subviews)
-        if split.sideBySide {
-            let tallest = max(height(subviews[0], CGFloat(split.recent)), height(subviews[1], CGFloat(split.activity)))
-            return CGSize(width: width, height: tallest)
-        }
-        let heights = subviews.map { self.height($0, width) }
-        let gaps = CGFloat(HomeLayout.gap) * CGFloat(max(0, heights.count - 1))
-        return CGSize(width: width, height: heights.reduce(0, +) + gaps)
+        return CGSize(width: width, height: place(subviews, width: width).height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let split = columns(bounds.width, subviews)
-        if split.sideBySide {
-            let recent = CGFloat(split.recent), activity = CGFloat(split.activity)
-            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
-                              proposal: ProposedViewSize(width: recent, height: bounds.height))
-            subviews[1].place(at: CGPoint(x: bounds.maxX - activity, y: bounds.minY), anchor: .topLeading,
-                              proposal: ProposedViewSize(width: activity, height: bounds.height))
-            return
-        }
-        var y = bounds.minY
-        for subview in subviews {
-            let tall = height(subview, bounds.width)
-            subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
-                          proposal: ProposedViewSize(width: bounds.width, height: tall))
-            y += tall + CGFloat(HomeLayout.gap)
+        for (subview, frame) in zip(subviews, place(subviews, width: bounds.width).frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
         }
     }
 }
 
-/// The measures the two cards share, so their rows' lines and titles sit alike.
-private enum HomeCardMetrics {
-    static let header: CGFloat = 40
-    static let top: CGFloat = 4
-    static let bottom: CGFloat = 8
-    /// A row of Recent: two lines of text and the room round them.
-    static let recentRow: CGFloat = 60
-    /// A figure's row under the activity.
-    static let figureRow: CGFloat = 54
-}
+// MARK: - The chart
 
-/// One of the two cards: its title, what stands at the end of that line, and the content, set in from the card's sides by
-/// each row itself (Recent's take the pointer from edge to edge).
-private struct HomeSection<Trailing: View, Content: View>: View {
-    let title: String
-    @ViewBuilder var trailing: Trailing
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 0) {
-                // Beside the title, or under it where the two don't fit on one line.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.s) {
-                        heading
-                        Spacer(minLength: 0)
-                        trailing.fixedSize()
-                    }
-                    .frame(height: HomeCardMetrics.header)
-                    VStack(alignment: .leading, spacing: 0) {
-                        heading
-                        trailing
-                    }
-                    .padding(.vertical, Space.s)
-                }
-                .padding(.horizontal, Sheet.panelInset)
-                content
-            }
-            .padding(.top, HomeCardMetrics.top)
-            .padding(.bottom, HomeCardMetrics.bottom)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
-    }
-
-    private var heading: some View {
-        Text(title)
-            .font(TextStyle.rowTitle.font().weight(.semibold)) // a weight variant of rowTitle, never another size
-            .foregroundStyle(Sheet.primary)
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-// MARK: - Recent
-
-/// The last few dictations, up to two lines of each, the newest at the caret: when it was said, and the mode that wrote it
-/// or how long it took. A click copies one; History has the rest.
-struct RecentCard: View {
-    let records: [DictationRecord]
-    let openHistory: () -> Void
-    @State private var copiedID: String?
-
-    var body: some View {
-        HomeSection(title: L("最近", "Recent")) {
-            Button(action: openHistory) { Text(SettingsPage.history.title) }
-                .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.right"))
-        } content: {
-            ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
-                SheetHairline().padding(.horizontal, Sheet.panelInset)
-                Button { self.copy(record) } label: {
-                    // As many as the card holds share its height; fewer keep to their own.
-                    RecentRow(record: record, isNewest: index == 0, copied: self.copiedID == record.id,
-                              fills: records.count == HomeLayout.recentRows)
-                }
-                .buttonStyle(HoverButtonStyle(cornerRadius: 0))
-                .help(L("点击复制", "Click to copy"))
-            }
-        }
-    }
-
-    private func copy(_ record: DictationRecord) {
-        TextInserter.copyToClipboard(record.outputText)
-        copiedID = record.id
-        // One feedback timing everywhere (WO-20): the check holds as long as History's "Copied".
-        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.feedback) {
-            if self.copiedID == record.id { self.copiedID = nil }
-        }
-    }
-}
-
-/// One of Recent's rows: its text, and at the end the time over the mode's name or the length, which Copy replaces under
-/// the pointer and "Copied" after a click.
-private struct RecentRow: View {
-    let record: DictationRecord
-    let isNewest: Bool
-    let copied: Bool
-    let fills: Bool
-    @State private var hovering = false
-
-    /// The end's least and most width: a time over a length, and "Yesterday 11:50 PM" whole.
-    private static let endMin: CGFloat = 72
-    private static let endMax: CGFloat = 120
-
-    var body: some View {
-        let text = record.outputText.asListLine
-        HStack(spacing: Space.m) {
-            Text(text)
-                .textStyle(.rowTitle)
-                .lineSpacing(Space.xs)
-                .foregroundStyle(Sheet.primary)
-                .multilineTextAlignment(.leading)
-                .lineLimit(2)
-                .truncationMode(.tail)
-                // A dictation's start: meant to be cut (WO-72).
-                .fitProbe(text, .rowTitle, expected: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            ZStack(alignment: .trailing) {
-                end.opacity(copied || hovering ? 0 : 1)
-                Label(copied ? L("已复制", "Copied") : L("复制", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                    .labelStyle(.titleAndIcon)
-                    .textStyle(.detail)
-                    .foregroundStyle(copied ? Sheet.primary : Sheet.secondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .opacity(copied || hovering ? 1 : 0)
-                    .accessibilityHidden(true)
-            }
-            .animation(Motion.reduced ? nil : Motion.quick, value: copied || hovering)
-        }
-        .padding(.horizontal, Sheet.panelInset)
-        .padding(.vertical, Space.s)
-        .frame(maxWidth: .infinity, minHeight: HomeCardMetrics.recentRow, maxHeight: fills ? CGFloat.infinity : nil, alignment: .leading)
-        .overlay(alignment: .leading) {
-            if isNewest {
-                // The newest stands at the caret, as the text it was.
-                Capsule()
-                    .fill(Brand.caret)
-                    .frame(width: 2, height: 16)
-                    .padding(.leading, Space.s)
-                    .accessibilityHidden(true)
-            }
-        }
-        .onHover { self.hovering = $0 }
-    }
-
-    private var end: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            Text(record.date.shortStamp)
-                .textStyle(.detail, numeric: true)
-                .fitProbe(record.date.shortStamp, .detail, numeric: true)
-            Text(made ?? record.duration.durationLabel)
-                .textStyle(.detail, numeric: true)
-                .truncationMode(.tail)
-        }
-        .lineLimit(1)
-        .foregroundStyle(Sheet.secondary)
-        .frame(minWidth: Self.endMin, maxWidth: Self.endMax, alignment: .trailing)
-        .fixedSize(horizontal: true, vertical: false)
-    }
-
-    /// The mode that made it, where one ran: one of the speaker's own by its name, or Ask, Edit selection or Translate.
-    private var made: String? {
-        if record.isCustom { return record.customModeName }
-        if record.isAsk { return HomeMode.ask.title }
-        if record.isCommand { return HomeMode.editSelection.title }
-        return record.translation == nil ? nil : HomeMode.translate.title
-    }
-}
-
-// MARK: - Activity and the figures
-
-/// The last weeks' activity and under it the four figures, a row each: words, speed, dictations, and the spend of the
-/// chosen time.
-struct ActivityCard: View {
+/// The chart in Home's band: a quiet pop-up that says what it shows, and under it the last 30 days as the voice they were
+/// (`VoiceChart`) or the weeks of the last year (`ActivityHeatmap`). The choice is kept, and moves nothing under it: both are as
+/// tall. As Windows' `BandChart`.
+struct BandChart: View {
     @ObservedObject var settings: AppSettings
     let ledger: UsageLedger
     let today: CalendarDay
-    let wpm: Int
-    let spendHelp: String
-    @State private var period = SpendPeriod.month
 
     var body: some View {
-        let all = ledger.totals()
-        let todayTotals = ledger.today(today)
-        let month = ledger.month(today)
-        HomeSection(title: L("使用记录", "Activity")) {
-            EmptyView()
-        } content: {
-            VStack(alignment: .leading, spacing: 0) {
+        let month = VoiceMonth(ledger: ledger, today: today)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            choice
+                .help(settings.homeChart == .days ? month.average ?? "" : "")
+            if settings.homeChart == .weeks {
                 ActivityHeatmap(ledger: ledger, today: today)
-                    .padding(.top, Space.xs)
-                    .padding(.bottom, Space.s)
-                FigureRow(title: L("总字数", "Words dictated"), value: UsageFormat.count(all.words),
-                          line: L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month"))
-                    .help(L("今天 \(UsageFormat.count(todayTotals.words))", "\(UsageFormat.count(todayTotals.words)) today"))
-                speedRow(all)
-                FigureRow(title: L("听写次数", "Dictations"), value: UsageFormat.count(all.dictations),
-                          line: L("今天 \(UsageFormat.count(todayTotals.dictations))",
-                                  "\(UsageFormat.count(todayTotals.dictations)) today"))
-                    .help(L("本月 \(UsageFormat.count(month.dictations))", "\(UsageFormat.count(month.dictations)) this month"))
-                spendRow
+            } else {
+                VoiceChart(month: month)
             }
-            .padding(.horizontal, Sheet.panelInset)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var choice: some View {
+        Menu {
+            Picker(L("使用记录", "Activity"), selection: $settings.homeChart) {
+                ForEach(HomeChart.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Text(settings.homeChart.title)
+        }
+        .menuStyle(.button)
+        .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.down"))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        // A line of text's height: what can be hit still reaches past it.
+        .frame(height: Space.l)
+        .accessibilityLabel(L("使用记录", "Activity"))
+        .accessibilityValue(settings.homeChart.title)
+    }
+}
+
+/// The last 30 days, oldest first, the last being today, and what is said of them.
+struct VoiceMonth {
+    static let count = 30
+
+    struct Day {
+        let date: CalendarDay
+        let words: Int
+        let dictations: Int
+    }
+
+    let days: [Day]
+    let busiest: Int
+
+    init(ledger: UsageLedger, today: CalendarDay) {
+        let days: [Day] = (0..<Self.count).map { index in
+            let date = today.adding(days: index - (Self.count - 1))
+            let usage = ledger.day(date)
+            return Day(date: date, words: usage?.words ?? 0, dictations: usage?.dictations ?? 0)
+        }
+        self.days = days
+        self.busiest = days.map(\.words).max() ?? 0
+    }
+
+    /// "Average on days you dictated: 512 words"; nil before there's one.
+    var average: String? {
+        let active = days.map(\.words).filter { $0 > 0 }
+        guard !active.isEmpty else { return nil }
+        let mean = Double(active.reduce(0, +)) / Double(active.count)
+        let words = UsageFormat.count(Int(mean.rounded()))
+        return L("有听写的日子平均每天 \(words) 字", "Average on days you dictated: \(words) words")
+    }
+
+    /// "Last 30 days: 18,240 words, 412 today", and the average.
+    var summary: String {
+        let total = UsageFormat.count(days.reduce(0) { $0 + $1.words })
+        let now = UsageFormat.count(days.last?.words ?? 0)
+        let text = L("最近 30 天：\(total) 字，今天 \(now) 字", "Last 30 days: \(total) words, \(now) today")
+        guard let average else { return text }
+        return text + ". " + average
+    }
+}
+
+/// The last 30 days drawn as the app draws a voice: a bar a day, as tall as its words against the busiest day's, on one middle
+/// line, in the voice's amber, running up to the caret, which is now. It's the app's own mark with the speaker's month in it. A
+/// day without words is a grey dot. The day under the pointer says its date, dictations and words in a bubble, as the weeks'
+/// squares do; VoiceOver reads it as one picture.
+struct VoiceChart: View {
+    let month: VoiceMonth
+    /// The day under the pointer, by its place.
+    @State private var hovered: Int?
+
+    private static let bar = CGFloat(HomeLayout.barWidth)
+    private static let middle = CGFloat(HomeLayout.chartHeight) / 2
+
+    var body: some View {
+        GeometryReader { proxy in
+            self.chart(width: proxy.size.width)
+        }
+        .frame(height: CGFloat(HomeLayout.chartHeight))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(month.summary)
+    }
+
+    private func height(_ day: VoiceMonth.Day) -> CGFloat {
+        CGFloat(HomeLayout.bar(words: day.words, busiest: month.busiest))
+    }
+
+    private func chart(width: CGFloat) -> some View {
+        let step = CGFloat(HomeLayout.barStep(width: Double(width), days: month.days.count))
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(month.days.enumerated()), id: \.offset) { index, day in
+                Capsule()
+                    .fill(day.words > 0 ? Brand.voiceFill : Color.primary.opacity(0.09))
+                    .frame(width: Self.bar, height: self.height(day))
+                    .position(x: CGFloat(index) * step + Self.bar / 2, y: Self.middle)
+            }
+            Capsule()
+                .fill(Brand.caret)
+                .frame(width: CGFloat(HomeLayout.caretWidth), height: CGFloat(HomeLayout.caretHeight))
+                .position(x: (width - CGFloat(HomeLayout.caretWidth)).rounded(.down) + CGFloat(HomeLayout.caretWidth) / 2, y: Self.middle)
+            if let hovered, month.days.indices.contains(hovered) {
+                self.bubble(hovered, step: step, width: width)
+            }
+        }
+        .frame(width: max(0, width), height: CGFloat(HomeLayout.chartHeight), alignment: .topLeading)
+        .contentShape(Rectangle())
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let point): self.point(at: point.x, step: step)
+            case .ended: self.hovered = nil
+            }
         }
     }
 
-    private func speedRow(_ all: UsageTotals) -> some View {
-        let value = all.speakingWordsPerMinute.map { L("\(Int($0.rounded())) 字/分钟", "\(Int($0.rounded())) wpm") } ?? "—"
-        // This month's speed beside the overall one (4.1: "1.5× your typing speed" read like a sales line).
-        let month = ledger.month(today).speakingWordsPerMinute
-        let line = all.speakingWordsPerMinute == nil
-            ? L("说几句就能算出来", "Dictate a little to see it")
-            : month.map { L("本月 \(Int($0.rounded()))", "\(Int($0.rounded())) this month") }
-        return FigureRow(title: L("说话速度", "Speaking speed"), value: value, line: line)
+    /// The day whose bar is nearest to `x`; none past the last one's.
+    private func point(at x: CGFloat, step: CGFloat) {
+        guard step > 0 else { return }
+        let index = Int(((x - Self.bar / 2) / step).rounded())
+        let day: Int? = month.days.indices.contains(index) ? index : nil
+        if day != hovered { hovered = day }
     }
 
-    /// What it cost in the time chosen, and how that splits; with a monthly limit, how much of it this month has used.
-    private var spendRow: some View {
+    private func bubble(_ index: Int, step: CGFloat, width: CGFloat) -> some View {
+        let day = month.days[index]
+        let half = height(day) / 2
+        let text = ActivityHeatmap.tooltip(day.date, words: day.words, dictations: day.dictations, labels: DayLabels(AppLanguage.resolved))
+        return DayBubble(text: text, x: CGFloat(index) * step + Self.bar / 2, width: width,
+                         top: Self.middle - half, bottom: Self.middle + half, below: false)
+    }
+}
+
+/// What a day of the band's chart says under the pointer, in a bubble at it right away: a tooltip takes a second, and is easy to
+/// miss on a bar or a square this small. It lies over the chart and takes no pointer.
+struct DayBubble: View {
+    let text: String
+    /// The middle of the day's mark, and the chart's width, which the bubble stays within.
+    let x: CGFloat
+    let width: CGFloat
+    let top: CGFloat
+    let bottom: CGFloat
+    let below: Bool
+    @State private var size = CGSize(width: 190, height: 24)
+
+    private static let gap: CGFloat = 6
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+        let half = size.width / 2
+        let center = below ? bottom + Self.gap + size.height / 2 : top - Self.gap - size.height / 2
+        Text(text)
+            .font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, never another size
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
+            .background(shape.fill(.regularMaterial))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
+            .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { self.size = $0 }
+            .position(x: min(max(x, half), max(half, width - half)), y: center)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - The figures
+
+/// A figure of the band: what it counts, the figure with its unit small beside it, and a line under it. `accessory` stands after
+/// the title, `under` below the line.
+private struct BandFigure<Accessory: View, Under: View>: View {
+    let title: String
+    let value: String
+    var line: String? = nil
+    @ViewBuilder var accessory: Accessory
+    @ViewBuilder var under: Under
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Space.s) {
+                Text(title)
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(1)
+                    .fitProbe(title, .detail)
+                accessory
+            }
+            FigureText(value: value, style: .title2)
+                .fixedSize()
+            if let line, !line.isEmpty {
+                Text(line)
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(line, .detail)
+            }
+            under
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
+    }
+}
+
+extension BandFigure where Accessory == EmptyView, Under == EmptyView {
+    init(title: String, value: String, line: String? = nil) {
+        self.init(title: title, value: value, line: line, accessory: { EmptyView() }, under: { EmptyView() })
+    }
+}
+
+/// The words of all time over the month's; today's are the tooltip (WO-52: "today" is the dictations' line).
+struct WordsFigure: View {
+    let all: UsageTotals
+    let today: UsageTotals
+    let month: UsageTotals
+
+    var body: some View {
+        BandFigure(title: L("总字数", "Words dictated"), value: UsageFormat.count(all.words),
+                   line: L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month"))
+            .help(L("今天 \(UsageFormat.count(today.words))", "\(UsageFormat.count(today.words)) today"))
+    }
+}
+
+/// The speaking speed over this month's (4.1: "1.5× your typing speed" read like a sales line).
+struct SpeedFigure: View {
+    let all: UsageTotals
+    let month: UsageTotals
+
+    var body: some View {
+        BandFigure(title: L("说话速度", "Speaking speed"), value: value, line: line)
+    }
+
+    private var value: String {
+        guard let speed = all.speakingWordsPerMinute else { return "—" }
+        return L("\(Int(speed.rounded())) 字/分钟", "\(Int(speed.rounded())) wpm")
+    }
+
+    private var line: String? {
+        if all.speakingWordsPerMinute == nil { return L("说几句就能算出来", "Dictate a little to see it") }
+        guard let speed = month.speakingWordsPerMinute else { return nil }
+        return L("本月 \(Int(speed.rounded()))", "\(Int(speed.rounded())) this month")
+    }
+}
+
+/// The dictations of all time over today's; the month's are the tooltip.
+struct DictationsFigure: View {
+    let all: UsageTotals
+    let today: UsageTotals
+    let month: UsageTotals
+
+    var body: some View {
+        BandFigure(title: L("听写次数", "Dictations"), value: UsageFormat.count(all.dictations),
+                   line: L("今天 \(UsageFormat.count(today.dictations))", "\(UsageFormat.count(today.dictations)) today"))
+            .help(L("本月 \(UsageFormat.count(month.dictations))", "\(UsageFormat.count(month.dictations)) this month"))
+    }
+}
+
+/// What it cost in the time chosen, and how that splits; with a monthly limit, how much of it this month has used.
+struct SpendFigure: View {
+    @ObservedObject var settings: AppSettings
+    let ledger: UsageLedger
+    let today: CalendarDay
+    let help: String
+    @State private var period = SpendPeriod.month
+
+    var body: some View {
         let totals = period.totals(in: ledger, today: today)
         let limit = period == .month ? settings.activeSpendLimit : nil
         let split = limit == nil && totals.cost > 0 ? SpendText.split(totals) : nil
-        return FigureRow(title: L("花费", "Spend"), value: UsageFormat.spend(totals.cost), line: split) {
+        BandFigure(title: L("花费", "Spend"), value: UsageFormat.spend(totals.cost), line: split) {
             HStack(spacing: Space.xs) {
                 SpendPeriodMenu(period: $period)
-                HelpTip(text: spendHelp, topic: L("花费", "Spend"))
+                HelpTip(text: help, topic: L("花费", "Spend"))
             }
+            // A line of text's height, as the other figures' titles.
+            .frame(height: Space.l)
         } under: {
-            if let limit { LimitBar(spent: totals.cost, limit: limit) }
+            if let limit {
+                LimitBar(spent: totals.cost, limit: limit)
+                    .padding(.top, Space.xs)
+            }
         }
     }
 }
@@ -322,60 +418,192 @@ enum SpendText {
     }
 }
 
-/// A figure on a line of its own: what it counts with a line under it, and the figure at the end. `accessory` stands after
-/// the title, `under` below the line.
-struct FigureRow<Accessory: View, Under: View>: View {
-    let title: String
-    let value: String
-    var line: String? = nil
-    @ViewBuilder var accessory: Accessory
-    @ViewBuilder var under: Under
+// MARK: - Recent
+
+/// The log of the last dictations, open on the page: a line each, when it was said, its start, and at the end the mode that ran
+/// or how long it took; before the first of an earlier day, that day (`HomeLayout.log`). A click copies one; History has the
+/// rest. As Windows' `HomePage.Recent`.
+struct RecentLog: View {
+    let records: [DictationRecord]
+    let openHistory: () -> Void
+    @State private var copiedID: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            SheetHairline()
-            HStack(spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: Space.s) {
-                        Text(title)
-                            .textStyle(.rowTitle)
-                            .foregroundStyle(Sheet.primary)
-                            .lineLimit(1)
-                            .fitProbe(title, .rowTitle)
-                        accessory
-                    }
-                    if let line {
-                        Text(line)
-                            .textStyle(.detail)
-                            .foregroundStyle(Sheet.secondary)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .fitProbe(line, .detail)
-                    }
-                    under
-                }
-                Spacer(minLength: 0)
-                FigureText(value: value, style: .title2)
-                    .fixedSize()
+        VStack(alignment: .leading, spacing: 0) {
+            PartHeading(title: L("最近", "Recent"), trailing: SettingsPage.history.title, action: openHistory)
+            if records.isEmpty {
+                // Dictations were counted, but history keeps none: turned off, or cleared.
+                Text(L("还没有听写记录", "No dictations yet"))
+                    .textStyle(.rowTitle)
+                    .foregroundStyle(Sheet.secondary)
+                    .padding(.vertical, Space.s)
+            } else {
+                ForEach(lines, id: \.self) { self.row($0) }
             }
-            .padding(.vertical, Space.s)
-            .frame(maxHeight: .infinity)
         }
-        .frame(minHeight: HomeCardMetrics.figureRow)
-        .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
+    }
+
+    private var lines: [HomeLayout.LogLine] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let days = records.map { record -> Int in
+            calendar.dateComponents([.day], from: calendar.startOfDay(for: record.date), to: today).day ?? 0
+        }
+        return HomeLayout.log(daysAgo: days)
+    }
+
+    @ViewBuilder
+    private func row(_ line: HomeLayout.LogLine) -> some View {
+        if records.indices.contains(line.index) {
+            let record = records[line.index]
+            if line.isDay {
+                Text(RecentStamp.text(of: record.date))
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(1)
+                    .padding(.bottom, Space.xs)
+                    .frame(height: CGFloat(HomeLayout.dayHeight), alignment: .bottomLeading)
+            } else {
+                RecentRow(record: record, copied: copiedID == record.id) { self.copy(record) }
+            }
+        }
+    }
+
+    private func copy(_ record: DictationRecord) {
+        TextInserter.copyToClipboard(record.outputText)
+        copiedID = record.id
+        // One feedback timing everywhere (WO-20): it holds as long as History's "Copied".
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.feedback) {
+            if self.copiedID == record.id { self.copiedID = nil }
+        }
     }
 }
 
-extension FigureRow where Accessory == EmptyView, Under == EmptyView {
-    init(title: String, value: String, line: String? = nil) {
-        self.init(title: title, value: value, line: line, accessory: { EmptyView() }, under: { EmptyView() })
+/// One view as wide as it likes, up to `width`.
+private struct AtMost: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        let ideal = view.sizeThatFits(.unspecified)
+        guard ideal.width > width else { return ideal }
+        return CGSize(width: width, height: view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading,
+                              proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+    }
+}
+
+/// A line of the log. Under the pointer or the keyboard what a click does takes the place of the mode or the length, and
+/// "Copied" after it; all three are laid out all the time, so the text beside them never moves.
+private struct RecentRow: View {
+    let record: DictationRecord
+    let copied: Bool
+    let copy: () -> Void
+    @State private var hovering = false
+    @FocusState private var focused: Bool
+
+    /// When it was said, in a column of its own: the longest time of any language ("上午10:50", "12:58 AM") fits.
+    private static let time: CGFloat = 64
+    /// The most a mode's name takes of its row; longer, it's whole in the tooltip.
+    private static let endMost: CGFloat = 160
+
+    var body: some View {
+        Button(action: copy) {
+            HStack(spacing: Space.s) {
+                said
+                text
+                end.padding(.leading, Space.l)
+            }
+            .padding(.horizontal, Space.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: CGFloat(HomeLayout.entryHeight))
+        }
+        .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
+        .focused($focused)
+        .onHover { self.hovering = $0 }
+        .help(tooltip)
+        .accessibilityLabel(record.outputText)
+        .accessibilityValue(record.date.shortStamp + ", " + (made ?? record.duration.durationLabel))
+        .accessibilityHint(L("点击复制", "Click to copy"))
+        // Its hover reaches past the page's edge, where its text stands.
+        .padding(.horizontal, -Space.s)
+    }
+
+    private var said: some View {
+        let time = record.date.appFormatted(time: .shortened)
+        return Text(time)
+            .textStyle(.detail, numeric: true)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .fitProbe(time, .detail, numeric: true)
+            .frame(width: Self.time, alignment: .leading)
+    }
+
+    private var text: some View {
+        let line = record.outputText.asListLine
+        return Text(line)
+            .textStyle(.rowTitle)
+            .foregroundStyle(Sheet.primary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            // A dictation's start: meant to be cut (WO-72).
+            .fitProbe(line, .rowTitle, expected: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var end: some View {
+        let pointed = hovering || focused
+        return ZStack(alignment: .trailing) {
+            note.opacity(copied || pointed ? 0 : 1)
+            word(L("复制", "Copy")).opacity(pointed && !copied ? 1 : 0)
+            word(L("已复制", "Copied")).opacity(copied ? 1 : 0)
+        }
+        .animation(Motion.reduced ? nil : Motion.quick, value: copied || pointed)
+    }
+
+    private var note: some View {
+        let words = made ?? record.duration.durationLabel
+        return AtMost(width: Self.endMost) {
+            Text(words)
+                .textStyle(.detail, numeric: true)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+    }
+
+    private func word(_ text: String) -> some View {
+        Text(text)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .accessibilityHidden(true)
+    }
+
+    private var tooltip: String {
+        let copies = L("点击复制", "Click to copy")
+        guard let made else { return copies }
+        return made + " · " + record.duration.durationLabel + "\n" + copies
+    }
+
+    /// The mode that made it, where one ran: one of the speaker's own by its name, or Ask, Edit selection or Translate.
+    private var made: String? {
+        if record.isCustom { return record.customModeName }
+        if record.isAsk { return HomeMode.ask.title }
+        if record.isCommand { return HomeMode.editSelection.title }
+        return record.translation == nil ? nil : HomeMode.translate.title
     }
 }
 
 // MARK: - The strip of modes
 
-/// The modes at the page's foot (4.0): each with its icon and its key, the speaker's own that are on after the four of the
-/// app. A click opens the mode in Modes. They share the page's width, on as many lines as they need (`HomeLayout.strip`).
+/// Home's modes, open on the page: each with its icon at the page's edge, its name and its key under it, the speaker's own that
+/// are on after the four of the app. A click opens the mode in Modes. They share the page's width, on as many lines as they need
+/// (`HomeLayout.strip`).
 struct ModeStrip: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -389,16 +617,19 @@ struct ModeStrip: View {
         let symbol: String
         /// The speaker's own: its name may be cut, the app's may not.
         var isOwn = false
+        var isOff = false
         var id: String { pane }
     }
 
     var body: some View {
         let items = self.items
         let need = ModeStripCell.need(items)
-        // On the page itself (4.10: no card and no lines; the columns hold them together).
+        // On the page itself (4.10: no card and no lines; the columns hold them together). The cells' hover reaches past the
+        // page's edge, where the first icon stands.
         StripLines(count: items.count, need: need) {
             ForEach(items) { self.cell($0) }
         }
+        .padding(.horizontal, -Space.s)
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.sectionScrollID))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(HomeMode.sectionTitle)
@@ -430,8 +661,10 @@ struct ModeStrip: View {
             Item(pane: "dictate", title: HomeMode.dictate.title, caption: key, symbol: HomeMode.dictate.symbol),
             Item(pane: "ask", title: HomeMode.ask.title, caption: settings.shortcut(for: .ask)?.displayName ?? HomeMode.setAKey,
                  symbol: HomeMode.ask.symbol),
-            Item(pane: "edit", title: HomeMode.editSelection.title, caption: edit, symbol: HomeMode.editSelection.symbol),
-            Item(pane: "translate", title: HomeMode.translate.title, caption: translate, symbol: HomeMode.translate.symbol),
+            Item(pane: "edit", title: HomeMode.editSelection.title, caption: edit, symbol: HomeMode.editSelection.symbol,
+                 isOff: !settings.commandModeEnabled),
+            Item(pane: "translate", title: HomeMode.translate.title, caption: translate, symbol: HomeMode.translate.symbol,
+                 isOff: !settings.translationEnabled),
         ]
         return builtIn + settings.customModes.filter(\.isOn).map { mode in
             Item(pane: mode.id, title: mode.name, caption: self.key(of: mode)?.displayName ?? HomeMode.setAKey,
@@ -469,21 +702,19 @@ private struct ModeStripCell: View {
                     .symbolVariant(.none)
                     .font(.icon(IconSize.medium))
                     .foregroundStyle(Sheet.secondary)
-                    .frame(width: Self.icon, height: Self.icon)
+                    .frame(width: Self.icon, height: Self.icon, alignment: .leading)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     title.fitProbe(item.title, .rowTitle, expected: item.isOwn)
                     caption.fitProbe(item.caption, .detail)
                 }
             }
-            .padding(.leading, Sheet.panelInset - Space.xs)
-            .padding(.trailing, Space.xs)
+            .padding(.horizontal, Space.s)
             // No spacer at the end: the gap before it would take what `need` counts for the name.
-            .frame(maxWidth: .infinity, minHeight: StripLines.line - 2 * Space.xs, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: StripLines.line, alignment: .leading)
         }
-        .buttonStyle(HoverButtonStyle())
-        .padding(Space.xs)
-        .help(item.title)
+        .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
+        .help(item.title + " · " + item.caption)
         .accessibilityLabel(item.title)
         .accessibilityValue(item.caption)
         .accessibilityHint(SettingsPage.modes.title)
@@ -491,7 +722,7 @@ private struct ModeStripCell: View {
     }
 
     private var title: some View {
-        Text(item.title).textStyle(.rowTitle).foregroundStyle(Sheet.primary).lineLimit(1)
+        Text(item.title).textStyle(.rowTitle).foregroundStyle(item.isOff ? Sheet.secondary : Sheet.primary).lineLimit(1)
     }
 
     private var caption: some View {
@@ -509,7 +740,7 @@ private struct ModeStripCell: View {
             let title = width(item.title, name)
             return max(item.isOwn ? min(ownNameMost, title) : title, width(item.caption, small))
         }.max() ?? 0
-        return Double(Sheet.panelInset + icon + Space.m + widest + 2 * Space.xs + 2)
+        return Double(Space.s + icon + Space.m + widest + Space.s + 2)
     }
 }
 
@@ -518,7 +749,7 @@ private struct StripLines: Layout {
     let count: Int
     let need: Double
 
-    static let line: CGFloat = 64
+    static let line: CGFloat = 48
 
     private func fit(_ width: CGFloat) -> HomeLayout.Strip {
         HomeLayout.strip(width: Double(width), modes: count, need: need)

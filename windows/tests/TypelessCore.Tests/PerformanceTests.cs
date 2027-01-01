@@ -203,7 +203,6 @@ public class PerformanceTests
             ledger.Totals();
             ledger.Today(today);
             ledger.Month(today);
-            ledger.Streaks(today);
             cells = ledger.Heatmap(today, 53, 0).Sum(week => week.Length);
         });
         Assert.Equal(53 * 7, cells);

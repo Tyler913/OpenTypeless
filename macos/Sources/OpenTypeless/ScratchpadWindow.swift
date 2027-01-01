@@ -394,7 +394,8 @@ struct ScratchpadSidebar: View {
                         .font(TextStyle.detail.font().weight(.semibold))
                         .foregroundStyle(Sheet.primary)
                         .padding(.leading, 2)
-                        .padding(.vertical, Space.xs)
+                        .padding(.top, Space.xs)
+                        .padding(.bottom, Space.s)
                 }
             }
         }

@@ -476,10 +476,11 @@ public static class Sheet
     /// <summary>
     /// The chosen row of a list that stands on the page (History's entries, Modes' modes, the Scratchpad's notes): the soft grey and nothing else. White
     /// is for what's operated, so it's no card; the bar at the edge is the sidebar's alone. High contrast keeps the system's bar.
+    /// <paramref name="fill"/>: another grey than <see cref="TrackBrush"/>, for a list that stands on the window's own ground.
     /// </summary>
-    public static void ShapeChosenRow(ListView list)
+    public static void ShapeChosenRow(ListView list, Brush? fill = null)
     {
-        foreach (var state in new[] { "", "PointerOver", "Pressed" }) list.Resources["ListViewItemBackgroundSelected" + state] = TrackBrush;
+        foreach (var state in new[] { "", "PointerOver", "Pressed" }) list.Resources["ListViewItemBackgroundSelected" + state] = fill ?? TrackBrush;
         if (Brand.HighContrast) return;
         foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled" })
         {
@@ -519,15 +520,16 @@ public static class Sheet
     }
 
     /// <summary>
-    /// A sheet's prominent button (WO-180, a snippet's Save): <see cref="Accent"/> with <see cref="OnAccent"/> text, the
-    /// height and corners of the buttons beside it, dimmed while it can't be pressed. As macOS'
-    /// <c>SheetButtonStyle(prominent: true)</c>. In high contrast, the system's accent button.
+    /// A sheet's prominent button (WO-180, a snippet's Save): ink, as every button that leads on (the green is for what's on, and
+    /// white on it is too faint to read), the height and corners of the buttons beside it, dimmed while it can't be pressed. As
+    /// macOS' <c>SheetButtonStyle(prominent: true)</c>. In high contrast, the system's accent button.
     /// </summary>
     public static Button Prominent(string text)
     {
-        var button = new Button
+        return new Button
         {
             Content = text,
+            // The app's accent is ink (App.xaml).
             Style = (Style)Application.Current.Resources["AccentButtonStyle"],
             CornerRadius = new CornerRadius(ControlRadius),
             MinHeight = ControlHeight,
@@ -536,28 +538,6 @@ public static class Sheet
             Padding = new Thickness(Space.M, 0, Space.M, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        if (Brand.HighContrast) return button;
-        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
-        {
-            SolidColorBrush Of((uint Light, uint Dark) token, double opacity = 1) => new(Brand.Of(token, theme)) { Opacity = opacity };
-            var clear = new SolidColorBrush(Colors.Transparent);
-            button.Resources.ThemeDictionaries[name] = new ResourceDictionary
-            {
-                ["AccentButtonBackground"] = Of(Accent),
-                ["AccentButtonBackgroundPointerOver"] = Of(Accent, 0.9),
-                ["AccentButtonBackgroundPressed"] = Of(Accent, 0.8),
-                ["AccentButtonBackgroundDisabled"] = Of(Accent, 0.4),
-                ["AccentButtonForeground"] = Of(OnAccent),
-                ["AccentButtonForegroundPointerOver"] = Of(OnAccent),
-                ["AccentButtonForegroundPressed"] = Of(OnAccent),
-                ["AccentButtonForegroundDisabled"] = Of(OnAccent),
-                ["AccentButtonBorderBrush"] = clear,
-                ["AccentButtonBorderBrushPointerOver"] = clear,
-                ["AccentButtonBorderBrushPressed"] = clear,
-                ["AccentButtonBorderBrushDisabled"] = clear,
-            };
-        }
-        return button;
     }
 
     /// <summary>

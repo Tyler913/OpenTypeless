@@ -248,14 +248,14 @@ public sealed class ShortcutPage : PageBase
         string Chord(TranslationChord chord) => $"{hold} + {chord.KeyCap()}";
         string Short(TranslationChord chord) => "+ " + chord.KeyCap();
         var isOff = mode == HomeMode.EditSelection ? !_settings.CommandModeEnabled : mode == HomeMode.Translate && !_settings.TranslationEnabled;
-        return new ModeEntry(RowKey(mode), mode.Glyph(), mode.Title(), line, isOff ? L("关闭", "Off") : end, isOff ? null : shortEnd, IsOff: isOff);
+        return new ModeEntry(RowKey(mode), mode.Glyph(), mode.Title(), line, isOff ? L("关", "Off") : end, isOff ? null : shortEnd, IsOff: isOff);
     }
 
     /// <summary>One of the speaker's own: its icon is its starter's (<see cref="ModeIcons"/>), its keys the digit while a dictation runs, or its own.</summary>
     private ModeEntry Entry(CustomMode mode, IReadOnlyList<CustomMode> modes)
     {
         var (end, shortEnd) = ("", (string?)null);
-        if (!mode.IsOn) end = L("关闭", "Off");
+        if (!mode.IsOn) end = L("关", "Off");
         else if (_settings.ModeDigits && ModeDigits.DigitFor(mode.Id, modes) is { } digit) (end, shortEnd) = (string.Join(" + ", _settings.Hotkey.DigitCaps(digit)), $"+ {digit}");
         else if (_settings.SlotOf(mode.Id) is { } slot && ShortcutActions.CustomMode(slot) is { } action) end = _settings.Shortcut(action)?.DisplayName ?? "";
         return new ModeEntry(mode.Id, ModeIcons.Of(mode).Glyph(), mode.Name, ModeList.LineOf(mode), end, shortEnd, IsOwn: true, Tip: AppsLine(mode), IsOff: !mode.IsOn);

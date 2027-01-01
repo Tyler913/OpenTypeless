@@ -334,9 +334,10 @@ struct LargeKey: View {
         KeyCapLarge(text: key.text, detail: key.detail, state: held ? .pressed : .idle)
             .overlay {
                 if held || tapped {
-                    RoundedRectangle(cornerRadius: Radius.keycapLarge + Space.xs, style: .continuous)
+                    RoundedRectangle(cornerRadius: Radius.keycapLarge + 6, style: .continuous)
                         .strokeBorder(held ? Brand.voiceFill : Brand.ink.opacity(0.3), lineWidth: 2)
-                        .padding(-Space.xs)
+                        // Clear of the key all round, and of the lip under it. As Windows' `LargeKey.Outset`.
+                        .padding(EdgeInsets(top: -6, leading: -6, bottom: -8, trailing: -6)) // spacing-exempt: the ring's air
                         .allowsHitTesting(false)
                 }
             }
@@ -508,7 +509,7 @@ struct SetupChecklist: View {
                     .foregroundStyle(Sheet.secondary)
                 ProgressRing(fraction: items.isEmpty ? 0 : Double(done) / Double(items.count))
             }
-            .padding(.bottom, Space.xs)
+            .padding(.bottom, Space.s)
             ForEach(items) { item in
                 HStack(spacing: Space.s) {
                     mark(item.state)
@@ -564,13 +565,16 @@ enum SetupChecklistMetrics {
 /// A small determinate ring: the tile colour all round, ink for the part done.
 struct ProgressRing: View {
     let fraction: Double
+    /// Drawn inside its frame, so it ends on the column's edge.
+    private static let line: CGFloat = 2.5
 
     var body: some View {
         ZStack {
-            Circle().stroke(Brand.tile, lineWidth: 2.5)
+            Circle().inset(by: Self.line / 2).stroke(Brand.tile, lineWidth: Self.line)
             Circle()
+                .inset(by: Self.line / 2)
                 .trim(from: 0, to: max(0, min(1, fraction)))
-                .stroke(Brand.ink, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .stroke(Brand.ink, style: StrokeStyle(lineWidth: Self.line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
         .frame(width: SetupChecklistMetrics.ringSide, height: SetupChecklistMetrics.ringSide)

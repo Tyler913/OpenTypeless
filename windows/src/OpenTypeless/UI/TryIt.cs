@@ -282,10 +282,10 @@ internal sealed class TryIt : UserControl
                 got.Add(new Run { Text = segment.Text });
                 continue;
             }
-            // The words, not the space beside them.
+            // The words, not the space beside them; and a mark alone isn't underlined, as it would look like a typing error.
             var (lead, body, trail) = CleanupDiff.StrikeParts(segment.Text);
             got.Add(new Run { Text = lead });
-            got.Add(new Run { Text = body, TextDecorations = Windows.UI.Text.TextDecorations.Underline });
+            got.Add(new Run { Text = body, TextDecorations = body.Any(char.IsLetterOrDigit) ? Windows.UI.Text.TextDecorations.Underline : Windows.UI.Text.TextDecorations.None });
             got.Add(new Run { Text = trail });
         }
         // The segments are the text cut up; were one ever not, it stands as it came.

@@ -255,7 +255,8 @@ public sealed class ScratchpadWindow : Window
 
         _rows.Clear(); // built again: the rows belong to the list before
         _list = new ListView { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0, 0, 0, 8) };
-        Sheet.ShapeChosenRow(_list);
+        // On Mica, where the track's grey is too faint to see: the sidebar's selection, as on macOS.
+        Sheet.ShapeChosenRow(_list, Brand.SelectionBrush(Brand.ThemeOf(_list)));
         _list.SelectionChanged += (_, _) =>
         {
             // Only a click: the list is also rebuilt and selected from code, which changes nothing here.
@@ -264,7 +265,7 @@ public sealed class ScratchpadWindow : Window
         // Their selection's fill is the theme's.
         _list.ActualThemeChanged += (_, _) =>
         {
-            Sheet.ShapeChosenRow(_list);
+            Sheet.ShapeChosenRow(_list, Brand.SelectionBrush(Brand.ThemeOf(_list)));
             _rows.Clear();
             _list.Items.Clear();
             RefreshList();

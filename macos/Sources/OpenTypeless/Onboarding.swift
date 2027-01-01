@@ -208,7 +208,8 @@ struct OnboardingView: View {
                 // One way on (WO-193): a Skip beside it did the same.
                 Spacer()
                 Button(needsKey ? L("不试了，继续", "Continue without trying") : L("继续", "Continue")) { go(.done) }
-                    .buttonStyle(InkButtonStyle())
+                    // Without a key, adding one is what leads on: the notice has the step's ink button, and this is its quiet twin.
+                    .buttonStyle(InkButtonStyle(prominent: !needsKey))
             case .done:
                 Spacer()
                 Button(L("开始使用", "Start dictating"), action: finish).buttonStyle(InkButtonStyle())

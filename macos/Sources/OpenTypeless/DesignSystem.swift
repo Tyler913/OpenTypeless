@@ -1901,7 +1901,7 @@ struct SheetHairline: View {
 
 /// A button on a sheet (round 11 §2): 26 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
 /// pointer), no border, 13 pt text. `popUp` is a menu's look: the value in a softer colour and a small chevron after it.
-/// `prominent` fills it with the accent, for the one action that must stand out (Restart to update). `PageScaffold` sets
+/// `prominent` fills it with ink, for the one action that must stand out (Restart to update). `PageScaffold` sets
 /// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.
 ///
 /// `keys` (4.10) is a pop-up whose value is key caps: they're keys already, so nothing stands behind them but the hover
@@ -1938,13 +1938,13 @@ struct SheetButtonStyle: ButtonStyle {
                 }
             }
             .textStyle(.body)
-            .foregroundStyle(prominent ? Sheet.onAccent : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
+            .foregroundStyle(prominent ? Brand.onInk : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
             .padding(.leading, keys ? Space.xs : popUp ? 10 : Space.m)
             .padding(.trailing, keys ? Space.xs : popUp ? Space.s : Space.m)
             .frame(height: Sheet.controlHeight)
             .background {
                 if prominent {
-                    shape.fill(Sheet.accent.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
+                    shape.fill(Brand.ink.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
                 } else {
                     shape.fill(hovering || pressed ? Sheet.controlFillHover : keys ? Color.clear : Sheet.controlFill)
                         .overlay(shape.fill(Color.primary.opacity(pressed ? 0.06 : 0)))

@@ -339,8 +339,10 @@ public sealed class OnboardingWindow : Window
                 break;
             case OnboardingStep.TryIt:
                 // One way on (WO-193): a Skip beside it did the same.
-                _footer.Children.Add(PrimaryButton(NeedsKey ? L("不试了，继续", "Continue without trying") : L("继续", "Continue"),
-                                                   () => Go(OnboardingStep.Done)));
+                var on = PrimaryButton(NeedsKey ? L("不试了，继续", "Continue without trying") : L("继续", "Continue"), () => Go(OnboardingStep.Done));
+                // Without a key, adding one is what leads on: the notice has the step's ink button, and this is its quiet twin.
+                if (NeedsKey) on.ClearValue(FrameworkElement.StyleProperty);
+                _footer.Children.Add(on);
                 break;
             default:
                 _footer.Children.Add(PrimaryButton(L("开始使用", "Start dictating"), Close));

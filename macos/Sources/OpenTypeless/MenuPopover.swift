@@ -464,6 +464,8 @@ enum PanelMetrics {
     static let row: CGFloat = 32
     /// The box a mode's glyph stands in, and the disc it stands on when the mode is on.
     static let glyphBox: CGFloat = 24
+    /// How large the disc starts, of its size, as a mode is switched on. As Windows.
+    static let discFrom: CGFloat = 0.6
     /// The dot beside the mode that the app in front runs (WO-160).
     static let markDot: CGFloat = 6
     static let holdMark: CGFloat = 40
@@ -670,6 +672,7 @@ private struct PanelCleanUpRow: View {
             }
         }
         .segmentTrack()
+        .animation(Motion.choice, value: strength)
     }
 
     private func segment(_ option: PolishStrength) -> some View {
@@ -682,9 +685,7 @@ private struct PanelCleanUpRow: View {
                 .fitProbe(option.displayName, .detail)
                 .frame(maxWidth: .infinity)
                 .frame(height: Sheet.controlHeight - 4)
-                .background {
-                    if chosen { SegmentThumb() }
-                }
+                .chosenSegment(chosen)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -826,14 +827,31 @@ private struct PanelModeRow: View {
         .help(name + " · " + detail)
     }
 
+    /// Bare and quiet, or on, filled on a disc of ink. Switched on, the disc grows out of the glyph as it comes; off, it's gone
+    /// sooner than it came. The word at the line's end changes at once.
     private var glyph: some View {
-        Image(systemName: symbol)
-            .symbolVariant(isOn ? .fill : .none)
-            .font(.icon(isOn ? IconSize.regular : IconSize.medium))
-            .foregroundStyle(isOn ? Brand.onInk : Sheet.secondary)
-            .frame(width: PanelMetrics.glyphBox, height: PanelMetrics.glyphBox)
-            .background { if isOn { Circle().fill(Brand.ink) } }
-            .accessibilityHidden(true)
+        ZStack {
+            Image(systemName: symbol)
+                .font(.icon(IconSize.medium))
+                .foregroundStyle(Sheet.secondary)
+                .opacity(isOn ? 0 : 1)
+            Image(systemName: symbol)
+                .symbolVariant(.fill)
+                .font(.icon(IconSize.regular))
+                .foregroundStyle(Brand.onInk)
+                .frame(width: PanelMetrics.glyphBox, height: PanelMetrics.glyphBox)
+                .background { Circle().fill(Brand.ink) }
+                .scaleEffect(isOn ? 1 : PanelMetrics.discFrom)
+                .opacity(isOn ? 1 : 0)
+        }
+        .frame(width: PanelMetrics.glyphBox, height: PanelMetrics.glyphBox)
+        .animation(turning, value: isOn)
+        .accessibilityHidden(true)
+    }
+
+    private var turning: Animation? {
+        guard let coming = Motion.choice else { return nil }
+        return isOn ? coming : Motion.quick
     }
 
     private var besideText: some View {

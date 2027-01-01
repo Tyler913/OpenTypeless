@@ -721,10 +721,12 @@ struct ShortcutPage: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // A heading is no taller than its letters: the landing's light has room over and under them.
+        .padding(.vertical, Space.xs)
         .modifier(LandingTarget(landing: landing, scrollID: SettingsLanding.rowScrollID))
         .padding(.horizontal, ModeListMetrics.inset)
-        .padding(.top, 20)
-        .padding(.bottom, Space.s)
+        .padding(.top, Space.l)
+        .padding(.bottom, Space.xs)
     }
 
     /// The name of the modes' list for its Undo foot.

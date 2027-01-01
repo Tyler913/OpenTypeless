@@ -485,7 +485,10 @@ struct PlaceHead: View {
             }
         }
         .segmentTrack()
+        .animation(Motion.choice, value: page)
         .fixedSize()
+        // Another place's tabs are others: their thumb is where it is, and comes from nowhere.
+        .id(page.place)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(page.place.title)
     }
@@ -507,9 +510,7 @@ struct PlaceHead: View {
             }
             .padding(.horizontal, Space.m)
             .frame(height: Sheet.controlHeight - 4)
-            .background {
-                if chosen { SegmentThumb() }
-            }
+            .chosenSegment(chosen)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

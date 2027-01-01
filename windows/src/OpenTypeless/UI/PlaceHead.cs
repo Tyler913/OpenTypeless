@@ -24,7 +24,10 @@ internal sealed class PlaceHead : UserControl
     private const double Dot = 8;
 
     private readonly Dictionary<SettingsPage, (Button Tab, TextBlock Text, Ellipse Dot)> _tabs = [];
+    private readonly SegmentTrack _track;
     private SettingsPage _chosen;
+    /// <summary>A tab is being pressed: its page is shown, and the thumb slides to it.</summary>
+    private bool _pressed;
 
     public SettingsPlace Place { get; }
 
@@ -59,12 +62,21 @@ internal sealed class PlaceHead : UserControl
             AutomationProperties.SetHelpText(tab, PageHue.Subtitle(page));
             tab.Click += (_, _) =>
             {
-                if (page != _chosen) select(page);
+                if (page == _chosen) return;
+                _pressed = true;
+                try
+                {
+                    select(page);
+                }
+                finally
+                {
+                    _pressed = false;
+                }
             };
             _tabs[page] = (tab, text, dot);
             row.Children.Add(tab);
         }
-        var track = Sheet.SegmentTrack(row);
+        var track = _track = new SegmentTrack(row);
         AutomationProperties.SetName(this, place.Title());
         Grid.SetColumn(track, 1);
         // On the frame of the pages under it (PageBase), so the tabs end where their cards do.
@@ -100,10 +112,10 @@ internal sealed class PlaceHead : UserControl
 
     private void Apply()
     {
+        _track.Choose(_tabs.TryGetValue(_chosen, out var shown) ? shown.Tab : null, _pressed);
         foreach (var (page, (tab, text, dot)) in _tabs)
         {
             var chosen = page == _chosen;
-            Sheet.PaintSegment(tab, chosen);
             text.Foreground = chosen ? Sheet.PrimaryBrush : Sheet.SecondaryBrush;
             string[] status = [.. chosen ? new[] { L("已选择", "Selected") } : [],
                                .. dot.Visibility == Visibility.Visible ? new[] { L("需要处理", "Needs attention") } : []];

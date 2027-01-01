@@ -103,8 +103,7 @@ internal sealed class ModesList : UserControl
             Margin = new Thickness(-Space.XS, 0, -Space.XS, 0),
         };
         AutomationProperties.SetName(_list, SettingsPage.Modes.Title());
-        foreach (var key in new[] { "ListViewItemBackgroundSelected", "ListViewItemBackgroundSelectedPointerOver", "ListViewItemBackgroundSelectedPressed" })
-            _list.Resources[key] = Sheet.PanelBrush;
+        Sheet.ShapeChosenRow(_list);
         _list.SelectionChanged += OnSelectionChanged;
         _list.PreviewKeyDown += OnKey;
         _list.PreviewKeyUp += (_, _) => _byArrow = false;
@@ -226,6 +225,7 @@ internal sealed class ModesList : UserControl
         // A new one each time: the last is still the old heading's child, though its Parent is null once that's out of the list.
         _count = Ui.Text(_count.Text, TextRole.Detail, Sheet.SecondaryBrush);
         name.VerticalAlignment = _count.VerticalAlignment = VerticalAlignment.Bottom;
+        _count.Margin = new Thickness(0, 0, 0, Ui.RaiseToBaseline(_count, name));
         AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level2);
         Grid.SetColumn(_count, 1);
         var item = Item(HeadingKey, HeadingHeight, new Grid

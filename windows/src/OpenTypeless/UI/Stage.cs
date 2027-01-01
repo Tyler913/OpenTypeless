@@ -80,11 +80,10 @@ internal class Stage : UserControl
     public static string SelectedLabel => L("选中的文字和你说的", "What you select and say");
 
     /// <summary>
-    /// A stage of <paramref name="said"/> and <paramref name="got"/>. <paramref name="framed"/> false inside a card that isn't
-    /// the stage's own (the onboarding's example): no card, no wash and no padding, the two sides one over the other and close.
+    /// A stage of <paramref name="said"/> and <paramref name="got"/>.
     /// <paramref name="said"/> null: what's written alone, the whole width of the card (a dictation that went in as it was said).
     /// </summary>
-    public Stage(FrameworkElement? said, FrameworkElement got, bool framed = true, Button? button = null,
+    public Stage(FrameworkElement? said, FrameworkElement got, Button? button = null,
                  IReadOnlyList<FrameworkElement>? actions = null)
     {
         IsTabStop = false;
@@ -103,9 +102,9 @@ internal class Stage : UserControl
             done = row;
         }
         _gotFoot = new FootPanel(_line, done, Space.L, spreads: true);
-        var heading = framed ? 20 : Space.L;
-        var sides = new StageSides(framed,
-            Heading(_saidLabel, heading, framed, Bar(3, 7, Brand.VoiceFillBrush), Bar(3, 14, Brand.VoiceFillBrush), Bar(3, 10, Brand.VoiceFillBrush)),
+        const double heading = 20;
+        var sides = new StageSides(
+            Heading(_saidLabel, heading, true, Bar(3, 7, Brand.VoiceFillBrush), Bar(3, 14, Brand.VoiceFillBrush), Bar(3, 10, Brand.VoiceFillBrush)),
             _earlierSaid,
             said ?? new Border { Visibility = Visibility.Collapsed },
             new FootPanel(button, _hintHolder, Space.M, spreads: false),
@@ -114,24 +113,16 @@ internal class Stage : UserControl
             written,
             _gotFoot);
         if (said is null) sides.SaidIsShown = false;
-        if (framed)
+        // Windows keeps a hairline round it, as round every panel (App.xaml).
+        sides.Margin = new Thickness(Sheet.PanelInset, Sheet.PanelInset, Sheet.PanelInset, Space.L);
+        Content = new Border
         {
-            // Windows keeps a hairline round it, as round every panel (App.xaml).
-            sides.Margin = new Thickness(Sheet.PanelInset, Sheet.PanelInset, Sheet.PanelInset, Space.L);
-            Content = new Border
-            {
-                Background = Sheet.PanelBrush,
-                BorderBrush = Sheet.PanelBorderBrush,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(Sheet.PanelRadius),
-                Child = new Grid { Children = { StageWash.Make(Sheet.PanelRadius - 1), sides } },
-            };
-        }
-        else
-        {
-            sides.Margin = new Thickness(0, Space.M, 0, Space.M);
-            Content = sides;
-        }
+            Background = Sheet.PanelBrush,
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Sheet.PanelRadius),
+            Child = new Grid { Children = { StageWash.Make(Sheet.PanelRadius - 1), sides } },
+        };
         Apply();
     }
 
@@ -424,7 +415,6 @@ internal sealed class StageSides : Panel
     private const int Rows = 4;
     /// <summary>How much higher the first baseline of <see cref="TextRole.Reading"/> is in its line than <see cref="TextRole.Stage"/>'s.</summary>
     private const double FirstLineDrop = 5;
-    private readonly bool _framed;
     private readonly Windows.Foundation.Rect[] _places = new Windows.Foundation.Rect[2 * Rows];
     private bool _saidIsShown = true;
 
@@ -438,9 +428,8 @@ internal sealed class StageSides : Panel
         }
     }
 
-    public StageSides(bool framed, params FrameworkElement[] parts)
+    public StageSides(params FrameworkElement[] parts)
     {
-        _framed = framed;
         foreach (var part in parts) Children.Add(part);
     }
 
@@ -448,7 +437,7 @@ internal sealed class StageSides : Panel
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : StageLayout.SideBySideFrom - 2 * StageLayout.Inset;
         var split = StageLayout.For(width);
-        return new Windows.Foundation.Size(width, _framed && _saidIsShown && split.SideBySide ? Beside(split) : Stacked(width));
+        return new Windows.Foundation.Size(width, _saidIsShown && split.SideBySide ? Beside(split) : Stacked(width));
     }
 
     private double Tall(int index, double width)
@@ -478,7 +467,7 @@ internal sealed class StageSides : Panel
 
     private double Stacked(double width)
     {
-        var (heading, foot, side) = _framed ? (Space.S, Space.M, 20.0) : (Space.XS, Space.S, Space.M);
+        const double side = 20;
         var y = 0.0;
         for (var i = 0; i < _places.Length; i++)
         {
@@ -490,9 +479,9 @@ internal sealed class StageSides : Panel
                 y += (i % Rows) switch
                 {
                     0 => y == 0 ? 0 : side,
-                    1 => heading,
-                    2 => _places[i - 1].Height > 0 ? Space.M : heading,
-                    _ => foot,
+                    1 => Space.S,
+                    2 => _places[i - 1].Height > 0 ? Space.M : Space.S,
+                    _ => Space.M,
                 };
             }
             _places[i] = new(0, y, width, tall);

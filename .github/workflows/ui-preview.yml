@@ -1,0 +1,62 @@
+name: UI preview (temporary)
+on:
+  push:
+    branches: [claude/ui-410-preview, claude/ui-410-preview-mac]
+permissions:
+  contents: read
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  win:
+    if: ${{ contains(github.event.head_commit.message, '[win]') }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12' }
+      - run: python -m pip install -r scripts/ci/requirements.txt
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - name: Build
+        shell: pwsh
+        working-directory: windows
+        run: |
+          dotnet publish src\OpenTypeless\OpenTypeless.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained -o "$env:RUNNER_TEMP\out"
+          if ($LASTEXITCODE) { throw 'build failed' }
+      - name: Display
+        shell: pwsh
+        continue-on-error: true
+        working-directory: windows
+        run: ../scripts/ci/raise_display.ps1
+      - name: Shots
+        shell: pwsh
+        run: python scripts/ci/preview.py "$env:RUNNER_TEMP\out\OpenTypeless.exe" "$env:RUNNER_TEMP\shots"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: win, path: "${{ runner.temp }}/shots" }
+  mac:
+    if: ${{ contains(github.event.head_commit.message, '[mac]') }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12' }
+      - run: python -m pip install -r scripts/ci/requirements.txt
+      - name: Build
+        working-directory: macos
+        run: |
+          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$(xcode-select -p)"
+          scripts/build-app.sh
+          find . -name "*.app" -maxdepth 4
+      - name: Shots
+        working-directory: macos
+        run: |
+          app=/Applications/OpenTypeless.app; ls -d "$app"
+          python3 ../scripts/ci/preview.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: mac, path: "${{ runner.temp }}/shots" }

@@ -196,7 +196,8 @@ public abstract class PageBase : UserControl
 
     /// <summary>
     /// Whether the page is a quiet sheet (round 11): every settings page (Modes, Words, You, Apps and Settings'
-    /// three), not Home or History. The shared rows, sections and controls take the sheet's look on it.
+    /// three), not Home or History. The shared rows and sections take the sheet's look on it; its ground and its controls'
+    /// colours are every page's (4.10: Home stood on another grey than the page beside it).
     /// </summary>
     public bool IsSheet => PageId is not (SettingsPage.Home or SettingsPage.History);
 
@@ -233,9 +234,9 @@ public abstract class PageBase : UserControl
         _embedded = embedded;
         PageId = page;
         // Before the page's controls are made, so their templates find the sheet's brushes.
-        if (IsSheet && Sheet.PageResources() is { } resources) Resources.MergedDictionaries.Add(resources);
+        if (Sheet.PageResources() is { } resources) Resources.MergedDictionaries.Add(resources);
         // The plain title (round 11): 24 px semibold, the page's "?" beside it, one line.
-        _titleText = Ui.Text(page.Title(), TextRole.PageTitle, IsSheet ? Sheet.PrimaryBrush : null);
+        _titleText = Ui.Text(page.Title(), TextRole.PageTitle, Sheet.PrimaryBrush);
         _titleText.MaxLines = 1;
         _titleText.TextTrimming = TextTrimming.CharacterEllipsis;
         _titleText.VerticalAlignment = VerticalAlignment.Center;
@@ -298,14 +299,14 @@ public abstract class PageBase : UserControl
             Content = new ScrollViewer
             {
                 Content = host, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Background = IsSheet ? Sheet.PageBrush : null,
+                Background = Sheet.PageBrush,
             };
         }
         else
         {
             // History's list keeps its own margins under the sheet's title.
             var side = IsSheet ? Sheet.Padding : 36;
-            var grid = new Grid { Padding = new Thickness(side, Sheet.TitleTop, side, 28), RowSpacing = 20, Background = IsSheet ? Sheet.PageBrush : null };
+            var grid = new Grid { Padding = new Thickness(side, Sheet.TitleTop, side, 28), RowSpacing = 20, Background = Sheet.PageBrush };
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             Grid.SetRow(Fill, 1);

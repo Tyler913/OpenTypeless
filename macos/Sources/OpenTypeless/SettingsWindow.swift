@@ -477,8 +477,7 @@ struct PlaceHead: View {
                 self.tab(tab, needsAttention: attention.contains(tab))
             }
         }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .segmentTrack()
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(page.place.title)
@@ -495,17 +494,14 @@ struct PlaceHead: View {
                     .fitProbe(tab.title, .body)
                 if needsAttention {
                     Circle()
-                        .fill(Brand.warning)
+                        .fill(Brand.warningFill)
                         .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
                 }
             }
             .padding(.horizontal, Space.m)
             .frame(height: Sheet.controlHeight - 4)
             .background {
-                if chosen {
-                    let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
-                    shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
-                }
+                if chosen { SegmentThumb() }
             }
             .contentShape(Rectangle())
         }
@@ -601,7 +597,7 @@ struct SettingsSidebar: View {
             Spacer(minLength: 0)
             if needsAttention {
                 Circle()
-                    .fill(Brand.warning)
+                    .fill(Brand.warningFill)
                     .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
                     .accessibilityLabel(L("需要处理", "Needs attention"))
             }
@@ -851,7 +847,7 @@ private struct SidebarFoot: View {
         case .ready: return nil
         case .recording: return Brand.voiceFill
         case .processing: return Brand.caret
-        case .needsSetup: return Brand.warning
+        case .needsSetup: return Brand.warningFill
         }
     }
 

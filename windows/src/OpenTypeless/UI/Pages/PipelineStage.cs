@@ -65,7 +65,7 @@ internal sealed class PipelineStage : UserControl
 /// </summary>
 internal sealed class ModelCard : UserControl
 {
-    private const double Corner = 10; // metric: radius.keycapLarge
+    private const double Corner = Sheet.ControlRadius;
     private readonly Border _mark = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _name = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush);
     private readonly TextBlock _line = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
@@ -86,8 +86,8 @@ internal sealed class ModelCard : UserControl
         var row = new Grid
         {
             ColumnSpacing = Space.M,
-            MinHeight = 62, // 64 with the border
-            Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
+            MinHeight = 48,
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
@@ -96,14 +96,8 @@ internal sealed class ModelCard : UserControl
             Children = { _mark, texts, change },
         };
         _box = new Grid { Children = { row } };
-        Content = new Border
-        {
-            Background = Sheet.PanelBrush,
-            BorderBrush = Sheet.PanelBorderBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(Corner),
-            Child = _box,
-        };
+        // No box of its own (4.10): the stage is one already, and the lines of the way say where a step begins.
+        Content = _box;
     }
 
     /// <param name="mark">The model's mark.</param>
@@ -128,7 +122,7 @@ internal sealed class ModelCard : UserControl
     {
         if (_highlight == null)
         {
-            _highlight = new LandingHighlight(new Thickness(0), new CornerRadius(Corner - 1));
+            _highlight = new LandingHighlight(new Thickness(0), new CornerRadius(Corner));
             _box.Children.Insert(0, _highlight.Fill);
         }
         _highlight.Light(hold);

@@ -512,7 +512,7 @@ private struct ProviderStep: View {
                             .padding(.horizontal, Space.s)
                             .padding(.vertical, Space.xs)
                             .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                .fill(Sheet.controlFill))
+                                .fill(Sheet.field))
                             .onboardingFieldRing(focused: keyFocused, cornerRadius: Radius.control)
                         Button(L("粘贴", "Paste")) {
                             if let text = NSPasteboard.general.string(forType: .string) { key = text }
@@ -776,7 +776,7 @@ private struct TryStep: View {
                                   insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
                                   style: .body, wraps: true))
         .frame(height: needsMicrophone || needsAccessibility ? 88 : 120)
-        .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Sheet.controlFill))
+        .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Sheet.field))
         .onboardingFieldRing(focused: focused, cornerRadius: Radius.banner)
     }
 
@@ -815,7 +815,7 @@ private struct TryStep: View {
         return HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Image(systemName: "key.fill")
                 .font(.icon(IconSize.medium))
-                .foregroundStyle(Brand.warning)
+                .foregroundStyle(Brand.warningFill)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.m) {
                 Text(message)
@@ -835,7 +835,8 @@ private struct TryStep: View {
             Spacer(minLength: 0)
         }
         .padding(Space.l)
-        .background(shape.fill(Brand.warning.opacity(0.12)))
+        .background(shape.fill(HUDColors.warning.opacity(0.14)))
+        .overlay(shape.strokeBorder(HUDColors.warning.opacity(0.4), lineWidth: 1).allowsHitTesting(false))
         .accessibilityElement(children: .contain)
     }
 
@@ -980,7 +981,8 @@ private struct DoneStep: View {
                     Text(title).textStyle(.caption).lineLimit(1).fitProbe(title, .caption)
                 }
             }
-            .buttonStyle(.link)
+            .buttonStyle(.plain)
+            .foregroundStyle(Brand.ink)
             .accessibilityLabel(title)
             Text("—").textStyle(.caption).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
         }
@@ -991,7 +993,8 @@ private struct DoneStep: View {
         // A no-break space before "›", so it never starts a line on its own.
         Button(L("在「模式」中设置 ›", "Set them up in Modes ›").replacingOccurrences(of: " ›", with: "\u{00A0}›"),
                action: openModes)
-            .buttonStyle(.link)
+            .buttonStyle(.plain)
+            .foregroundStyle(Brand.ink)
             .font(TextStyle.caption.font())
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)

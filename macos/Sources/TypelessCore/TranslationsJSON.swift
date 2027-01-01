@@ -2804,14 +2804,14 @@ extension Translations {
     "fr": "Tester le micro",
     "de": "Mikrofon testen"
   },
-  "Say something: the bar should rise and fall with your voice": {
-    "ja": "何か話してください。声に合わせてバーが上下するはずです",
-    "ko": "말해 보세요. 목소리에 따라 막대가 오르내려야 합니다",
-    "es": "Di algo: la barra debería subir y bajar con tu voz",
-    "pt": "Diga algo: a barra deve subir e descer com a sua voz",
-    "ru": "Скажите что-нибудь: полоска должна двигаться в такт голосу",
-    "fr": "Dites quelque chose : la barre doit monter et descendre avec votre voix",
-    "de": "Sag etwas: Der Balken sollte mit deiner Stimme steigen und fallen"
+  "Speak, and the bars light up": {
+    "ja": "話すとバーが光ります",
+    "ko": "말하면 막대가 켜집니다",
+    "es": "Habla y las barras se encienden",
+    "pt": "Fale e as barras acendem",
+    "ru": "Говорите — и полоски загорятся",
+    "fr": "Parlez, et les barres s’allument",
+    "de": "Sprich, und die Balken leuchten"
   },
   "Stop": {
     "ja": "停止",

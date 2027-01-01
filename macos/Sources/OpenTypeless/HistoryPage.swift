@@ -458,7 +458,7 @@ struct HistoryPage: View {
         .padding(.horizontal, Space.m)
         // The sheet's field (round 11 §2): its fill and corners, a little taller than a row's control for a field you type in.
         .frame(height: Sheet.controlHeight + Space.xs)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .sheetFieldGround(focused: searchFocused)
         // On the title's edge, as the hairlines under it (round 11a).
         .padding(.bottom, Space.s)
     }
@@ -823,10 +823,10 @@ private struct HistoryRow: View {
             .padding(.horizontal, Space.s)
             .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
-            // The selected entry on the control's fill (round 11), no card.
+            // The selected entry on a step of grey (round 11), no card.
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill)
+                    RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.track)
                 }
             }
             .contentShape(Rectangle())
@@ -905,7 +905,8 @@ private struct HistoryFilterChip: View {
                 .foregroundStyle(selected ? Sheet.page : Sheet.primary)
                 .padding(.horizontal, Space.s + Space.xs)
                 .frame(minHeight: Self.height)
-                .background(Capsule().fill(selected ? Sheet.primary : Sheet.controlFill))
+                .background(Capsule().fill(selected ? Sheet.primary : Sheet.panel))
+                .overlay(Capsule().strokeBorder(selected ? Color.clear : Sheet.fieldBorder, lineWidth: 1))
                 .contentShape(Capsule())
         }
         .buttonStyle(HoverButtonStyle(cornerRadius: Self.height / 2))
@@ -957,7 +958,7 @@ private struct ConversationTurn: View {
             .padding(.vertical, Space.s)
             .background {
                 if current {
-                    RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill)
+                    RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.track)
                 }
             }
             .contentShape(Rectangle())
@@ -1710,7 +1711,7 @@ private struct HistoryDetail: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .background { CardSurface(radius: Sheet.controlRadius) }
     }
 
     /// A version's text: selectable, folded at `RedoVersions.foldedLines` when `folded`.
@@ -1733,7 +1734,7 @@ private struct HistoryDetail: View {
             .textSelection(.enabled)
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .background { CardSurface(radius: Sheet.controlRadius) }
     }
 
     /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
@@ -1775,7 +1776,7 @@ private struct HistoryDetail: View {
                         .textSelection(.enabled)
                         .padding(Space.m)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+                        .background { CardSurface(radius: Sheet.controlRadius) }
                         // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
                         .accessibilityLabel(CleanupComparisons.spoken(segments))
                 }
@@ -1902,7 +1903,7 @@ private struct LongCleanupChanges: View, Equatable {
             }
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .background { CardSurface(radius: Sheet.controlRadius) }
         }
         .background(ChangeKeysWindow(keys: keys))
         .onAppear {

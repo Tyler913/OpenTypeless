@@ -128,7 +128,10 @@ public sealed partial class SettingsWindow : Window
         _search.TextChanged += OnSearchTextChanged;
         _search.QuerySubmitted += OnSearchSubmitted;
         _search.Loaded += (_, _) => WidenSuggestions();
+        Sheet.ShapeField(_search);
         Nav.AutoSuggestBox = _search;
+        PaintLayer();
+        Layer.ActualThemeChanged += (_, _) => PaintLayer();
         if (Content is UIElement root)
         {
             var find = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F, Modifiers = Windows.System.VirtualKeyModifiers.Control };
@@ -422,6 +425,15 @@ public sealed partial class SettingsWindow : Window
         _search.IsSuggestionListOpen = false;
     }
 
+    /// <summary>The sheet the pages stand on (4.10): every page's ground, with a hairline and a rounded corner where it meets the title bar and the sidebar.</summary>
+    private void PaintLayer()
+    {
+        Layer.Background = Sheet.PageBrush;
+        Layer.BorderBrush = Sheet.PanelBorderBrush;
+        Layer.BorderThickness = new Thickness(1, 1, 0, 0);
+        Layer.CornerRadius = new CornerRadius(Radius.Overlay, 0, 0, 0);
+    }
+
     /// <summary>Ctrl+F: the search box takes the focus; on History, History's own search box does.</summary>
     private void OnFind(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
@@ -663,7 +675,7 @@ public sealed partial class SettingsWindow : Window
         {
             SessionPhase.Recording => (L("录音中", "Recording"), Brand.VoiceFillBrush, "recording"),
             SessionPhase.Processing => (L("处理中", "Processing"), Brand.CaretBrush, "processing"),
-            _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.WarningBrush, "setup"),
+            _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.WarningFillBrush, "setup"),
             _ => (MetaChip.ReadyText(_settings.Hotkey.DisplayName), Brand.InkBrush, "ready"),
         };
         var key = kind + "\u001F" + text;
@@ -697,7 +709,7 @@ public sealed partial class SettingsWindow : Window
                 // An InfoBadge with neither a value nor an icon is a dot. The attention style places it as Fluent's, and
                 // its own size makes it 8 × 8 as the foot's dot and macOS' sidebar dot (WO-67: Fluent's 4 px dot
                 // was barely visible).
-                var badge = new InfoBadge { Background = Brand.WarningBrush };
+                var badge = new InfoBadge { Background = Brand.WarningFillBrush };
                 if (Palette.Resource<Style?>("AttentionDotInfoBadgeStyle", null) is { } style) badge.Style = style;
                 badge.Width = StatusDot;
                 badge.Height = StatusDot;

@@ -248,6 +248,7 @@ internal sealed class CardPart : UserControl
         {
             trailing.VerticalAlignment = VerticalAlignment.Center;
             if (trailing is Control control) Sheet.Shape(control);
+            if (trailing is ToggleSwitch toggle) CardRow.AlignSwitchEdge(toggle);
             Grid.SetColumn(trailing, 1);
             _head.Children.Add(trailing);
         }

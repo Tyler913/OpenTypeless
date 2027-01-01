@@ -268,6 +268,8 @@ public sealed class KeyCapLarge : UserControl
             Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
             BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),
             BorderThickness = new Thickness(1),
+            // The hairline lies on the face, not on the lip (KeyCaps).
+            BackgroundSizing = highContrast ? BackgroundSizing.InnerBorderEdge : BackgroundSizing.OuterBorderEdge,
             Child = lines,
         };
         // The lip: the key's own shape 2 px lower; held down, the face drops onto it.
@@ -639,7 +641,7 @@ public sealed class SetupChecklist : UserControl
                 AutomationProperties.SetName(mark, L("已完成", "Done"));
                 break;
             case StepState.Blocking:
-                mark = new Ellipse { Width = Space.S, Height = Space.S, Fill = Brand.WarningBrush };
+                mark = new Ellipse { Width = Space.S, Height = Space.S, Fill = Brand.WarningFillBrush };
                 ToolTipService.SetToolTip(mark, L("听写需要它", "Needed for dictation"));
                 AutomationProperties.SetName(mark, L("听写需要它", "Needed for dictation"));
                 break;

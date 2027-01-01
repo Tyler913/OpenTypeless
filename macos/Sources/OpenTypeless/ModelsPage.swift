@@ -520,7 +520,7 @@ extension View {
             .padding(.leading, lead)
             .padding(.horizontal, Space.s)
             .frame(height: Sheet.controlHeight)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .sheetFieldGround()
     }
 }
 
@@ -861,7 +861,7 @@ struct SpendLimitSection: View {
         }
         .padding(.horizontal, Space.s)
         .frame(height: Sheet.controlHeight)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .sheetFieldGround()
         .modifier(LandingTarget(landing: landsOnLimit ? landing : nil, scrollID: SettingsLanding.rowScrollID))
     }
 

@@ -340,7 +340,7 @@ extension View {
             .textStyle(.body)
             .padding(.horizontal, Space.s)
             .frame(height: Sheet.controlHeight)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .sheetFieldGround()
     }
 }
 
@@ -350,8 +350,8 @@ extension View {
 /// the caller's (WO-34): the rows' inset all round when it's alone in a card, the rows' text inset under the row it
 /// belongs to. As `paper` (round 9 §4.6, the clean-up preferences), it has no field of its own: the card is the sheet,
 /// the text in the reading size, with no fill, edge or ring; the caret shows the focus, as on a page of Notes. On a quiet
-/// sheet (round 11), which has no card to be the paper, every one is a field on the sheet's control fill, with the
-/// control's corners and no edge at rest; the ink ring and halo while it has the focus.
+/// sheet (round 11), which has no card to be the paper, every one is a field on the sheet's own ground, with the
+/// control's corners and a one-point edge at rest (4.10); the ink ring and halo while it has the focus.
 struct NoteEditor: View {
     @Binding var text: String
     let placeholder: String
@@ -388,8 +388,8 @@ struct NoteEditor: View {
         let field = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let paper = self.paper && !onSheet
         let stageFill = Brand.ink.opacity(hovering || focused ? 0.05 : 0)
-        let fill = onStage ? stageFill : onSheet ? Sheet.controlFill : paper ? Color.clear : Color(nsColor: .textBackgroundColor)
-        let rest = onSheet || onStage || paper ? Color.clear : Color.primary.opacity(0.10)
+        let fill = onStage ? stageFill : onSheet ? Sheet.field : paper ? Color.clear : Color(nsColor: .textBackgroundColor)
+        let rest = onStage || paper ? Color.clear : onSheet ? Sheet.fieldBorder : Color.primary.opacity(0.10)
         let style: TextStyle = paper || onStage ? .reading : .body
         let inset: CGFloat = paper ? 0 : Space.s
         editor
@@ -681,7 +681,7 @@ private struct VocabularyList: View {
         return L("没有匹配的词。按回车添加“\(typed)”", "No match. Return adds “\(typed)”")
     }
 
-    /// The field across the row, on the sheet's control fill: a + and the text, an accent ring while it has the focus.
+    /// The field across the row, on the field's ground: a + and the text, an ink edge while it has the focus.
     private var addField: some View {
         let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
         let prompt = L("添加或查找词…", "Add or find a word…")
@@ -705,8 +705,7 @@ private struct VocabularyList: View {
         }
         .padding(.horizontal, Space.m)
         .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
-        .background(shape.fill(Sheet.controlFill))
-        .overlay(shape.strokeBorder(Sheet.accent.opacity(fieldFocused ? 0.6 : 0), lineWidth: 1))
+        .sheetFieldGround(focused: fieldFocused)
         .contentShape(shape)
         .onTapGesture { fieldFocused = true }
         .animation(Motion.reduced ? nil : Motion.quick, value: fieldFocused)

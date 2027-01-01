@@ -40,10 +40,9 @@ internal sealed class ModeStrip : UserControl
             _buttons.TryAdd(cell.Title, button);
             strip.Add(button);
         }
-        var card = HomePage.HomeCard(strip);
         AutomationProperties.SetName(this, HomeModes.SectionTitle);
         AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Navigation);
-        Content = card;
+        Content = strip;
     }
 
     /// <summary>The cell of the mode named <paramref name="title"/>, for a landing on it.</summary>
@@ -63,6 +62,7 @@ internal sealed class ModeStrip : UserControl
         {
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
             Padding = new Thickness(Sheet.PanelInset, Space.S, Space.XS, Space.S),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
@@ -114,26 +114,16 @@ internal sealed class ModeStrip : UserControl
         return best + 2;
     }
 
-    /// <summary>The cells in their rows, with the hairlines between them.</summary>
+    /// <summary>The cells in their rows, on the page itself (4.10: no card and no lines; the columns hold them together).</summary>
     private sealed class StripPanel(double leastCell) : Panel
     {
         private const double RowHeight = 64;
-        private const double Hairline = 1;
         private readonly List<Button> _cells = [];
-        /// <summary>One before each cell but the first: upright inside a row, lying over the first of a row.</summary>
-        private readonly List<Microsoft.UI.Xaml.Shapes.Rectangle> _rules = [];
         private double[] _rows = [];
         private int _columns = 1;
 
         public void Add(Button cell)
         {
-            if (_cells.Count > 0)
-            {
-                var rule = new Microsoft.UI.Xaml.Shapes.Rectangle { Fill = Palette.Theme("DividerStrokeColorDefaultBrush") };
-                AutomationProperties.SetAccessibilityView(rule, AccessibilityView.Raw);
-                _rules.Add(rule);
-                Children.Add(rule);
-            }
             _cells.Add(cell);
             Children.Add(cell);
         }
@@ -149,7 +139,6 @@ internal sealed class ModeStrip : UserControl
                 _cells[i].Measure(new Windows.Foundation.Size(cellWidth, double.PositiveInfinity));
                 _rows[i / _columns] = Math.Max(_rows[i / _columns], _cells[i].DesiredSize.Height);
             }
-            foreach (var rule in _rules) rule.Measure(new Windows.Foundation.Size(width, RowHeight));
             return new Windows.Foundation.Size(width, _rows.Sum());
         }
 
@@ -164,10 +153,6 @@ internal sealed class ModeStrip : UserControl
                 var height = _rows[i / _columns];
                 var left = Math.Round(column * cellWidth);
                 _cells[i].Arrange(new Windows.Foundation.Rect(left, top, Math.Round((column + 1) * cellWidth) - left, height));
-                if (i == 0) continue;
-                _rules[i - 1].Arrange(column == 0
-                    ? new Windows.Foundation.Rect(Sheet.PanelInset, top, Math.Max(0, finalSize.Width - 2 * Sheet.PanelInset), Hairline)
-                    : new Windows.Foundation.Rect(left, top + Space.M, Hairline, Math.Max(0, height - 2 * Space.M)));
             }
             return finalSize;
         }

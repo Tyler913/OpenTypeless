@@ -175,7 +175,6 @@ public sealed class ShortcutPage : PageBase
         _held = held;
         if (_keyChip == null) return;
         _keyChip.BorderBrush = held ? Brand.VoiceBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        _keyChip.BorderThickness = new Thickness(held ? 1 : 0);
     }
 
     protected override void OnClosed()
@@ -878,8 +877,8 @@ public sealed class ShortcutPage : PageBase
             Content = shortcut != null ? new KeyCaps { Caps = shortcut.KeyCaps, VerticalAlignment = VerticalAlignment.Center }
                                        : Ui.Text(value, TextRole.RowTitle, Sheet.SecondaryBrush),
             Flyout = flyout,
-            BorderThickness = new Thickness(0),
         };
+        Sheet.ShapeKeyChip(chip);
         ToolTipService.SetToolTip(chip, value);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, L("「提问」的按键", "Ask's key"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(chip, value);
@@ -936,22 +935,13 @@ public sealed class ShortcutPage : PageBase
             : null;
 
     /// <summary>
-    /// The dictation key's control, here and on Dictate's page (WO-194): Record and (once changed) Reset, or Cancel, and its keys
-    /// as a chip that opens the ready-made ones.
+    /// The dictation key's control, here and on Dictate's page (WO-194): its keys, which open the ready-made ones, Record and
+    /// (once changed) Reset (4.10: the one menu, where Record also stood before it as a link); Cancel before it while recording.
     /// </summary>
     private (List<Button> Links, FrameworkElement Chip) DictationKey(Hotkey hotkey)
     {
         if (_recorder.IsRecording) return ([Sheet.Link(L("取消", "Cancel"), _recorder.Stop)], RecordingChip());
-        var links = new List<Button> { Named(Sheet.Link(L("录制", "Record"), RecordHotkey), L("录制快捷键", "Record shortcut")) };
-        if (hotkey != Hotkey.Default)
-        {
-            links.Add(Sheet.Link(L("恢复默认", "Reset"), () =>
-            {
-                _recorder.Stop();
-                _settings.Hotkey = Hotkey.Default;
-            }));
-        }
-        return (links, KeyMenu(hotkey));
+        return ([], KeyMenu(hotkey));
     }
 
     /// <summary>
@@ -976,8 +966,8 @@ public sealed class ShortcutPage : PageBase
     }
 
     /// <summary>
-    /// The dictation key's chip: its keys on the control fill; a click opens the ready-made keys (and a recorded one) to
-    /// pick from, and Record shortcut. While the key is held, an amber edge round it (<see cref="PollHeld"/>).
+    /// The dictation key's chip: its key caps; a click opens the ready-made keys (and a recorded one) to pick from, Record
+    /// shortcut and Reset. While the key is held, an amber edge round it (<see cref="PollHeld"/>).
     /// </summary>
     private DropDownButton KeyMenu(Hotkey hotkey)
     {
@@ -999,12 +989,22 @@ public sealed class ShortcutPage : PageBase
         var record = new MenuFlyoutItem { Text = L("录制快捷键", "Record shortcut") };
         record.Click += (_, _) => RecordHotkey();
         flyout.Items.Add(record);
+        if (hotkey != Hotkey.Default)
+        {
+            var reset = new MenuFlyoutItem { Text = L("恢复默认", "Reset") };
+            reset.Click += (_, _) =>
+            {
+                _recorder.Stop();
+                _settings.Hotkey = Hotkey.Default;
+            };
+            flyout.Items.Add(reset);
+        }
         var chip = new DropDownButton
         {
             Content = new KeyCaps { Caps = hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
             Flyout = flyout,
-            BorderThickness = new Thickness(0),
         };
+        Sheet.ShapeKeyChip(chip);
         ToolTipService.SetToolTip(chip, hotkey.DisplayName);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, L("听写快捷键", "Dictation shortcut"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(chip, hotkey.DisplayName);
@@ -1287,7 +1287,7 @@ public sealed class ShortcutPage : PageBase
     };
 
     /// <summary>
-    /// An action's shortcut as a chip at its row's end (round 11, as macOS' ShortcutChip): its keys on the control fill, or
+    /// An action's shortcut as a chip at its row's end (round 11, as macOS' ShortcutChip): its key caps, or
     /// a dim "Not set" with only a hairline round it; while recording, "Press the new shortcut…" on an amber edge. 26 tall,
     /// as the sheet's controls. A click records a new one, or stops recording.
     /// </summary>
@@ -1320,6 +1320,7 @@ public sealed class ShortcutPage : PageBase
             chip.BorderBrush = Sheet.HairlineBrush;
             chip.BorderThickness = new Thickness(1);
         }
+        else Sheet.ShapeKeyChip(chip);
         ToolTipService.SetToolTip(chip, recording ? L("Esc 取消", "Esc to cancel") : L("录制快捷键", "Record shortcut"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, L("录制快捷键", "Record shortcut"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(chip,

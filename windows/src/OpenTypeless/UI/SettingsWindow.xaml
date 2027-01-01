@@ -38,7 +38,8 @@
             OpenPaneLength="208"
             SelectionChanged="OnSelectionChanged">
 
-            <!-- The pages sit on the window's Mica like the sidebar does, as in Windows 11 Settings, not on a panel of their own. -->
+            <!-- The pages sit on a sheet of their own beside the sidebar's Mica (4.10, PaintLayer in the code), its top corner
+                 rounded, as in Windows 11's File Explorer and Store. -->
             <NavigationView.Resources>
                 <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
                 <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
@@ -48,7 +49,7 @@
                 <x:Double x:Key="NavigationViewItemOnLeftMinHeight">32</x:Double>
             </NavigationView.Resources>
 
-            <Grid>
+            <Grid x:Name="Layer">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />

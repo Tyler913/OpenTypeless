@@ -993,7 +993,7 @@ public sealed class HomePage : PageBase
         var content = new StackPanel
         {
             Spacing = Space.M,
-            Padding = new Thickness(Space.L),
+            Padding = new Thickness(Sheet.PanelInset),
             Children = { header, box },
         };
         return _tryCard = HomeCard(new Grid { Children = { content } });
@@ -1048,6 +1048,7 @@ public sealed class HomePage : PageBase
     private TextBox TryBox()
     {
         var box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 120, FontSize = ReadingSize() };
+        Sheet.ShapeField(box);
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
         AutomationProperties.SetName(box, L("在这里试试", "Try it here"));
         // Ready to speak into as Home first appears, but only while the settings window is the one in front: focus is
@@ -1229,7 +1230,7 @@ public sealed class HomePage : PageBase
             },
             Children = { open, close },
         });
-        card.Padding = new Thickness(Space.L, 0, Space.L, 0);
+        card.Padding = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0);
         return card;
     }
 
@@ -1600,8 +1601,8 @@ internal static class DictationTips
             AutomationProperties.SetAccessibilityView(line, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
             cells.Add([icon, heading, line]);
         }
-        var panel = new TipsPanel(cells) { Margin = new Thickness(0, Space.L, 0, Space.L) };
-        return HomePage.HomeCard(panel);
+        // On the page itself (4.10): a card for each of Home's parts was boxes all the way down.
+        return new Border { Child = new TipsPanel(cells) { Margin = new Thickness(0, Space.S, 0, Space.S) } };
     }
 }
 
@@ -1614,7 +1615,7 @@ internal static class DictationTips
 internal sealed class TipsPanel : Panel
 {
     /// <summary>How far a tip's cells are set in from its column's sides.</summary>
-    public const double Inset = Space.L;
+    public const double Inset = Sheet.PanelInset;
     /// <summary>A hairline's thickness.</summary>
     private const double Hairline = 1;
     /// <summary>Above and below a hairline between stacked tips.</summary>
@@ -1709,7 +1710,8 @@ internal sealed class TipsPanel : Panel
         for (var i = 0; i < count; i++)
         {
             var x = i * (_column + Hairline);
-            if (i > 0) _dividers[i - 1].Arrange(new Windows.Foundation.Rect(x - Hairline, 0, Hairline, total));
+            // Side by side the columns need no line between them.
+            if (i > 0) _dividers[i - 1].Arrange(new Windows.Foundation.Rect(x, 0, 0, 0));
             double top = 0;
             for (var row = 0; row < _tips[i].Length && row < _rows.Length; row++)
             {

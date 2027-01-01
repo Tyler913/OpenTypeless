@@ -1127,7 +1127,7 @@ PANEL_SIDE_CONTRAST = 10
 # But not the outermost ones: Windows 11 (the arm64 runner) draws a window's own frame there, 2 wide, and a
 # line of light inside it.
 PANEL_FRAME = 3
-PANEL_WIDTH = 340  # PanelMetrics.width, PopoverWindow.WidthDips: tells the picture's scale
+PANEL_WIDTH = 360  # PanelMetrics.width, PopoverWindow.WidthDips: tells the picture's scale
 PANEL_HEIGHT_TOLERANCE = 1  # points (WO-182)
 
 # The onboarding's frame (WO-183): how far apart the four steps' titles may start, in shares of the window's height

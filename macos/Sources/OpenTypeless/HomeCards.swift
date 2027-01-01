@@ -375,7 +375,7 @@ extension FigureRow where Accessory == EmptyView, Under == EmptyView {
 // MARK: - The strip of modes
 
 /// The modes at the page's foot (4.0): each with its icon and its key, the speaker's own that are on after the four of the
-/// app. A click opens the mode in Modes. They share the card's width, on as many lines as they need (`HomeLayout.strip`).
+/// app. A click opens the mode in Modes. They share the page's width, on as many lines as they need (`HomeLayout.strip`).
 struct ModeStrip: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -395,11 +395,9 @@ struct ModeStrip: View {
     var body: some View {
         let items = self.items
         let need = ModeStripCell.need(items)
-        Card {
-            StripLines(count: items.count, need: need) {
-                ForEach(items) { self.cell($0) }
-                ForEach(items) { _ in StripRule() }
-            }
+        // On the page itself (4.10: no card and no lines; the columns hold them together).
+        StripLines(count: items.count, need: need) {
+            ForEach(items) { self.cell($0) }
         }
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.sectionScrollID))
         .accessibilityElement(children: .contain)
@@ -515,19 +513,7 @@ private struct ModeStripCell: View {
     }
 }
 
-/// The hairline before a mode of the strip.
-private struct StripRule: View {
-    var body: some View {
-        Rectangle()
-            .fill(Sheet.hairline)
-            .frame(width: 1)
-            .frame(maxHeight: 36)
-            .accessibilityHidden(true)
-    }
-}
-
-/// The strip's cells in their lines, each as wide as the rest (`HomeLayout.strip`): `count` cells, then as many
-/// hairlines, each placed before its cell but for the first of a line.
+/// The strip's cells in their lines, each as wide as the rest (`HomeLayout.strip`).
 private struct StripLines: Layout {
     let count: Int
     let need: Double
@@ -545,7 +531,7 @@ private struct StripLines: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 * count else { return }
+        guard subviews.count == count else { return }
         let split = fit(bounds.width)
         let cell = CGFloat(split.cell)
         for index in 0..<count {
@@ -554,9 +540,6 @@ private struct StripLines: Layout {
             let y = bounds.minY + CGFloat(index / split.perRow) * Self.line
             subviews[index].place(at: CGPoint(x: x, y: y), anchor: .topLeading,
                                   proposal: ProposedViewSize(width: cell, height: Self.line))
-            // The first of a line has none: placed with no height, it draws nothing.
-            subviews[count + index].place(at: CGPoint(x: x, y: y + Self.line / 2), anchor: .center,
-                                          proposal: ProposedViewSize(width: 1, height: column == 0 ? 0 : Self.line))
         }
     }
 }

@@ -42,8 +42,11 @@ internal sealed class RunsCard : UserControl
 
     public string? Help { get => Section.Help; set => Section.Help = value; }
 
-    /// <summary>Adds a row; <paramref name="wide"/>: on a line of its own.</summary>
-    public void Add(FrameworkElement row, bool wide = false) => _lines.Add(row, wide);
+    /// <summary>
+    /// Adds a row on a line of its own, as on every other card (4.10: two side by side, one with a second line and one
+    /// without, never lined up); not <paramref name="wide"/>, beside the next such row where there's room.
+    /// </summary>
+    public void Add(FrameworkElement row, bool wide = true) => _lines.Add(row, wide);
 }
 
 /// <summary>The rows on their lines (<see cref="RunsLayout.Lines"/>), <see cref="StageLayout.Gap"/> between two of them; the two are as tall as the taller.</summary>

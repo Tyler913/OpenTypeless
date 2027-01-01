@@ -455,7 +455,7 @@ private struct ProviderRow: View {
             .padding(.horizontal, Space.s)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: Sheet.controlHeight)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .sheetFieldGround()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

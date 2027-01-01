@@ -33,7 +33,7 @@ jobs:
       - name: Build
         run: |
           $platform = if ('${{ matrix.arch }}' -eq 'arm64') { 'ARM64' } else { 'x64' }
-          dotnet publish src\OpenTypeless\OpenTypeless.csproj -c Release -r win-${{ matrix.arch }} -p:Platform=$platform --self-contained -o out --nologo -v quiet *>&1 | Tee-Object build.log
+          dotnet publish src\OpenTypeless\OpenTypeless.csproj -c Release -r win-${{ matrix.arch }} -p:Platform=$platform --self-contained -p:Version=4.9.0 -o out --nologo -v quiet *>&1 | Tee-Object build.log
           if ($LASTEXITCODE) {
             $tail = ((Select-String -Path build.log -Pattern 'error' | Select-Object -First 15 | ForEach-Object Line) -join '%0A')
             Write-Output "::error title=Build::$tail"; exit 1
@@ -48,3 +48,13 @@ jobs:
           $text = if (Test-Path $env:PROGRESS_CHECK) { Get-Content $env:PROGRESS_CHECK } else { @('no report') }
           $text
           Write-Output "::notice title=${{ matrix.code }} ${{ matrix.arch }}::$($text -join '%0A')"
+      - name: The control's template
+        if: matrix.code == 'old'
+        run: |
+          $xaml = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windowsappsdk.winui" -Recurse -Filter generic.xaml | Select-Object -First 1
+          if (-not $xaml) { Write-Output '::notice::no generic.xaml'; exit 0 }
+          $text = Get-Content $xaml.FullName -Raw
+          $at = $text.IndexOf('DeterminateProgressBarIndicator')
+          $from = $text.LastIndexOf('<Style', $at); $to = $text.IndexOf('</Style>', $at)
+          $part = $text.Substring($from, [Math]::Min($to - $from, 30000)) -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
+          Write-Output "::notice title=Template::$part"

@@ -47,28 +47,35 @@ internal static class ProgressCheck
                 phase.GetSetMethod(true)!.Invoke(Updater.Shared, [value]);
                 set.Invoke(Updater.Shared, [Updater.UpdatePhase.Downloading]);
             }
-            foreach (var pause in new[] { 30, 80 })
+            void Idle() => set.Invoke(Updater.Shared, [Updater.UpdatePhase.Idle]);
+            var root = (FrameworkElement)window.Content;
+            // A bar that has just been made at 60%, twice, then one that jumps from 20% to 80% in place.
+            for (var time = 0; time < 2; time++)
             {
-                Update(0);
-                await Task.Delay(600);
-                await Watch($"update, {pause} ms a percent", window, (FrameworkElement)window.Content, Update, pause, lines);
-                set.Invoke(Updater.Shared, [Updater.UpdatePhase.Idle]);
-                await Task.Delay(300);
+                Update(0); await Task.Delay(700);
+                var place = Place(window, root);
+                Idle(); await Task.Delay(300);
+                await Look($"a new bar at 60% ({time + 1})", window, place, async () => { Update(0.6); await Task.Delay(700); }, lines, all: true);
+                Idle(); await Task.Delay(300);
             }
-
-            var record = HistoryStore.Shared.Create();
-            record.Status = DictationStatus.Processing;
-            record.Source = RecordSource.File;
-            record.SourceName = "meeting.m4a";
-            HistoryStore.Shared.Update(record);
-            var files = controller.Files;
-            var all = (Dictionary<string, FileTranscription.Progress>)typeof(FileTranscriber).GetField("_progress", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(files)!;
-            all[record.Id] = new FileTranscription.Progress.Reading(0);
-            var report = typeof(FileTranscriber).GetMethod("Report", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            window.Show(SettingsPage.History);
-            await Task.Delay(1500);
-            var list = Find<ListView>((DependencyObject)window.Content).First(l => Find<ProgressBar>(l).Any());
-            await Watch("History's row, 80 ms a percent", window, list, value => report.Invoke(files, [record.Id, new FileTranscription.Progress.Reading(value)]), 80, lines);
+            Update(0.2); await Task.Delay(900);
+            var kept = Find<ProgressBar>(root).First(b => b.ActualWidth > 0);
+            await Look("the same bar from 20% to 80%", window, Place(window, root), async () => { kept.Value = 80; await Task.Delay(700); }, lines, all: true);
+            Idle(); await Task.Delay(300);
+            // The real thing: the release after this version, from GitHub.
+            Update(0); await Task.Delay(700);
+            var spot = Place(window, root);
+            Idle();
+            lines.Add($"version {Updater.Shared.CurrentVersion}, development build {Updater.Shared.IsDevelopmentBuild}");
+            var told = new List<(long T, double P)>();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Updater.Shared.Changed += () => told.Add((clock.ElapsedMilliseconds, Updater.Shared.Phase == Updater.UpdatePhase.Downloading ? Updater.Shared.Progress : -(int)Updater.Shared.Phase));
+            await Look("a real download", window, spot, async () =>
+            {
+                Updater.Shared.CheckNow();
+                while (Updater.Shared.Phase is Updater.UpdatePhase.Checking or Updater.UpdatePhase.Downloading && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(50);
+            }, lines, all: false);
+            lines.Add($"  ended {Updater.Shared.Phase} {Updater.Shared.Error} {Updater.Shared.ManualReason}; told " + string.Join(" ", told.Select(t => $"{t.T}:{t.P * 100:0}")));
         }
         catch (Exception error)
         {
@@ -89,82 +96,83 @@ internal static class ProgressCheck
         }
     }
 
-    private static async Task Watch(string name, SettingsWindow window, FrameworkElement root, Action<double> move, int pause, List<string> lines)
+    private readonly record struct Spot(int X, int Y, int Width, int Height, int RowX, int RowY, int RowWidth, int RowHeight);
+
+    /// <summary>Where the bar is on the screen, and the row under it, which a download never changes.</summary>
+    private static Spot Place(SettingsWindow window, FrameworkElement root)
     {
         var bar = Find<ProgressBar>(root).First(b => b.ActualWidth > 0);
+        var rows = Find<CardRow>(root).ToList();
+        var mine = rows.FindIndex(row => Find<ProgressBar>(row).Any());
+        var (x, y, w, h) = Box(window, bar);
+        var (rx, ry, rw, rh) = Box(window, rows[mine + 1]);
+        return new(x, y, w, h, rx, ry, rw, rh);
+    }
+
+    private static (int, int, int, int) Box(SettingsWindow window, FrameworkElement element)
+    {
         var scale = window.Content.XamlRoot.RasterizationScale;
-        var at = bar.TransformToVisual(window.Content).TransformPoint(new Windows.Foundation.Point(0, 0));
+        var at = element.TransformToVisual(window.Content).TransformPoint(new Windows.Foundation.Point(0, 0));
         var corner = new Point { X = (int)Math.Round(at.X * scale), Y = (int)Math.Round(at.Y * scale) };
         ClientToScreen(window.Hwnd, ref corner);
-        int width = (int)Math.Round(bar.ActualWidth * scale), height = (int)Math.Ceiling(bar.ActualHeight * scale);
-        var percent = 0;
+        return (corner.X, corner.Y, (int)Math.Round(element.ActualWidth * scale), (int)Math.Ceiling(element.ActualHeight * scale));
+    }
+
+    private static async Task Look(string name, SettingsWindow window, Spot spot, Func<Task> act, List<string> lines, bool all)
+    {
         var stop = false;
-        string colours = "";
-        var ready = new ManualResetEventSlim();
-        var seen = new List<(long T, int Percent, int Left, int Right)>();
+        var seen = new List<(long T, int Left, int Right, int Row)>();
         var sampler = new Thread(() =>
         {
             var screen = GetDC(0);
-            var memory = CreateCompatibleDC(screen);
-            var header = new Header { Size = 40, W = width, H = -height, Planes = 1, Bits = 32 };
-            SelectObject(memory, CreateDIBSection(memory, ref header, 0, out var bits, 0, 0));
-            var pixels = new byte[width * height * 4];
-            // The empty bar: what differs from it later is the filled part, whatever its colour.
-            BitBlt(memory, 0, 0, width, height, screen, corner.X, corner.Y, 0x00CC0020);
-            Marshal.Copy(bits, pixels, 0, pixels.Length);
-            var empty = (byte[])pixels.Clone();
-            ready.Set();
+            (Func<byte[]>, int) Grab(int x, int y, int width, int height)
+            {
+                var memory = CreateCompatibleDC(screen);
+                var header = new Header { Size = 40, W = width, H = -height, Planes = 1, Bits = 32 };
+                SelectObject(memory, CreateDIBSection(memory, ref header, 0, out var bits, 0, 0));
+                var pixels = new byte[width * height * 4];
+                return (() => { BitBlt(memory, 0, 0, width, height, screen, x, y, 0x00CC0020); Marshal.Copy(bits, pixels, 0, pixels.Length); return pixels; }, 0);
+            }
+            var (bar, _) = Grab(spot.X, spot.Y, spot.Width, spot.Height);
+            var (row, _) = Grab(spot.RowX, spot.RowY, spot.RowWidth, spot.RowHeight);
+            var before = (byte[])row().Clone();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!Volatile.Read(ref stop))
             {
-                var now = Volatile.Read(ref percent);
-                BitBlt(memory, 0, 0, width, height, screen, corner.X, corner.Y, 0x00CC0020);
-                Marshal.Copy(bits, pixels, 0, pixels.Length);
+                var pixels = bar();
                 int left = -1, right = -1;
-                for (var x = 0; x < width; x++)
+                for (var x = 0; x < spot.Width; x++)
                 {
-                    for (var y = 0; y < height; y++)
-                    {
-                        var i = (y * width + x) * 4;
-                        if (Math.Abs(pixels[i] - empty[i]) + Math.Abs(pixels[i + 1] - empty[i + 1]) + Math.Abs(pixels[i + 2] - empty[i + 2]) < 60) continue;
-                        if (left < 0) left = x;
-                        right = x;
-                        break;
-                    }
+                    var i = (spot.Height / 2 * spot.Width + x) * 4;
+                    // The fill is #2C2C30, the panel white and the track a line in the middle.
+                    if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 250) continue;
+                    if (left < 0) left = x;
+                    right = x;
                 }
-                seen.Add((clock.ElapsedMilliseconds, now, left, right));
-                Thread.Sleep(5);
+                var now = row();
+                var changed = 0;
+                for (var i = 0; i < now.Length; i += 4) if (Math.Abs(now[i + 1] - before[i + 1]) > 24) changed++;
+                seen.Add((clock.ElapsedMilliseconds, left, right, changed));
+                Thread.Sleep(3);
             }
-            string At(byte[] from, int x) { var i = (height / 2 * width + x) * 4; return $"#{from[i + 2]:X2}{from[i + 1]:X2}{from[i]:X2}"; }
-            colours = $"empty {At(empty, 5)} {At(empty, width / 2)}, full {At(pixels, 5)} {At(pixels, width / 2)}";
         });
         sampler.Start();
-        ready.Wait();
-        for (var p = 1; p <= 100; p++)
-        {
-            move(p / 100.0);
-            Volatile.Write(ref percent, p);
-            await Task.Delay(pause);
-        }
-        await Task.Delay(500);
+        await Task.Delay(60);
+        await act();
         Volatile.Write(ref stop, true);
         sampler.Join();
-        int back = 0, worst = 0, blank = 0, blanks = 0, low = 0;
+        int back = 0, worst = 0, gone = 0, apart = 0, rows = 0, top = -1;
         for (var i = 1; i < seen.Count; i++)
         {
-            var step = seen[i - 1].Right - seen[i].Right;
-            if (step > 1) back++;
-            worst = Math.Max(worst, step);
-            if (seen[i].Percent > 10 && seen[i].Right < 0) { blank++; if (seen[i - 1].Right >= 0) blanks++; }
-            if (seen[i].Percent > 10) low = Math.Max(low, seen[i].Percent - 100 * (seen[i].Right + 1) / width);
+            top = Math.Max(top, seen[i - 1].Right);
+            if (seen[i - 1].Right - seen[i].Right > 1) back++;
+            worst = Math.Max(worst, top - seen[i].Right);
+            if (top >= 0 && seen[i].Right < 0) gone++;
+            if (seen[i].Left > 1) apart++;
+            if (seen[i].Row > 20) rows++;
         }
-        lines.Add($"{name}: bar {width} x {height} px at ({corner.X}, {corner.Y}), {seen.Count} looks; went back {back} times, by {100 * worst / width}% of the bar at most; "
-                  + $"empty in {blank} looks ({blanks} times); at most {low}% behind; ends at {100 * (seen[^1].Right + 1) / width}%");
-        lines.Add("  " + colours);
-        // Percent asked : percent drawn, a look every 1/60 of the run.
-        lines.Add("  " + string.Join(" ", Enumerable.Range(0, 60).Select(i => seen[i * (seen.Count - 1) / 59]).Select(s => $"{s.Percent}:{100 * (s.Right + 1) / width}")));
-        // Every look over a stretch of 400 ms.
-        var middle = seen.First(s => s.Percent >= 50).T;
-        lines.Add("  close " + string.Join(" ", seen.Where(s => s.T >= middle && s.T < middle + 400).Select(s => $"{s.Percent}:{100 * (s.Right + 1) / width}")));
+        lines.Add($"{name}: {seen.Count} looks over {seen[^1].T} ms; went back {back} times, {100 * worst / spot.Width}% at most; gone in {gone}; off its left end in {apart}; the row below changed in {rows} (up to {seen.Max(s => s.Row)} px)");
+        var shown = all ? seen.Where((s, i) => i == 0 || s.Left != seen[i - 1].Left || s.Right != seen[i - 1].Right).Take(70) : Enumerable.Range(0, 150).Select(i => seen[i * (seen.Count - 1) / 149]);
+        lines.Add("  ms:left-right% " + string.Join(" ", shown.Select(s => $"{s.T}:{100 * (s.Left + 1) / spot.Width}-{100 * (s.Right + 1) / spot.Width}")));
     }
 }

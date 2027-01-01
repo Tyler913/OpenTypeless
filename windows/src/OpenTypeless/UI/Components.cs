@@ -575,7 +575,7 @@ public sealed class SetupChecklist : UserControl
         var head = new Grid
         {
             ColumnSpacing = Space.S,
-            Margin = new Thickness(0, 0, 0, Space.XS),
+            Margin = new Thickness(0, 0, 0, Space.S),
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
@@ -623,6 +623,7 @@ public sealed class SetupChecklist : UserControl
         if (item.State != StepState.Done && item.ActionTitle is { } label && item.Action is { } action)
         {
             var button = new Button { Content = label, VerticalAlignment = VerticalAlignment.Center };
+            Sheet.Shape(button);
             button.Click += (_, _) => action();
             AutomationProperties.SetName(button, $"{label}, {item.Title}");
             Grid.SetColumn(button, 2);

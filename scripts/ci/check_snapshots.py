@@ -1377,13 +1377,16 @@ def panel_height_errors(sizes, language, live=False):
 def onboarding_title_errors(directory, language):
     """The onboarding's titles start at one height (WO-183): in `textrects.txt`, the topmost centred text of each of
     `onboarding-<lang>-1…4` within ONBOARDING_TITLE_TOLERANCE of the first step's (step 1's title has the app's tile beside
-    it, hence not exactly centred). A step without a rectangle isn't compared."""
+    it, hence not exactly centred). Where other steps have rectangles, a step without one is blank: Windows' 4.9 had a first
+    step with nothing on it, which a revert had left so."""
     rects = read_text_rects(directory)
     first, errors = None, []
     for step in range(1, 5):
         name = f"onboarding-{language}-{step}.png"
         tops = [top for _, (left, top, right, _) in rects.get(name, []) if abs((left + right) / 2 - 0.5) <= ONBOARDING_CENTRE]
         if not tops:
+            if name not in rects and any(key.startswith(f"onboarding-{language}-") for key in rects):
+                errors.append(f"{name}: nothing is drawn on this step")
             continue
         first = min(tops) if first is None else first
         if abs(min(tops) - first) > ONBOARDING_TITLE_TOLERANCE:

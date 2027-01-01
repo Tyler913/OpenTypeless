@@ -69,7 +69,7 @@ internal sealed class MissingKeysBanner : UserControl
         IsTabStop = false;
         _border = new Border
         {
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            CornerRadius = new CornerRadius(Sheet.PanelRadius),
             Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
             BorderThickness = new Thickness(1),
             // The panel's fill, so the field reads as one.
@@ -134,8 +134,8 @@ internal sealed class MissingKeysBanner : UserControl
     private void Paint()
     {
         var works = _lines.Count > 0 && _lines.All(line => line.State == State.Works);
-        _border.BorderBrush = (works ? AccentBrush : Brand.WarningBrush) is SolidColorBrush solid
-            ? new SolidColorBrush(solid.Color) { Opacity = 0.45 }
+        _border.BorderBrush = (works ? AccentBrush : Brand.WarningFillBrush) is SolidColorBrush solid
+            ? new SolidColorBrush(solid.Color) { Opacity = works ? 0.45 : 0.7 }
             : Sheet.HairlineBrush;
     }
 
@@ -312,7 +312,7 @@ internal sealed class MissingKeysBanner : UserControl
                 State.Checking => (Glyphs.Sync, Sheet.SecondaryBrush, L($"正在检查 {name} 的 Key…", $"Checking the {name} key…")),
                 State.Works => (Glyphs.Completed, AccentBrush, L($"{name} 可以用了", $"{name} works")),
                 State.Failed => (Glyphs.ErrorBadge, Palette.Brush(Tint.Red), $"{name}: {reason}"),
-                _ => (Glyphs.Warning, Brand.WarningBrush, L($"{name} 需要 Key 才能用", $"{name} needs a key to work")),
+                _ => (Glyphs.Warning, Brand.WarningFillBrush, L($"{name} 需要 Key 才能用", $"{name} needs a key to work")),
             };
             Ui.SetGlyph(_icon, glyph, filled: state != State.Checking);
             _icon.Foreground = brush;

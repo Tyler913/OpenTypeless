@@ -2006,15 +2006,6 @@
     "fr": "toujours juste",
     "de": "immer richtig"
   },
-  "Use text around the cursor": {
-    "ja": "カーソル周辺の文字を参考にする",
-    "ko": "커서 주변 텍스트 참고",
-    "es": "Usar el texto junto al cursor",
-    "pt": "Usar o texto perto do cursor",
-    "ru": "Учитывать текст у курсора",
-    "fr": "Utiliser le texte autour du curseur",
-    "de": "Text um den Cursor nutzen"
-  },
   "Remove from the vocabulary and never learn it again": {
     "ja": "語彙から削除し、今後は学習しない",
     "ko": "어휘에서 삭제하고 다시 학습하지 않기",

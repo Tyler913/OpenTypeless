@@ -66,8 +66,8 @@ struct MissingKeysBanner: View {
     var body: some View {
         let ids = self.ids
         if !ids.isEmpty {
-            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-            let color = ids.allSatisfy { checks[$0] == .works } ? Sheet.accent : Brand.warning
+            let shape = RoundedRectangle(cornerRadius: Sheet.panelRadius, style: .continuous)
+            let color = ids.allSatisfy { checks[$0] == .works } ? Sheet.accent : Brand.warningFill
             ViewThatFits(in: .horizontal) {
                 rows(ids)
                 stacked(ids)
@@ -77,7 +77,7 @@ struct MissingKeysBanner: View {
             .padding(.vertical, Space.s)
             // The panel's fill, so the field reads as one.
             .background(shape.fill(Sheet.panel))
-            .overlay(shape.strokeBorder(color.opacity(0.45), lineWidth: 1).allowsHitTesting(false))
+            .overlay(shape.strokeBorder(color.opacity(0.6), lineWidth: 1).allowsHitTesting(false))
             .onAppear { focusForLanding() }
             .onChange(of: landing?.serial) { focusForLanding() }
             .onChange(of: focused) { old, _ in
@@ -185,7 +185,7 @@ struct MissingKeysBanner: View {
 
     private static func mark(_ check: Check?) -> (symbol: String, color: Color) {
         switch check {
-        case nil: return ("exclamationmark.triangle.fill", Brand.warning)
+        case nil: return ("exclamationmark.triangle.fill", Brand.warningFill)
         case .checking?: return ("arrow.triangle.2.circlepath", Sheet.secondary)
         case .works?: return ("checkmark.circle.fill", Sheet.accent)
         case .failed?: return ("xmark.octagon.fill", .red)

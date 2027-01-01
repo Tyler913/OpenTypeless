@@ -1713,6 +1713,10 @@ class InkChecks(unittest.TestCase):
             errors = check_snapshots.onboarding_title_errors(folder, "en")
             self.assertEqual(len(errors), 1, errors)
             self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts at"), errors)
+            # 4.10: a step with nothing on it (Windows' first one, until then).
+            rects.write_text("".join(steps[2:] + [line(4, "You're all set", 230, 62, 410)]), encoding="utf-8")
+            self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"),
+                             ["onboarding-en-1.png: nothing is drawn on this step"])
 
     def test_a_number_box_has_its_number_and_unit_on_one_line_and_no_row_an_empty_one(self):
         # WO-184: Windows drew the number 3 px over its unit, and left an empty line under "Other audio".

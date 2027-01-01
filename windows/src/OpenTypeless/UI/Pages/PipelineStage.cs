@@ -139,6 +139,8 @@ internal sealed class PipelinePath : Panel
     private const double LineInset = Space.S;
     private const double Hairline = 1;
     private const double MostModel = 340;
+    /// <summary>A model's mark, which the way goes through.</summary>
+    private const double Mark = 28;
 
     private readonly FrameworkElement _voice, _speech, _cleanUp, _caret;
     private readonly Rectangle[] _lines = [Line(), Line(), Line()];
@@ -212,7 +214,9 @@ internal sealed class PipelinePath : Panel
         End(_voice, 0, tall / 2);
         End(_caret, width - end, under + tall / 2);
         Across(_lines[0], end, left, tall / 2);
-        _lines[1].Arrange(new Windows.Foundation.Rect(Math.Round(width / 2), tall + LineInset / 2, Hairline, Space.XL - LineInset));
+        // From the first model's mark down to the second's.
+        var (from, to) = (tall / 2 + Mark / 2 + Space.XS, under + tall / 2 - Mark / 2 - Space.XS);
+        _lines[1].Arrange(new Windows.Foundation.Rect(Math.Round(left + Space.S + Mark / 2), from, Hairline, Math.Max(0, to - from)));
         Across(_lines[2], left + _model, width - end, under + tall / 2);
         return finalSize;
     }

@@ -149,7 +149,8 @@ private struct AboutMeField: View {
                 .lineLimit(1)
                 .fixedSize()
                 .fitProbe(label, .rowTitle)
-                .frame(height: Sheet.controlHeight)
+                // Level with the text in the field: in a grid's cell a frame as tall as the field left it at the top.
+                .padding(.top, 5) // spacing-exempt: half of what a field is taller than its text
                 .accessibilityHidden(true)
             VStack(alignment: .trailing, spacing: Space.xs) {
                 box.accessibilityLabel(title)

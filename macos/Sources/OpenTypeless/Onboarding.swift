@@ -353,7 +353,7 @@ private struct WelcomeStep: View {
             }
             .padding(.top, StepFrame.titleTop)
             Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."))
-                .textStyle(.title2)
+                .textStyle(.body)
                 .foregroundStyle(Sheet.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1097,7 +1097,7 @@ private struct GestureRow<Illustration: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.xs)
+        .padding(.vertical, Space.s)
         .accessibilityElement(children: .combine)
     }
 }

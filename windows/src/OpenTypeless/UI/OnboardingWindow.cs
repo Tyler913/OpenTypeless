@@ -432,7 +432,7 @@ public sealed class OnboardingWindow : Window
     /// <summary>
     /// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of
     /// every step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a
-    /// dictation as it was said and as it lands, and three chips for what the app is.
+    /// dictation as it was said and as it lands.
     /// </summary>
     private FrameworkElement WelcomeStep()
     {
@@ -441,6 +441,19 @@ public sealed class OnboardingWindow : Window
         var name = Ui.Text("OpenTypeless", TextRole.Title);
         name.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        hero.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, TitleTop, 0, 0),
+            Children = { new AppTile { TileSize = 32, VerticalAlignment = VerticalAlignment.Center }, name },
+        });
+        var tagline = Centered(Ui.Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."),
+                                       TextRole.Body, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth);
+        tagline.Margin = new Thickness(0, Space.S, 0, 0);
+        hero.Children.Add(tagline);
+        hero.Children.Add(new BeforeAfter { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, Space.XXXL, 0, 0) });
         return hero;
     }
 
@@ -1130,7 +1143,7 @@ public sealed class OnboardingWindow : Window
         var row = new Grid
         {
             ColumnSpacing = Space.L,
-            Padding = new Thickness(Space.L, Space.XS, Space.L, Space.XS),
+            Padding = new Thickness(Space.L, Space.S, Space.L, Space.S),
             MinHeight = KeyCapLarge.KeyHeight + 4 * Space.XS,
             ColumnDefinitions =
             {

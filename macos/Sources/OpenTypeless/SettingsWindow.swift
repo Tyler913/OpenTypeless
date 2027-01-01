@@ -114,6 +114,9 @@ enum SettingsPlace: String, CaseIterable, Identifiable {
         case .settings: return "slider.horizontal.3"
         }
     }
+
+    /// Whether `symbol` has a filled form.
+    var hasFill: Bool { self != .history && self != .settings }
 }
 
 /// Where a search result, a Fix or the launch lands on a page: a section, and a row in it, by the titles the page shows
@@ -587,8 +590,11 @@ struct SettingsSidebar: View {
     private func row(_ place: SettingsPlace, current: SettingsPlace, needsAttention: Bool) -> some View {
         let isCurrent = place == current
         return HStack(spacing: Space.s) {
+            // The chosen place's is solid black, as on Windows; the two with no filled form (the clock's arrow, the sliders)
+            // are drawn heavy instead.
             Image(systemName: place.symbol)
-                .font(.icon(IconSize.medium))
+                .symbolVariant(isCurrent ? .fill : .none)
+                .font(.icon(IconSize.medium, weight: isCurrent && !place.hasFill ? .bold : .regular))
                 .foregroundStyle(isCurrent ? Brand.ink : Sheet.secondary)
                 .frame(width: IconSize.large, height: IconSize.large)
                 .accessibilityHidden(true)

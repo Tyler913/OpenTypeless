@@ -580,6 +580,9 @@ public sealed class HomePage : PageBase
             var beside = HomeLayout.IsAbreast(width + 2 * Sheet.PanelInset);
             if (shown == beside) return;
             shown = beside;
+            // Tab goes as the eye does: what stands over the other comes first. The field stays put, and keeps its focus.
+            var (from, to) = (columns.Children.IndexOf(_tryList), beside ? 1 : 0);
+            if (from != to) columns.Children.Move((uint)from, (uint)to);
             Grid.SetRow(field, beside ? 0 : 1);
             Grid.SetColumnSpan(field, beside ? 1 : 2);
             Grid.SetColumn(_tryList, beside ? 1 : 0);

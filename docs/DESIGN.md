@@ -326,6 +326,8 @@ The Home page (`OpenTypeless/HomePage.swift`, the first sidebar page) shows word
 
 `OpenTypeless/Updater.swift` checks 10 s after launch and then whenever 24 h have passed, if **Check automatically** is on (the default); **Check now** is always available. A newer version is downloaded in the background and installed only when the user clicks **Restart to update**, never during a dictation (the click is then held until the dictation finishes). A skipped version isn't offered by automatic checks.
 
+While it downloads, General › Updates shows the percentage, on Windows with a bar at the row's end (macOS: a spinner). Each percent moves that line and that bar and nothing else: a WinUI `ProgressBar` slides in from nothing to its value when it's made, so a card rebuilt for every percent, as until 4.9.2, flickered and ran back and forth. History's row of a file being transcribed keeps its line and bar the same way. The Windows UI snapshots check that the download's bar is one and the same from 0 to 100.
+
 Before anything is replaced:
 - The zip's SHA-256 must match the `digest` GitHub publishes for every release file. Without one, the update is offered as a download link only.
 - The unpacked app must have our bundle ID and the expected version, and a valid signature (`SecStaticCodeCheckValidity`, strict, nested code).

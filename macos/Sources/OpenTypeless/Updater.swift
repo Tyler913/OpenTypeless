@@ -201,12 +201,13 @@ final class Updater: ObservableObject {
             }
             var lastPercent = -1
             observation = task.progress.observe(\.fractionCompleted) { progress, _ in
-                let fraction = progress.fractionCompleted
-                let percent = Int(fraction * 100)
+                let percent = Int(progress.fractionCompleted * 100)
                 guard percent != lastPercent else { return }
                 lastPercent = percent
                 Task { @MainActor [weak self] in
-                    if case .downloading = self?.phase { self?.phase = .downloading(fraction) }
+                    // Read here rather than handed over: these hops needn't run in the order they were made, and an older
+                    // one running last would put the percentage back.
+                    if case .downloading = self?.phase { self?.phase = .downloading(progress.fractionCompleted) }
                 }
             }
             task.resume()

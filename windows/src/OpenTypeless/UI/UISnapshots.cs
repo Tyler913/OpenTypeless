@@ -216,6 +216,7 @@ public static class UISnapshots
                 await CaptureCustomModes(window, directory, language, sizes);
                 // WO-178: "Try it" with a made-up result.
                 await CaptureTrials(window, directory, language, sizes);
+                await CheckDownloadBar(window);
                 window.CloseForExit();
 
                 // WO-183: and the try step while the microphone's permission is missing, which stands before the box.
@@ -441,6 +442,35 @@ public static class UISnapshots
             WindowHelpers.CloseFloating();
             Application.Current.Exit();
         }
+    }
+
+    /// <summary>
+    /// An update's download moves one bar (4.9.2): General made a new one for every percent, each growing out from nothing to
+    /// its value, so the bar flickered and ran back and forth.
+    /// </summary>
+    private static async Task CheckDownloadBar(SettingsWindow window)
+    {
+        var updater = Updater.Shared;
+        window.Show(SettingsPage.General);
+        await Task.Delay(300);
+        var page = window.Page as GeneralPage ?? throw new InvalidOperationException("General didn't open");
+        try
+        {
+            updater.ShowSample(Updater.UpdatePhase.Downloading);
+            var bar = page.DownloadBar ?? throw new InvalidOperationException("No bar while an update downloads");
+            await Task.Delay(100); // it's in the window by then
+            for (var percent = 1; percent <= 100; percent++)
+            {
+                updater.ShowSample(Updater.UpdatePhase.Downloading, percent / 100.0);
+                if (!ReferenceEquals(page.DownloadBar, bar) || !bar.IsLoaded || Math.Abs(bar.Value - percent) > 0.01)
+                    throw new InvalidOperationException($"The download's bar was made again or stayed behind at {percent}% ({page.DownloadBar?.Value:0.#})");
+            }
+        }
+        finally
+        {
+            updater.ShowSample(Updater.UpdatePhase.Idle);
+        }
+        if (page.DownloadBar != null) throw new InvalidOperationException("The download's bar outlived the download");
     }
 
     /// <summary>

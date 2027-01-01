@@ -1231,9 +1231,7 @@ public sealed class HistoryPage : PageBase
             && before.Idle == shown.Idle && before.Progress != null && shown.Progress is { } moved && _detailProgress is { } line)
         {
             _shownDetail = shown;
-            line.Label.Text = moved.Label;
-            line.Bar.IsIndeterminate = moved.Fraction == null;
-            line.Bar.Value = moved.Fraction ?? 0;
+            ShowProgress(line, moved);
             return;
         }
         _shownDetail = shown;
@@ -1255,7 +1253,9 @@ public sealed class HistoryPage : PageBase
         public string? Title { get; }
         public DictationRecord? Record { get; }
         /// <summary>How far a file being transcribed has got.</summary>
-        public FileTranscription.Progress? Progress { get; }
+        public FileTranscription.Progress? Progress { get; private set; }
+        /// <summary>The line and the bar its row shows that with, once it has been on screen.</summary>
+        public (TextBlock Label, ProgressBar Bar)? ProgressLine { get; set; }
 
         private Entry(string key, string? title, DictationRecord? record, FileTranscription.Progress? progress = null)
         {
@@ -1271,6 +1271,18 @@ public sealed class HistoryPage : PageBase
 
         /// <summary>Looks the same on screen. The store replaces a record when it's updated, so a changed one is a new object.</summary>
         public bool LooksLike(Entry other) => ReferenceEquals(Record, other.Record) && Title == other.Title && Equals(Progress, other.Progress);
+
+        /// <summary>
+        /// Takes on <paramref name="other"/>'s progress if its file getting further is all that's different: the row's own line
+        /// and bar follow. A new row's bar would grow out from nothing each time (4.9.2).
+        /// </summary>
+        public bool Follow(Entry other)
+        {
+            if (!ReferenceEquals(Record, other.Record) || Title != other.Title || Progress == null || other.Progress is not { } moved) return false;
+            Progress = moved;
+            if (ProgressLine is { } line) ShowProgress(line, moved);
+            return true;
+        }
     }
 
     /// <summary>The records with a header before each day's first one.</summary>
@@ -1319,7 +1331,7 @@ public sealed class HistoryPage : PageBase
                 // Whatever sits before it in the list is no longer wanted there.
                 for (var j = found - 1; j >= i; j--) entries.RemoveAt(j);
             }
-            if (!entries[i].LooksLike(entry)) entries[i] = entry;
+            if (!entries[i].LooksLike(entry) && !entries[i].Follow(entry)) entries[i] = entry;
         }
         while (entries.Count > wanted.Count) entries.RemoveAt(entries.Count - 1);
     }
@@ -1352,7 +1364,7 @@ public sealed class HistoryPage : PageBase
             // The hairline and the text on the column's edge, clear of the fill's rounded corners (round 11a).
             holder.Margin = new Thickness(RowInset, 0, RowInset, 0);
             holder.Padding = new Thickness(0);
-            holder.Child = Row(record, entry.Progress);
+            holder.Child = Row(record, entry);
         }
         else
         {
@@ -2253,7 +2265,7 @@ public sealed class HistoryPage : PageBase
     /// length, and a status when it isn't simply done. A file shows its name above it, and how far it has got while it's
     /// being transcribed in place of the text.
     /// </summary>
-    private static FrameworkElement Row(DictationRecord record, FileTranscription.Progress? progress)
+    private static FrameworkElement Row(DictationRecord record, Entry entry)
     {
         var meta = new StackPanel
         {
@@ -2279,10 +2291,13 @@ public sealed class HistoryPage : PageBase
 
         var row = new StackPanel { Spacing = 2, Padding = new Thickness(0, Space.S, 0, Space.S) };
         if (record.IsFile && record.SourceName is { } name) row.Children.Add(FileName(name));
-        if (progress != null)
+        if (entry.Progress is { } progress)
         {
-            row.Children.Add(Ui.Text(progress.Label, TextRole.RowTitle, Sheet.SecondaryBrush));
-            row.Children.Add(FileProgressBar(progress));
+            var label = Ui.Text(progress.Label, TextRole.RowTitle, Sheet.SecondaryBrush);
+            var bar = FileProgressBar(progress);
+            entry.ProgressLine = (label, bar);
+            row.Children.Add(label);
+            row.Children.Add(bar);
         }
         else
         {
@@ -2315,6 +2330,14 @@ public sealed class HistoryPage : PageBase
         Value = progress.Fraction ?? 0,
         IsIndeterminate = progress.Fraction == null,
     };
+
+    /// <summary>The file got further: the same line and bar show it.</summary>
+    private static void ShowProgress((TextBlock Label, ProgressBar Bar) line, FileTranscription.Progress progress)
+    {
+        line.Label.Text = progress.Label;
+        line.Bar.IsIndeterminate = progress.Fraction == null;
+        line.Bar.Value = progress.Fraction ?? 0;
+    }
 
     /// <summary>The quiet "Question" badge on a History entry that is a question asked by voice (WO-75), as on macOS.</summary>
     private static FrameworkElement QuestionBadge()

@@ -41,6 +41,11 @@ jobs:
       - run: ../scripts/ci/raise_display.ps1
       - name: Watch the bars
         run: |
+          # A server has the effects off; a PC has them on: set before the app starts.
+          Add-Type -Namespace N -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint p, IntPtr v, uint f); [DllImport("user32.dll", EntryPoint="SystemParametersInfoW")] public static extern bool Get(uint a, uint p, out int v, uint f);'
+          $on = 0; foreach ($get in 0x1042, 0x1002, 0x1012) { [void][N.U]::Get($get, 0, [ref]$on, 0); Write-Output "::notice::before: $('{0:x}' -f $get) $on" }
+          foreach ($set in 0x1043, 0x1003, 0x1013, 0x1017, 0x103F) { [void][N.U]::SystemParametersInfo($set, 0, [IntPtr]1, 3) }
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' -Name VisualFXSetting -Value 1 -Type DWord -ErrorAction SilentlyContinue
           $env:PROGRESS_CHECK = "$env:RUNNER_TEMP\progress.txt"
           $env:OPENTYPELESS_DATA_DIR = "$env:RUNNER_TEMP\data"
           $app = Start-Process out\OpenTypeless.exe -PassThru
@@ -48,13 +53,3 @@ jobs:
           $text = if (Test-Path $env:PROGRESS_CHECK) { Get-Content $env:PROGRESS_CHECK } else { @('no report') }
           $text
           Write-Output "::notice title=${{ matrix.code }} ${{ matrix.arch }}::$($text -join '%0A')"
-      - name: The control's template
-        if: matrix.code == 'old'
-        run: |
-          $xaml = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windowsappsdk.winui" -Recurse -Filter generic.xaml | Select-Object -First 1
-          if (-not $xaml) { Write-Output '::notice::no generic.xaml'; exit 0 }
-          $text = Get-Content $xaml.FullName -Raw
-          $at = $text.IndexOf('DeterminateProgressBarIndicator')
-          $from = $text.LastIndexOf('<Style', $at); $to = $text.IndexOf('</Style>', $at)
-          $part = $text.Substring($from, [Math]::Min($to - $from, 30000)) -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
-          Write-Output "::notice title=Template::$part"

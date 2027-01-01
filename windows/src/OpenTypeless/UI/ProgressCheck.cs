@@ -13,7 +13,7 @@ namespace OpenTypeless.UI;
 internal static class ProgressCheck
 {
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int ht, uint flags);
-    [DllImport("user32.dll")] private static extern bool SystemParametersInfo(uint action, uint p, nint v, uint ini);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] private static extern nint GetDC(nint h);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(nint h, ref Point p);
     [DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint h);
@@ -28,8 +28,7 @@ internal static class ProgressCheck
         var lines = new List<string>();
         try
         {
-            SystemParametersInfo(0x1043, 0, 1, 0); // animations in controls, as on a PC (a server has them off)
-            lines.Add($"animations: {new Windows.UI.ViewManagement.UISettings().AnimationsEnabled}");
+            lines.Add($"remote session: {GetSystemMetrics(0x1000)}; animations: {new Windows.UI.ViewManagement.UISettings().AnimationsEnabled}");
             AppSettings.Shared.AppLanguage = AppLanguage.En;
             var controller = new SessionController();
             var loaded = new TaskCompletionSource();
@@ -62,20 +61,15 @@ internal static class ProgressCheck
             var kept = Find<ProgressBar>(root).First(b => b.ActualWidth > 0);
             await Look("the same bar from 20% to 80%", window, Place(window, root), async () => { kept.Value = 80; await Task.Delay(700); }, lines, all: true);
             Idle(); await Task.Delay(300);
-            // The real thing: the release after this version, from GitHub.
-            Update(0); await Task.Delay(700);
-            var spot = Place(window, root);
-            Idle();
-            lines.Add($"version {Updater.Shared.CurrentVersion}, development build {Updater.Shared.IsDevelopmentBuild}");
-            var told = new List<(long T, double P)>();
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            Updater.Shared.Changed += () => told.Add((clock.ElapsedMilliseconds, Updater.Shared.Phase == Updater.UpdatePhase.Downloading ? Updater.Shared.Progress : -(int)Updater.Shared.Phase));
-            await Look("a real download", window, spot, async () =>
+            foreach (var pause in new[] { 80, 250 })
             {
-                Updater.Shared.CheckNow();
-                while (Updater.Shared.Phase is Updater.UpdatePhase.Checking or Updater.UpdatePhase.Downloading && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(50);
-            }, lines, all: false);
-            lines.Add($"  ended {Updater.Shared.Phase} {Updater.Shared.Error} {Updater.Shared.ManualReason}; told " + string.Join(" ", told.Select(t => $"{t.T}:{t.P * 100:0}")));
+                Update(0); await Task.Delay(700);
+                await Look($"1 to 40%, {pause} ms a percent", window, Place(window, root), async () =>
+                {
+                    for (var p = 1; p <= 40; p++) { Update(p / 100.0); await Task.Delay(pause); }
+                }, lines, all: false);
+                Idle(); await Task.Delay(300);
+            }
         }
         catch (Exception error)
         {
@@ -149,11 +143,9 @@ internal static class ProgressCheck
                     if (left < 0) left = x;
                     right = x;
                 }
-                var now = row();
                 var changed = 0;
-                for (var i = 0; i < now.Length; i += 4) if (Math.Abs(now[i + 1] - before[i + 1]) > 24) changed++;
                 seen.Add((clock.ElapsedMilliseconds, left, right, changed));
-                Thread.Sleep(3);
+                Thread.Sleep(1);
             }
         });
         sampler.Start();

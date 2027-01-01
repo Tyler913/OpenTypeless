@@ -305,7 +305,7 @@ private struct SkipButton: View {
 }
 
 /// The frame every step keeps (WO-183): this much at each side, and every title at the same height.
-private enum StepFrame {
+@MainActor private enum StepFrame {
     static let side: CGFloat = 44
     static let titleTop: CGFloat = 20
     /// The height a step has: the window's, less the dots (with the room over them) and the footer.

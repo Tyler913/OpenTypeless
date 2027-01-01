@@ -877,7 +877,10 @@ public sealed class HistoryPage : PageBase
         RefreshChips();
         var records = Filtered;
         UpdateSubtitle();
-        _listHost.Child = records.Count == 0 ? _noMatches : (UIElement)_list;
+        // Only when it changes: set to the list it already holds, it takes the list out and puts it back, and every bar in it
+        // grows out from nothing again (4.9.2).
+        var shown = records.Count == 0 ? _noMatches : (UIElement)_list;
+        if (!ReferenceEquals(_listHost.Child, shown)) _listHost.Child = shown;
         _export.IsEnabled = records.Count > 0 && !_exporting;
         var wanted = Entries(records);
         _syncing = true;

@@ -67,6 +67,8 @@ internal static class ProgressCheck
                 for (var p = 1; p <= 40; p++) { report.Invoke(files, [record.Id, new FileTranscription.Progress.Reading(p / 100.0)]); await Task.Delay(100); }
             }, lines, all: false);
             HistoryPage.Told.Clear();
+            var loads = 0;
+            list.Loaded += (_, _) => loads++;
             var bars = new HashSet<ProgressBar>(ReferenceEqualityComparer.Instance);
             for (var p = 41; p <= 44; p++)
             {
@@ -76,6 +78,7 @@ internal static class ProgressCheck
                 lines.Add($"  {p}: {string.Join(", ", Find<ProgressBar>(list).Select(b => $"{b.Value:0.00} of {b.Maximum} ({b.ActualWidth:0})"))}; {bars.Count} bars so far");
             }
             lines.AddRange(HistoryPage.Told.Take(20).Select(t => "  " + t));
+            lines.Add($"  the list was loaded again {loads} times");
             // The detail's bar, which was already kept.
             var detail = Find<ProgressBar>(root).First(b => b.ActualWidth > 0 && !Find<ProgressBar>(list).Contains(b));
             (bx, by, bw, bh) = Box(window, detail);

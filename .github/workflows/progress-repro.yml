@@ -13,7 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { code: old, arch: x64, runner: windows-latest }
           - { code: new, arch: x64, runner: windows-latest }
     defaults:
       run:

@@ -66,7 +66,23 @@ internal static class ProgressCheck
             {
                 for (var p = 1; p <= 40; p++) { report.Invoke(files, [record.Id, new FileTranscription.Progress.Reading(p / 100.0)]); await Task.Delay(100); }
             }, lines, all: false);
-            lines.Add("  the same row: " + ReferenceEquals(list, Find<ListView>(root).First(l => Find<ProgressBar>(l).Any())));
+            HistoryPage.Told.Clear();
+            var bars = new HashSet<ProgressBar>(ReferenceEqualityComparer.Instance);
+            for (var p = 41; p <= 44; p++)
+            {
+                report.Invoke(files, [record.Id, new FileTranscription.Progress.Reading(p / 100.0)]);
+                await Task.Delay(300);
+                foreach (var one in Find<ProgressBar>(list)) bars.Add(one);
+                lines.Add($"  {p}: {string.Join(", ", Find<ProgressBar>(list).Select(b => $"{b.Value:0.00} of {b.Maximum} ({b.ActualWidth:0})"))}; {bars.Count} bars so far");
+            }
+            lines.AddRange(HistoryPage.Told.Take(20).Select(t => "  " + t));
+            // The detail's bar, which was already kept.
+            var detail = Find<ProgressBar>(root).First(b => b.ActualWidth > 0 && !Find<ProgressBar>(list).Contains(b));
+            (bx, by, bw, bh) = Box(window, detail);
+            await Look("the detail's bar, 1 to 40%", window, new(bx, by, bw, bh, bx, by, 1, 1), async () =>
+            {
+                for (var p = 1; p <= 40; p++) { report.Invoke(files, [record.Id, new FileTranscription.Progress.Reading(p / 100.0)]); await Task.Delay(100); }
+            }, lines, all: false);
         }
         catch (Exception error)
         {

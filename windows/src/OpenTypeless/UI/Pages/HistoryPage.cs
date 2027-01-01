@@ -847,6 +847,7 @@ public sealed class HistoryPage : PageBase
     /// <summary>Shows the history from scratch: when the page opens and when the search changes.</summary>
     private void Render()
     {
+        Told.Add("render");
         if (_history.Records.Count == 0)
         {
             ShowEmpty();
@@ -1278,6 +1279,7 @@ public sealed class HistoryPage : PageBase
         /// </summary>
         public bool Follow(Entry other)
         {
+            HistoryPage.Told.Add($"follow: same record {ReferenceEquals(Record, other.Record)}, title {Title == other.Title}, {Progress} -> {other.Progress}, line {ProgressLine != null}");
             if (!ReferenceEquals(Record, other.Record) || Title != other.Title || Progress == null || other.Progress is not { } moved) return false;
             Progress = moved;
             if (ProgressLine is { } line) ShowProgress(line, moved);
@@ -2265,8 +2267,10 @@ public sealed class HistoryPage : PageBase
     /// length, and a status when it isn't simply done. A file shows its name above it, and how far it has got while it's
     /// being transcribed in place of the text.
     /// </summary>
+    internal static readonly List<string> Told = [];
     private static FrameworkElement Row(DictationRecord record, Entry entry)
     {
+        Told.Add($"row made for {entry.Progress} by {new System.Diagnostics.StackTrace(1, false).GetFrame(1)?.GetMethod()?.Name}");
         var meta = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.XS,

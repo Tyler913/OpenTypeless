@@ -1166,6 +1166,21 @@ public static class Ui
         if (Math.Abs(label.Margin.Top - top) > 0.5) label.Margin = new Thickness(label.Margin.Left, top, label.Margin.Right, label.Margin.Bottom);
     }
 
+    /// <summary>
+    /// How far <paramref name="end"/>, in the smaller type, is raised off the bottom it shares with <paramref name="name"/> for one
+    /// baseline: what the larger type needs more under its line. Both measured on one line, so it's right before they're laid out.
+    /// </summary>
+    public static double RaiseToBaseline(TextBlock end, TextBlock name)
+    {
+        static double Under(TextBlock like)
+        {
+            var probe = new TextBlock { Text = "0", FontFamily = like.FontFamily, FontSize = like.FontSize, FontWeight = like.FontWeight };
+            probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            return probe.DesiredSize.Height - probe.BaselineOffset;
+        }
+        return Math.Max(0, Math.Round(Under(name) - Under(end)));
+    }
+
     /// <summary>Gives <paramref name="block"/> the role's size, weight and face (and for Reading and Stage, its line height).</summary>
     public static void Style(TextBlock block, TextRole role)
     {

@@ -804,14 +804,14 @@ public sealed class HistoryPage : PageBase
         if (rebuild) Render(); else Update();
     }
 
-    /// <summary>"Today", "Yesterday", "Fri, Sep 26" (with the year when it isn't this year).</summary>
+    /// <summary>"Today", "Yesterday", "Fri, Sep 26"; "Dec 30, 2026" when it isn't this year. As macOS.</summary>
     private static string DayTitle(DateTime day)
     {
         var today = DateTime.Today;
         if (day == today) return L("今天", "Today");
         if (day == today.AddDays(-1)) return L("昨天", "Yesterday");
         var dates = Formatting.DateCulture.DateTimeFormat;
-        if (day.Year != today.Year) return day.ToString(dates.ShortDatePattern, dates);
+        if (day.Year != today.Year) return day.ToString(DayMonthYearPattern(dates), dates);
         var weekday = dates.AbbreviatedDayNames[(int)day.DayOfWeek];
         var monthDay = day.ToString(dates.MonthDayPattern.Replace("MMMM", "MMM"), dates);
         return L($"{monthDay} {weekday}", $"{weekday}, {monthDay}");
@@ -1547,15 +1547,15 @@ public sealed class HistoryPage : PageBase
         return new StackPanel { Children = { new PartHeading(L("详细信息", "Details")), grid } };
     }
 
+    /// <summary>The culture's month and day with the month abbreviated ("MMM d", "d. MMM", "M月d日"): a date of this year, short.</summary>
+    private static string DayMonthPattern(DateTimeFormatInfo dates) =>
+        dates.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
+
     /// <summary>
     /// The culture's long date without the weekday, the month abbreviated, as macOS's abbreviated date: "MMM d, yyyy"
     /// (en-US), "d. MMM yyyy" (de-DE), "yyyy年M月d日" (zh-CN); the short date if that leaves no day, month and year. The
     /// tray panel's rule (PopoverWindow).
     /// </summary>
-    /// <summary>The culture's month and day with the month abbreviated ("MMM d", "d. MMM", "M月d日"): a date of this year, short.</summary>
-    private static string DayMonthPattern(DateTimeFormatInfo dates) =>
-        dates.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
-
     private static string DayMonthYearPattern(DateTimeFormatInfo dates)
     {
         var pattern = System.Text.RegularExpressions.Regex.Replace(dates.LongDatePattern, @"\s*dddd[\s,，、]*|[\s,，、]*dddd", "").Trim();
@@ -2503,7 +2503,7 @@ public sealed class HistoryPage : PageBase
         var reply = Result(answer);
         reply.IsTextSelectionEnabled = false;
         if (answer.Length > 0) AskCardWindow.ShowStyled(reply, answer);
-        return new StackPanel { Spacing = Space.XS, Children = { Ui.Text(L("答案", "Answer"), TextRole.Detail, Sheet.SecondaryBrush), reply } };
+        return new StackPanel { Spacing = Space.S, Children = { Ui.Text(L("答案", "Answer"), TextRole.Detail, Sheet.SecondaryBrush), reply } };
     }
 
     /// <summary>Something to know about this dictation, open on the paper: a small mark in the state's colour and the words.</summary>
@@ -2739,7 +2739,7 @@ public sealed class HistoryPage : PageBase
             if (record.IsAsk && record.Answer is { } answer)
             {
                 Add(Asked(record));
-                Add(Answer(answer), Space.L);
+                Add(Answer(answer));
             }
             else
             {
@@ -2772,7 +2772,8 @@ public sealed class HistoryPage : PageBase
         var layout = new Grid
         {
             RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = new GridLength(1, GridUnitType.Star) } },
-            Children = { header },
+            // As wide as the text under it, so the actions end where "Show raw" and the rules do, however wide the window is.
+            Children = { TextColumn(header) },
         };
         var scroll = new ScrollViewer { Content = TextColumn(body), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         // As it scrolls, the changed block nearest its middle becomes the one at hand (WO-93).

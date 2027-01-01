@@ -225,6 +225,7 @@ internal sealed class ModesList : UserControl
         // A new one each time: the last is still the old heading's child, though its Parent is null once that's out of the list.
         _count = Ui.Text(_count.Text, TextRole.Detail, Sheet.SecondaryBrush);
         name.VerticalAlignment = _count.VerticalAlignment = VerticalAlignment.Bottom;
+        _count.Margin = new Thickness(0, 0, 0, Ui.RaiseToBaseline(_count, name));
         AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level2);
         Grid.SetColumn(_count, 1);
         var item = Item(HeadingKey, HeadingHeight, new Grid

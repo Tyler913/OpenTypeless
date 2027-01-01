@@ -1224,6 +1224,8 @@ private struct HistoryDetail: View {
                     .padding(.top, Space.m)
             }
         }
+        // As wide as the text under it, so the actions end where "Show raw" and the rules do, however wide the window is.
+        .frame(maxWidth: HistoryWidth.paperText, alignment: .leading)
         .padding(.horizontal, margin)
         .padding(.top, Sheet.titleTop)
         .padding(.bottom, Space.l)
@@ -1384,7 +1386,7 @@ private struct HistoryDetail: View {
     /// answer.
     @ViewBuilder private func text(_ proxy: ScrollViewProxy) -> some View {
         if record.isAsk, let answer = record.answer {
-            VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 asked
                 self.answer(answer)
             }
@@ -1475,7 +1477,7 @@ private struct HistoryDetail: View {
     /// the card: what's drawn carries word joiners, and a selection would copy them into a terminal; Copy gives the answer as it
     /// came.
     private func answer(_ answer: String) -> some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Text(L("答案", "Answer"))
                 .textStyle(.detail)
                 .foregroundStyle(Sheet.secondary)

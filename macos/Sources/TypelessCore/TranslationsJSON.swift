@@ -10841,15 +10841,6 @@ extension Translations {
     "fr": "Essayé sans le presse-papiers",
     "de": "Ohne die Zwischenablage ausprobiert"
   },
-  "No dictations yet today": {
-    "ja": "今日の音声入力はまだありません",
-    "ko": "오늘은 아직 받아쓰기가 없습니다",
-    "es": "Hoy aún no hay dictados",
-    "pt": "Nenhum ditado hoje ainda",
-    "ru": "Сегодня диктовок ещё не было",
-    "fr": "Aucune dictée aujourd’hui",
-    "de": "Heute noch keine Diktate"
-  },
   "Continue without trying": {
     "ja": "試さずに続ける",
     "ko": "건너뛰고 계속",

@@ -201,8 +201,6 @@ enum Sheet {
     /// entry's ground in History.
     static let track = Color.dynamic(light: 0xEAEAEE, dark: 0x2A2A2E) // token: sheet.track
     static let thumb = Color.dynamic(light: 0xFFFFFF, dark: 0x48484E) // token: sheet.thumb
-    /// The menu-bar panel's hero (4.10): dark in both modes, as the capsule it announces.
-    static let hero = Color.dynamic(light: 0x1E1E21, dark: 0x2A2A2E) // token: panel.hero
     /// An "on" switch's track and the selection: a calm green.
     static let accent = Color.dynamic(light: 0x3E9B6E, dark: 0x5FB38A) // token: sheet.accent
     /// An "on" switch's knob, and text on an `accent` fill.

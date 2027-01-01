@@ -6,12 +6,11 @@ import TypelessCore
 // design-tokens: strict
 // design-spacing: strict
 
-/// The panel shown when clicking the menu-bar icon (round 9 §4.10; 4.10: on the settings pages' ground, each part a white card
-/// on it, the hold card in the capsule's near-black at the head of them). Top to bottom: the header (the app, Settings), the
-/// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the last three
-/// dictations (WO-193: the part used most, so it's right under the status), the four actions and your modes, this month's
-/// spend, Clean-up's strengths, and a band of commands. It says each thing once: the state only on the hold card (round
-/// 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner.
+/// The panel shown when clicking the menu-bar icon (round 9 §4.10; 4.10: no cards, everything on the panel itself). Top to
+/// bottom: the head (how to dictate or what's under way, the live line, Settings), what needs fixing, the last three
+/// dictations with today's figures beside their name (WO-193: the part used most, so it's right under the head), the four
+/// actions and your modes, this month's spend, Clean-up's strengths, and a band of commands. It says each thing once: the
+/// state only in the head (round 9b judge: a pill said "Recording" a second time), what needs fixing only in its banner.
 struct MenuPopoverView: View {
     @ObservedObject var controller: SessionController
     @ObservedObject var settings = AppSettings.shared
@@ -36,21 +35,17 @@ struct MenuPopoverView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // One box, the hold card; the rest stands on the panel itself, told apart by its labels and the room between,
-            // every part's left edge the hold card's (4.10: a card for each part was boxes all the way down).
+            // No boxes: the parts are told apart by their labels and the room between, and share one left edge (4.10: a card
+            // for each part was boxes all the way down, and a dark one at the head shouted over the rest).
             VStack(alignment: .leading, spacing: Space.l) {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    header
-                    holdCard
-                }
+                head
                 warnings
                 if hasRecent { recent }
                 modes
                 spendModule
                 PanelCleanUpRow(strength: $settings.polishStrength)
             }
-            .padding(.top, Space.s)
-            .padding([.horizontal, .bottom], Space.l)
+            .padding(Space.l)
             // The commands in a band along the bottom, under a hairline.
             band
                 .padding(Space.s)
@@ -64,37 +59,15 @@ struct MenuPopoverView: View {
 
     // MARK: Sections
 
-    /// The app's tile and name, and Settings at the end (round 9: the gear moved here from the commands). The state is
-    /// the hold card's, just under it: amber bars while recording, the crimson caret and ring while processing.
-    private var header: some View {
-        HStack(spacing: Space.s) {
-            AppTile(size: PanelMetrics.appTile)
-            Text("OpenTypeless").textStyle(.headline)
-            Spacer(minLength: Space.s)
-            Button { openSettings(nil) } label: {
-                Image(systemName: "gearshape")
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(Sheet.secondary)
-                    .frame(width: PanelMetrics.bandButton, height: PanelMetrics.bandButton)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(HoverButtonStyle(cornerRadius: Radius.control))
-            // Its glyph on the hold card's edge.
-            .padding(.trailing, -Space.s)
-            .help(L("设置", "Settings"))
-            .accessibilityLabel(L("设置", "Settings"))
-        }
-        .frame(minHeight: PanelMetrics.header)
-    }
-
-    /// What the app is doing, on the capsule's near-black (4.10: it was one grey card among the others): the app's mark in a
-    /// circle, coloured by the state (white at rest, amber bars while recording, a crimson caret and ring while processing), how to dictate and the live
-    /// line (`PanelLiveLine`); under a hairline, today's figures.
+    /// What the app is doing, as the panel's own title: the app's mark in a circle, coloured by the state (ink at rest, amber
+    /// bars while recording, a crimson caret and ring while processing), how to dictate and the live line (`PanelLiveLine`),
+    /// and Settings at the end. 4.10: in place of a row with the app's name and a card under it; whoever opened the panel
+    /// knows whose it is.
     ///
     /// WO-182: it's as tall in every state, so nothing under it moves under the pointer when a recording starts: every
     /// line it can show is laid out in it, hidden, and what's true now stands in the middle of that.
-    private var holdCard: some View {
-        VStack(spacing: 0) {
+    private var head: some View {
+        HStack(spacing: Space.s) {
             HStack(spacing: Space.m) {
                 StatusMark(state: state, still: snapshotState != nil)
                 ZStack(alignment: .leading) {
@@ -115,19 +88,18 @@ struct MenuPopoverView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(Space.l)
-            Rectangle().fill(HUDColors.stroke).frame(height: 1).padding(.horizontal, Space.l).accessibilityHidden(true)
-            todayLine
-                .padding(.horizontal, Space.l)
-                .padding(.vertical, Space.s)
-                .accessibilityElement(children: .combine)
-        }
-        .foregroundStyle(Sheet.primary)
-        // Dark whatever the mode: its text and key caps take their dark values from it.
-        .environment(\.colorScheme, .dark)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: Sheet.panelRadius, style: .continuous)
-            shape.fill(Sheet.hero).overlay(shape.strokeBorder(HUDColors.stroke, lineWidth: 1))
+            Button { openSettings(nil) } label: {
+                Image(systemName: "gearshape")
+                    .font(.icon(IconSize.medium))
+                    .foregroundStyle(Sheet.secondary)
+                    .frame(width: PanelMetrics.bandButton, height: PanelMetrics.bandButton)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(HoverButtonStyle(cornerRadius: Radius.control))
+            // Its glyph on the panel's edge line.
+            .padding(.trailing, -Space.s)
+            .help(L("设置", "Settings"))
+            .accessibilityLabel(L("设置", "Settings"))
         }
     }
 
@@ -141,7 +113,7 @@ struct MenuPopoverView: View {
         .textStyle(.headline)
     }
 
-    /// The hold card's title: how to dictate, "Recording 0:07", or "Processing", each as tall as the row with the keycap.
+    /// The title: how to dictate, "Recording 0:07", or "Processing", each as tall as the row with the keycap.
     private var stateTitle: some View {
         ZStack(alignment: .leading) {
             if state != .idle { holdTitle.hidden().accessibilityHidden(true) }
@@ -153,22 +125,10 @@ struct MenuPopoverView: View {
         }
     }
 
-    /// Today's figures at the hold card's foot: "Today" and, at its end, "433 words · 1 min saved" (round 9: on the hold card,
-    /// in place of a row of their own), or that there are none yet, so the card is as tall before the day's first dictation
-    /// as after it (WO-182).
-    private var todayLine: some View {
+    /// "Today · 433 words · 1 min saved", beside Recent's name; nil before the day's first dictation.
+    private var todayLine: String? {
         let wpm = Double(min(300, max(10, settings.typingWordsPerMinute)))
-        let summary = UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm)
-        return HStack(spacing: Space.s) {
-            Text(summary == nil ? L("今天还没有听写", "No dictations yet today") : L("今天", "Today"))
-                .textStyle(.caption)
-                .foregroundStyle(Sheet.secondary)
-            Spacer(minLength: 0)
-            if let summary {
-                Text(summary).textStyle(.caption, numeric: true).foregroundStyle(Sheet.primary)
-            }
-        }
-        .lineLimit(1)
+        return UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm).map { L("今天", "Today") + " · " + $0 }
     }
 
     /// The four actions two by two, in Home's order (`HomeMode.panel`, WO-106: one list for both): Ask, which asks or
@@ -427,7 +387,7 @@ struct MenuPopoverView: View {
     @ViewBuilder private var recent: some View {
         let records = Array(history.records.filter { !$0.outputText.isEmpty }.prefix(PanelMetrics.recentRows))
         VStack(alignment: .leading, spacing: Space.xs) {
-            PanelPartLabel(title: L("最近", "Recent"), hint: records.isEmpty ? nil : L("点击复制", "Click to copy"))
+            PanelPartLabel(title: L("最近", "Recent"), hint: todayLine)
             VStack(spacing: 0) {
                 ForEach(records) { record in
                     Button { copy(record) } label: { RecentRow(record: record, copied: copiedID == record.id) }
@@ -515,8 +475,6 @@ struct MenuPopoverView: View {
 
 /// The panel's sizes (round 9 §4.10).
 enum PanelMetrics {
-    static let header: CGFloat = 32
-    static let appTile: CGFloat = 22
     static let bandButton: CGFloat = 32
     static let modeTile: CGFloat = 48
     /// The circle a tile's glyph stands in, and the glyphs' column of the rows under the tiles.
@@ -538,7 +496,7 @@ private struct PanelPartLabel: View {
         HStack(spacing: Space.s) {
             Text(title).font(TextStyle.caption.font().weight(.semibold)) // a weight variant of caption, never another size
             Spacer(minLength: 0)
-            if let hint { Text(hint).textStyle(.caption) }
+            if let hint { Text(hint).textStyle(.caption, numeric: true).lineLimit(1) }
         }
         .foregroundStyle(Sheet.secondary)
     }
@@ -583,7 +541,7 @@ final class PanelClock {
     }
 }
 
-/// The hold card's title while recording: "Recording 0:07" in the voice's amber, as the bars beside it, and the time so far
+/// The head's title while recording: "Recording 0:07" in the voice's amber, as the bars beside it, and the time so far
 /// in tabular figures (WO-182: beside the title, so the live line under it is as short as at rest). It reads the clock
 /// four times a second, without the panel watching it.
 private struct PanelRecordingTitle: View {
@@ -617,7 +575,7 @@ private struct PanelRecordingTitle: View {
     }
 }
 
-/// The hold card's live line (round 9 judge, must-fix): it says what's true now. At rest how a tap starts hands-free;
+/// The head's live line (round 9 judge, must-fix): it says what's true now. At rest how a tap starts hands-free;
 /// while recording how to finish ("Release to finish", or "Tap Fn to finish" hands-free); while processing the real stage
 /// ("Transcribing…", then "Cleaning up…"). Esc cancels in each. Recording and processing read the stage four times a
 /// second, without the panel watching it. It's never scaled: it takes a second line when it needs one, and breaks after
@@ -661,7 +619,7 @@ private struct PanelLiveLine: View {
             .fitProbe(wrapping, .caption)
     }
 
-    /// Every line it can show, for the hold card's height.
+    /// Every line it can show, for the head's height.
     static func every(key: String) -> [String] {
         [rest, recording(handsFree: false, key: key), recording(handsFree: true, key: key), processing(cleaningUp: false),
          processing(cleaningUp: true)]
@@ -1065,7 +1023,7 @@ private struct BandButton: View {
     }
 }
 
-/// The hold card's mark: the brand's voice bars and caret (`VoiceBars`) in a pale circle. At rest all ink (white there); while
+/// The head's mark: the brand's voice bars and caret (`VoiceBars`) in a pale circle. At rest all ink; while
 /// recording the bars are amber and breathe; while processing the caret is crimson and a crimson arc turns round the
 /// circle once every 1.2 s. With Reduce Motion nothing moves: the bars stay still and the arc stands at 30 %.
 private struct StatusMark: View {
@@ -1097,7 +1055,7 @@ private struct StatusMark: View {
         var body: some View {
             let still = Motion.reduced || forcedStill
             ZStack {
-                Circle().fill(HUDColors.stroke)
+                Circle().fill(Brand.tile)
                 VoiceBars(size: 26, barColor: bars, caretColor: caret)
                     .opacity(pulsing && moving ? 0.55 : 1)
                 if ring {
@@ -1138,8 +1096,8 @@ extension RecentStamp {
 
 /// A dictation in one line, Maccy-dense: its text truncated at the end and a short stamp at the trailing edge
 /// (`RecentStamp`: the time today, "Yesterday", the weekday this week, else the date), so the text keeps the room. Under
-/// the pointer (and once copied) the stamp gives way to the copy glyph (and then the check): "Click to copy" says it for
-/// every row, and the tooltip has the full date and time.
+/// the pointer (and once copied) the stamp gives way to the copy glyph (and then the check), which says what a
+/// click does, and the tooltip has the full date and time.
 private struct RecentRow: View {
     let record: DictationRecord
     let copied: Bool

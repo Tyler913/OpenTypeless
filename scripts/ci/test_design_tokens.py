@@ -103,7 +103,7 @@ REQUIRED_TOKENS = {
 # both (macOS' `Sheet`, Windows' `Sheet` and App.xaml's `Sheet…Brush` brushes).
 SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.controlFill",
                 "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob",
-                "sheet.panel", "sheet.panelBorder", "sheet.field", "sheet.fieldBorder", "sheet.track", "sheet.thumb", "panel.hero"}
+                "sheet.panel", "sheet.panelBorder", "sheet.field", "sheet.fieldBorder", "sheet.track", "sheet.thumb"}
 REQUIRED_TOKENS |= SHEET_TOKENS
 REQUIRED_PLATFORM_TOKENS = {
     "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card",
@@ -799,10 +799,6 @@ class RepositoryTokens(unittest.TestCase):
             for mode, text, under in zip(("Light", "Dark"), quiet, colours):
                 if contrast(text, under) < QUIET_TEXT:
                     problems.append(f"sheet.secondary #{text:06X} is {contrast(text, under):.2f}:1 on {ground} #{under:06X} in {mode}")
-        # 4.10: the menu-bar panel's hero is dark in both modes, its text always Dark's.
-        for mode, under in zip(("Light", "Dark"), self.swift["panel.hero"][0]):
-            if contrast(quiet[1], under) < QUIET_TEXT:
-                problems.append(f"sheet.secondary #{quiet[1]:06X} is {contrast(quiet[1], under):.2f}:1 on the panel's hero #{under:06X} in {mode}")
         # 4.0: a line that warns stands under a row or a result ("Name taken"): #A87E00 was 3.7:1 on a panel.
         warning = self.swift["warning"][0]
         for name in ("sheet.panel", "sheet.page", "sheet.controlFill"):

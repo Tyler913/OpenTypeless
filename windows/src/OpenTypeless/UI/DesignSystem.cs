@@ -251,9 +251,6 @@ public static class Sheet
     /// <summary>A row of segments or tabs (4.10): the track they stand in, and the chosen one on it, white and lifted by a faint edge.</summary>
     public static readonly (uint Light, uint Dark) Track = (0xEAEAEE, 0x2A2A2E); // token: sheet.track
     public static readonly (uint Light, uint Dark) Thumb = (0xFFFFFF, 0x48484E); // token: sheet.thumb
-    /// <summary>The tray panel's hold card (4.10): the capsule's near-black in both themes, a step off the page in Dark, so what
-    /// the app is doing is the first thing seen in it.</summary>
-    public static readonly (uint Light, uint Dark) Hero = (0x1E1E21, 0x2A2A2E); // token: panel.hero
     /// <summary>An "on" switch's track and the selection: a calm green.</summary>
     public static readonly (uint Light, uint Dark) Accent = (0x3E9B6E, 0x5FB38A); // token: sheet.accent
     /// <summary>An "on" switch's knob, and text on an <see cref="Accent"/> fill.</summary>

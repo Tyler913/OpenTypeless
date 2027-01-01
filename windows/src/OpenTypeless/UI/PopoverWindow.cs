@@ -72,9 +72,9 @@ public sealed class PopoverWindow : Window
     private string? _renderKey;
     /// <summary>Real rebuilds since launch, for the debug log.</summary>
     private int _renders;
-    /// <summary>The hold card's live line while recording or processing, which <see cref="_tick"/> keeps current (round 9).</summary>
+    /// <summary>The head's live line while recording or processing, which <see cref="_tick"/> keeps current (round 9).</summary>
     private TextBlock? _liveLine;
-    /// <summary>The recording's time beside the hold card's title, which <see cref="_tick"/> keeps current (WO-182).</summary>
+    /// <summary>The recording's time beside the head's title, which <see cref="_tick"/> keeps current (WO-182).</summary>
     private TextBlock? _clock;
     /// <summary>Four times a second while the panel is open and a dictation under way: the live line's clock and stage.</summary>
     private readonly DispatcherQueueTimer _tick;
@@ -450,17 +450,17 @@ public sealed class PopoverWindow : Window
 
     private FrameworkElement BuildContent()
     {
-        // Round 9 (§4.10), as on macOS: the header, the hold card, what needs fixing, the last three dictations (WO-193: the
-        // part used most, so it's right under the status), the modes and Clean-up, this month's spend, and the band of
-        // commands along the bottom. 4.10: one box, the hold card in the capsule's near-black; the rest stands on the
-        // panel itself, told apart by its labels and the room between, every part's left edge the hold card's.
+        // Round 9 (§4.10), as on macOS: the head, what needs fixing, the last three dictations with today's figures beside their
+        // name (WO-193: the part used most, so it's right under the head), the modes and Clean-up, this month's spend, and
+        // the band of commands along the bottom. 4.10: no boxes: the parts are told apart by their labels and the room
+        // between, and share one left edge (a dark card at the head shouted over the rest).
         // At the top, not stretched: its height is then the content's own, whatever the window's is (WO-175).
         var stack = new StackPanel
         {
-            Spacing = Space.L, Padding = new Thickness(Space.L, Space.S, Space.L, Space.L), Width = WidthDips,
+            Spacing = Space.L, Padding = new Thickness(Space.L), Width = WidthDips,
             VerticalAlignment = VerticalAlignment.Top,
         };
-        stack.Children.Add(new StackPanel { Spacing = Space.S, Children = { Header(), StatusModule() } });
+        stack.Children.Add(Head());
         if (Warnings() is { } warnings) stack.Children.Add(warnings);
         if (Recent() is { } recent) stack.Children.Add(recent);
         stack.Children.Add(Modes());
@@ -492,8 +492,6 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>The panel's sizes (round 9 §4.10), as macOS' <c>PanelMetrics</c>.</summary>
-    private const double HeaderHeight = 32;
-    private const double HeaderTile = 22;
     private const double BandButtonSide = 32;
     private const double ModeTileHeight = 48;
     /// <summary>The circle a tile's glyph stands in, and the glyphs' column of the rows under the tiles.</summary>
@@ -504,44 +502,15 @@ public sealed class PopoverWindow : Window
     private const int RecentRows = 3;
 
     /// <summary>
-    /// The app's tile and name, and Settings at the end (round 9: the gear moved here from the band), its glyph on the hold
-    /// card's edge. The state is the hold card's, just under it:
-    /// a header pill said "Recording" a second time (round 9b judge).
-    /// </summary>
-    private FrameworkElement Header()
-    {
-        var grid = new Grid { ColumnSpacing = Space.S, MinHeight = HeaderHeight };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var tile = new AppTile { TileSize = HeaderTile, VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(tile);
-        var name = Ui.Text("OpenTypeless", TextRole.Headline);
-        name.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(name, 1);
-        grid.Children.Add(name);
-        var settings = BandCommand(Glyphs.Settings, L("设置", "Settings"));
-        settings.VerticalAlignment = VerticalAlignment.Center;
-        settings.Margin = new Thickness(0, 0, -Space.S, 0);
-        settings.Click += (_, _) =>
-        {
-            Dismiss();
-            _openSettings(null);
-        };
-        Grid.SetColumn(settings, 2);
-        grid.Children.Add(settings);
-        return grid;
-    }
-
-    /// <summary>
-    /// What the app is doing, on the capsule's near-black (4.10: it was one grey card among the others): the app's mark in a
-    /// circle, coloured by the state (white at rest, amber bars while recording, a crimson caret and ring while processing),
-    /// how to dictate and the live line (<see cref="LiveLine"/>); under a hairline, today's figures.
+    /// What the app is doing, as the panel's own title: the app's mark in a circle, coloured by the state (ink at rest, amber
+    /// bars while recording, a crimson caret and ring while processing), how to dictate and the live line
+    /// (<see cref="LiveLine"/>), and Settings at the end. 4.10: in place of a row with the app's name and a card under it;
+    /// whoever opened the panel knows whose it is.
     ///
     /// WO-182: it's as tall in every state, so nothing under it moves under the pointer when a recording starts: every line
-    /// it can show is laid out in it, unseen, and what's true now stands in the middle of that. As macOS' holdCard.
+    /// it can show is laid out in it, unseen, and what's true now stands in the middle of that. As macOS' head.
     /// </summary>
-    private FrameworkElement StatusModule()
+    private FrameworkElement Head()
     {
         var text = new Grid { VerticalAlignment = VerticalAlignment.Center };
         var key = _settings.Hotkey.DisplayName;
@@ -553,7 +522,7 @@ public sealed class PopoverWindow : Window
         {
             // As tall as the row with the keycap.
             FrameworkElement now = State == SessionPhase.Recording
-                ? RecordingTitle() : Ui.Text(L("处理中", "Processing"), TextRole.Headline, HoldText);
+                ? RecordingTitle() : Ui.Text(L("处理中", "Processing"), TextRole.Headline);
             now.VerticalAlignment = VerticalAlignment.Center;
             title = new Grid { Children = { Unseen(title), now } };
         }
@@ -563,35 +532,29 @@ public sealed class PopoverWindow : Window
         column.VerticalAlignment = VerticalAlignment.Center;
         text.Children.Add(column);
 
-        var grid = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(Space.L) };
+        var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(StatusMark(State, still: SnapshotState != null));
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(StatusMark(State, still: SnapshotState != null, Brand.ThemeOf(_root)));
+        text.Margin = new Thickness(Space.M, 0, Space.S, 0);
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
-        var foot = new Border
+        var settings = BandCommand(Glyphs.Settings, L("设置", "Settings"));
+        settings.VerticalAlignment = VerticalAlignment.Center;
+        // Its glyph on the panel's edge line.
+        settings.Margin = new Thickness(0, 0, -Space.S, 0);
+        settings.Click += (_, _) =>
         {
-            BorderBrush = Brand.HighContrast ? Palette.Theme("DividerStrokeColorDefaultBrush") : HudColors.Brush(HudColors.Stroke),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Margin = new Thickness(Space.L, 0, Space.L, 0),
-            Padding = new Thickness(0, Space.S, 0, Space.S),
-            Child = TodayLine(),
+            Dismiss();
+            _openSettings(null);
         };
-        var card = Module(new StackPanel { Children = { grid, foot } });
-        if (Brand.HighContrast) return card;
-        // Dark whatever the theme: its key caps take their dark face from it.
-        card.RequestedTheme = ElementTheme.Dark;
-        card.Background = Brand.Brush(Sheet.Hero, Brand.ThemeOf(_root));
-        card.BackgroundSizing = BackgroundSizing.OuterBorderEdge;
-        card.BorderBrush = HudColors.Brush(HudColors.Stroke);
-        return card;
+        Grid.SetColumn(settings, 2);
+        grid.Children.Add(settings);
+        return grid;
     }
 
-    /// <summary>The hold card's text, and what's quieter on it.</summary>
-    private static Brush HoldText => Brand.HighContrast ? Ui.Primary : Brand.Brush(Sheet.Primary, ElementTheme.Dark);
-    private static Brush HoldQuiet => Brand.HighContrast ? Ui.Secondary : Brand.Brush(Sheet.Secondary, ElementTheme.Dark);
-
-    /// <summary>The hold card's two lines, one under the other.</summary>
+    /// <summary>The head's two lines, one under the other.</summary>
     private static StackPanel HoldColumn(FrameworkElement title, TextBlock line) =>
         new() { Spacing = Space.XS, Children = { title, line } };
 
@@ -629,9 +592,9 @@ public sealed class PopoverWindow : Window
         Spacing = Space.S,
         Children =
         {
-            Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline, HoldText)),
+            Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
             new KeyCaps { Caps = _settings.Hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
-            Centered(Ui.Text(L("说话", "and speak"), TextRole.Headline, HoldText)),
+            Centered(Ui.Text(L("说话", "and speak"), TextRole.Headline)),
         },
     };
 
@@ -642,52 +605,31 @@ public sealed class PopoverWindow : Window
     private StackPanel RecordingTitle()
     {
         // Segoe UI's figures are tabular already.
-        _clock = Ui.Text(Clock(), TextRole.Headline, HoldQuiet);
+        _clock = Ui.Text(Clock(), TextRole.Headline, Sheet.SecondaryBrush);
         return new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = Space.S,
-            Children = { Ui.Text(L("录音中", "Recording"), TextRole.Headline, Brand.HighContrast ? Brand.VoiceBrush : HudColors.Brush(HudColors.Voice)), _clock },
+            Children = { Ui.Text(L("录音中", "Recording"), TextRole.Headline, Brand.VoiceBrush), _clock },
         };
     }
 
     /// <summary>The live line's text: never scaled, on two lines when it needs them, broken after its "·" (WO-182).</summary>
     private static TextBlock LiveText(string line)
     {
-        var text = Ui.Text(ListLine.OnTwoLines(line), TextRole.Caption, HoldQuiet, wrap: true);
+        var text = Ui.Text(ListLine.OnTwoLines(line), TextRole.Caption, Sheet.SecondaryBrush, wrap: true);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 2;
         return text;
     }
 
-    /// <summary>
-    /// Today's figures at the hold card's foot: "Today" and, at its end, "433 words · 1 min saved", or that there are none
-    /// yet, so the card is as tall before the day's first dictation as after it (WO-182).
-    /// </summary>
-    private FrameworkElement TodayLine()
-    {
-        TextBlock Line(string text, Brush brush)
-        {
-            var block = Ui.Text(text, TextRole.Caption, brush);
-            block.TextTrimming = TextTrimming.CharacterEllipsis;
-            block.MaxLines = 1;
-            return block;
-        }
-        var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
-        if (UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is not { } summary)
-            return Line(L("今天还没有听写", "No dictations yet today"), HoldQuiet);
-        var figures = Line(summary, HoldText);
-        Grid.SetColumn(figures, 1);
-        return new Grid
-        {
-            ColumnSpacing = Space.S,
-            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
-            Children = { Line(L("今天", "Today"), HoldQuiet), figures },
-        };
-    }
+    /// <summary>"Today · 433 words · 1 min saved", beside Recent's name; null before the day's first dictation.</summary>
+    private string? TodayLine() =>
+        UsageFormat.Today(UsageStore.Shared.Ledger.Today(UsageStore.Today), _settings.TypingWordsPerMinute) is { } summary
+            ? L("今天", "Today") + " · " + summary : null;
 
     /// <summary>
-    /// The hold card's live line (round 9 judge, must-fix): it says what's true now. At rest how a tap starts hands-free;
+    /// The head's live line (round 9 judge, must-fix): it says what's true now. At rest how a tap starts hands-free;
     /// while recording how to finish ("Release to finish", or "Tap Right Alt to finish" hands-free); while processing the
     /// real stage ("Transcribing…", then "Cleaning up…"). Esc cancels in each.
     /// </summary>
@@ -1200,32 +1142,20 @@ public sealed class PopoverWindow : Window
         return button;
     }
 
-    /// <summary>The panel's one box, which the hold card is made of.</summary>
-    private static Border Module(UIElement child) => new()
-    {
-        Background = Sheet.PanelBrush,
-        BorderBrush = Sheet.PanelBorderBrush,
-        BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(Sheet.PanelRadius),
-        Child = child,
-    };
-
     /// <summary>
-    /// The status module's mark: the brand's voice bars and caret in a pale 40 px circle. At rest all white; while
+    /// The head's mark: the brand's voice bars and caret in a pale 40 px circle. At rest all ink; while
     /// recording the bars are amber and breathe; while processing the caret is crimson and a 2 px crimson arc turns
     /// round the circle once every 1.2 s. With animations off nothing moves: the bars stay still and the arc stands at
     /// 30 %.
     /// </summary>
-    private static FrameworkElement StatusMark(SessionPhase state, bool still)
+    private static FrameworkElement StatusMark(SessionPhase state, bool still, ElementTheme theme)
     {
         const double size = HoldMark;
-        var contrast = Brand.HighContrast;
-        var caret = contrast ? Brand.CaretBrush : HudColors.Brush(HudColors.Caret);
         var mark = new VoiceBars
         {
             TileSize = 26,
-            BarBrush = state != SessionPhase.Recording ? HoldText : contrast ? Brand.VoiceFillBrush : HudColors.Brush(HudColors.Voice),
-            CaretBrush = state == SessionPhase.Processing ? caret : HoldText,
+            BarBrush = state == SessionPhase.Recording ? Brand.VoiceFillBrush : Ui.Primary,
+            CaretBrush = state == SessionPhase.Processing ? Brand.CaretBrush : Ui.Primary,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -1234,7 +1164,7 @@ public sealed class PopoverWindow : Window
         circle.Children.Add(new Border
         {
             CornerRadius = new CornerRadius(size / 2),
-            Background = contrast ? Palette.Theme("ControlFillColorTertiaryBrush") : HudColors.Brush(HudColors.Stroke),
+            Background = Brand.HighContrast ? Palette.Theme("ControlFillColorTertiaryBrush") : Brand.TileBrush(theme),
         });
         circle.Children.Add(mark);
         if (state == SessionPhase.Recording)
@@ -1243,7 +1173,7 @@ public sealed class PopoverWindow : Window
         }
         else if (state == SessionPhase.Processing)
         {
-            var ring = Arc(size, caret);
+            var ring = Arc(size, Brand.CaretBrush);
             circle.Children.Add(ring);
             if (!still) ring.Loaded += (_, _) => Spin(ring, size);
         }
@@ -1428,14 +1358,14 @@ public sealed class PopoverWindow : Window
         // The rows' hover fill reaches past their text, which stands on the panel's edge line.
         var list = new StackPanel { Margin = new Thickness(-Space.S, 0, -Space.S, 0) };
         foreach (var record in records) list.Children.Add(RecentRow(record));
-        return new StackPanel { Spacing = Space.XS, Children = { PartLabel(L("最近", "Recent"), L("点击复制", "Click to copy")), list } };
+        return new StackPanel { Spacing = Space.XS, Children = { PartLabel(L("最近", "Recent"), TodayLine()), list } };
     }
 
     /// <summary>
     /// A dictation in one line: its text trimmed at the end and a short stamp at the trailing edge
     /// (<see cref="RecentStamp"/>: the time today, "Yesterday", the weekday this week, else the date), so the text keeps
     /// the room. Under the pointer (or with keyboard focus), and once copied, the stamp gives way to the copy glyph (and then
-    /// the check): "Click to copy" says it for every row, and the tooltip has the full date and time.
+    /// the check), which says what a click does, and the tooltip has the full date and time.
     /// </summary>
     private Button RecentRow(DictationRecord record)
     {

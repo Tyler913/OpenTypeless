@@ -354,7 +354,7 @@ public sealed class HistoryPage : PageBase
         var head = new Grid
         {
             MinHeight = Space.XXL,
-            ColumnSpacing = Space.S,
+            // No gap of its own: the icons' buttons have 8 round them, and "Historique" needs the room in the narrowest list.
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },

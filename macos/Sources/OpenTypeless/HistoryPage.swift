@@ -242,12 +242,13 @@ struct HistoryPage: View {
                 .textStyle(.pageTitle)
                 .foregroundStyle(Sheet.primary)
                 .lineLimit(1)
-                // For "Historique" over the list at its narrowest.
+                // Should a longer word ever come.
                 .minimumScaleFactor(0.85)
                 .fitProbe(SettingsPage.history.title, .pageTitle)
                 .accessibilityAddTraits(.isHeader)
             HelpTip(text: Self.help, topic: SettingsPage.history.title)
-            Spacer(minLength: Space.s)
+            // The row's own gap on both sides is enough, and "Historique" needs the room in the narrowest list.
+            Spacer(minLength: 0)
             if let records {
                 HStack(spacing: Space.xs) {
                     exportMenu(records)

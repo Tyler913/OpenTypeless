@@ -155,28 +155,6 @@ enum FeatureCardMetrics {
     static let padding: CGFloat = 20
 }
 
-/// A page's hero card (round 9): the first card under the masthead, built round the page's main object. A raised
-/// `Card` with 20 padding and, if given, a title in `title3`.
-struct FeatureCard<Content: View>: View {
-    var title: String? = nil
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: Space.m) {
-                if let title {
-                    Text(title)
-                        .textStyle(.title3)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                content
-            }
-            .padding(FeatureCardMetrics.padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
 /// A figure split into its numbers and its unit words: "9 h 24 min" gives ("9", number), (" h ", unit), ("24", number),
 /// (" min", unit). Digits, the separators between them, a sign, a currency symbol, "%" and "×" belong to the number;
 /// letters, CJK words and the spaces round them are the unit.
@@ -471,56 +449,6 @@ struct MetaChip: View {
     static func readyText(key: String) -> String { L("就绪 · \(key)", "Ready · \(key)") }
     /// The foot's words (the sidebar's, WO-217) when something blocks dictation.
     static var needsSetupText: String { L("需要设置", "Needs setup") }
-}
-
-/// A bar of actions floating over a page's bottom edge (round 9: History's selection): one Liquid Glass capsule with
-/// quiet buttons in it, no fill until the pointer is over one (round 9b judge: separate small glass buttons let the
-/// text behind show through and between them). Menus in it draw as its buttons do (`.menuStyle(.button)`).
-struct FloatingActionBar<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        HStack(spacing: Space.xs) { content }
-            .buttonStyle(ItemStyle())
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .padding(.horizontal, Space.s)
-            .padding(.vertical, Space.xs)
-            .glassEffect(.regular, in: .capsule)
-    }
-
-    /// A bar button: its label 8 in from either side and at least 32 tall, a capsule of the text colour at 6 % under
-    /// the pointer and 10 % pressed; dimmed when it's off.
-    private struct ItemStyle: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            ItemBody(configuration: configuration)
-        }
-    }
-
-    private struct ItemBody: View {
-        let configuration: ButtonStyleConfiguration
-        @Environment(\.isEnabled) private var isEnabled
-        @State private var hovering = false
-
-        var body: some View {
-            configuration.label
-                .font(TextStyle.body.font())
-                // Delete in red, as on Windows.
-                .foregroundStyle(configuration.role == .destructive ? AnyShapeStyle(Color.red)
-                                 : AnyShapeStyle(HierarchicalShapeStyle.primary))
-                .padding(.horizontal, Space.s)
-                .frame(minWidth: FloatingActionBarMetrics.item, minHeight: FloatingActionBarMetrics.item)
-                .contentShape(Capsule())
-                .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.1 : hovering && isEnabled ? 0.06 : 0)))
-                .opacity(isEnabled ? 1 : 0.4)
-                .onHover { hovering = $0 }
-        }
-    }
-}
-
-/// `FloatingActionBar`'s sizes: a button's least side (generic types can't hold static stored properties).
-enum FloatingActionBarMetrics {
-    static let item: CGFloat = 32
 }
 
 // MARK: - Setup checklist

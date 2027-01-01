@@ -62,7 +62,7 @@ enum Brand {
     static let voice = Color.dynamic(light: 0xA86400, dark: 0xFFB020) // token: voice
     /// Amber fills: the heatmap, level bars, the recording state, the onboarding wash.
     static let voiceFill = Color.dynamic(light: 0xFFA000, dark: 0xFFB020) // token: voiceFill
-    /// The heatmap's in-between levels (1–3; level 4 is `voiceFill`) and the 30-day chart's past days (`heat2`). Opaque,
+    /// The heatmap's in-between levels (1–3; level 4 is `voiceFill`). Opaque,
     /// so that in Dark mode they stay amber: `voiceFill` faded over the grey card lost its saturation and read as brown.
     /// Light: what `voiceFill` at 30, 50 and 75 % made on the light card. Dark: a ramp from ember (redder and darker) up
     /// toward `voiceFill`, every level at hue 30–42° and HSV saturation at least 0.85, level 1 at least 1.8:1 on the
@@ -281,7 +281,7 @@ enum TextStyle {
     case stat
     /// 20 pt semibold: secondary figures, the History detail heading.
     case title2
-    /// 15 pt semibold: an open part's heading (`PartHeading`), a card's title (`FeatureCard`), a provider's or an app's name, the sidebar's app name.
+    /// 15 pt semibold: an open part's heading (`PartHeading`), a provider's or an app's name, the sidebar's app name.
     case title3
     /// 13 pt semibold: section titles, row titles that need weight, buttons in cards.
     case headline

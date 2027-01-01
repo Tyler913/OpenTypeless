@@ -1083,7 +1083,7 @@ public sealed class OnboardingWindow : Window
 
     /// <summary>
     /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkle of their rows, a link (in ink, as the
-    /// line's last link) that closes the guide and lands on Modes › Your modes, as the panel's tile lands.
+    /// line's last link) that closes the guide and lands on Modes › Your modes, as the panel's row lands.
     /// </summary>
     private StackPanel YourModes()
     {

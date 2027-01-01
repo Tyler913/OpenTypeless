@@ -38,8 +38,7 @@ public static class Brand
     /// <summary>Amber fills: the heatmap, level bars, the recording state, the onboarding wash.</summary>
     public static readonly (uint Light, uint Dark) VoiceFill = (0xFFA000, 0xFFB020); // token: voiceFill
     /// <summary>
-    /// The heatmap's in-between levels (1–3; level 4 is <see cref="VoiceFill"/>) and the 30-day chart's past days
-    /// (<see cref="Heat2"/>). Opaque, so that in Dark they stay amber: voiceFill faded over the grey card lost its
+    /// The heatmap's in-between levels (1–3; level 4 is <see cref="VoiceFill"/>). Opaque, so that in Dark they stay amber: voiceFill faded over the grey card lost its
     /// saturation and read as brown. Light: what voiceFill at 30, 50 and 75 % made on the light card. Dark: a ramp from
     /// ember (redder and darker) up toward voiceFill, every level at hue 30–42° and HSV saturation at least 0.85, level 1
     /// at least 1.8:1 on the card and each level at least 1.3:1 above the one before (scripts/ci/test_design_tokens.py).
@@ -780,7 +779,7 @@ public enum TextRole
     Hero,
     /// <summary>28 px semibold Display: a stat tile's number (<see cref="StatTile"/>).</summary>
     Stat,
-    /// <summary>16 px semibold: an open part's heading (<see cref="PartHeading"/>), a card's title (<see cref="Card.Feature"/>), a provider's or an app's name.</summary>
+    /// <summary>16 px semibold: an open part's heading (<see cref="PartHeading"/>), a provider's or an app's name.</summary>
     Title3,
     /// <summary>14 px semibold: section titles, row titles that need weight, buttons in cards.</summary>
     Headline,
@@ -1475,25 +1474,6 @@ public static class Card
 
     /// <summary>A feature card's padding, all round (round 9).</summary>
     public const double FeaturePadding = 20;
-
-    /// <summary>
-    /// A page's hero card (round 9): the first card under the masthead, built round the page's main object. A card with
-    /// 20 padding and, if given, a title in <see cref="TextRole.Title3"/> 12 above the content.
-    /// </summary>
-    public static Border Feature(UIElement child, string? title = null)
-    {
-        var stack = new StackPanel { Spacing = Space.M };
-        if (title != null)
-        {
-            var heading = Ui.Text(title, TextRole.Title3);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-            stack.Children.Add(heading);
-        }
-        stack.Children.Add(child);
-        var card = Make(stack);
-        card.Padding = new Thickness(FeaturePadding);
-        return card;
-    }
 }
 
 /// <summary>

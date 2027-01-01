@@ -15,8 +15,8 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 //
 // The round 9 ("Ember Stage") building blocks, docs/evolution/research/design-direction-round9.md §5.2: the page hues,
-// the feature card (Card.Feature, in DesignSystem.cs), stat and mode tiles, the large key cap and a chord, monograms, the
-// meta chip, the floating action bar and the setup checklist. macOS
+// stat and mode tiles, the large key cap and a chord, monograms, the
+// meta chip and the setup checklist. macOS
 // has the same names in macos/Sources/OpenTypeless/Components.swift. They take every colour, size and space from
 // DesignSystem.cs; the words the round 9 pages share are here too (HomeMode, SetupStep, UiLines), so both platforms say
 // the same thing.
@@ -518,55 +518,6 @@ public sealed class MetaChip : UserControl
     public static string ReadyText(string key) => L($"就绪 · {key}", $"Ready · {key}");
     /// <summary>The foot's words (the sidebar's, WO-217) when something blocks dictation.</summary>
     public static string NeedsSetupText => L("需要设置", "Needs setup");
-}
-
-/// <summary>
-/// A bar of actions floating over a page's bottom edge (round 9: History's selection, Scratchpad's actions): a
-/// <see cref="CommandBar"/> on in-app acrylic with the flyouts' stroke, raised by a <see cref="ThemeShadow"/>, as macOS
-/// floats Liquid Glass buttons.
-/// </summary>
-public static class FloatingActionBar
-{
-    public static Border Make(IEnumerable<ICommandBarElement> commands)
-    {
-        var bar = new CommandBar
-        {
-            DefaultLabelPosition = CommandBarDefaultLabelPosition.Right,
-            IsDynamicOverflowEnabled = false,
-            OverflowButtonVisibility = CommandBarOverflowButtonVisibility.Collapsed,
-            Background = new SolidColorBrush(Colors.Transparent),
-        };
-        foreach (var command in commands) bar.PrimaryCommands.Add(command);
-        var border = new Border
-        {
-            Padding = new Thickness(Space.XS),
-            CornerRadius = new CornerRadius(Radius.Group),
-            Background = Palette.Resource<Brush>("AcrylicInAppFillColorDefaultBrush", Palette.Theme("CardBackgroundFillColorDefaultBrush")),
-            BorderBrush = Palette.Resource<Brush>("SurfaceStrokeColorFlyoutBrush", Palette.Theme("CardStrokeColorDefaultBrush")),
-            BorderThickness = new Thickness(1),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Child = bar,
-        };
-        border.Shadow = new ThemeShadow();
-        border.Translation = new System.Numerics.Vector3(0, 0, 16);
-        return border;
-    }
-
-    /// <summary>
-    /// A button of the bar drawn as a command bar's: no fill or border until the pointer is over it, so the bar's acrylic
-    /// is the one frame (round 9b judge: bordered buttons in a bordered bar). Off, it fades to 40 % and keeps no box.
-    /// </summary>
-    public static void Quiet(Control button)
-    {
-        var transparent = new SolidColorBrush(Colors.Transparent);
-        button.Background = transparent;
-        button.BorderBrush = transparent;
-        button.Resources["ButtonBackgroundDisabled"] = transparent;
-        button.Resources["ButtonBorderBrushDisabled"] = transparent;
-        button.Opacity = button.IsEnabled ? 1 : 0.4;
-        button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : 0.4;
-    }
 }
 
 /// <summary>

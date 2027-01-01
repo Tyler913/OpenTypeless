@@ -1396,7 +1396,7 @@ enum SettingsWindowSize {
 }
 
 /// Where a sheet's column stands in a detail area `width` wide (round 11a): `Sheet.padding` in from the sides and at most
-/// `Sheet.columnMax` wide, centred. Every sheet and History start at `leading`, so a page's title is in the same place
+/// `Sheet.columnMax` wide, centred. Every sheet starts at `leading`, so a page's title is in the same place
 /// on every page at every width; a page of one column ends `Sheet.singleColumnMax` after it. Windows: `PageBase`.
 struct SheetPlacement {
     let leading: CGFloat

@@ -48,7 +48,7 @@ public static class UndoNotes
 
 /// <summary>
 /// The one look of an Undo (WO-78), wherever it is: the arrow back, the message in the secondary colour, "·", and Undo in
-/// the accent. A list's foot (<see cref="UndoFoot"/>), History's floating bar and a removed provider's row all draw this.
+/// the accent. A list's foot (<see cref="UndoFoot"/>), the small panel at the foot of History's paper and a removed provider's row all draw this.
 /// The message may be cut, never Undo. <c>iconWidth</c> puts the arrow in a column that wide, so the message lines up with
 /// the names of the rows around it (Providers' marks), <c>iconGap</c> after it. As macOS' <c>UndoNote</c>.
 /// </summary>

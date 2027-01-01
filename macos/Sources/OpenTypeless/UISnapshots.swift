@@ -261,6 +261,9 @@ enum UISnapshots {
                 searching.query = ScratchpadStore.sampleQuery
                 searching.selection = many.notes.notes[2].id
                 try captureScratchpad(store: many, model: searching, to: dir.appendingPathComponent("scratchpad-search-en.png"))
+                // And without a note.
+                try captureScratchpad(store: ScratchpadStore(file: nil), model: ScratchpadModel(),
+                                      to: dir.appendingPathComponent("scratchpad-empty-en.png"))
             }
 
             let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})

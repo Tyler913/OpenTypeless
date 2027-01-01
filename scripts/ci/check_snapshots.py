@@ -17,8 +17,7 @@ Each must be as wide as the page's `narrow-*` picture and differ from it, so a c
 
 Finding a setting (WO-22) is captured too: `search-<lang>` (Recording & text behind the sidebar's search with its
 results; `search-none-en` with a word no setting matches) and `landed-<lang>` (Recording & text landed on Microphone ›
-Input device, in the middle of the page, its
-highlight held; WO-100), which must differ from the page's first screen as a `bottom-*` picture must, so a landing that
+Input device, in the middle of the page, its highlight held; WO-100), which must differ from the page's first screen as a `bottom-*` picture must, so a landing that
 didn't scroll fails, and, where the scenario has `bottom-<lang>-settings-recording`, from the page's end the same way, so a
 landing that only scrolled to the end fails too. A macOS `--live` run takes both from the real Settings window (WO-26):
 the query typed into the sidebar's search field while it has the focus, and the landing; its `landed-*` is compared
@@ -424,8 +423,8 @@ def inventory(language, live=False, used=False):
             + [f"scratchpad-{language}.png"]
             # A settings search nothing matches: what it says, and the way on to History.
             + (["search-none-en.png"] if language == "en" and not live else [])
-            # WO-185: twelve notes, searched.
-            + (["scratchpad-search-en.png"] if language == "en" and not live else [])
+            # WO-185: twelve notes, searched; and none at all.
+            + (["scratchpad-search-en.png", "scratchpad-empty-en.png"] if language == "en" and not live else [])
             + [f"hud-{state}.png" for state in HUD_STATES]
             + (["popover-live.png", "hud-glass.png", "hud-answer-live.png"] if live else []))
 

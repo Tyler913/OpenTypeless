@@ -316,6 +316,12 @@ public static class UISnapshots
                     await Task.Delay(900);
                     await Capture((FrameworkElement)searched.Content, Path.Combine(directory, "scratchpad-search-en.png"));
                     searched.CloseForExit();
+                    // And without a note.
+                    var empty = new ScratchpadWindow(new ScratchpadStore(null));
+                    empty.Show(startNote: false);
+                    await Task.Delay(900);
+                    await Capture((FrameworkElement)empty.Content, Path.Combine(directory, "scratchpad-empty-en.png"));
+                    empty.CloseForExit();
                 }
             }
 

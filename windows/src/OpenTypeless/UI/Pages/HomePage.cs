@@ -18,9 +18,9 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// The first page. In use it's three parts: the band (<see cref="Band"/>), the one card, with how to dictate, the time
+/// The first page. In use it's four parts: the band (<see cref="Band"/>), the one card, with how to dictate, the time
 /// dictating saved, the last 30 days drawn as the voice they were, and four figures; <b>Recent</b>, the log of the last
-/// dictations, open on the page; and <b>Modes</b>, each with the key that starts it. At the size the window opens at all of it
+/// dictations, open on the page; beside it <b>Activity</b>, a square a day; and <b>Modes</b>, each with the key that starts it. At the size the window opens at all of it
 /// is in sight. Before the first dictation it's the same page, waiting (<see cref="FirstDayCard"/>): the card has somewhere to
 /// try the key and the setup checklist, and Recent says what will stand there.
 /// </summary>
@@ -75,7 +75,7 @@ public sealed class HomePage : PageBase
     private (DateOnly Day, int Words)? _drawnToday;
     private DateTimeOffset? _newest;
     /// <summary>Recent as drawn, to replace alone when only it changed; null when there's none.</summary>
-    private StackPanel? _recent;
+    private Border? _recent;
     /// <summary>The modes as drawn, their heading over the strip, drawn again in their place when a mode or a key changes.</summary>
     private StackPanel? _modes;
     private ModeStrip? _strip;
@@ -182,8 +182,8 @@ public sealed class HomePage : PageBase
     /// </summary>
     private bool ReplaceRecent()
     {
-        if (_recent is not { } old || Body.Children.IndexOf(old) is not (>= 0 and var index)) return false;
-        Body.Children[index] = _recent = Recent();
+        if (_recent is not { } place) return false;
+        place.Child = Recent();
         return true;
     }
 
@@ -278,7 +278,7 @@ public sealed class HomePage : PageBase
         if (ledger.IsEmpty || _openedEmpty)
         {
             body.Add(FirstDayCard());
-            body.Add(_recent = Recent());
+            body.Add(_recent = new Border { Child = Recent() });
         }
         else
         {
@@ -302,7 +302,8 @@ public sealed class HomePage : PageBase
                     button));
             }
             body.Add(lead);
-            body.Add(_recent = Recent());
+            _recent = new Border { Child = Recent() };
+            body.Add(LogAndActivity(_recent, ActivityPart(ledger)));
             // WO-210: once, to someone who dictates and has no mode of their own.
             if (OffersMode(all)) body.Add(TeachRow());
         }
@@ -427,7 +428,7 @@ public sealed class HomePage : PageBase
     {
         var head = HeadLine(leads: false);
         var saved = TimeSaved(all);
-        var chart = new BandChart(ledger, _settings, Growth(ledger));
+        var chart = new BandChart(ledger, Growth(ledger));
         // The time saved's own width isn't one of the four columns on a narrow page, so the two have a grid of their own.
         var savedColumn = new ColumnDefinition();
         var lead = new Grid
@@ -1039,6 +1040,43 @@ public sealed class HomePage : PageBase
         return part;
     }
 
+    /// <summary>
+    /// The log and the activity: side by side on a page with room for both (<see cref="HomeLayout.ActivityBesideFrom"/>), the
+    /// activity as wide as its sixteen weeks; narrower, one over the other. As macOS.
+    /// </summary>
+    private Grid LogAndActivity(FrameworkElement log, FrameworkElement activity)
+    {
+        var second = new ColumnDefinition();
+        var both = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, second },
+            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } },
+            Children = { log, activity },
+        };
+        bool? shown = null;
+        void Lay(double width)
+        {
+            var beside = width >= HomeLayout.ActivityBesideFrom;
+            if (shown == beside) return;
+            shown = beside;
+            second.Width = new GridLength(beside ? HomeLayout.ActivityWidth : 0);
+            both.ColumnSpacing = beside ? HomeLayout.ActivityGap : 0;
+            both.RowSpacing = beside ? 0 : Sheet.PartGap;
+            Grid.SetRow(activity, beside ? 0 : 1);
+            Grid.SetColumn(activity, beside ? 1 : 0);
+        }
+        Lay(Body.ActualWidth > 0 ? Body.ActualWidth : NarrowWidth);
+        both.SizeChanged += (_, e) => Lay(e.NewSize.Width);
+        return both;
+    }
+
+    /// <summary>The days of the last weeks, a square each, open on the page under their heading, and what the shades mean.</summary>
+    private StackPanel ActivityPart(UsageLedger ledger) => new()
+    {
+        VerticalAlignment = VerticalAlignment.Top,
+        Children = { new PartHeading(L("使用记录", "Activity")), new ActivityHeatmap { Ledger = ledger }, new ActivityLegend() },
+    };
+
     /// <summary>The mode that ran, for a dictation that wasn't plain: the speaker's own, or Ask, Edit selection, Translate.</summary>
     private static string? ModeOf(DictationRecord record)
     {
@@ -1464,9 +1502,52 @@ internal static class SetupIssues
 }
 
 /// <summary>
-/// The weeks of the last year as the band's chart draws them: one column per week, one square per day, shaded in ink by how
-/// much was dictated, today's square ringed in the text's colour. The width decides how many weeks
-/// (<see cref="HomeLayout.Activity"/>), so the grid reaches both edges of its columns; the height is always the chart's. The
+/// "Less ▢▢▢▢▢ More" under the activity's end: what its shades mean. The grid's own summary says it for Narrator.
+/// </summary>
+internal sealed class ActivityLegend : UserControl
+{
+    private const double Square = 10;
+
+    public ActivityLegend()
+    {
+        IsTabStop = false;
+        HorizontalAlignment = HorizontalAlignment.Right;
+        Height = HomeLayout.LegendHeight;
+        Margin = new Thickness(0, HomeLayout.LegendGap, 0, 0);
+        AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
+        Loaded += (_, _) => Render();
+        // The ink is the theme's: drawn again when it changes.
+        ActualThemeChanged += (_, _) => Render();
+    }
+
+    private void Render()
+    {
+        TextBlock Word(string text)
+        {
+            var word = Ui.Text(text, TextRole.Caption, Ui.Secondary);
+            word.VerticalAlignment = VerticalAlignment.Center;
+            AutomationProperties.SetAccessibilityView(word, AccessibilityView.Raw);
+            return word;
+        }
+        var squares = new StackPanel { Orientation = Orientation.Horizontal, Spacing = HomeLayout.SquareGap, VerticalAlignment = VerticalAlignment.Center };
+        for (var level = 0; level < 5; level++)
+        {
+            squares.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Width = Square, Height = Square, RadiusX = Square / 4, RadiusY = Square / 4,
+                Fill = ActivityHeatmap.Shade(level, Brand.ThemeOf(this), Brand.HighContrast),
+            });
+        }
+        Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { Word(L("少", "Less")), squares, Word(L("多", "More")) },
+        };
+    }
+}
+
+/// <summary>
+/// The last weeks, one column per week, one square per day, shaded in ink by how much was dictated, today's square ringed in the
+/// text's colour. The width decides how many weeks (<see cref="HomeLayout.Activity"/>), so the grid reaches both its edges. The
 /// day under the pointer says its date, dictations and words in a bubble; what the shades mean is the "?"'s to say. The
 /// squares are one shape a shade (<see cref="ShapeRun"/>).
 /// </summary>
@@ -1523,11 +1604,11 @@ internal sealed class ActivityHeatmap : UserControl
         }
     }
 
-    /// <summary>The width it's offered, and the chart's height.</summary>
+    /// <summary>The width it's offered, and as tall as its squares then are.</summary>
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : LabelWidth;
-        var size = new Windows.Foundation.Size(width, HomeLayout.ChartHeight);
+        var size = new Windows.Foundation.Size(width, HomeLayout.GridHeight(HomeLayout.Activity(width).Square));
         base.MeasureOverride(size);
         return size;
     }
@@ -1568,8 +1649,8 @@ internal sealed class ActivityHeatmap : UserControl
             canvas.Children.Add(label);
         }
 
-        // Weekday labels on alternate rows.
-        for (var row = 0; row < 7; row += 2)
+        // Weekday labels on alternate rows, as macOS.
+        for (var row = 1; row < 7; row += 2)
         {
             Label(WeekdayName((firstWeekday + row) % 7), 0, Math.Round(_down[row] + (down[row].Square - LabelHeight) / 2));
         }

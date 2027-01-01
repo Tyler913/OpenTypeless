@@ -14,79 +14,20 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// The chart in Home's band: a quiet pop-up that says what it shows, and under it the last 30 days as the voice they were
-/// (<see cref="VoiceChart"/>) or the weeks of the last year (<see cref="ActivityHeatmap"/>). The choice is kept, and moves nothing
-/// under it: both are as tall. As macOS' <c>BandChart</c>.
+/// The chart in Home's band: what it shows, with the average as its tooltip, and under it the last 30 days as the voice they
+/// were (<see cref="VoiceChart"/>). As macOS' <c>BandChart</c>.
 /// </summary>
 internal sealed class BandChart : UserControl
 {
-    private readonly UsageLedger _ledger;
-    private readonly AppSettings _settings;
-    private readonly TextBlock _title = Ui.Text("", TextRole.Caption, Ui.Secondary);
-    private readonly Button _choice;
-    private readonly ContentControl _picture = new()
-    {
-        IsTabStop = false,
-        HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-    };
-
     /// <param name="growth">How its bars come in, if they do (<see cref="VoiceGrowth"/>).</param>
-    public BandChart(UsageLedger ledger, AppSettings settings, VoiceGrowth? growth = null)
+    public BandChart(UsageLedger ledger, VoiceGrowth? growth = null)
     {
-        _ledger = ledger;
-        _settings = settings;
         IsTabStop = false;
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
-        chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        chevron.RenderTransform = new RotateTransform { Angle = 90 };
-        chevron.VerticalAlignment = VerticalAlignment.Center;
-        _choice = new Button
-        {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { _title, chevron } },
-            // Its text stands on the chart's edge, 8 over it; what can be hit reaches past it.
-            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
-            Margin = new Thickness(-Space.S, -Space.XS, -Space.S, Space.XS),
-            MinWidth = 0,
-            MinHeight = 0,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
-        };
-        _choice.Click += (_, _) =>
-        {
-            var menu = new MenuFlyout();
-            foreach (var chart in Enum.GetValues<HomeChart>())
-            {
-                var item = new RadioMenuFlyoutItem { Text = chart.Title(), GroupName = "HomeChart", IsChecked = chart == _settings.HomeChart };
-                item.Click += (_, _) =>
-                {
-                    _settings.HomeChart = chart;
-                    Show();
-                };
-                menu.Items.Add(item);
-            }
-            menu.ShowAt(_choice);
-        };
-        Content = new StackPanel { Children = { _choice, _picture } };
-        Show(growth);
-    }
-
-    private void Show(VoiceGrowth? growth = null)
-    {
-        var chart = _settings.HomeChart;
-        _title.Text = chart.Title();
-        AutomationProperties.SetName(_choice, chart.Title());
-        if (chart == HomeChart.Weeks)
-        {
-            _picture.Content = new ActivityHeatmap { Ledger = _ledger };
-            ToolTipService.SetToolTip(_choice, null);
-            return;
-        }
-        var voice = new VoiceChart(_ledger, growth);
-        _picture.Content = voice;
-        ToolTipService.SetToolTip(_choice, voice.Average);
+        var title = Ui.Text(L("最近 30 天", "Last 30 days"), TextRole.Caption, Ui.Secondary);
+        title.HorizontalAlignment = HorizontalAlignment.Left;
+        var voice = new VoiceChart(ledger, growth);
+        ToolTipService.SetToolTip(title, voice.Average);
+        Content = new StackPanel { Spacing = Space.S, Children = { title, voice } };
     }
 }
 

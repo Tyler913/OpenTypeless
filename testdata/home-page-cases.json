@@ -34,13 +34,14 @@
     {"elapsed": 86400000, "place": 30, "grown": 1}
   ],
   "activity": [
-    {"width": 634, "weeks": 51, "square": 9.84},
-    {"width": 596, "weeks": 48, "square": 9.79},
-    {"width": 320, "weeks": 25, "square": 9.6},
-    {"width": 222, "weeks": 16, "square": 10},
+    {"width": 285, "weeks": 16, "square": 13},
+    {"width": 680, "weeks": 41, "square": 12.88},
+    {"width": 596, "weeks": 36, "square": 12.75},
+    {"width": 320, "weeks": 19, "square": 12.32},
+    {"width": 222, "weeks": 16, "square": 9.06},
     {"width": 0, "weeks": 16, "square": 4},
-    {"width": 690, "weeks": 53, "square": 10},
-    {"width": 1160, "weeks": 53, "square": 10}
+    {"width": 799, "weeks": 49, "square": 12.71},
+    {"width": 960, "weeks": 53, "square": 13}
   ],
   "log": [
     {"daysAgo": [0, 0, 0, 0, 0, 0], "lines": ["0", "1", "2", "3", "4"]},

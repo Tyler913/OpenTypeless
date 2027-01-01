@@ -28,7 +28,7 @@ public enum HomeLayout {
 
     // The chart
 
-    /// The chart's height, the same for both of its pictures, so that choosing the other moves nothing under it.
+    /// The chart's height.
     public static let chartHeight: Double = 100
     /// The busiest day's bar.
     public static let mostBar: Double = 88
@@ -65,6 +65,8 @@ public enum HomeLayout {
     /// When the last of `places` has grown.
     public static func growthLength(places: Int) -> Double { Double(max(0, places - 1)) * growthStep + growthTime }
 
+    // The activity
+
     /// The weekday names' column, the gap after it included.
     public static let labelWidth: Double = 32
     /// The months' line over the squares, the gap under it included.
@@ -72,10 +74,19 @@ public enum HomeLayout {
     /// The least weeks shown, and the most.
     public static let weeks = 16
     public static let mostWeeks = 53
-    /// The largest a day's square gets: a wider band shows more weeks instead.
-    public static let mostSquare: Double = 10
+    /// The largest a day's square gets: a wider grid shows more weeks instead.
+    public static let mostSquare: Double = 13
     /// Between two squares.
-    public static let squareGap: Double = 2
+    public static let squareGap: Double = 3
+    /// The grid's width beside the log: the least weeks at the largest square. Under `activityBesideFrom` of page it stands
+    /// under the log, as wide as the page.
+    public static let activityWidth: Double = labelWidth + Double(weeks) * mostSquare + Double(weeks - 1) * squareGap
+    /// Between the log and the grid beside it.
+    public static let activityGap: Double = 32
+    public static let activityBesideFrom: Double = 800
+    /// What the shades mean, under the grid: a line of text, and the gap over it.
+    public static let legendHeight: Double = 16
+    public static let legendGap: Double = 12
 
     /// How many weeks a grid `width` wide shows, and a day's square with which they fill it.
     public static func activity(width: Double) -> (weeks: Int, square: Double) {
@@ -85,6 +96,9 @@ public enum HomeLayout {
         let square = (room - squareGap * Double(weeks - 1)) / Double(weeks)
         return (weeks, max(4, min(mostSquare, square)))
     }
+
+    /// The grid's height with such a `square`, the months' line included.
+    public static func gridHeight(square: Double) -> Double { monthRow + 7 * square + 6 * squareGap }
 
     // The log
 
@@ -145,19 +159,6 @@ public enum HomeLayout {
         let lines = (modes + most - 1) / most
         let perRow = (modes + lines - 1) / lines
         return Strip(perRow: perRow, cell: width / Double(perRow))
-    }
-}
-
-/// What the chart in Home's band shows: the last 30 days, a bar each, or the weeks of the last year, a square a day. Its raw
-/// value is what the settings keep.
-public enum HomeChart: String, CaseIterable, Sendable {
-    case days, weeks
-
-    public var title: String {
-        switch self {
-        case .days: return L("最近 30 天", "Last 30 days")
-        case .weeks: return L("按周", "By week")
-        }
     }
 }
 

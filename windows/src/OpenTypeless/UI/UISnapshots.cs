@@ -1128,14 +1128,13 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-210 (with <c>--history-long</c>, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's
-    /// own: <c>default-en-home-teach.png</c> at the size the window opens at, <c>default-en-home-weeks.png</c> with the band's
-    /// chart by week, and <c>narrow-de-home-teach.png</c> in German at the minimum, scrolled to the row. As macOS.
+    /// own: <c>default-en-home-teach.png</c> at the size the window opens at, and
+    /// <c>narrow-de-home-teach.png</c> in German at the minimum, scrolled to the row. As macOS.
     /// </summary>
     private static async Task CaptureHomeTeach(SettingsWindow window, string directory, List<string> log)
     {
         var settings = AppSettings.Shared;
         var languageBefore = settings.AppLanguage;
-        var chartBefore = settings.HomeChart;
         var scale = WindowHelpers.Scale(window.Hwnd);
         async Task Shown(string size, double distance, string name)
         {
@@ -1161,16 +1160,12 @@ public static class UISnapshots
         try
         {
             await Shown("default", 0, "default-en-home-teach.png");
-            settings.HomeChart = HomeChart.Weeks;
-            await Shown("default", 0, "default-en-home-weeks.png");
-            settings.HomeChart = chartBefore;
             settings.AppLanguage = AppLanguage.De;
-            await Shown("narrow", 460, "narrow-de-home-teach.png");
+            await Shown("narrow", 660, "narrow-de-home-teach.png");
         }
         finally
         {
             TeachesMode = false;
-            settings.HomeChart = chartBefore;
             settings.AppLanguage = languageBefore;
             restore();
         }

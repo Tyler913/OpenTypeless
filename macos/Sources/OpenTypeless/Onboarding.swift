@@ -390,7 +390,7 @@ private struct BeforeAfter: View {
     /// The raw line's runs, each with the step at which it's struck (0: never): each step strikes a removed run's words
     /// or mark, and the whitespace round them stays plain.
     private var runs: [(text: String, step: Int)] {
-        let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned) ?? [CleanupDiff.Segment(.same, raw)]
+        let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned, ignoringCase: true) ?? [CleanupDiff.Segment(.same, raw)]
         var runs: [(text: String, step: Int)] = []
         var step = 0
         for segment in segments where segment.kind != .added {

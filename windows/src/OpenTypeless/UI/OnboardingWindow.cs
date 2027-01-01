@@ -1314,7 +1314,7 @@ internal sealed class BeforeAfter : UserControl
             _runs.Add((run, at));
             line.Inlines.Add(run);
         }
-        foreach (var segment in CleanupDiff.Diff(raw, cleaned) ?? new List<CleanupDiff.Segment> { new(CleanupDiff.Kind.Same, raw) })
+        foreach (var segment in CleanupDiff.Diff(raw, cleaned, ignoringCase: true) ?? new List<CleanupDiff.Segment> { new(CleanupDiff.Kind.Same, raw) })
         {
             if (segment.Kind == CleanupDiff.Kind.Added) continue;
             if (segment.Kind == CleanupDiff.Kind.Removed)

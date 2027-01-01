@@ -1104,7 +1104,7 @@ enum UISnapshots {
     private static func captureDictateTried(_ capture: () throws -> Void) throws {
         let answer = Trial.Answer(text: dictateTriedReply, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
                                   seconds: 1.2, cost: 0.0004)
-        let changes = CleanupDiff.diff(raw: UiLines.trialSampleRaw, cleaned: dictateTriedReply) ?? []
+        let changes = CleanupDiff.diff(raw: UiLines.trialSampleRaw, cleaned: dictateTriedReply, ignoringCase: true) ?? []
         TrialModel.picture = (text: UiLines.trialSampleRaw,
                               shown: TrialModel.Shown(answer: answer, recipe: nil, context: .nothing, changes: changes))
         defer { TrialModel.picture = nil }

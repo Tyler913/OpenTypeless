@@ -660,7 +660,7 @@ final class TrialModel: ObservableObject {
 
     /// History's comparison, which is bounded (`CleanupDiff.maxCells`); empty when it's too long to compare.
     private static func changes(from said: String, to cleaned: String) async -> [CleanupDiff.Segment] {
-        await Task.detached(priority: .userInitiated) { CleanupDiff.diff(raw: said, cleaned: cleaned) ?? [] }.value
+        await Task.detached(priority: .userInitiated) { CleanupDiff.diff(raw: said, cleaned: cleaned, ignoringCase: true) ?? [] }.value
     }
 
     private func finish(_ outcome: Trial.Outcome, of said: String, recipe: [String], context: ModeContext,

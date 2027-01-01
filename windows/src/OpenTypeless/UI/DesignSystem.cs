@@ -404,7 +404,8 @@ public static class Sheet
 
     /// <summary>
     /// A field's look in its four states (4.10): <see cref="Field"/> in a 1 px <see cref="FieldBorder"/>, a darker edge under
-    /// the pointer, an ink one while it's typed in. WinUI's own heavy line under a field goes: at rest it read as a shadow,
+    /// the pointer, a <see cref="Secondary"/> one while it's typed in: plain to see (5:1 on the field), and never the darkest
+    /// line in the window. WinUI's own heavy line under a field goes: at rest it read as a shadow,
     /// and nothing else on the page has one.
     /// </summary>
     private static void SetFieldKeys(ResourceDictionary dictionary, ElementTheme theme)
@@ -413,7 +414,7 @@ public static class Sheet
         foreach (var state in new[] { "", "PointerOver", "Focused" }) dictionary["TextControlBackground" + state] = Of(Field);
         dictionary["TextControlBorderBrush"] = Of(FieldBorder);
         dictionary["TextControlBorderBrushPointerOver"] = Of(Secondary, 0.5);
-        dictionary["TextControlBorderBrushFocused"] = Of(Brand.Ink);
+        dictionary["TextControlBorderBrushFocused"] = Of(Secondary);
         dictionary["TextControlBorderThemeThickness"] = new Thickness(1);
         dictionary["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
     }

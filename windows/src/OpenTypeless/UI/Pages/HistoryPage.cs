@@ -1186,6 +1186,21 @@ public sealed class HistoryPage : PageBase
     }
 
     /// <summary>
+    /// Finds <paramref name="text"/> as if it were typed in the page's own search (the sidebar's "Search History for …"): at
+    /// once, with no chip on, and where one pane shows at a time, on the list.
+    /// </summary>
+    public void Find(string text)
+    {
+        _kindFilter = null;
+        _panes.DetailAlone = false;
+        _search.Text = text;
+        // Not after the pause a burst of typing waits for.
+        _searchDelay.Stop();
+        _ = RunSearch(rebuild: true);
+        _search.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
     /// Selects the record <paramref name="id"/> and shows it: a follow-up's chip selects the conversation's first question
     /// (WO-97). A record the search hides clears the search first, so it shows.
     /// </summary>

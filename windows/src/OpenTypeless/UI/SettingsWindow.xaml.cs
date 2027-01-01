@@ -283,6 +283,13 @@ public sealed partial class SettingsWindow : Window
     /// <summary>History, shown already, on the dictation <paramref name="record"/>, its comparison open (WO-219).</summary>
     public void ShowInHistory(string record) => (PageHost.Content as HistoryPage)?.OpenEntry(record);
 
+    /// <summary>Opens History with <paramref name="text"/> in its own search (<see cref="HistoryPage.Find"/>).</summary>
+    internal void SearchHistory(string text)
+    {
+        if (!Shows(SettingsPage.History)) Navigate(SettingsPage.History);
+        (PageHost.Content as HistoryPage)?.Find(text);
+    }
+
     /// <summary>The landing a page is being built for, so Modes opens on the mode it's on rather than on another first.</summary>
     internal SettingsAnchor? Landing { get; private set; }
 

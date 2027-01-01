@@ -146,10 +146,15 @@ struct HistoryPage: View {
     }
 
     /// Shows the dictation `request` asks for, what was said open (WO-219): the search and the chip that may hide it go. One
-    /// that has gone meanwhile leaves the page as it is.
+    /// that has gone meanwhile leaves the page as it is. Asked for a text, it finds that, with no chip on, on the list.
     private func openEntry(_ request: HistoryEntryRequest?) {
         guard let request else { return }
-        if history.records.contains(where: { $0.id == request.record }) {
+        if let search = request.search {
+            query = search
+            kindFilter = nil
+            opened = nil
+            detailAlone = false
+        } else if history.records.contains(where: { $0.id == request.record }) {
             query = ""
             kindFilter = nil
             opened = request
@@ -2615,12 +2620,22 @@ enum HistoryDetailDate {
     }
 }
 
-/// History asked to open on a dictation (WO-219), each time anew.
+/// History asked to open on a dictation (WO-219), or with a text in its search (the sidebar's "Search History for …"), each
+/// time anew.
 struct HistoryEntryRequest: Equatable {
-    let record: DictationRecord.ID
+    let record: DictationRecord.ID?
+    let search: String?
     private let id = UUID()
 
-    init(record: DictationRecord.ID) { self.record = record }
+    init(record: DictationRecord.ID) {
+        self.record = record
+        search = nil
+    }
+
+    init(search: String) {
+        record = nil
+        self.search = search
+    }
 }
 
 /// Follows what History is asked to open on, and what's selected (WO-219), out of the page's own long body.

@@ -233,6 +233,12 @@ final class SettingsNavigation: ObservableObject {
         page = first
     }
 
+    /// Opens History with `text` in its own search.
+    func searchHistory(_ text: String) {
+        page = .history
+        historyEntry = HistoryEntryRequest(search: text)
+    }
+
     /// Leads to what still stands in the way of a dictation, as Home's Fix does.
     func fix(_ issue: SetupIssue) {
         if let anchor = issue.anchor { land(on: anchor) } else { page = issue.page }

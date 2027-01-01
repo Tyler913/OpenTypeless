@@ -48,28 +48,25 @@ internal static class ProgressCheck
             }
             void Idle() => set.Invoke(Updater.Shared, [Updater.UpdatePhase.Idle]);
             var root = (FrameworkElement)window.Content;
-            // A bar that has just been made at 60%, twice, then one that jumps from 20% to 80% in place.
-            for (var time = 0; time < 2; time++)
+            Idle();
+            var record = HistoryStore.Shared.Create();
+            record.Status = DictationStatus.Processing;
+            record.Source = RecordSource.File;
+            record.SourceName = "meeting.m4a";
+            HistoryStore.Shared.Update(record);
+            var files = controller.Files;
+            var all = (Dictionary<string, FileTranscription.Progress>)typeof(FileTranscriber).GetField("_progress", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(files)!;
+            all[record.Id] = new FileTranscription.Progress.Reading(0);
+            var report = typeof(FileTranscriber).GetMethod("Report", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            window.Show(SettingsPage.History);
+            await Task.Delay(1500);
+            var list = Find<ListView>(root).First(l => Find<ProgressBar>(l).Any());
+            var (bx, by, bw, bh) = Box(window, Find<ProgressBar>(list).First());
+            await Look("History's row, 1 to 40%, 100 ms a percent", window, new(bx, by, bw, bh, bx, by, 1, 1), async () =>
             {
-                Update(0); await Task.Delay(700);
-                var place = Place(window, root);
-                Idle(); await Task.Delay(300);
-                await Look($"a new bar at 60% ({time + 1})", window, place, async () => { Update(0.6); await Task.Delay(700); }, lines, all: true);
-                Idle(); await Task.Delay(300);
-            }
-            Update(0.2); await Task.Delay(900);
-            var kept = Find<ProgressBar>(root).First(b => b.ActualWidth > 0);
-            await Look("the same bar from 20% to 80%", window, Place(window, root), async () => { kept.Value = 80; await Task.Delay(700); }, lines, all: true);
-            Idle(); await Task.Delay(300);
-            foreach (var pause in new[] { 80, 250 })
-            {
-                Update(0); await Task.Delay(700);
-                await Look($"1 to 40%, {pause} ms a percent", window, Place(window, root), async () =>
-                {
-                    for (var p = 1; p <= 40; p++) { Update(p / 100.0); await Task.Delay(pause); }
-                }, lines, all: false);
-                Idle(); await Task.Delay(300);
-            }
+                for (var p = 1; p <= 40; p++) { report.Invoke(files, [record.Id, new FileTranscription.Progress.Reading(p / 100.0)]); await Task.Delay(100); }
+            }, lines, all: false);
+            lines.Add("  the same row: " + ReferenceEquals(list, Find<ListView>(root).First(l => Find<ProgressBar>(l).Any())));
         }
         catch (Exception error)
         {

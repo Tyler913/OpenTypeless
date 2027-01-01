@@ -81,6 +81,11 @@ public partial class App : Application
             _ = UIMeasure.Run(measurements);
             return;
         }
+        if (Program.PasteCheck is { } paste)
+        {
+            _ = PasteCheck.Run(paste.File, paste.Target);
+            return;
+        }
 
         // The speakers a crash left muted mid-recording are turned back on.
         OutputMute.RestoreLeftover();

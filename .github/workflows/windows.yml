@@ -100,6 +100,18 @@ jobs:
           python ../scripts/ci/run_snapshots.py $exe "$env:RUNNER_TEMP/snapshots" --baseline "$env:RUNNER_TEMP/trim-baseline" --ink-gate ${{ matrix.arch == 'x64' && '--page-heap' || '' }}
           if ($LASTEXITCODE) { throw 'Native UI rendering smoke test failed' }
 
+      # Real pastes into another app's window, with and without a clipboard monitor running: each is told as what it was, and
+      # the clipboard put back or left with the text (scripts/ci/run_paste_check.py, 4.9.1). Under a minute. Not for a release
+      # tag, as with the timings below: the pull request met it, and a window that won't come to the front mustn't block one.
+      - name: Paste with a clipboard monitor running
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP 'OpenTypeless 便携版\OpenTypeless\OpenTypeless.exe'
+          python ../scripts/ci/run_paste_check.py $exe "$env:RUNNER_TEMP\paste"
+          if ($LASTEXITCODE) { throw 'A paste was told as what it was not' }
+
       # A minute of synthetic speech through the portable ZIP's OpenTypeless.Cli.exe (--transcribe-file --realtime)
       # against a local fake provider (scripts/ci/fake_provider.py): chunking at pauses, a retry after a 503, joining
       # and the streamed clean-up, in the self-contained release build users get. No API key, no network.

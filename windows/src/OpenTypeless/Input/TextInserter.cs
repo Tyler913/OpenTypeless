@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using OpenTypeless.Native;
+using TypelessCore;
 
 namespace OpenTypeless.Input;
 
@@ -10,13 +11,17 @@ namespace OpenTypeless.Input;
 /// The text goes on the clipboard with *delayed rendering*: Windows asks this app for it (WM_RENDERFORMAT)
 /// only when some app actually reads it. That tells us whether Ctrl+V landed, even in browsers, Electron apps
 /// and elevated windows that UI Automation can't see into. If it landed, the previous clipboard is restored;
-/// if nothing asked for the text, it's left on the clipboard for the user to paste themselves.
+/// if nothing asked for the text, it's left on the clipboard for the user to paste themselves. Reads by clipboard
+/// monitors are told from the paste's by <see cref="PasteReads"/>.
 /// </summary>
 public static class TextInserter
 {
     public enum Outcome
     {
-        /// <summary>The foreground app read the text in response to Ctrl+V.</summary>
+        /// <summary>
+        /// The foreground app read the text in response to Ctrl+V, or was sent Ctrl+V with the text on the clipboard where
+        /// its read can't be seen (see <see cref="PasteReads.Unseen"/>).
+        /// </summary>
         Pasted,
         /// <summary>Ctrl+V was sent but nothing read the text; it's on the clipboard.</summary>
         NotPasted,
@@ -34,18 +39,20 @@ public static class TextInserter
     private static readonly TimeSpan PasteTimeout = TimeSpan.FromMilliseconds(1200);
 
     /// <summary>The text on offer while a paste is in flight. UI thread only (the owner window lives there).</summary>
-    private sealed class Promise(string text)
+    private sealed class Promise(string text, PasteReads reads)
     {
         /// <summary>What a read gets: the text, or its plain version once it no longer suits the cursor.</summary>
         public string Text { get; set; } = text;
-        /// <summary>Ctrl+V has been sent. A read before that is a clipboard monitor, not the paste.</summary>
-        public bool Armed { get; set; }
-        public bool Requested { get; set; }
+        /// <summary>Who has read it, and so whether the paste landed.</summary>
+        public PasteReads Reads { get; } = reads;
         /// <summary>The clipboard's sequence number once our entry is in place (rendering the data may bump it).</summary>
         public uint Sequence { get; set; }
     }
 
     private static Promise? _promise;
+
+    /// <summary>Whether the clipboard still holds what <paramref name="promise"/> put there.</summary>
+    private static bool IsOurs(Promise promise) => _promise == promise && Win32.GetClipboardSequenceNumber() == promise.Sequence;
 
     /// <param name="shouldPaste">
     /// Asked before the clipboard is touched, and again right before Ctrl+V goes out (the dictation may have been
@@ -65,14 +72,16 @@ public static class TextInserter
                                              string? fallback = null, Func<Task<bool>>? stillFits = null)
     {
         var clock = Stopwatch.StartNew();
-        var (outcome, clipboard) = await Paste(text, restoreClipboard, shouldPaste, fallback, stillFits);
+        var reads = new PasteReads();
+        var (outcome, clipboard) = await Paste(text, reads, restoreClipboard, shouldPaste, fallback, stillFits);
         var name = outcome.ToString();
-        Services.AppLog.Info("insert", $"paste {char.ToLowerInvariant(name[0])}{name[1..]} in {(long)clock.Elapsed.TotalMilliseconds} ms, clipboard {clipboard}");
+        var others = (reads.TurnedAway ? ", a monitor's read turned away" : "") + (reads.Unseen ? ", read before the paste could be seen" : "");
+        Services.AppLog.Info("insert", $"paste {char.ToLowerInvariant(name[0])}{name[1..]} in {(long)clock.Elapsed.TotalMilliseconds} ms, clipboard {clipboard}{others}");
         return outcome;
     }
 
     /// <summary><see cref="Insert"/>'s work: its outcome, and what became of the clipboard, for the log.</summary>
-    private static async Task<(Outcome, string)> Paste(string text, bool restoreClipboard, Func<bool>? shouldPaste,
+    private static async Task<(Outcome, string)> Paste(string text, PasteReads reads, bool restoreClipboard, Func<bool>? shouldPaste,
                                                       string? fallback, Func<Task<bool>>? stillFits)
     {
         var plain = fallback ?? text;
@@ -98,14 +107,14 @@ public static class TextInserter
             using (Services.AppLog.During("clipboard.write")) CopyToClipboard(plain);
             return (Outcome.NotPasted, "holds the text (couldn't offer it)");
         }
-        var promise = new Promise(text) { Sequence = Win32.GetClipboardSequenceNumber() };
+        var promise = new Promise(text, reads) { Sequence = Win32.GetClipboardSequenceNumber() };
         _promise = promise;
 
         await Task.Delay(60);
         if (plain != text && stillFits != null && !await stillFits()) promise.Text = plain;
         if (shouldPaste?.Invoke() == false)
         {
-            if (_promise == promise && Win32.GetClipboardSequenceNumber() == promise.Sequence)
+            if (IsOurs(promise))
             {
                 _promise = null;
                 using (Services.AppLog.During("clipboard.restore"))
@@ -116,26 +125,28 @@ public static class TextInserter
             }
             return (Outcome.Skipped, "changed by another app, left alone");
         }
-        promise.Armed = true;
+        // Another app may have put its own entry there by now. With the same text (a clipboard tool that writes back what it
+        // read), Ctrl+V still pastes it, only unseen.
+        var replaced = !IsOurs(promise);
+        var holdsText = !replaced || ClipboardSnapshot.ReadText() == promise.Text;
+        reads.Armed = true;
         using (Services.AppLog.During("paste.post")) PostControlV();
 
+        // With no read to go by, the whole timeout passes before the clipboard is touched, so a slow app still finds the text.
         var clock = Stopwatch.StartNew();
-        while (!promise.Requested && clock.Elapsed < PasteTimeout && _promise == promise)
+        while (!reads.Landed && clock.Elapsed < PasteTimeout && _promise == promise)
         {
             await Task.Delay(20);
         }
-        var ours = _promise == promise && Win32.GetClipboardSequenceNumber() == promise.Sequence;
+        var pasted = reads.Landed || holdsText && (reads.Unseen || replaced);
         // Someone else changed the clipboard meanwhile: leave their content alone.
-        if (!ours) return (promise.Requested ? Outcome.Pasted : Outcome.NotPasted, "changed by another app, left alone");
+        if (!IsOurs(promise)) return (pasted ? Outcome.Pasted : Outcome.NotPasted, "changed by another app, left alone");
 
-        if (promise.Requested)
+        if (pasted)
         {
             // Let the app finish reading any other formats before swapping the clipboard.
             await Task.Delay(150);
-            if (_promise != promise || Win32.GetClipboardSequenceNumber() != promise.Sequence)
-            {
-                return (Outcome.Pasted, "changed by another app, left alone");
-            }
+            if (!IsOurs(promise)) return (Outcome.Pasted, "changed by another app, left alone");
             _promise = null;
             using (Services.AppLog.During("clipboard.restore"))
             {
@@ -251,7 +262,8 @@ public static class TextInserter
 
     /// <summary>
     /// Clipboard messages for the owner window. Returns true when handled. WM_RENDERFORMAT arrives while the
-    /// reading app holds the clipboard open, so the data is set without opening it.
+    /// reading app holds the clipboard open, so the data is set without opening it. Not set, the read gets nothing and the
+    /// entry stays on offer: the next read asks again.
     /// </summary>
     public static bool HandleClipboardMessage(nint hwnd, uint msg, nint wParam)
     {
@@ -260,10 +272,9 @@ public static class TextInserter
             case Win32.WM_RENDERFORMAT:
                 if (_promise is { } promise && (uint)wParam == Win32.CF_UNICODETEXT)
                 {
-                    // Rendered once, the data stays on the clipboard: a later read by the target app is invisible, so
-                    // an early read by a monitor ends up as "not pasted", which keeps the text on the clipboard.
-                    var rendered = ClipboardSnapshot.PutText(promise.Text);
-                    if (promise.Armed) promise.Requested = rendered;
+                    var (reader, process) = WhoReads();
+                    if (!promise.Reads.Serves(reader, process)) return true;
+                    if (ClipboardSnapshot.PutText(promise.Text)) promise.Reads.Served(reader, process);
                     promise.Sequence = Win32.GetClipboardSequenceNumber();
                 }
                 return true;
@@ -287,6 +298,20 @@ public static class TextInserter
                 return true;
         }
         return false;
+    }
+
+    /// <summary>Whose window has the clipboard open, while a read waits for its text: by program, beside the app in front.</summary>
+    private static (ClipboardReader Reader, uint Process) WhoReads()
+    {
+        var window = Win32.GetOpenClipboardWindow();
+        var foreground = Win32.GetForegroundWindow();
+        uint process = 0, target = 0;
+        if (window != 0) Win32.GetWindowThreadProcessId(window, out process);
+        if (foreground != 0) Win32.GetWindowThreadProcessId(foreground, out target);
+        var path = process == 0 || process == target ? null : Win32.ProcessImagePath(process);
+        var reader = PasteReads.Classify(process, path, target, path == null ? null : Win32.ProcessImagePath(target));
+        Services.AppLog.Debug("paste", $"clipboard read by {reader} ({Path.GetFileName(path) ?? "-"}, pid {process}, {Win32.ClassName(window)})");
+        return (reader, process);
     }
 
     /// <summary>

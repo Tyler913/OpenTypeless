@@ -413,12 +413,18 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>A step that scrolls rather than clipping when a language's text makes it taller than the window.</summary>
-    private static ScrollViewer Scrolling(FrameworkElement step) => new()
+    private static ScrollViewer Scrolling(FrameworkElement step)
     {
-        Content = step,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-    };
+        var scroller = new ScrollViewer
+        {
+            Content = step,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        // At least as tall as the room, which the welcome centres its sample in. The others start at the top.
+        if (step.VerticalAlignment == VerticalAlignment.Stretch) scroller.SizeChanged += (_, e) => step.MinHeight = e.NewSize.Height;
+        return scroller;
+    }
 
     private static StackPanel StepPanel(double spacing) => new()
     {
@@ -432,29 +438,44 @@ public sealed class OnboardingWindow : Window
     /// <summary>
     /// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of
     /// every step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a
-    /// dictation as it was said and as it lands.
+    /// dictation as it was said and as it lands, in the middle of what's left between the promise and the footer.
     /// </summary>
     private FrameworkElement WelcomeStep()
     {
-        var hero = StepPanel(0);
-        hero.Padding = new Thickness(StepSide, 0, StepSide, Space.L);
         var name = Ui.Text("OpenTypeless", TextRole.Title);
         name.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        hero.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = Space.S,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, TitleTop, 0, 0),
-            Children = { new AppTile { TileSize = 32, VerticalAlignment = VerticalAlignment.Center }, name },
-        });
+        // Narrower than the other steps' lines: a second line has more than a word or two (German).
         var tagline = Centered(Ui.Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."),
-                                       TextRole.Body, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth);
+                                       TextRole.Body, foreground: Ui.Secondary, wrap: true), maxWidth: 460);
         tagline.Margin = new Thickness(0, Space.S, 0, 0);
-        hero.Children.Add(tagline);
-        hero.Children.Add(new BeforeAfter { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, Space.XXXL, 0, 0) });
-        return hero;
+        var head = new StackPanel
+        {
+            Children =
+            {
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = Space.S,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, TitleTop, 0, 0),
+                    Children = { new AppTile { TileSize = 32, VerticalAlignment = VerticalAlignment.Center }, name },
+                },
+                tagline,
+            },
+        };
+        var sample = new BeforeAfter { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, Space.XL, 0, Space.L) };
+        Grid.SetRow(sample, 1);
+        return new Grid
+        {
+            Padding = new Thickness(StepSide, 0, StepSide, 0),
+            RowDefinitions =
+            {
+                new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { head, sample },
+        };
     }
 
     // MARK: Provider
@@ -816,7 +837,7 @@ public sealed class OnboardingWindow : Window
             key.Children.Add(Centered(Ui.Text(
                 L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
                   "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut."),
-                TextRole.Caption, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth));
+                TextRole.Caption, foreground: Ui.Secondary, wrap: true), maxWidth: 520));
         }
         panel.Children.Add(key);
 
@@ -1251,22 +1272,27 @@ internal sealed class TileRow : NonVirtualizingLayout
 }
 
 /// <summary>
-/// A dictation before and after clean-up, on one card (round 9 §4.11, the welcome step): what was said (the clean-up
-/// strength sample's raw line), its fillers struck through one by one, 120 ms apart, and under it the cleaned line
-/// sliding in, in the reading style. The strikes are <see cref="CleanupDiff"/>'s removed runs, as History draws them.
-/// With animation effects off, and in the snapshots, it is drawn finished. The same card as macOS'
-/// <c>BeforeAfterCard</c>.
+/// A dictation before and after clean-up, the welcome step's one picture (round 9 §4.11), open on the page: the voice's
+/// three amber bars, what was said (the clean-up strength sample's raw line), quiet, its fillers struck through one by one,
+/// 120 ms apart, and under it the cleaned line sliding in, the largest text but the name, the crimson caret after its last
+/// letter. They are the logo's own marks, in what they mean everywhere. The strikes are <see cref="CleanupDiff"/>'s removed
+/// runs, as History draws them. With animation effects off, and in the snapshots, it is drawn finished. The same as macOS'
+/// <c>BeforeAfter</c>.
 /// </summary>
 internal sealed class BeforeAfter : UserControl
 {
-    public const double CardWidth = 520;
-    public const double CardHeight = 132;
+    private const double ResultSize = 26; // token-exempt: the one sentence of the one picture, between the stage's 17 and the title's 28
+    private const double ResultLine = 36;
+    private const double CaretHeight = 28;
+    /// <summary>The stage's bars, three times as large.</summary>
+    private static readonly double[] BarHeights = [21, 42, 30];
+    private const double BarWidth = 9;
     private static readonly TimeSpan StrikeInterval = TimeSpan.FromMilliseconds(120);
     private static readonly TimeSpan FirstStrike = TimeSpan.FromMilliseconds(600);
 
     /// <summary>The raw line's runs, each with the step at which it's struck (0: never).</summary>
     private readonly List<(Microsoft.UI.Xaml.Documents.Run Run, int Step)> _runs = [];
-    private readonly StackPanel _cleaned;
+    private readonly Grid _cleaned;
     private readonly TranslateTransform _slide = new();
     private readonly int _steps;
     private DispatcherQueueTimer? _timer;
@@ -1276,9 +1302,9 @@ internal sealed class BeforeAfter : UserControl
     {
         var raw = UiLines.StrengthSampleRaw;
         var cleaned = UiLines.StrengthSampleStandard;
-        var line = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var line = new TextBlock { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         Ui.Style(line, TextRole.Body);
-        line.Foreground = Ui.Primary;
+        line.Foreground = Ui.Secondary;
         // Each step strikes a removed run's words or mark; the whitespace round them stays plain (round 13a: "~~um so ~~I").
         var step = 0;
         void Add(string text, int at)
@@ -1306,35 +1332,48 @@ internal sealed class BeforeAfter : UserControl
         }
         _steps = step;
 
-        var result = new TextBlock { Text = cleaned, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        Ui.Style(result, TextRole.Reading);
-        result.Foreground = Ui.Primary;
-        _cleaned = Row(Glyphs.Paragraph, Brand.CaretBrush, result);
-        _cleaned.RenderTransform = _slide;
+        var bars = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, // spacing-exempt: a glyph, not a layout
+            Margin = new Thickness(0, 0, 0, 20),
+        };
+        foreach (var height in BarHeights)
+        {
+            bars.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Width = BarWidth, Height = height, RadiusX = BarWidth / 2, RadiusY = BarWidth / 2, Fill = Brand.VoiceFillBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
 
-        var card = Card.Feature(new StackPanel { Spacing = Space.M, Children = { Row(Glyphs.Speech, Brand.VoiceFillBrush, line), _cleaned } });
-        card.Width = CardWidth;
-        card.HorizontalAlignment = HorizontalAlignment.Center;
-        // The card hugs its two lines (WO-54: a 132 minimum on the card left ~55 empty under them); the room stays round
-        // it, the card centred in it, as macOS' frame does, so the step doesn't move as the cleaned line slides in.
-        card.VerticalAlignment = VerticalAlignment.Center;
-        MinHeight = CardHeight;
-        Content = card;
+        var result = new TextBlock { Text = cleaned, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        Ui.Style(result, TextRole.Stage);
+        result.FontSize = ResultSize;
+        result.LineHeight = ResultLine;
+        result.CharacterSpacing = -10;
+        result.Foreground = Ui.Primary;
+        // After the last letter, on whichever line that is (a larger Text size wraps it).
+        var caret = new Microsoft.UI.Xaml.Shapes.Rectangle { Width = 2, Height = CaretHeight, RadiusX = 1, RadiusY = 1, Fill = Brand.CaretBrush };
+        void PlaceCaret()
+        {
+            var end = result.ContentEnd.GetCharacterRect(Microsoft.UI.Xaml.Documents.LogicalDirection.Backward);
+            Canvas.SetLeft(caret, end.Right + 3);
+            Canvas.SetTop(caret, end.Top + (end.Height - caret.Height) / 2);
+        }
+        result.SizeChanged += (_, _) => PlaceCaret();
+        result.Loaded += (_, _) => PlaceCaret();
+        _cleaned = new Grid
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, Space.XL, 0, 0),
+            RenderTransform = _slide,
+            Children = { result, new Canvas { Children = { caret } } },
+        };
+        Content = new StackPanel { Children = { bars, line, _cleaned } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, $"{raw} → {cleaned}");
 
         Loaded += (_, _) => Play();
         Unloaded += (_, _) => _timer?.Stop();
-    }
-
-    /// <summary>A line of the card: its glyph (the voice in amber, the text in crimson), then the text.</summary>
-    private static StackPanel Row(string glyph, Brush brush, TextBlock text)
-    {
-        var icon = Ui.Icon(glyph, IconSize.Medium, brush);
-        icon.Width = IconSize.Hero;
-        icon.VerticalAlignment = VerticalAlignment.Top;
-        icon.Margin = new Thickness(0, 2, 0, 0);
-        text.MaxWidth = CardWidth - 2 * Card.FeaturePadding - IconSize.Hero - Space.M;
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, Children = { icon, text } };
     }
 
     private void Play()
@@ -1370,8 +1409,6 @@ internal sealed class BeforeAfter : UserControl
         {
             var isStruck = step > 0 && step <= struck;
             run.TextDecorations = isStruck ? global::Windows.UI.Text.TextDecorations.Strikethrough : global::Windows.UI.Text.TextDecorations.None;
-            if (isStruck) run.Foreground = Ui.Secondary;
-            else run.ClearValue(Microsoft.UI.Xaml.Documents.TextElement.ForegroundProperty);
         }
     }
 

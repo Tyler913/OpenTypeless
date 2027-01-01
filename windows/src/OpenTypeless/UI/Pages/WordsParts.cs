@@ -161,46 +161,9 @@ internal sealed class FindLine(double least) : Panel
 }
 
 /// <summary>
-/// Two short rows, one under the other with a hairline between them, each with its switch at the line's end (4.0: the
-/// vocabulary's two ways to learn a spelling). 4.10: side by side where they both fitted, in Chinese the first one's switch
-/// fell under its name and stood in the middle of the card.
-/// </summary>
-internal sealed class PairLine : Panel
-{
-    private readonly CardRow _first, _second;
-    private readonly Rectangle _line = new() { Height = 1, Fill = Sheet.HairlineBrush, IsHitTestVisible = false };
-
-    public PairLine(CardRow first, CardRow second)
-    {
-        (_first, _second) = (first, second);
-        Children.Add(first);
-        Children.Add(_line);
-        Children.Add(second);
-    }
-
-    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
-    {
-        var width = double.IsFinite(availableSize.Width) ? availableSize.Width : Sheet.SingleColumnMax;
-        _first.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
-        _second.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
-        _line.Measure(new Windows.Foundation.Size(width, 1));
-        return new Windows.Foundation.Size(width, _first.DesiredSize.Height + _second.DesiredSize.Height);
-    }
-
-    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
-    {
-        var width = finalSize.Width;
-        var under = _first.DesiredSize.Height;
-        _first.Arrange(new Windows.Foundation.Rect(0, 0, width, under));
-        _line.Arrange(new Windows.Foundation.Rect(0, under, width, 1));
-        _second.Arrange(new Windows.Foundation.Rect(0, under, width, _second.DesiredSize.Height));
-        return finalSize;
-    }
-}
-
-/// <summary>
 /// A named part of a card (4.0: You has three), which settings search and links land on as they do on a section
-/// (<see cref="PageBase.Land"/>): its name in the headline's weight, what's at the end of its line, and what's under it.
+/// (<see cref="PageBase.Land"/>): its name, what's at the end of its line, and what's under it. Its line is a settings row's,
+/// in the same weight: the card's label is the one strong line over all of them.
 /// </summary>
 internal sealed class CardPart : UserControl
 {
@@ -213,15 +176,15 @@ internal sealed class CardPart : UserControl
     /// <param name="trailing">What's at the end of its line: its switch.</param>
     /// <param name="help">Its "?".</param>
     /// <param name="content">What's under the line.</param>
-    public CardPart(string section, UIElement content, string? title = null, FrameworkElement? trailing = null, string? help = null)
+    public CardPart(string section, FrameworkElement content, string? title = null, FrameworkElement? trailing = null, string? help = null)
     {
         IsTabStop = false;
         Section = section;
-        _title = new TitleLine(Ui.Text(title ?? section, TextRole.Headline, Sheet.PrimaryBrush)) { Help = help, VerticalAlignment = VerticalAlignment.Center };
+        _title = new TitleLine(Ui.Text(title ?? section, TextRole.RowTitle, Sheet.PrimaryBrush)) { Help = help, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetHeadingLevel(_title.Label, AutomationHeadingLevel.Level3);
         _head = new Grid
         {
-            MinHeight = 40, // metric: the picture's 40
+            MinHeight = Sheet.RowMinHeight,
             ColumnSpacing = Sheet.ControlGap,
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
             ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
@@ -235,7 +198,9 @@ internal sealed class CardPart : UserControl
             Grid.SetColumn(trailing, 1);
             _head.Children.Add(trailing);
         }
-        Content = new StackPanel { Padding = new Thickness(0, Space.XS, 0, Space.M), Children = { _head, content } };
+        // With nothing under it (Learn my writing style, off) the part is its line alone, as tall as any row with a switch.
+        content.Margin = new Thickness(0, 0, 0, Space.M);
+        Content = new StackPanel { Children = { _head, content } };
     }
 
     public string Section { get; }

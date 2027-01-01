@@ -18,8 +18,7 @@ public sealed class StylePage : PageBase
     private readonly SettingsWindow _window;
     /// <summary>
     /// The page's one list of words (WO-179; the vocabulary and "Learned" were two lists of the same words): a field that
-    /// adds and finds at the top, a row for each word, newest first, the count with Import and Export, and the two ways
-    /// spelling is picked up last (<see cref="RenderTerms"/>).
+    /// adds and finds at the top, then a row for each word, newest first (<see cref="RenderTerms"/>).
     /// </summary>
     private readonly CardSection _vocabulary = new()
     {
@@ -29,6 +28,11 @@ public sealed class StylePage : PageBase
             + L($"语音模型大约只收 100 个提示。给最重要的词点上星标（「总要写对这个词」），它们就排在最前面，最多 {WordList.StarLimit} 个。",
                 $"Speech models take about a hundred hints. Star the words that matter most (“Always get this right”) to put them first, up to {WordList.StarLimit}."),
     };
+    /// <summary>
+    /// The two ways spelling is picked up besides the list (WO-179), on a card of their own close under it: after the last
+    /// word they read as two more words. It has the vocabulary's name, which search lands on them by, but doesn't show it.
+    /// </summary>
+    private readonly CardSection _spelling = new() { Title = L("词汇表", "Vocabulary") };
     private readonly TextBox _addTerm = new() { PlaceholderText = L("添加或查找词…", "Add or find a word…") };
     /// <summary>
     /// The field across the first row, as macOS' addField: a + and <see cref="_addTerm"/> on the sheet's control fill, an
@@ -45,10 +49,10 @@ public sealed class StylePage : PageBase
     private readonly StackPanel _wordsHalf = new() { Spacing = Space.XL };
     private readonly StackPanel _youHalf = new() { Spacing = Space.XL };
     /// <summary>
-    /// The words, newest first, bounded (WO-51; about nine rows, so Snippets shows under it, 4.0) and filtered by what's typed
-    /// in the field.
+    /// The words, newest first, bounded (WO-51; about ten rows) and filtered by what's typed in the field. Its last one stands
+    /// 8 over the card's edge.
     /// </summary>
-    private readonly BoundedList _terms = new(null) { Resources = StarResources() };
+    private readonly BoundedList _terms = new(null) { Resources = StarResources(), Margin = new Thickness(0, 0, 0, Space.XS) };
     /// <summary>The words of the page as last drawn, all segments' (<see cref="WordList.Rows"/>).</summary>
     private List<WordList.Row> _words = [];
     /// <summary>All, Learned and Replacements, from <see cref="WordList.SegmentsFrom"/> words on.</summary>
@@ -186,11 +190,15 @@ public sealed class StylePage : PageBase
         _count.VerticalAlignment = VerticalAlignment.Center;
         _nothing.VerticalAlignment = VerticalAlignment.Center;
         _nothingRow.Children.Add(_nothing);
-        foreach (var row in new UIElement[] { _addRow!, _terms, _nothingRow, _vocabularyFoot, new PairLine(LearnRow(), CursorContextRow()) })
-            _vocabulary.Body.Add(row);
+        // The field and the words are one row of the card: no line between them, as there's none between two words.
+        _vocabulary.Body.Add(new StackPanel { Children = { _addRow!, _terms, _nothingRow } });
+        _vocabulary.Body.Add(_vocabularyFoot);
+        _spelling.Heading.Visibility = Visibility.Collapsed;
+        _spelling.Body.Add(LearnRow());
+        _spelling.Body.Add(CursorContextRow());
         RenderTerms();
         RenderSnippets();
-        _wordsHalf.Children.Add(_vocabulary);
+        _wordsHalf.Children.Add(new StackPanel { Spacing = Space.M, Children = { _vocabulary, _spelling } });
         _wordsHalf.Children.Add(_snippets);
     }
 
@@ -719,7 +727,7 @@ public sealed class StylePage : PageBase
     }
 
     /// <summary>A quiet action at the end of a section's title line (4.0): its words in the secondary colour with a glyph before them, or a menu's chevron after.</summary>
-    private static Button TitleLink(TextBlock label, string? before = null, bool menu = false)
+    internal static Button TitleLink(TextBlock label, string? before = null, bool menu = false)
     {
         label.VerticalAlignment = VerticalAlignment.Center;
         var link = Sheet.Link("", () => { });
@@ -909,7 +917,7 @@ public sealed class StylePage : PageBase
         _exportLabel.Text = L("导出", "Export");
     }
 
-    /// <summary>The first of the two ways spelling is picked up besides the list (WO-179: the card's last rows; a Spelling section before).</summary>
+    /// <summary>The second of the two ways spelling is picked up besides the list (<see cref="_spelling"/>): what stands round the cursor.</summary>
     private CardRow CursorContextRow()
     {
         var context = new ToggleSwitch { IsOn = _settings.UseCursorContext, OnContent = "", OffContent = "", MinWidth = 0 };
@@ -923,7 +931,7 @@ public sealed class StylePage : PageBase
         };
     }
 
-    /// <summary>The second: corrections made after a paste.</summary>
+    /// <summary>The first: corrections made after a paste.</summary>
     private CardRow LearnRow()
     {
         var toggle = new ToggleSwitch { IsOn = _settings.LearnFromEdits, OnContent = "", OffContent = "", MinWidth = 0 };
@@ -971,14 +979,15 @@ public sealed class StylePage : PageBase
         }
         // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and a
         // search field over it once there are enough (as macOS).
-        var list = new BoundedList(L("搜索快捷短语", "Search snippets"), BoundedList.TallMaxHeight);
+        var list = new BoundedList(L("搜索快捷短语", "Search snippets"), BoundedList.TallMaxHeight) { Margin = new Thickness(0, Space.XS, 0, Space.XS) };
         foreach (var snippet in snippets)
         {
             var key = $"{snippet.Trigger} {snippet.Expansion}";
             if (_editing?.Id == snippet.Id)
             {
-                // An editor is a panel of its own, not a row: the section's line above it starts at the rows' inset.
+                // An editor is a panel of its own, not a row, but it has no line either: its fields and its room set it off.
                 var editor = SnippetEditor(snippet, snippets);
+                ListRowGround.LeaveLine(editor);
                 list.Add(editor, key);
                 list.Reveal(editor);
                 continue;

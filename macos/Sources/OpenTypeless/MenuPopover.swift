@@ -670,6 +670,7 @@ private struct PanelCleanUpRow: View {
             }
         }
         .segmentTrack()
+        .animation(Motion.choice, value: strength)
     }
 
     private func segment(_ option: PolishStrength) -> some View {
@@ -682,9 +683,7 @@ private struct PanelCleanUpRow: View {
                 .fitProbe(option.displayName, .detail)
                 .frame(maxWidth: .infinity)
                 .frame(height: Sheet.controlHeight - 4)
-                .background {
-                    if chosen { SegmentThumb() }
-                }
+                .chosenSegment(chosen)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

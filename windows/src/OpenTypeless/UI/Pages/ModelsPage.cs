@@ -1121,13 +1121,14 @@ internal sealed class ModelChip : UserControl
 
 /// <summary>
 /// A choice of a few options as segments, as macOS draws a segmented control (round 9b): the options side by side on
-/// a track, the chosen one on a white thumb (<see cref="Sheet.ShapeSegment"/>). For Engine and Clean up with AI, which a
+/// a track, the chosen one on a white thumb (<see cref="SegmentTrack"/>). For Engine and Clean up with AI, which a
 /// drop-down and a SelectorBar drew as a list and as the page's tabs. Each segment is a button; Narrator hears which is
 /// chosen as its status.
 /// </summary>
 internal sealed class SegmentedChoice : UserControl
 {
     private readonly List<Button> _segments = [];
+    private readonly SegmentTrack _track;
     private int _selected;
 
     /// <summary>Told the index picked.</summary>
@@ -1141,7 +1142,7 @@ internal sealed class SegmentedChoice : UserControl
         {
             if (value == _selected) return;
             _selected = value;
-            Apply();
+            Apply(pressed: false);
         }
     }
 
@@ -1159,26 +1160,23 @@ internal sealed class SegmentedChoice : UserControl
             {
                 if (index == _selected) return;
                 _selected = index;
-                Apply();
+                Apply(pressed: true);
                 SelectionChanged?.Invoke(index);
             };
             _segments.Add(segment);
             row.Children.Add(segment);
         }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, name);
-        Content = Sheet.SegmentTrack(row);
-        Apply();
-        ActualThemeChanged += (_, _) => Apply();
+        Content = _track = new SegmentTrack(row);
+        Apply(pressed: false);
     }
 
-    private void Apply()
+    private void Apply(bool pressed)
     {
+        _track.Choose(_selected >= 0 && _selected < _segments.Count ? _segments[_selected] : null, pressed);
         for (var i = 0; i < _segments.Count; i++)
         {
-            var segment = _segments[i];
-            var chosen = i == _selected;
-            Sheet.PaintSegment(segment, chosen);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, chosen ? L("已选择", "Selected") : "");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(_segments[i], i == _selected ? L("已选择", "Selected") : "");
         }
     }
 }

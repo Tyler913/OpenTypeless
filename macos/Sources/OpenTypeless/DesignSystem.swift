@@ -1968,10 +1968,35 @@ extension View {
                 .allowsHitTesting(false))
     }
 
-    /// The track a row of segments stands in.
+    /// Marks the chosen segment of a row, which `segmentTrack` puts the thumb under.
+    func chosenSegment(_ chosen: Bool) -> some View {
+        anchorPreference(key: ChosenSegmentBounds.self, value: .bounds) { chosen ? Optional($0) : nil }
+    }
+
+    /// The track a row of segments stands in, and behind them all the one white thumb, under the chosen one (`chosenSegment`).
+    /// With `.animation(Motion.choice, value:)` on the choice after this, the thumb slides to it. Windows: `SegmentTrack`.
     func segmentTrack(radius: CGFloat = Sheet.controlRadius) -> some View {
-        padding(2)
-            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Sheet.track))
+        backgroundPreferenceValue(ChosenSegmentBounds.self) { chosen in
+            if let chosen {
+                GeometryReader { row in
+                    let place = row[chosen]
+                    SegmentThumb()
+                        .frame(width: place.width, height: place.height)
+                        .offset(x: place.minX, y: place.minY)
+                }
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Sheet.track))
+    }
+}
+
+/// Where the chosen segment of a row stands.
+private struct ChosenSegmentBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }
 

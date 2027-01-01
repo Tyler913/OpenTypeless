@@ -443,9 +443,7 @@ struct SheetSegmented<Value: Hashable>: View {
                         .lineLimit(1)
                         .padding(.horizontal, Space.m)
                         .frame(height: Sheet.controlHeight - 4)
-                        .background {
-                            if chosen { SegmentThumb() }
-                        }
+                        .chosenSegment(chosen)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

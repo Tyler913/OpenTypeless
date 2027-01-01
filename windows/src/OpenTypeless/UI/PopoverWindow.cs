@@ -308,7 +308,10 @@ public sealed class PopoverWindow : Window
     /// (setup issues, the update, the on-device model), today's and this month's figures, the row showing its check, and
     /// the day (the Recent rows' stamps turn at midnight).
     /// </summary>
-    private string RenderKey()
+    private string RenderKey() => RenderKey(_settings.PolishStrength);
+
+    /// <summary>The same, were Clean-up's strength <paramref name="strength"/>.</summary>
+    private string RenderKey(PolishStrength strength)
     {
         var records = _history.Records;
         // Each shown record by its text's hash, not its length: an edit that keeps the length (a redo, a style rewrite)
@@ -325,7 +328,7 @@ public sealed class PopoverWindow : Window
             updater.Update?.Version.ToString() ?? "", _modelState?.Name ?? "", today, spend, _copiedId ?? "", DateTime.Today.Ticks,
             // The modes (round 9) and the key their captions name.
             _settings.TranslationEnabled, _settings.TranslationLanguage, _settings.TranslationOtherLanguage, _settings.CommandModeEnabled,
-            _settings.CommandChord, _settings.LivePreview, _settings.PolishStrength, _settings.Hotkey.DisplayName,
+            _settings.CommandChord, _settings.LivePreview, strength, _settings.Hotkey.DisplayName,
             // Your modes (WO-154): the count, the modes listed with their keys, and what the app in front runs.
             _settings.CustomModes.Count, YourModesKey(), FrontMode() is { } front ? front.Mode.Id + ":" + front.AppName : "",
             _settings.Shortcut(ShortcutAction.Ask)?.DisplayName ?? "");
@@ -914,27 +917,43 @@ public sealed class PopoverWindow : Window
     {
         var title = L("整理", "Clean-up");
         var row = new PanelSegmentRow { Side = Space.S, Spacing = 2 };
-        var chosen = _settings.PolishStrength;
+        var segments = new Dictionary<PolishStrength, Button>();
+        SegmentTrack? track = null;
         foreach (var option in PolishStrengths.All)
         {
             var strength = option;
-            var on = option == chosen;
             var segment = new Button { Content = Ui.Text(option.DisplayName(), TextRole.Detail), HorizontalAlignment = HorizontalAlignment.Stretch };
             Sheet.ShapeSegment(segment);
             segment.Padding = new Thickness(0);
-            Sheet.PaintSegment(segment, on);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, title + ", " + option.DisplayName());
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, on ? L("已选择", "Selected") : "");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(segment, StrengthText.Line(option));
             ToolTipService.SetToolTip(segment, StrengthText.Line(option));
             segment.Click += (_, _) =>
             {
+                var before = _settings.PolishStrength;
                 _settings.PolishStrength = strength;
-                Render(force: false);
+                Show(pressed: true);
+                // Where nothing else in the panel changed with it (a missing key's warning does), its content stays: the thumb
+                // slides, and the focus keeps its place.
+                if (RenderKey(before) == _renderKey) _renderKey = RenderKey();
+                else Render(force: false);
             };
+            segments[option] = segment;
             row.Children.Add(segment);
         }
-        return new StackPanel { Spacing = Space.S, Children = { PartLabel(title), Sheet.SegmentTrack(row) } };
+        track = new SegmentTrack(row);
+        Show(pressed: false);
+        return new StackPanel { Spacing = Space.S, Children = { PartLabel(title), track } };
+
+        void Show(bool pressed)
+        {
+            var chosen = _settings.PolishStrength;
+            track?.Choose(segments.GetValueOrDefault(chosen), pressed);
+            foreach (var (option, segment) in segments)
+            {
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, option == chosen ? L("已选择", "Selected") : "");
+            }
+        }
     }
 
     /// <summary>The name of a part of the panel over it ("Recent", "Clean-up"), in ink, and at the line's end what belongs to all of it.</summary>

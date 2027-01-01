@@ -438,7 +438,7 @@ public static class Sheet
     /// <summary>
     /// One of a few choices side by side (4.10: <see cref="SegmentedChoice"/>, a place's tabs, the panel's Clean-up), as macOS
     /// draws it: text on the track, a faint fill under the pointer, and the chosen one on a white thumb
-    /// (<see cref="PaintSegment"/>). App.xaml's SheetSegmentStyle draws it: WinUI's own button put its edge and its heavy
+    /// (<see cref="SegmentTrack"/>). App.xaml's SheetSegmentStyle draws it: WinUI's own button put its edge and its heavy
     /// bottom line on whichever segment the pointer was over, which looked like a second choice.
     /// </summary>
     public static void ShapeSegment(Button segment)
@@ -449,18 +449,7 @@ public static class Sheet
         segment.Height = ControlHeight - 4;
         segment.Padding = new Thickness(Space.M, 0, Space.M, 0);
         segment.CornerRadius = new CornerRadius(ControlRadius - 2);
-        segment.BorderThickness = new Thickness(1);
-    }
-
-    /// <summary>The chosen segment's thumb, or nothing behind another.</summary>
-    public static void PaintSegment(Button segment, bool chosen)
-    {
-        var clear = new SolidColorBrush(Colors.Transparent);
-        segment.Background = chosen ? ThumbBrush : clear;
-        segment.BorderBrush = !chosen ? clear
-            : Brand.HighContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush")
-            : new SolidColorBrush(Color.FromArgb(0x12, 0, 0, 0));
-        segment.Foreground = chosen ? PrimaryBrush : SecondaryBrush;
+        segment.BorderThickness = new Thickness(0);
     }
 
     /// <summary>
@@ -497,16 +486,6 @@ public static class Sheet
             list.Resources["ListViewItemSelectionIndicator" + state + "Brush"] = new SolidColorBrush(Colors.Transparent);
         }
     }
-
-    /// <summary>The track a row of segments stands in.</summary>
-    public static Border SegmentTrack(UIElement segments) => new()
-    {
-        Padding = new Thickness(2),
-        CornerRadius = new CornerRadius(ControlRadius),
-        Background = TrackBrush,
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = segments,
-    };
 
     /// <summary>App.xaml's switch for a sheet (28 × 16, the calm green when on); null in high contrast, which keeps the system's.</summary>
     public static Style? SwitchStyle => Brand.HighContrast ? null : Palette.Resource<Style?>("SheetToggleSwitchStyle", null);
@@ -1016,6 +995,10 @@ public static class Motion
     public static readonly TimeSpan Choice = TimeSpan.FromMilliseconds(180); // metric: motion.choice
     /// <summary>The emphasized curve's control points, for a compositor CubicBezierEasingFunction.</summary>
     public static readonly (float X1, float Y1, float X2, float Y2) EmphasizedEasing = (0.1f, 0.9f, 0.2f, 1f);
+
+    /// <summary>A choice's curve for the compositor, the ease-out <see cref="ShowChoice"/> has: off at once, and to rest slowly.</summary>
+    public static Microsoft.UI.Composition.CompositionEasingFunction Decelerate(Microsoft.UI.Composition.Compositor compositor) =>
+        compositor.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0.33f, 1), new System.Numerics.Vector2(0.68f, 1));
 
     /// <summary>Settings → Accessibility → Visual effects → Animation effects turned off.</summary>
     public static bool Reduced

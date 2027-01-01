@@ -271,10 +271,8 @@
                                         </VisualState>
                                     </VisualStateGroup>
                                 </VisualStateManager.VisualStateGroups>
-                                <Border x:Name="Hover" Background="{ThemeResource SheetPrimaryBrush}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                        BorderThickness="{TemplateBinding BorderThickness}" BackgroundSizing="OuterBorderEdge"
-                                        CornerRadius="{TemplateBinding CornerRadius}" />
+                                <!-- The thumb is the track's, behind all the segments (SegmentTrack). -->
+                                <Border x:Name="Hover" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                                 <ContentPresenter x:Name="ContentPresenter" Margin="{TemplateBinding Padding}"
                                                   Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                                   Foreground="{TemplateBinding Foreground}"

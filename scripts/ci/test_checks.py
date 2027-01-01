@@ -34,6 +34,7 @@ import fake_provider
 import run_dictation
 import run_measurements
 import run_ondevice
+import run_paste_check
 import run_snapshots
 import check_snapshots
 import trim_baseline
@@ -3159,6 +3160,39 @@ class SoakChecks(unittest.TestCase):
             self.assertIn(f"run_measurements.py {name} ", step)
             self.assertIn("--soak", step)
         self.assertLess(run_measurements.SOAK_TIMEOUT, 12 * 60)
+
+
+class PasteChecks(unittest.TestCase):
+    """run_paste_check.py's judgment of the app's pastes beside a clipboard monitor (4.9.1)."""
+
+    @staticmethod
+    def paste(outcome="Pasted", after="before", **changes):
+        return {"text": "text", "outcome": outcome, "milliseconds": 240, "before": "before", "after": after, "in_front": True,
+                **changes}
+
+    def test_pastes_told_as_what_they_were_pass(self):
+        for monitor, reads in ((None, []), ("window", ["before", None]), ("unnamed", ["before", "text"])):
+            self.assertEqual(run_paste_check.problems(monitor, "text", [self.paste()], "text", reads), [])
+        self.assertEqual(run_paste_check.problems("rewrite", "text", [self.paste(after="text")], "text", ["text"]), [])
+        for monitor, reads in ((None, []), ("window", ["before", None, "text"])):
+            self.assertEqual(run_paste_check.problems(monitor, "button", [self.paste("NotPasted", "text")], "", reads), [])
+
+    def test_the_false_copied_fails(self):
+        errors = run_paste_check.problems("window", "text", [self.paste("NotPasted", "text")], "text", ["before", "text"])
+        self.assertEqual(len(errors), 3, errors)
+        self.assertIn("told as NotPasted", errors[0])
+        self.assertIn("the clipboard holds 'text'", errors[1])
+        self.assertIn("the monitor got the text", errors[2])
+
+    def test_a_lost_paste_told_as_pasted_fails(self):
+        errors = run_paste_check.problems("window", "button", [self.paste()], "", ["before", None])
+        self.assertEqual(len(errors), 2, errors)
+
+    def test_a_scenario_that_showed_nothing_fails(self):
+        self.assertTrue(run_paste_check.problems(None, "text", [], "", []))
+        self.assertTrue(run_paste_check.problems("window", "text", [self.paste()], "text", []))
+        self.assertTrue(run_paste_check.problems(None, "text", [self.paste(in_front=False)], "text", []))
+        self.assertTrue(run_paste_check.problems(None, "text", [self.paste()], "", []))
 
 
 class OnDeviceChecks(unittest.TestCase):

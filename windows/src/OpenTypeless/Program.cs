@@ -29,6 +29,12 @@ public static class Program
     public static int SoakRuns { get; private set; } = 100;
     public static string? SoakRecordingAudio { get; private set; }
 
+    /// <summary>
+    /// <c>OpenTypeless.exe --check-paste &lt;file.json&gt; &lt;window title&gt;</c> pastes into that window a few times and
+    /// tells how each ended (see <c>PasteCheck</c>).
+    /// </summary>
+    public static (string File, string Target)? PasteCheck { get; private set; }
+
     /// <summary>Launched as usual to be measured on CI's runner: no login entry, no update check there.</summary>
     public static bool MeasuresLaunch => IdleMeasureFile != null || SoakMeasureFile != null;
 
@@ -67,11 +73,13 @@ public static class Program
         if (soakRuns >= 0 && soakRuns + 1 < args.Length && int.TryParse(args[soakRuns + 1], out var runs) && runs > 0) SoakRuns = runs;
         var recording = Array.IndexOf(args, "--recording-audio");
         if (recording >= 0 && recording + 1 < args.Length) SoakRecordingAudio = Path.GetFullPath(args[recording + 1]);
+        var paste = Array.IndexOf(args, "--check-paste");
+        if (paste >= 0 && paste + 2 < args.Length) PasteCheck = (Path.GetFullPath(args[paste + 1]), args[paste + 2]);
         LaunchedAtLogin = args.Contains("--autostart");
         LaunchLink = Services.LinkProtocol.LinkIn(args);
 
         Mutex? mutex = null;
-        if (SnapshotDirectory == null && MeasureFile == null)
+        if (SnapshotDirectory == null && MeasureFile == null && PasteCheck == null)
         {
             // One copy per user session: launching again just brings up the settings of the running one.
             mutex = new Mutex(true, MutexName, out var created);

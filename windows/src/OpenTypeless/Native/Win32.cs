@@ -228,6 +228,10 @@ public static partial class Win32
     [DllImport("user32.dll")]
     public static extern nint GetClipboardOwner();
 
+    /// <summary>The window the clipboard is open for; 0 when it's closed, or open without one.</summary>
+    [DllImport("user32.dll")]
+    public static extern nint GetOpenClipboardWindow();
+
     [DllImport("user32.dll")]
     public static extern bool IsClipboardFormatAvailable(uint format);
 
@@ -282,6 +286,9 @@ public static partial class Win32
 
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern nint FindWindow(string? lpClassName, string? lpWindowName);
 
     [DllImport("user32.dll")]
     public static extern bool IsWindowVisible(nint hWnd);

@@ -569,6 +569,12 @@ public class BackupTranscriptionTests
 
     private static string Model(byte[] body) => (string)JsonNode.Parse(body)!["model"]!;
 
+    /// <summary>
+    /// The backup's answer, a fraction of a second, comes well within this; the primary's (8 s) doesn't, nor a backup asked
+    /// only once the primary is 5 s late. Wide, since a busy CI runner can stand still for a second.
+    /// </summary>
+    private static readonly TimeSpan Overtaken = TimeSpan.FromSeconds(4);
+
     private static TranscriptionPipeline PipelineWithBackup(TranscriptionLatency latency)
     {
         var client = new ApiClient(ProviderEndpoint.OpenRouter("k"), MockOpenRouter.Client());
@@ -592,14 +598,14 @@ public class BackupTranscriptionTests
     public async Task SlowPrimaryIsOvertakenByTheBackup()
     {
         MockOpenRouter.Handler = (_, body) => (200, MockOpenRouter.Utf8($"{{\"text\":\"{Model(body)}\"}}"));
-        MockOpenRouter.Delay = body => Model(body) == "primary" ? 1.5 : 0;
+        MockOpenRouter.Delay = body => Model(body) == "primary" ? 8 : 0;
         try
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             // Too long to be raced, so the backup waits until the primary is late.
             var (text, pipeline) = await Run(new TranscriptionLatency(minimumDelay: 0.1, maximumDelay: 0.1), seconds: 12);
             Assert.Equal("backup", text);
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1.4));
+            Assert.True(clock.Elapsed < Overtaken);
             Assert.Equal(1, pipeline.BackupChunkCount());
             Assert.Empty(pipeline.Usages());
             Assert.True(pipeline.LastChunkUsedBackup);
@@ -620,14 +626,14 @@ public class BackupTranscriptionTests
             lock (models) models.Add(Model(body));
             return (200, MockOpenRouter.Utf8($"{{\"text\":\"{Model(body)}\"}}"));
         };
-        MockOpenRouter.Delay = body => Model(body) == "primary" ? 1.5 : 0.2;
+        MockOpenRouter.Delay = body => Model(body) == "primary" ? 8 : 0.2;
         try
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             // The primary isn't late for another 5 s, but the user is waiting on this chunk now.
             var (text, pipeline) = await Run(new TranscriptionLatency(minimumDelay: 5, maximumDelay: 5), seconds: TranscriptionPipeline.RaceSeconds - 1);
             Assert.Equal("backup", text);
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1.2), $"took {clock.Elapsed.TotalSeconds:0.00} s");
+            Assert.True(clock.Elapsed < Overtaken, $"took {clock.Elapsed.TotalSeconds:0.00} s");
             lock (models) Assert.Equal(["backup", "primary"], models.Order());
             Assert.True(pipeline.LastChunkUsedBackup);
         }
@@ -647,7 +653,7 @@ public class BackupTranscriptionTests
             lock (models) models.Add(Model(body));
             return (200, MockOpenRouter.Utf8($"{{\"text\":\"{Model(body)}\"}}"));
         };
-        MockOpenRouter.Delay = body => Model(body) == "primary" ? 1.5 : 0;
+        MockOpenRouter.Delay = body => Model(body) == "primary" ? 8 : 0;
         try
         {
             var pipeline = PipelineWithBackup(new TranscriptionLatency(minimumDelay: 0.1, maximumDelay: 0.1));
@@ -656,7 +662,7 @@ public class BackupTranscriptionTests
             lock (models) Assert.Equal(["primary"], models); // late, but nothing waits on it yet
             var clock = System.Diagnostics.Stopwatch.StartNew();
             await pipeline.Finish();
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(0.8)); // the first chunk went to the backup at once
+            Assert.True(clock.Elapsed < Overtaken); // the first chunk went to the backup at once
             Assert.Equal(2, pipeline.BackupChunkCount());
         }
         finally

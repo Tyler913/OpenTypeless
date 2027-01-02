@@ -186,6 +186,54 @@ final class MockProviders: URLProtocol {
         }
     }
 
+    @Test func theTableOfSuccessorsIsShared() throws {
+        let object = try #require(JSONSerialization.jsonObject(with: caseFile()) as? [String: Any])
+        let cases = try #require(object["successors"] as? [[String: Any]])
+        #expect(cases.count >= 9)
+        for c in cases {
+            let id = try #require(ProviderID(rawValue: c["provider"] as? String ?? ""))
+            let model = try #require(c["model"] as? String)
+            #expect(id.successor(of: model) == c["next"] as? String, "\(id) \(model)")
+        }
+    }
+
+    @Test func aModelThatsGoneIsAskedForByItsSuccessorAndRemembered() async throws {
+        MockProviders.serve { sent in
+            sent.text.contains("kimi-k2.6")
+                ? (404, #"{"error":{"message":"Not found the model kimi-k2.6 or Permission denied","type":"resource_not_found_error"}}"#)
+                : (200, "data: {\"choices\":[{\"delta\":{\"content\":\"Hello.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+        }
+        for _ in 1...2 {
+            let result = try await client(.moonshot).polish(transcript: "hello", options: PolishOptions(model: "kimi-k2.6"))
+            #expect(result.text == "Hello.")
+        }
+        let sent = MockProviders.requests
+        #expect(sent.map { $0.text.contains("kimi-k3.2-flash") } == [false, true, true])
+        // The fields are the successor's own.
+        #expect(sent.last.map { $0.text.contains("\"reasoning_effort\":\"low\"") && !$0.text.contains("\"thinking\"") } == true)
+    }
+
+    @Test func aTranscriptionModelThatsGoneIsAskedForByItsSuccessor() async throws {
+        MockProviders.serve { sent in
+            sent.text.contains("gpt-4o-transcribe")
+                ? (404, #"{"error":{"message":"The model `gpt-4o-transcribe` has been deprecated","code":"model_not_found"}}"#)
+                : (200, #"{"text":"Hello."}"#)
+        }
+        let text = try await client(.openai).transcribe(wav: WAV.encode(samples: [1, 2]), options: .init(model: "gpt-4o-transcribe", language: "de"),
+                                                        timeout: 5)
+        #expect(text == "Hello.")
+        let sent = MockProviders.requests
+        #expect(sent.count == 2 && sent.last?.text.contains("name=\"languages[]\"") == true)
+    }
+
+    @Test func anyOtherRefusalKeepsTheModel() async throws {
+        MockProviders.serve { _ in (401, #"{"error":{"message":"Incorrect API key provided"}}"#) }
+        await #expect(throws: APIError.self) {
+            _ = try await client(.dashscope).polish(transcript: "hello", options: PolishOptions(model: "qwen-flash"))
+        }
+        #expect(MockProviders.requests.count == 1)
+    }
+
     @Test func anthropicAlwaysGetsALimitAndNoTemperature() {
         let full = client(.anthropic).polishBody(transcript: "hello", options: PolishOptions(model: "claude-haiku-5-5"), includeOptional: true)
         #expect(full["temperature"] == nil && full["max_tokens"] as? Int == 1024 && full["stream_options"] != nil)

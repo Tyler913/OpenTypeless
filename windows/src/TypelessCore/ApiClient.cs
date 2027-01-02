@@ -251,7 +251,13 @@ public sealed partial class ApiClient
 
     /// <summary><see cref="Transcribe"/>, plus the <c>usage</c> the server reported (OpenRouter includes the cost).</summary>
     public async Task<TranscriptionResult> TranscribeDetailed(byte[] wav, TranscriptionOptions options, double timeout,
-                                                              CancellationToken cancellationToken = default)
+                                                              CancellationToken cancellationToken = default) =>
+        await OrSuccessor(options.Model, model => TranscribeHinted(wav, options with { Model = model }, timeout, cancellationToken))
+            .ConfigureAwait(false);
+
+    /// <summary>With the vocabulary's hints, and without them when they're turned down.</summary>
+    private async Task<TranscriptionResult> TranscribeHinted(byte[] wav, TranscriptionOptions options, double timeout,
+                                                             CancellationToken cancellationToken)
     {
         if (!HasVocabularyHints(options)) return await TranscribeOnce(wav, options, timeout, cancellationToken).ConfigureAwait(false);
         var plain = options with { Vocabulary = null };

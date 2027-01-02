@@ -179,6 +179,15 @@ extension APIClient {
 
     /// `transcribe`, plus the `usage` the server reported (OpenRouter includes the cost).
     public func transcribeDetailed(wav: Data, options: TranscriptionOptions, timeout: Double) async throws -> TranscriptionResult {
+        try await orSuccessor(of: options.model) { model in
+            var options = options
+            options.model = model
+            return try await transcribeHinted(wav: wav, options: options, timeout: timeout)
+        }
+    }
+
+    /// With the vocabulary's hints, and without them when they're turned down.
+    private func transcribeHinted(wav: Data, options: TranscriptionOptions, timeout: Double) async throws -> TranscriptionResult {
         guard hasVocabularyHints(options) else { return try await transcribeOnce(wav: wav, options: options, timeout: timeout) }
         var plain = options
         plain.vocabulary = []

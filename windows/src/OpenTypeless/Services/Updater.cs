@@ -334,7 +334,11 @@ public sealed class Updater
         if (quiet && found.Version != Update?.Version && InstallBlocker(found) == null)
         {
             AppLog.Info("update", $"check: {found.Version} instead of {Update?.Version}");
-            if (!await Download(found, quiet: true)) return await LookForUpdate(userInitiated, quiet: Phase == UpdatePhase.Ready);
+            if (!await Download(found, quiet: true))
+            {
+                // Installing the earlier version, or skipping it, was clicked meanwhile.
+                return Phase == UpdatePhase.Ready && await LookForUpdate(userInitiated, quiet: true);
+            }
             return Phase == UpdatePhase.Ready;
         }
         _stagedDirectory = null;

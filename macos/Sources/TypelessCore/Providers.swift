@@ -155,6 +155,19 @@ public enum ProviderID: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    /// The model to ask in place of one that's gone, for models an earlier version chose by itself or the provider names a
+    /// replacement for. Only once the provider has said it has no such model (`APIClient.orSuccessor`): until then the saved one
+    /// is asked, which may go on working for those who had it before.
+    public func successor(of model: String) -> String? {
+        switch (self, model.trimmingCharacters(in: .whitespaces).lowercased()) {
+        // OpenAI's own replacement for all three, which go on 2027-02-26.
+        case (.openai, "gpt-4o-transcribe"), (.openai, "gpt-4o-mini-transcribe"), (.openai, "whisper-1"): return "gpt-transcribe"
+        // Expected to go at the end of 2026, and on 2027-03-01.
+        case (.moonshot, "kimi-k2.6"), (.dashscope, "qwen-flash"): return defaultChatModel
+        default: return nil
+        }
+    }
+
     /// A fast model from a different vendor, so a slow or failing primary rarely drags it down too.
     /// Empty where the user has to pick one.
     public var defaultBackupChatModel: String {
@@ -263,7 +276,14 @@ public enum ProviderID: String, CaseIterable, Identifiable, Codable, Sendable {
     /// Anthropic's API needs `max_tokens` on every request, the bare one sent again without the optional fields too.
     public var chatNeedsMaxTokens: Bool { self == .anthropic }
 
-    /// Whether the clean-up switches the model's reasoning off or to its minimum (see `ReasoningConfig.direct`).
+    /// Whether the clean-up switches `model`'s reasoning off or to its minimum: at OpenAI and Groq, only of the models that
+    /// take it.
+    public func minimisesReasoning(_ model: String) -> Bool {
+        guard self == .openai || self == .groq else { return minimisesReasoning }
+        return !ReasoningConfig.direct(provider: self, model: model).isEmpty
+    }
+
+    /// Whether the clean-up switches the models' reasoning off or to its minimum (see `ReasoningConfig.direct`).
     public var minimisesReasoning: Bool {
         switch self {
         case .openrouter, .openai, .groq, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot, .volcengine,

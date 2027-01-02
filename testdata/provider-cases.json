@@ -28,6 +28,17 @@
     {"provider": "custom", "baseURL": "https://api.deepseek.com/v1", "model": "deepseek-chat", "asks": "deepseek-chat"},
     {"provider": "gemini", "model": "gemini-3.8-flash", "asks": "gemini-3.8-flash"}
   ],
+  "successors": [
+    {"provider": "openai", "model": "gpt-4o-transcribe", "next": "gpt-transcribe"},
+    {"provider": "openai", "model": "whisper-1", "next": "gpt-transcribe"},
+    {"provider": "openai", "model": "gpt-transcribe", "next": null},
+    {"provider": "groq", "model": "whisper-1", "next": null},
+    {"provider": "moonshot", "model": " Kimi-K2.6", "next": "kimi-k3.2-flash"},
+    {"provider": "moonshot", "model": "kimi-k3", "next": null},
+    {"provider": "dashscope", "model": "qwen-flash", "next": "qwen3.8-flash"},
+    {"provider": "openrouter", "model": "qwen-flash", "next": null},
+    {"provider": "custom", "model": "kimi-k2.6", "next": null}
+  ],
   "reasoning": [
     {"provider": "deepseek", "model": "deepseek-flash", "fields": {"thinking": {"type": "disabled"}}},
     {"provider": "openai", "model": "gpt-5.6-luna", "fields": {"reasoning_effort": "none"}},

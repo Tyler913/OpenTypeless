@@ -154,6 +154,53 @@ public class ProvidersTests
     }
 
     [Fact]
+    public void TheTableOfSuccessorsIsShared()
+    {
+        foreach (var node in Cases()["successors"]!.AsArray())
+        {
+            var id = ProviderIdExtensions.Parse((string)node!["provider"]!)!.Value;
+            Assert.Equal((string?)node["next"], id.Successor((string)node["model"]!));
+        }
+    }
+
+    [Fact]
+    public async Task AModelThatsGoneIsAskedForByItsSuccessorAndRemembered()
+    {
+        var sent = Serve(request => request.Text.Contains("kimi-k2.6")
+            ? (404, """{"error":{"message":"Not found the model kimi-k2.6 or Permission denied","type":"resource_not_found_error"}}""")
+            : (200, "data: {\"choices\":[{\"delta\":{\"content\":\"Hello.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"));
+        for (var turn = 0; turn < 2; turn++)
+        {
+            var result = await Client(ProviderId.Moonshot).Polish("hello", new PolishOptions("kimi-k2.6"));
+            Assert.Equal("Hello.", result.Text);
+        }
+        Assert.Equal(new[] { false, true, true }, sent.Select(request => request.Text.Contains("kimi-k3.2-flash")));
+        // The fields are the successor's own.
+        Assert.Contains("\"reasoning_effort\":\"low\"", sent[2].Text);
+        Assert.DoesNotContain("\"thinking\"", sent[2].Text);
+    }
+
+    [Fact]
+    public async Task ATranscriptionModelThatsGoneIsAskedForByItsSuccessor()
+    {
+        var sent = Serve(request => request.Text.Contains("gpt-4o-transcribe")
+            ? (404, """{"error":{"message":"The model `gpt-4o-transcribe` has been deprecated","code":"model_not_found"}}""")
+            : (200, """{"text":"Hello."}"""));
+        var text = await Client(ProviderId.OpenAI).Transcribe(Wav.Encode(new short[] { 1, 2 }), new TranscriptionOptions("gpt-4o-transcribe", "de"), 5);
+        Assert.Equal("Hello.", text);
+        Assert.Equal(2, sent.Count);
+        Assert.Contains("name=\"languages[]\"", sent[1].Text);
+    }
+
+    [Fact]
+    public async Task AnyOtherRefusalKeepsTheModel()
+    {
+        var sent = Serve(_ => (401, """{"error":{"message":"Incorrect API key provided"}}"""));
+        await Assert.ThrowsAsync<ApiException>(() => Client(ProviderId.DashScope).Polish("hello", new PolishOptions("qwen-flash")));
+        Assert.Single(sent);
+    }
+
+    [Fact]
     public void AnthropicAlwaysGetsALimitAndNoTemperature()
     {
         var full = Client(ProviderId.Anthropic).PolishBody("hello", new PolishOptions("claude-haiku-5-5"), includeOptional: true);

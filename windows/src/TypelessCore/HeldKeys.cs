@@ -60,6 +60,12 @@ public sealed class HeldKeys
         lock (_down) return _down.TryGetValue(key, out var last) && unchecked(now - last) < TimeoutMs;
     }
 
+    /// <summary>Whether the last thing seen of <paramref name="key"/> was a key-down, however long ago.</summary>
+    public bool WentDownLast(int key)
+    {
+        lock (_down) return _down.ContainsKey(key);
+    }
+
     /// <summary>
     /// As <see cref="IsHeld"/>, but a key that stopped repeating because another one was pressed with it counts as held
     /// until its key-up is seen: the dictation key, once a digit was pressed with it (WO-207).

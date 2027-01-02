@@ -297,7 +297,9 @@ final class Updater: ObservableObject {
             if quiet, found.version != update?.version, installBlocker(for: found) == nil {
                 AppLog.info("update", "check: \(found.version) instead of \(update?.version.description ?? "")")
                 guard try await download(found, quiet: true) else {
-                    return await lookForUpdate(userInitiated: userInitiated, quiet: phase == .ready, currentVersion: currentVersion)
+                    // Installing the earlier version, or skipping it, was clicked meanwhile.
+                    guard phase == .ready else { return false }
+                    return await lookForUpdate(userInitiated: userInitiated, quiet: true, currentVersion: currentVersion)
                 }
                 return phase == .ready
             }

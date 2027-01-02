@@ -12,8 +12,8 @@ namespace OpenTypeless.Services;
 /// (<see cref="SafeFile"/>), and never written over while it can't be got at (only in the cloud while offline, in use, no
 /// permission), however long that lasts. One that was read and is no sync file (OneDrive or Dropbox may still be bringing it
 /// down) is left for <see cref="SyncFolder.UnreadableGrace"/>, then moved aside, kept, and written again; should it read
-/// after all later, it's merged in. What the folder held merged with this PC's own entries (kept in <c>sync-state.json</c>) is the new state, so a file that went missing or was
-/// damaged is rebuilt from any computer.
+/// after all later, it's merged in. What the folder held merged with this PC's own entries (kept in
+/// <c>sync-state.json</c>) is the new state, so a file that went missing or was damaged is rebuilt from any computer.
 /// </summary>
 public sealed class FolderSync
 {

@@ -43,6 +43,13 @@ if let index = CommandLine.arguments.firstIndex(of: "--mic-probe") {
     dispatchMain()
 }
 
+// `OpenTypeless --mouse-probe [seconds]` prints what each mouse button pressed sends; with `--simulate` it presses some itself
+// and checks what comes of them.
+if let index = CommandLine.arguments.firstIndex(of: "--mouse-probe") {
+    let seconds = CommandLine.arguments.count > index + 1 ? Double(CommandLine.arguments[index + 1]) ?? 20 : 20
+    exit(CommandLine.arguments.contains("--simulate") ? MouseProbe.simulate() : MouseProbe.listen(seconds: max(1, seconds)))
+}
+
 if CommandLine.arguments.contains("--eval-polish") {
     Task { exit(await PolishEval.run()) }
     dispatchMain()

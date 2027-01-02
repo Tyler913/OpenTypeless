@@ -109,6 +109,11 @@ OPENTYPELESS_SUPPORT_DIR=/path/to/sample-data .build/release/OpenTypeless --meas
 # and the raw capture paths, and compare levels (works on the installed app too: /Applications/OpenTypeless.app/Contents/MacOS/OpenTypeless)
 .build/debug/OpenTypeless --mic-probe 4
 
+# A mouse button that can't be recorded? Press the buttons and see what each sends (on Windows too: OpenTypeless.exe --mouse-probe 20).
+# The terminal needs Accessibility. --simulate presses buttons itself and checks what the app makes of them, as CI does.
+/Applications/OpenTypeless.app/Contents/MacOS/OpenTypeless --mouse-probe 20
+.build/debug/OpenTypeless --mouse-probe --simulate
+
 # Render the settings pages, menu-bar panel and HUD to PNGs (--live shows them on screen for real Liquid Glass).
 # The README screenshots use sample history and --demo, which treats permissions as granted.
 OPENTYPELESS_SUPPORT_DIR=/path/to/sample-data .build/debug/OpenTypeless --snapshot-ui /tmp/shots --live --demo --dark --lang en

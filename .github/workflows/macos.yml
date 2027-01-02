@@ -188,6 +188,17 @@ jobs:
         timeout-minutes: 8
         run: python ../scripts/ci/run_dictation.py "$RUNNER_TEMP/zip/OpenTypeless.app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/dictation/听写 测试"
 
+      # Mouse buttons pressed by the packaged app itself, through the system, back to its own monitor (--mouse-probe
+      # --simulate): which start and end a dictation, which are kept from the app in front and which aren't. 2: the runner
+      # gave it no Accessibility, which only warns. A Logitech mouse's own reports are in the unit tests (MouseButtonTests).
+      - name: Press mouse buttons
+        timeout-minutes: 2
+        run: |
+          code=0
+          "$RUNNER_TEMP/zip/OpenTypeless.app/Contents/MacOS/OpenTypeless" --mouse-probe --simulate || code=$?
+          if [[ $code == 2 ]]; then echo "::warning::No Accessibility on this runner: the mouse buttons weren't tried"; exit 0; fi
+          exit $code
+
       # WO-208: what the user waits for, in the packaged app: release → request and last token → text over 30 dictations
       # against the fake provider, and the real settings window with 1,000 words and 5,000 dictations (--measure-dictation,
       # --measure-ui), and the launch and the idle app's CPU and wakeups (--measure-idle, told only). The table is on the

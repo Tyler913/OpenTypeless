@@ -1,0 +1,200 @@
+{
+  "about": "Mouse buttons as shortcut keys (4.12), read by both apps' tests. Times in seconds.",
+  "codes": [
+    { "name": "left", "number": 1, "code": null },
+    { "name": "right", "number": 2, "code": null },
+    { "name": "middle", "number": 3, "code": 65539 },
+    { "name": "back", "number": 4, "code": 65540 },
+    { "name": "forward", "number": 5, "code": 65541 },
+    { "name": "the last one macOS tells apart", "number": 32, "code": 65568 },
+    { "name": "past it", "number": 33, "code": null },
+    { "name": "Logitech: none", "logitech": 0, "code": null },
+    { "name": "Logitech: left", "logitech": 80, "code": null },
+    { "name": "Logitech: right", "logitech": 81, "code": null },
+    { "name": "Logitech: middle is the ordinary one", "logitech": 82, "code": 65539 },
+    { "name": "Logitech: back is the ordinary one", "logitech": 83, "code": 65540 },
+    { "name": "Logitech: forward is the ordinary one", "logitech": 86, "code": 65541 },
+    { "name": "Logitech: the thumb button", "logitech": 195, "code": 131267 },
+    { "name": "Logitech: the highest", "logitech": 65535, "code": 196607 }
+  ],
+  "notMouse": [0, 54, 63, 105, 255, 65535, 65536, 196608],
+  "tracker": [
+    {
+      "name": "a click, and its repeats",
+      "steps": [
+        { "code": 65540, "down": true, "from": "system", "at": 1, "is": "press" },
+        { "code": 65540, "down": true, "from": "system", "at": 1.1, "is": "ignore" },
+        { "code": 65540, "down": false, "from": "system", "at": 2, "is": "release" },
+        { "code": 65540, "down": false, "from": "system", "at": 2.1, "is": "ignore" },
+        { "code": 65540, "down": true, "from": "system", "at": 2.15, "is": "press" }
+      ]
+    },
+    {
+      "name": "Options+ makes a click of the press while it's held: its release isn't the button's",
+      "steps": [
+        { "code": 65540, "down": true, "from": "logitech", "at": 1, "is": "press" },
+        { "code": 65540, "down": true, "from": "system", "at": 1.01, "is": "ignore" },
+        { "code": 65540, "down": false, "from": "system", "at": 1.02, "is": "ignore" },
+        { "code": 65540, "down": false, "from": "logitech", "at": 3, "is": "release" }
+      ]
+    },
+    {
+      "name": "Options+ makes a click of it once it's let go of: not a second one",
+      "steps": [
+        { "code": 65539, "down": true, "from": "logitech", "at": 1, "is": "press" },
+        { "code": 65539, "down": false, "from": "logitech", "at": 1.2, "is": "release" },
+        { "code": 65539, "down": true, "from": "system", "at": 1.25, "is": "ignore" },
+        { "code": 65539, "down": false, "from": "system", "at": 1.26, "is": "ignore" },
+        { "code": 65539, "down": true, "from": "logitech", "at": 1.6, "is": "press" }
+      ]
+    },
+    {
+      "name": "two buttons at once",
+      "steps": [
+        { "code": 65540, "down": true, "from": "system", "at": 1, "is": "press" },
+        { "code": 131267, "down": true, "from": "logitech", "at": 1.1, "is": "press" },
+        { "code": 65540, "down": false, "from": "system", "at": 1.2, "is": "release" },
+        { "code": 131267, "down": false, "from": "logitech", "at": 1.3, "is": "release" }
+      ]
+    },
+    {
+      "name": "unplugged while held: let go of, and the other source's stays",
+      "steps": [
+        { "code": 65540, "down": true, "from": "system", "at": 1, "is": "press" },
+        { "code": 131267, "down": true, "from": "logitech", "at": 1, "is": "press" },
+        { "lost": "logitech", "codes": [131267] },
+        { "code": 131267, "down": false, "from": "logitech", "at": 2, "is": "ignore" },
+        { "code": 65540, "down": false, "from": "system", "at": 2, "is": "release" }
+      ]
+    }
+  ],
+  "aboutLogitech": "A pretend HID++ device answers the session's questions: `devices` by their place, each with the index of its button feature and its controls ([ID, flags]). `events` are [control, down]. Reports are padded to 20 bytes with zeros (7 for 0x10). The first two reports are an MX Master 4's, as captured with Options+ running and the button on Do nothing.",
+  "logitech": [
+    {
+      "name": "MX Master 4 through a Logi Bolt receiver",
+      "receiver": true, "long": false,
+      "devices": { "3": { "feature": 13, "controls": [[80, 1], [81, 1], [82, 49], [83, 49], [86, 49], [195, 49], [196, 49], [215, 177]] } },
+      "steps": [
+        { "discover": 0, "known": { "3": 5 } },
+        { "receive": "11 03 0D 00 00 C3", "at": 1, "events": [[195, true]] },
+        { "receive": "11 03 0D 00 00 C3", "at": 1.1, "events": [] },
+        { "receive": "11 03 0D 00", "at": 2, "events": [[195, false]] }
+      ]
+    },
+    {
+      "name": "the same mouse over Bluetooth",
+      "receiver": false, "long": true,
+      "devices": { "255": { "feature": 13, "controls": [[80, 1], [81, 1], [195, 49]] } },
+      "steps": [
+        { "discover": 0, "known": { "255": 1 } },
+        { "receive": "11 FF 0D 00 00 C3", "at": 1, "events": [[195, true]] },
+        { "receive": "11 FF 0D 00", "at": 2, "events": [[195, false]] }
+      ]
+    },
+    {
+      "name": "two buttons together, one let go of first; the left button and a virtual one never count",
+      "receiver": true, "long": false,
+      "devices": { "1": { "feature": 9, "controls": [[80, 1], [195, 49], [196, 49], [215, 177]] } },
+      "steps": [
+        { "discover": 0, "known": { "1": 2 } },
+        { "receive": "11 01 09 00 00 50 00 C3 00 D7", "at": 1, "events": [[195, true]] },
+        { "receive": "11 01 09 00 00 C4 00 C3", "at": 1.1, "events": [[196, true]] },
+        { "receive": "11 01 09 00 00 C4", "at": 1.2, "events": [[195, false]] },
+        { "receive": "11 01 09 00", "at": 1.3, "events": [[196, false]] }
+      ]
+    },
+    {
+      "name": "answers to other programs, the pointer's moves, other features, other places and cut reports aren't buttons",
+      "receiver": true, "long": false,
+      "devices": { "3": { "feature": 13, "controls": [[195, 49]] } },
+      "steps": [
+        { "discover": 0, "known": { "3": 1 } },
+        { "receive": "11 03 0D 0B 00 C3", "at": 1, "events": [] },
+        { "receive": "11 03 0D 10 00 C3", "at": 1, "events": [] },
+        { "receive": "11 03 0D 20 00 C3 01", "at": 1, "events": [] },
+        { "receive": "11 03 0C 00 00 C3", "at": 1, "events": [] },
+        { "receive": "11 02 0D 00 00 C3", "at": 1, "events": [] },
+        { "receive": "12 03 0D 00 00 C3", "at": 1, "events": [] },
+        { "raw": "11 03 0D 00 00 C3", "at": 1, "events": [] },
+        { "raw": "", "at": 1, "events": [] }
+      ]
+    },
+    {
+      "name": "a keyboard's keys aren't a mouse's buttons, and a device without the feature is left alone",
+      "receiver": true, "long": false,
+      "devices": { "1": { "feature": 8, "controls": [[199, 50], [200, 50]] }, "2": { "feature": 0, "controls": [] } },
+      "steps": [
+        { "discover": 0, "known": {} },
+        { "receive": "11 01 08 00 00 C7", "at": 1, "events": [] }
+      ]
+    },
+    {
+      "name": "asleep at first: asked again once it's heard from, and the next press counts",
+      "receiver": true, "long": false,
+      "devices": { "3": { "feature": 13, "controls": [[195, 49]], "asleep": true } },
+      "steps": [
+        { "discover": 0, "known": {} },
+        { "tick": 3, "known": {} },
+        { "wake": "3" },
+        { "receive": "11 03 0D 00 00 C3", "at": 10, "events": [] },
+        { "receive": "11 03 0D 00", "at": 10.1, "events": [], "known": { "3": 1 } },
+        { "receive": "11 03 0D 00 00 C3", "at": 11, "events": [[195, true]] }
+      ]
+    },
+    {
+      "name": "the only device missed the question: asked three times",
+      "receiver": false, "long": true,
+      "devices": { "255": { "feature": 13, "controls": [[195, 49]], "asleep": true } },
+      "steps": [
+        { "discover": 0, "known": {} },
+        { "tick": 2.5, "known": {} },
+        { "wake": "255" },
+        { "tick": 5, "known": { "255": 1 } }
+      ]
+    },
+    {
+      "name": "switched off while the button is held: let go of",
+      "receiver": true, "long": false,
+      "devices": { "3": { "feature": 13, "controls": [[195, 49]] } },
+      "steps": [
+        { "discover": 0, "known": { "3": 1 } },
+        { "receive": "11 03 0D 00 00 C3", "at": 1, "events": [[195, true]] },
+        { "receive": "10 03 41 10 42 34 B0", "at": 2, "events": [[195, false]] }
+      ]
+    },
+    {
+      "name": "back from sleep: the press that woke it counts at once",
+      "receiver": true, "long": false,
+      "devices": { "3": { "feature": 13, "controls": [[195, 49]] } },
+      "steps": [
+        { "discover": 0, "known": { "3": 1 } },
+        { "sleep": "3" },
+        { "receive": "10 03 41 10 02 34 B0", "at": 60, "events": [] },
+        { "receive": "11 03 0D 00 00 C3", "at": 60.1, "events": [[195, true]] },
+        { "tick": 63, "known": { "3": 1 } },
+        { "receive": "11 03 0D 00", "at": 64, "events": [[195, false]] }
+      ]
+    },
+    {
+      "name": "another mouse in the same place",
+      "receiver": true, "long": false,
+      "devices": { "3": { "feature": 13, "controls": [[195, 49]] } },
+      "steps": [
+        { "discover": 0, "known": { "3": 1 } },
+        { "replace": "3", "with": { "feature": 7, "controls": [[83, 49], [86, 49]] } },
+        { "receive": "10 03 41 10 02 34 B0", "at": 60, "events": [], "known": { "3": 2 } },
+        { "receive": "11 03 07 00 00 53", "at": 61, "events": [[83, true]] }
+      ]
+    },
+    {
+      "name": "the channel closes while the button is held",
+      "receiver": false, "long": true,
+      "devices": { "255": { "feature": 13, "controls": [[195, 49]] } },
+      "steps": [
+        { "discover": 0, "known": { "255": 1 } },
+        { "receive": "11 FF 0D 00 00 C3", "at": 1, "events": [[195, true]] },
+        { "stop": 2, "events": [[195, false]] }
+      ]
+    }
+  ]
+}

@@ -108,6 +108,7 @@ public static class SettingsIndex
         Page("modes", ("模式", "Modes"), "keys & modes, shortcut, shortcuts, keyboard, keys, modes, ask, translate, edit selection, 按键与模式, 快捷键, 按键", Platform.Both),
         Section("modes", ("听写快捷键", "Dictation shortcut"), "hotkey, push to talk, hold, 热键, 按住", Platform.Both),
         Row("modes", ("听写快捷键", "Dictation shortcut"), ("开始听写", "Start dictating"), "record, key, preset, reset, 录制, 按键", Platform.Both),
+        Row("modes", ("听写快捷键", "Dictation shortcut"), ("鼠标按键", "Mouse button"), "mouse, side button, thumb button, middle click, logitech, mx master, razer, 鼠标, 侧键, 拇指键, 中键, 罗技, 雷蛇", Platform.Both),
         Section("modes", ("模式", "Modes"), "modes, dictate, ask, translate, edit selection, 模式", Platform.Both),
         Row("modes", ("模式", "Modes"), ("听写", "Dictate"), "dictation, dictation mode, speak, talk, 口述, 说话", Platform.Both),
         Row("modes", ("听写", "Dictate"), ("整理强度", "Clean-up strength"), "strength, clean up with ai, ai clean-up, cleanup, polish, light, standard, polished, before, after, 强度, AI 整理, 整理, 润色, 轻度, 标准, AI 整形, AI 다듬기, Limpieza con IA, Limpeza com IA, Очистка ИИ, Nettoyage par IA, KI-Bereinigung", Platform.Both),

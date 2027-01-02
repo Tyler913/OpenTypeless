@@ -83,9 +83,48 @@ enum MouseProbe {
         // A button that the mouse's software makes press F13.
         monitor.shortcuts = ShortcutMap([.dictate: Hotkey(keyCode: 105, modifiers: 0, isModifierOnly: false, keyLabel: "F13").chord])
         check("F13 from the mouse's software", heard: ["press", "release"]) { key(105, true); key(105, false) }
+        if !holdsWhileBusy(monitor) { failures += 1 }
         check("the back button, no shortcut any more", heard: [], passed: ["button 4 down", "button 4 up"]) { button(4, true); button(4, false) }
         print(failures == 0 ? "mouse simulation: all as it should be" : "mouse simulation: \(failures) wrong")
         return failures == 0 ? 0 : 1
+    }
+
+    /// F13 held for half a second, and F16 typed meanwhile, all while the main thread is stuck: F16 has to reach the app in
+    /// front at once, and F13 has to have been held, not tapped, once the main thread hears of it.
+    private static func holdsWhileBusy(_ monitor: HotkeyMonitor) -> Bool {
+        final class Arrival: @unchecked Sendable { let lock = NSLock(); var at: TimeInterval? }
+        let arrival = Arrival()
+        let side = RunLoopThread(name: "OpenTypeless.MouseProbe")
+        let typed = Tap([.keyDown], on: side.runLoop) { _, event in
+            guard event.getIntegerValueField(.keyboardEventKeycode) == 106 else { return }
+            arrival.lock.withLock { arrival.at = ProcessInfo.processInfo.systemUptime }
+        }
+        defer { typed?.stop() }
+        let (onPress, onRelease) = (monitor.onPress, monitor.onRelease)
+        defer { (monitor.onPress, monitor.onRelease) = (onPress, onRelease) }
+        var pressed: TimeInterval?
+        var released: TimeInterval?
+        monitor.onPress = { pressed = $0 }
+        monitor.onRelease = { released = $0 }
+
+        let began = ProcessInfo.processInfo.systemUptime
+        DispatchQueue.global(qos: .userInitiated).async {
+            post(key: 105, true)
+            Thread.sleep(forTimeInterval: 0.1)
+            post(key: 106, true)
+            post(key: 106, false)
+            Thread.sleep(forTimeInterval: 0.4)
+            post(key: 105, false)
+        }
+        Thread.sleep(forTimeInterval: 1.5)
+        let woke = ProcessInfo.processInfo.systemUptime
+        settle()
+        let at = arrival.lock.withLock { arrival.at }
+        let good = at.map { $0 < woke } == true && pressed.flatMap { press in released.map { !HotkeyPress.isTap(pressedAt: press, releasedAt: $0) } } == true
+        func text(_ time: TimeInterval?) -> String { time.map { "\(Int((($0 - began) * 1000).rounded())) ms" } ?? "never" }
+        print("\(good ? "ok  " : "FAIL") the main thread stuck for \(text(woke)): a key typed reached the app in front at \(text(at)), "
+            + "F13 down at \(text(pressed)), up at \(text(released))")
+        return good
     }
 
     private static func settle() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3)) }
@@ -101,10 +140,14 @@ enum MouseProbe {
     }
 
     private static func key(_ code: CGKeyCode, _ down: Bool) {
+        post(key: code, down)
+        settle()
+    }
+
+    private static func post(key code: CGKeyCode, _ down: Bool) {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
         event?.flags = []
         event?.post(tap: .cghidEventTap)
-        settle()
     }
 
     /// Listens after every other tap, so it only hears what those let through.
@@ -112,7 +155,7 @@ enum MouseProbe {
         private let onEvent: (CGEventType, CGEvent) -> Void
         private var port: CFMachPort?
 
-        init?(_ types: [CGEventType], onEvent: @escaping (CGEventType, CGEvent) -> Void) {
+        init?(_ types: [CGEventType], on runLoop: CFRunLoop = CFRunLoopGetMain(), onEvent: @escaping (CGEventType, CGEvent) -> Void) {
             self.onEvent = onEvent
             let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
             port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
@@ -121,7 +164,7 @@ enum MouseProbe {
                 return Unmanaged.passUnretained(event)
             }, userInfo: Unmanaged.passUnretained(self).toOpaque())
             guard let port else { return nil }
-            CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0), .commonModes)
+            CFRunLoopAddSource(runLoop, CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0), .commonModes)
             CGEvent.tapEnable(tap: port, enable: true)
         }
 

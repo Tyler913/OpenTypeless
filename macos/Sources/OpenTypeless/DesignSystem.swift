@@ -1808,6 +1808,8 @@ struct Banner<Trailing: View>: View {
 
     /// What the ground and its edge are washed with: the capsule's yellow for a warning, the state's own colour otherwise.
     private var tint: Color { symbol == "exclamationmark.triangle.fill" ? HUDColors.warning : color }
+    private var wash: Double { quiet ? 0.03 : 0.14 }
+    private var edge: Double { quiet ? 0.09 : colorScheme == .dark ? 0.28 : 0.45 }
 
     var body: some View {
         if onSheet {
@@ -1828,8 +1830,8 @@ struct Banner<Trailing: View>: View {
             }
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
-            .background(shape.fill(tint.opacity(quiet ? 0.03 : 0.14)))
-            .overlay(shape.strokeBorder(tint.opacity(quiet ? 0.09 : colorScheme == .dark ? 0.28 : 0.45), lineWidth: 1).allowsHitTesting(false))
+            .background(shape.fill(tint.opacity(wash)))
+            .overlay(shape.strokeBorder(tint.opacity(edge), lineWidth: 1).allowsHitTesting(false))
         } else {
             let shape = RoundedRectangle(cornerRadius: Radius.banner, style: .continuous)
             HStack(alignment: .center, spacing: 10) {
@@ -1843,8 +1845,8 @@ struct Banner<Trailing: View>: View {
             }
             .padding(.horizontal, Space.m)
             .padding(.vertical, 9)
-            .background(shape.fill(tint.opacity(0.14)))
-            .overlay(shape.strokeBorder(tint.opacity(colorScheme == .dark ? 0.28 : 0.45)))
+            .background(shape.fill(tint.opacity(wash)))
+            .overlay(shape.strokeBorder(tint.opacity(edge)))
         }
     }
 }

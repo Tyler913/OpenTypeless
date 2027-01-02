@@ -21,7 +21,7 @@ import TypelessCore
 /// AVFAudio asked CoreAudio for the input's sub-devices over and over while an AirPods route was changing, and the
 /// engine's own configuration-change handler waited on the lock it held. The hotkey's event tap ran on the main run
 /// loop then, so the whole app, and typing on the Mac with it, stopped until it was killed. Now `start` waits at most
-/// `startTimeout` for the queue and `stop` at most `stopTimeout`. A queue that doesn't answer in time is given up: the
+/// `startTimeout` for the queue and `stop` at most `stopTimeout` (`stop(then:)`, a dictation's, doesn't wait at all). A queue that doesn't answer in time is given up: the
 /// recorder moves to a new queue, the stuck work tidies up after itself if it ever returns, and the start fails with
 /// `RecorderError.notResponding`, which the capsule shows. This is the Windows recorder's design too (its capture runs
 /// on its own thread, with a 5 s open and a 2 s stop).
@@ -32,12 +32,15 @@ final class AudioRecorder {
     var onLevel: ((Float) -> Void)?
     /// Called on the main thread when capture fails irrecoverably.
     var onFailure: ((Error) -> Void)?
-    /// The input to use, by UID; nil (or a device that isn't connected) means the system default.
+    /// The input to use, by UID; nil means the system default.
     var deviceUID: String?
+    /// What stands in for `deviceUID` while it isn't connected, newest first (see `MicrophoneChoice`); with none of these
+    /// connected either, the system default.
+    var standInUIDs: [String] = []
     /// Lift the quiet multi-channel input of a call (off for the diagnostic probe's raw measurement).
     var appliesGain = true
-    /// The input the engine was pointed at: `deviceUID` when that was connected, nil when it runs on the system default
-    /// (nothing chosen, or the chosen one wasn't there). Main thread.
+    /// The input the engine was pointed at: `deviceUID` when that was connected, else the one standing in for it; nil when
+    /// it runs on the system default. Main thread.
     private(set) var openedDeviceUID: String?
     /// Running on the chosen input (or none was chosen), not on the default standing in for it.
     var isOnChosenDevice: Bool { deviceUID == nil || openedDeviceUID == deviceUID }
@@ -47,6 +50,11 @@ final class AudioRecorder {
     static let startTimeout: TimeInterval = 4
     /// How long `stop` waits for the engine to stop.
     static let stopTimeout: TimeInterval = 1.5
+
+    private struct InputRequest {
+        let deviceUID: String?
+        let standInUIDs: [String]
+    }
 
     /// One running engine and what its tap needs. Built and torn down on `queue`; its `gain` is the audio thread's.
     private final class Capture {
@@ -59,15 +67,15 @@ final class AudioRecorder {
         let inputSampleRate: Double
         let inputChannels: AVAudioChannelCount
         let openedDeviceUID: String?
-        /// The input that was asked for (the recorder's `deviceUID` then), which a rebuild asks for again.
-        let requestedDeviceUID: String?
+        /// The input that was asked for (the recorder's `deviceUID` and `standInUIDs` then), which a rebuild asks for again.
+        let request: InputRequest
         var gain: InputGain
         var reportedGain = false
         var configObserver: NSObjectProtocol?
 
         init(engine: AVAudioEngine, converter: AVAudioConverter, mixFormat: AVAudioFormat?, liftsQuietInput: Bool,
              inputSampleRate: Double, inputChannels: AVAudioChannelCount, openedDeviceUID: String?,
-             requestedDeviceUID: String?, gain: InputGain) {
+             request: InputRequest, gain: InputGain) {
             self.engine = engine
             self.converter = converter
             self.mixFormat = mixFormat
@@ -75,7 +83,7 @@ final class AudioRecorder {
             self.inputSampleRate = inputSampleRate
             self.inputChannels = inputChannels
             self.openedDeviceUID = openedDeviceUID
-            self.requestedDeviceUID = requestedDeviceUID
+            self.request = request
             self.gain = gain
         }
     }
@@ -89,6 +97,14 @@ final class AudioRecorder {
     /// The capture whose buffers are delivered; any other's (a stopped one, a rebuilt one's predecessor) are dropped.
     /// Read on the audio thread, so behind `lock`.
     private var current: Capture?
+    /// Numbers the starts, and the ones given up on: an engine that opens after its start was given up never becomes the
+    /// current one. Behind `lock`.
+    private var attempt = 0
+    /// Whether the running dictation gets the audio it should (see `beginWatch`), how many samples it got and when the
+    /// last came. Behind `lock`.
+    private var watch: CaptureWatch?
+    private var delivered = 0
+    private var lastBlock: TimeInterval?
     private let lock = NSLock()
     /// `queue` only.
     private var restartPolicy = CaptureRestartPolicy()
@@ -115,6 +131,20 @@ final class AudioRecorder {
     private(set) var isRecording = false
     /// What stands in for the microphone while OPENTYPELESS_TEST_AUDIO is set (see `TestAudioPlayer`). Main thread.
     private var testPlayer: TestAudioPlayer?
+    /// A stop under way that nobody waits for (see `stop(then:)`). Main thread.
+    private var stopping: Stopping?
+    /// Asks the watch twice a second, only while a dictation records. Main thread.
+    private var watchTimer: DispatchSourceTimer?
+
+    private final class Stopping {
+        let box: RunBox<Void>
+        let finished: () -> Void
+
+        init(box: RunBox<Void>, finished: @escaping () -> Void) {
+            self.box = box
+            self.finished = finished
+        }
+    }
 
     /// The gain currently applied (for diagnostics).
     var currentGain: Float { lock.withLock { current?.gain.gain } ?? 1 }
@@ -176,9 +206,14 @@ final class AudioRecorder {
     /// given up (the recorder moves to a new one) and `late` runs on the old queue with the result if `work` ever ends.
     private func run<T>(_ step: String, timeout: TimeInterval, _ work: @escaping () throws -> T,
                         late: @escaping (Result<T, Error>) -> Void) -> Result<T, Error>? {
-        let box = RunBox<T>()
-        let done = DispatchSemaphore(value: 0)
-        let begun = ProcessInfo.processInfo.systemUptime
+        let box = RunBox<T>(step: step)
+        submit(box, work, late: late)
+        return wait(for: box, timeout: timeout)
+    }
+
+    /// The first half of `run`: `work` goes on the queue. `ended` is called there as it ends, unless it was given up on.
+    private func submit<T>(_ box: RunBox<T>, _ work: @escaping () throws -> T, late: @escaping (Result<T, Error>) -> Void,
+                           ended: (() -> Void)? = nil) {
         queue.async {
             let result = Result { try work() }
             let abandoned = box.lock.withLock { () -> Bool in
@@ -186,15 +221,20 @@ final class AudioRecorder {
                 return box.abandoned
             }
             if abandoned {
-                let waited = Int((ProcessInfo.processInfo.systemUptime - begun).rounded())
+                let waited = Int((ProcessInfo.processInfo.systemUptime - box.begun).rounded())
                 let left = AudioRecorder.stuck.cameBack()
-                AppLog.info("audio", "\(step) came back after \(waited) s (\(left) still stuck)")
+                AppLog.info("audio", "\(box.step) came back after \(waited) s (\(left) still stuck)")
                 late(result)
             } else {
-                done.signal()
+                box.done.signal()
+                ended?()
             }
         }
-        let finished = AppLog.during(step) { done.wait(timeout: .now() + timeout) == .success }
+    }
+
+    /// The second half of `run`: waits for it, or gives it and its queue up. Once for each box.
+    private func wait<T>(for box: RunBox<T>, timeout: TimeInterval) -> Result<T, Error>? {
+        let finished = AppLog.during(box.step) { box.done.wait(timeout: .now() + timeout) == .success }
         if finished { return box.lock.withLock { () -> Result<T, Error>? in box.result } }
         // It may have finished between the timeout and here. Counted as stuck under the same lock the work takes when
         // it ends, so a late return is always counted back after the give-up.
@@ -208,7 +248,8 @@ final class AudioRecorder {
         }
         if let result { return result }
         queue = AudioRecorder.makeQueue()
-        AppLog.info("audio", "\(step) not answering after \(Int(timeout * 1000)) ms: gave up on it (\(held) stuck)")
+        let waited = Int(((ProcessInfo.processInfo.systemUptime - box.begun) * 1000).rounded())
+        AppLog.info("audio", "\(box.step) not answering after \(waited) ms: gave up on it (\(held) stuck)")
         return nil
     }
 
@@ -216,6 +257,10 @@ final class AudioRecorder {
 
     func start() throws {
         guard !isRecording else { return }
+        // A stop still under way ends first, or is given up on as it always was: its engine and the new one never overlap.
+        if let stopping {
+            settle(stopping, waiting: max(0, AudioRecorder.stopTimeout - (ProcessInfo.processInfo.systemUptime - stopping.box.begun)))
+        }
         if let path = TestAudioPlayer.path {
             let player = try TestAudioPlayer(path: path)
             player.start(onSamples: { [weak self] samples in
@@ -237,61 +282,134 @@ final class AudioRecorder {
             AppLog.info("audio", "start refused: an earlier start is still stuck")
             throw RecorderError.notResponding
         }
-        let deviceUID = self.deviceUID
+        let request = InputRequest(deviceUID: deviceUID, standInUIDs: standInUIDs)
+        let attempt = lock.withLock { () -> Int in
+            self.attempt += 1
+            return self.attempt
+        }
         let begun = ProcessInfo.processInfo.systemUptime
         let outcome = run("audio.start", timeout: AudioRecorder.startTimeout, { [self] () throws -> Capture in
             restartPolicy.reset()
-            return try build(deviceUID: deviceUID)
+            let capture = try build(request)
+            // The current one from here on, still on this queue: a route change as the engine started (a Bluetooth headset
+            // switching profile) is handled next on it, and finding no current capture it would be taken for a stopped
+            // one's and left alone, with the engine stopped and nothing recorded.
+            lock.withLock { if self.attempt == attempt { current = capture } }
+            return capture
         }, late: { [weak self] result in
             // Opened after all, but nobody waits for it any more.
             if case let .success(capture) = result { self?.teardown(capture) }
         })
         switch outcome {
         case .none:
+            lock.withLock {
+                self.attempt += 1
+                current = nil
+            }
             throw RecorderError.notResponding
         case let .failure(error)?:
             AppLog.info("audio", "start failed: \(AudioRecorder.describe(error))")
             throw error
         case let .success(capture)?:
-            lock.withLock { current = capture }
             openedDeviceUID = capture.openedDeviceUID
             isRecording = true
             let ms = Int(((ProcessInfo.processInfo.systemUptime - begun) * 1000).rounded())
             AppLog.info("audio", "started in \(ms) ms: \(capture.inputChannels) ch at \(Int(capture.inputSampleRate)) Hz, "
-                        + (deviceUID == nil ? "default input" : capture.openedDeviceUID == nil ? "chosen input missing, default" : "chosen input"))
+                        + (deviceUID == nil ? "default input" : capture.openedDeviceUID == nil ? "chosen input missing, default"
+                            : capture.openedDeviceUID == deviceUID ? "chosen input" : "chosen input missing, one chosen before"))
         }
     }
 
+    /// Stops, waiting up to `stopTimeout` for the engine. Nothing is delivered from here on: what the engine still holds
+    /// is dropped (see `process`), so whoever wants the last of it waits for that before stopping.
     func stop() {
-        guard isRecording else { return }
+        guard let capture = takeCapture() else { return }
+        let outcome = run("audio.stop", timeout: AudioRecorder.stopTimeout, { [self] in teardown(capture) }, late: { _ in })
+        if outcome == nil { AppLog.info("audio", "stop not answering: left to finish on its own") }
+    }
+
+    /// Stops without waiting: a microphone that was cold can hold its engine's stop up for a second and more, and the
+    /// text is waiting. `finished` is called on the main thread once the microphone is off, or was given up on after
+    /// `stopTimeout`; before this returns when there's nothing to wait for, and before another `start` opens anything.
+    func stop(then finished: @escaping () -> Void) {
+        guard let capture = takeCapture() else { return finished() }
+        let stopping = Stopping(box: RunBox(step: "audio.stop"), finished: finished)
+        self.stopping = stopping
+        submit(stopping.box, { [self] in teardown(capture) }, late: { _ in }, ended: { [weak self] in
+            DispatchQueue.main.async { self?.settle(stopping, waiting: 0) }
+        })
+        DispatchQueue.main.asyncAfter(deadline: .now() + AudioRecorder.stopTimeout) { [weak self] in
+            self?.settle(stopping, waiting: 0)
+        }
+    }
+
+    /// Ends `stopping`, once: waits for it for what's left of its time, then says it's over.
+    private func settle(_ stopping: Stopping, waiting: TimeInterval) {
+        guard self.stopping === stopping else { return }
+        self.stopping = nil
+        if wait(for: stopping.box, timeout: waiting) == nil { AppLog.info("audio", "stop not answering: left to finish on its own") }
+        stopping.finished()
+    }
+
+    /// Recording ends here: no buffer is delivered any more. The capture still to be torn down, if there is one.
+    private func takeCapture() -> Capture? {
+        guard isRecording else { return nil }
         isRecording = false
         if let player = testPlayer {
             testPlayer = nil
             player.stop()
-            return
+            return nil
         }
         openedDeviceUID = nil
-        let capture = lock.withLock { () -> Capture? in
+        return lock.withLock { () -> Capture? in
             defer { current = nil }
             return current
         }
-        guard let capture else { return }
-        let outcome = run("audio.stop", timeout: AudioRecorder.stopTimeout, { [self] in teardown(capture) }, late: { _ in })
-        if outcome == nil { AppLog.info("audio", "stop not answering: left to finish on its own") }
+    }
+
+    // MARK: - Whether everything arrives (main thread)
+
+    /// A dictation records from now on: whether the microphone delivers what it should is looked at twice a second until
+    /// `endWatch` (see `CaptureWatch`), and a microphone that doesn't is opened again, once.
+    func beginWatch() {
+        _ = endWatch()
+        guard isRecording, testPlayer == nil else { return }
+        lock.withLock {
+            watch = CaptureWatch(at: ProcessInfo.processInfo.systemUptime)
+            delivered = 0
+            lastBlock = nil
+        }
+        // On the recorder's queue, so it never looks while the engine is being rebuilt.
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 0.5, repeating: 0.5, leeway: .milliseconds(100))
+        timer.setEventHandler { [weak self] in self?.checkCapture() }
+        timer.resume()
+        watchTimer = timer
+    }
+
+    /// The dictation has its audio. True when the microphone went on dropping some of it after it was opened again.
+    func endWatch() -> Bool {
+        watchTimer?.cancel()
+        watchTimer = nil
+        return lock.withLock { () -> Bool in
+            defer { watch = nil }
+            return watch?.isIncomplete ?? false
+        }
     }
 
     // MARK: - On the queue
 
     /// Builds and starts an engine on the input (on `queue`).
-    private func build(deviceUID: String?) throws -> Capture {
+    private func build(_ request: InputRequest) throws -> Capture {
         let engine = AVAudioEngine()
         let input = engine.inputNode
         var openedDeviceUID: String?
-        if let deviceUID, var deviceID = Microphones.deviceID(uid: deviceUID), let unit = input.audioUnit {
-            // Point the engine's input unit at the chosen device before reading its format.
+        if let device = Microphones.connected(chosen: request.deviceUID, standIns: request.standInUIDs), let unit = input.audioUnit {
+            // Point the engine's input unit at the chosen device (or what stands in for it) before reading its format.
+            var deviceID = device.id
             let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
                                               &deviceID, UInt32(MemoryLayout<AudioDeviceID>.size))
-            if status == noErr { openedDeviceUID = deviceUID }
+            if status == noErr { openedDeviceUID = device.uid }
         }
         let inputFormat = input.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else { throw RecorderError.noInput }
@@ -308,7 +426,7 @@ final class AudioRecorder {
         let learnt = AudioRecorder.learntGainLock.withLock { AudioRecorder.learntGain }
         let capture = Capture(engine: engine, converter: converter, mixFormat: mixFormat, liftsQuietInput: liftsQuietInput,
                               inputSampleRate: inputFormat.sampleRate, inputChannels: inputFormat.channelCount,
-                              openedDeviceUID: openedDeviceUID, requestedDeviceUID: deviceUID, gain: InputGain(initialGain: liftsQuietInput ? learnt : 1))
+                              openedDeviceUID: openedDeviceUID, request: request, gain: InputGain(initialGain: liftsQuietInput ? learnt : 1))
         log.debug("capture started: \(inputFormat.channelCount, privacy: .public) ch at \(inputFormat.sampleRate, privacy: .public) Hz")
 
         // The tap holds its capture (and so the engine that holds the tap) until `teardown` removes it.
@@ -364,28 +482,56 @@ final class AudioRecorder {
             return
         case .rebuild:
             AppLog.info("audio", "route changed: rebuilding")
-            teardown(capture)
-            do {
-                let rebuilt = try build(deviceUID: capture.requestedDeviceUID)
-                // Stopped meanwhile: this one isn't wanted either.
-                let wanted = lock.withLock { () -> Bool in
-                    guard current === capture else { return false }
-                    current = rebuilt
-                    return true
-                }
-                if wanted {
-                    DispatchQueue.main.async { [weak self] in self?.openedDeviceUID = rebuilt.openedDeviceUID }
-                } else {
-                    teardown(rebuilt)
-                }
-            } catch {
-                AppLog.info("audio", "rebuild failed: \(AudioRecorder.describe(error))")
-                fail(capture, with: error)
-            }
+            rebuild(capture)
         case .giveUp:
             AppLog.info("audio", "route kept changing: gave up")
             teardown(capture)
             fail(capture, with: RecorderError.unstable)
+        }
+    }
+
+    /// Opens the input again in `capture`'s place (on `queue`).
+    private func rebuild(_ capture: Capture) {
+        teardown(capture)
+        do {
+            let rebuilt = try build(capture.request)
+            // Stopped meanwhile: this one isn't wanted either.
+            let wanted = lock.withLock { () -> Bool in
+                guard current === capture else { return false }
+                current = rebuilt
+                watch?.restart(at: ProcessInfo.processInfo.systemUptime)
+                return true
+            }
+            if wanted {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.lock.withLock({ self.current === rebuilt }) else { return }
+                    self.openedDeviceUID = rebuilt.openedDeviceUID
+                }
+            } else {
+                teardown(rebuilt)
+            }
+        } catch {
+            AppLog.info("audio", "rebuild failed: \(AudioRecorder.describe(error))")
+            fail(capture, with: error)
+        }
+    }
+
+    /// The watch's turn (on `queue`): see `beginWatch`.
+    private func checkCapture() {
+        let now = ProcessInfo.processInfo.systemUptime
+        let (verdict, capture) = lock.withLock { () -> (CaptureWatch.Verdict, Capture?) in
+            guard current != nil else { return (.fine, nil) }
+            return (watch?.check(at: now, samples: delivered, lastBlock: lastBlock) ?? .fine, current)
+        }
+        guard let capture else { return }
+        switch verdict {
+        case .fine:
+            break
+        case .reopen:
+            AppLog.info("audio", "the microphone isn't delivering what it should: opening it again")
+            rebuild(capture)
+        case .incomplete:
+            AppLog.info("audio", "the microphone still isn't delivering what it should")
         }
     }
 
@@ -470,6 +616,10 @@ final class AudioRecorder {
         } else {
             return
         }
+        lock.withLock {
+            delivered += samples.count
+            lastBlock = ProcessInfo.processInfo.systemUptime
+        }
         onSamples?(samples)
         onLevel?(AudioLevel.rms(samples))
     }
@@ -497,9 +647,14 @@ final class AudioRecorder {
 
 /// What `AudioRecorder.run` hands between the queue and the waiting thread: the result, and whether the wait gave up.
 private final class RunBox<T>: @unchecked Sendable {
+    let step: String
+    let begun = ProcessInfo.processInfo.systemUptime
+    let done = DispatchSemaphore(value: 0)
     let lock = NSLock()
     var result: Result<T, Error>?
     var abandoned = false
+
+    init(step: String) { self.step = step }
 }
 
 /// Developer aid and CI's soak (`SoakMeasure`): OPENTYPELESS_TEST_AUDIO=<16 kHz mono WAV> stands in for the microphone,

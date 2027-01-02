@@ -178,16 +178,18 @@ final class AppleSpeechRecognizer: OnDeviceRecognizer {
         continuation.finish()
         let seconds = AudioFormat.seconds(forSampleCount: samples.count)
         do {
-            try await withTaskCancellationHandler {
-                try await withTimeout(max(30, seconds * 2 + 15)) {
+            try await withTimeout(max(30, seconds * 2 + 15)) {
+                // Inside the time limit, which cancels this and then waits for it to end: an analyzer that's stuck ends only
+                // when it's told to, so told afterwards it kept the chunk waiting for good.
+                try await withTaskCancellationHandler {
                     if let end = try await analyzer.analyzeSequence(stream) {
                         try await analyzer.finalizeAndFinish(through: end)
                     } else {
                         await analyzer.cancelAndFinishNow()
                     }
+                } onCancel: {
+                    Task { await analyzer.cancelAndFinishNow() }
                 }
-            } onCancel: {
-                Task { await analyzer.cancelAndFinishNow() }
             }
             return TranscriptJoiner.join(try await results.value)
         } catch {

@@ -49,6 +49,15 @@ enum Microphones {
         all().first { $0.uid == uid }?.id
     }
 
+    /// The chosen microphone while it's connected, else the one that stands in for it (see `MicrophoneChoice`); nil for the
+    /// system default. Lists the devices only when one is chosen.
+    static func connected(chosen: String?, standIns: [String]) -> Microphone? {
+        guard let chosen else { return nil }
+        let devices = all()
+        let uid = MicrophoneChoice.pick(chosen: chosen, recent: standIns) { uid in devices.contains { $0.uid == uid } }
+        return uid.flatMap { uid in devices.first { $0.uid == uid } }
+    }
+
     /// Calls `handler` on the main queue whenever a device is connected or disconnected, for as long as the app runs.
     static func observeDeviceList(_ handler: @escaping @Sendable () -> Void) {
         var address = address(kAudioHardwarePropertyDevices)
@@ -205,6 +214,7 @@ final class MicrophoneTester: ObservableObject {
             return
         }
         recorder.deviceUID = deviceUID
+        recorder.standInUIDs = AppSettings.shared.recentMicrophones
         recorder.onLevel = { [weak self] level in
             DispatchQueue.main.async { self?.push(level) }
         }

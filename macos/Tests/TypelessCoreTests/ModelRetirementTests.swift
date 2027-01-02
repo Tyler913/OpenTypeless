@@ -46,7 +46,7 @@ import Testing
         let catalog = PriceCatalog(fetchedAt: Date(timeIntervalSince1970: 1_790_000_000), models: [:], expirations: ["a/b": "2027-05-07"])
         #expect(PriceCatalog(jsonData: try #require(catalog.jsonData())) == catalog)
         // One an earlier version kept.
-        let old = PriceCatalog(jsonData: Data(#"{"fetchedAt":"2026-09-21T14:13:20Z","models":{"a/b":{"inputPerMillion":1}}}"#.utf8))
+        let old = PriceCatalog(jsonData: Data(#"{"fetchedAt":"2026-09-21T14:13:20Z","models":{"a/b":{"input":1}}}"#.utf8))
         #expect(old?.models.count == 1 && old?.expirations == [:])
     }
 }

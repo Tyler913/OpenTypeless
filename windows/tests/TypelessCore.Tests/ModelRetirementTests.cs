@@ -63,7 +63,7 @@ public class ModelRetirementTests
                                        new Dictionary<string, string> { ["a/b"] = "2027-05-07" });
         Assert.Equal("2027-05-07", PriceCatalog.FromJson(catalog.ToJson())!.Expirations["a/b"]);
         // One an earlier version kept.
-        var old = PriceCatalog.FromJson("""{"fetchedAt":"2026-09-21T14:13:20Z","models":{"a/b":{"inputPerMillion":1}}}""")!;
+        var old = PriceCatalog.FromJson("""{"fetchedAt":"2026-09-21T14:13:20Z","models":{"a/b":{"input":1}}}""")!;
         Assert.Single(old.Models);
         Assert.Empty(old.Expirations);
     }

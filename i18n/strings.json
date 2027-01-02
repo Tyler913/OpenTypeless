@@ -6452,14 +6452,23 @@
     "fr": "30 derniers jours",
     "de": "Letzte 30 Tage"
   },
-  "By week": {
-    "ja": "週ごと",
-    "ko": "주별",
-    "es": "Por semana",
-    "pt": "Por semana",
-    "ru": "По неделям",
-    "fr": "Par semaine",
-    "de": "Nach Wochen"
+  "Less": {
+    "ja": "少",
+    "ko": "적음",
+    "es": "Menos",
+    "pt": "Menos",
+    "ru": "Меньше",
+    "fr": "Moins",
+    "de": "Weniger"
+  },
+  "More": {
+    "ja": "多",
+    "ko": "많음",
+    "es": "Más",
+    "pt": "Mais",
+    "ru": "Больше",
+    "fr": "Plus",
+    "de": "Mehr"
   },
   "Average on days you dictated: {0} words": {
     "ja": "話した日の平均：{0} 語",

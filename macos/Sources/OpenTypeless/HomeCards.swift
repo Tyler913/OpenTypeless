@@ -83,11 +83,9 @@ struct BandColumns: Layout {
 
 // MARK: - The chart
 
-/// The chart in Home's band: a quiet pop-up that says what it shows, and under it the last 30 days as the voice they were
-/// (`VoiceChart`) or the weeks of the last year (`ActivityHeatmap`). The choice is kept, and moves nothing under it: both are as
-/// tall. As Windows' `BandChart`.
+/// The chart in Home's band: what it shows, with the average as its tooltip, and under it the last 30 days as the voice they
+/// were (`VoiceChart`). As Windows' `BandChart`.
 struct BandChart: View {
-    @ObservedObject var settings: AppSettings
     let navigation: SettingsNavigation
     let ledger: UsageLedger
     let today: CalendarDay
@@ -95,35 +93,15 @@ struct BandChart: View {
     var body: some View {
         let month = VoiceMonth(ledger: ledger, today: today)
         VStack(alignment: .leading, spacing: Space.s) {
-            choice
-                .help(settings.homeChart == .days ? month.average ?? "" : "")
-            if settings.homeChart == .weeks {
-                ActivityHeatmap(ledger: ledger, today: today)
-            } else {
-                VoiceChart(month: month, navigation: navigation)
-            }
+            Text(L("最近 30 天", "Last 30 days"))
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .frame(height: Space.l)
+                .help(month.average ?? "")
+            VoiceChart(month: month, navigation: navigation)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var choice: some View {
-        Menu {
-            Picker(L("使用记录", "Activity"), selection: $settings.homeChart) {
-                ForEach(HomeChart.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
-            Text(settings.homeChart.title)
-        }
-        .menuStyle(.button)
-        .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.down"))
-        .menuIndicator(.hidden)
-        .fixedSize()
-        // A line of text's height: what can be hit still reaches past it.
-        .frame(height: Space.l)
-        .accessibilityLabel(L("使用记录", "Activity"))
-        .accessibilityValue(settings.homeChart.title)
     }
 }
 

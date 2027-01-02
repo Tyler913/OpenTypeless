@@ -4,9 +4,9 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
-/// The first page. In use it's three parts: the band (`InUseStage`), the one card, with how to dictate, the time dictating
+/// The first page. In use it's four parts: the band (`InUseStage`), the one card, with how to dictate, the time dictating
 /// saved, the last 30 days drawn as the voice they were, and four figures; Recent, the log of the last dictations, open on the
-/// page (`RecentLog`); and Modes, each with the key that starts it (`ModeStrip`). At the size the window opens at all of it is
+/// page (`RecentLog`); beside it Activity, a square a day (`ActivityPart`); and Modes, each with the key that starts it (`ModeStrip`). At the size the window opens at all of it is
 /// in sight. Before the first dictation it's the same page, waiting (`FirstDayStage`): the card has somewhere to try the key and
 /// the setup checklist, and Recent says what will stand there.
 struct HomePage: View {
@@ -87,7 +87,10 @@ struct HomePage: View {
                 }
             }
         }
-        recent(isFirst: false)
+        LogAndActivity {
+            recent(isFirst: false)
+            ActivityPart(ledger: ledger, today: today)
+        }
         if offersMode(dictations: all.dictations, unpriced: all.unpriced) {
             TeachModeRow { takeUpMode() } close: { settleMode() }
         }
@@ -310,7 +313,7 @@ private struct InUseStage: View {
             HeadLine(settings: settings)
             BandColumns {
                 saved(all)
-                BandChart(settings: settings, navigation: navigation, ledger: ledger, today: today)
+                BandChart(navigation: navigation, ledger: ledger, today: today)
                 SheetHairline()
                 WordsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
                 SpeedFigure(all: all, month: ledger.month(today))
@@ -635,16 +638,80 @@ struct LimitBar: View {
     }
 }
 
-/// The weeks of the last year as the band's chart draws them: one column per week, one square per day, shaded in ink by how much
-/// was dictated, today's square ringed. The width chooses the weeks, 16 or more, and the squares fill it
-/// (`HomeLayout.activity`); the height is always the chart's.
+/// The log and the activity: side by side on a page with room for both (`HomeLayout.activityBesideFrom`), the activity as wide as
+/// its sixteen weeks; narrower, one over the other. As Windows' `HomePage.LogAndActivity`.
+private struct LogAndActivity: Layout {
+    private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        func height(_ view: LayoutSubview, _ width: CGFloat) -> CGFloat {
+            view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        }
+        guard subviews.count == 2 else { return [] }
+        if width >= CGFloat(HomeLayout.activityBesideFrom) {
+            let activity = CGFloat(HomeLayout.activityWidth)
+            let log = width - activity - CGFloat(HomeLayout.activityGap)
+            return [CGRect(x: 0, y: 0, width: log, height: height(subviews[0], log)),
+                    CGRect(x: width - activity, y: 0, width: activity, height: height(subviews[1], activity))]
+        }
+        let log = height(subviews[0], width)
+        return [CGRect(x: 0, y: 0, width: width, height: log),
+                CGRect(x: 0, y: log + Sheet.partGap, width: width, height: height(subviews[1], width))]
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PageFrame.maxWidth
+        return CGSize(width: width, height: frames(subviews, width: width).map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        }
+    }
+}
+
+/// The days of the last weeks, a square each, open on the page under their heading, and what the shades mean.
+private struct ActivityPart: View {
+    let ledger: UsageLedger
+    let today: CalendarDay
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PartHeading(title: L("使用记录", "Activity"))
+            ActivityHeatmap(ledger: ledger, today: today)
+            legend.padding(.top, CGFloat(HomeLayout.legendGap))
+        }
+    }
+
+    /// "Less ▢▢▢▢▢ More". The grid's own summary says it for VoiceOver.
+    private var legend: some View {
+        HStack(spacing: Space.xs) {
+            Text(L("少", "Less"))
+            HStack(spacing: CGFloat(HomeLayout.squareGap)) {
+                ForEach(0..<5) { level in
+                    RoundedRectangle(cornerRadius: 2.5).fill(ActivityHeatmap.shade(level)).frame(width: 10, height: 10)
+                }
+            }
+            Text(L("多", "More"))
+        }
+        .textStyle(.caption)
+        .foregroundStyle(Sheet.secondary)
+        .lineLimit(1)
+        .frame(height: CGFloat(HomeLayout.legendHeight))
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The last weeks, one column per week, one square per day, shaded in ink by how much was dictated, today's square ringed. The
+/// width chooses the weeks, 16 or more, and the squares fill it (`HomeLayout.activity`).
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
     /// The square under the pointer, whose day is shown in a bubble right away (`DayBubble`).
     @State private var hovered: Spot?
-    /// The width the grid has, weekday labels included; until it's measured, about what the default window gives it.
-    @State private var width: CGFloat = 640
+    /// The width the grid has, weekday labels included; until it's measured, what it has beside the log.
+    @State private var width = CGFloat(HomeLayout.activityWidth)
     /// Whether the pointer is over the grid, which shows its "?".
     @State private var pointerInside = false
 
@@ -665,11 +732,11 @@ struct ActivityHeatmap: View {
         let columns = ledger.heatmap(today: today, weeks: fit.weeks, firstWeekday: firstWeekday)
         let labels = DayLabels(AppLanguage.resolved)
         let summary = Self.summary(ActivitySummary(columns))
-        // minWidth 0: the grid never widens its frame, so the width measured below is the band's, not the grid's. Clipped,
-        // so the one frame before the recount stays in the band.
+        // minWidth 0: the grid never widens its frame, so the width measured below is the part's, not the grid's.
+        // Clipped, so the one frame before the recount stays in the part.
         grid(columns, cell: cell, firstWeekday: firstWeekday, labels: labels)
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            .frame(height: CGFloat(HomeLayout.chartHeight), alignment: .top)
+            .frame(height: CGFloat(HomeLayout.gridHeight(square: fit.square)), alignment: .top)
             .clipped()
             .overlay(alignment: .topLeading) {
                 if let hovered, columns.indices.contains(hovered.week) {
@@ -795,7 +862,7 @@ struct ActivityHeatmap: View {
         }
     }
 
-    /// "Dec 4: 3 dictations · 512 words", for a day in either of the band's charts.
+    /// "Dec 4: 3 dictations · 512 words", for a day of the chart or the grid.
     static func tooltip(_ day: CalendarDay, words count: Int, dictations: Int, labels: DayLabels) -> String {
         let date = labels.date(day)
         guard dictations > 0 else { return L("\(date)：没有听写", "\(date): no dictation") }

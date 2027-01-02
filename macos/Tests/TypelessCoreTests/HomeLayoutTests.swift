@@ -116,9 +116,12 @@ import Testing
             let grid = HomeLayout.activity(width: item.width)
             #expect(grid.weeks == item.weeks, "\(item.width)")
             #expect(abs(grid.square - item.square) < 0.01, "\(item.width): \(grid.square)")
-            let height = HomeLayout.monthRow + 7 * grid.square + 6 * HomeLayout.squareGap
-            #expect(height <= HomeLayout.chartHeight, "\(item.width)")
+            // No taller than the log it stands beside.
+            let height = HomeLayout.gridHeight(square: grid.square) + HomeLayout.legendGap + HomeLayout.legendHeight
+            #expect(height <= HomeLayout.logRoom, "\(item.width)")
         }
+        let beside = HomeLayout.activity(width: HomeLayout.activityWidth)
+        #expect(beside.weeks == HomeLayout.weeks && beside.square == HomeLayout.mostSquare)
     }
 
     @Test func theLogNamesEachDayOnce() throws {

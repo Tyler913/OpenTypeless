@@ -36,7 +36,7 @@ public static class HomeLayout
 
     // The chart
 
-    /// <summary>The chart's height, the same for both of its pictures, so that choosing the other moves nothing under it.</summary>
+    /// <summary>The chart's height.</summary>
     public const double ChartHeight = 100;
     /// <summary>The busiest day's bar.</summary>
     public const double MostBar = 88;
@@ -73,6 +73,8 @@ public static class HomeLayout
     /// <summary>When the last of <paramref name="places"/> has grown.</summary>
     public static double GrowthLength(int places) => Math.Max(0, places - 1) * GrowthStep + GrowthTime;
 
+    // The activity
+
     /// <summary>The weekday names' column, the gap after it included.</summary>
     public const double LabelWidth = 32;
     /// <summary>The months' line over the squares, the gap under it included.</summary>
@@ -80,10 +82,21 @@ public static class HomeLayout
     /// <summary>The least weeks shown, and the most.</summary>
     public const int Weeks = 16;
     public const int MostWeeks = 53;
-    /// <summary>The largest a day's square gets: a wider band shows more weeks instead.</summary>
-    public const double MostSquare = 10;
+    /// <summary>The largest a day's square gets: a wider grid shows more weeks instead.</summary>
+    public const double MostSquare = 13;
     /// <summary>Between two squares.</summary>
-    public const double SquareGap = 2;
+    public const double SquareGap = 3;
+    /// <summary>
+    /// The grid's width beside the log: the least weeks at the largest square. Under <see cref="ActivityBesideFrom"/> of page it
+    /// stands under the log, as wide as the page.
+    /// </summary>
+    public const double ActivityWidth = LabelWidth + Weeks * MostSquare + (Weeks - 1) * SquareGap;
+    /// <summary>Between the log and the grid beside it.</summary>
+    public const double ActivityGap = 32;
+    public const double ActivityBesideFrom = 800;
+    /// <summary>What the shades mean, under the grid: a line of text, and the gap over it.</summary>
+    public const double LegendHeight = 16;
+    public const double LegendGap = 12;
 
     /// <summary>How many weeks a grid <paramref name="width"/> wide shows, and a day's square with which they fill it.</summary>
     public static (int Weeks, double Square) Activity(double width)
@@ -94,6 +107,9 @@ public static class HomeLayout
         var square = (room - SquareGap * (weeks - 1)) / weeks;
         return (weeks, Math.Max(4, Math.Min(MostSquare, square)));
     }
+
+    /// <summary>The grid's height with such a <paramref name="square"/>, the months' line included.</summary>
+    public static double GridHeight(double square) => MonthRow + 7 * square + 6 * SquareGap;
 
     /// <summary>
     /// <paramref name="count"/> squares of <paramref name="cell"/> in a row, each with its gap, on whole pixels at
@@ -166,23 +182,6 @@ public static class HomeLayout
         var perRow = (modes + lines - 1) / lines;
         return new StripFit(perRow, width / perRow);
     }
-}
-
-/// <summary>What the chart in Home's band shows: the last 30 days, a bar each, or the weeks of the last year, a square a day.</summary>
-public enum HomeChart { Days, Weeks }
-
-public static class HomeCharts
-{
-    public static string Title(this HomeChart chart) => chart switch
-    {
-        HomeChart.Weeks => L("按周", "By week"),
-        _ => L("最近 30 天", "Last 30 days"),
-    };
-
-    /// <summary>As it's kept in the settings; the days for anything else.</summary>
-    public static string Stored(this HomeChart chart) => chart == HomeChart.Weeks ? "weeks" : "days";
-
-    public static HomeChart Parse(string? stored) => stored == "weeks" ? HomeChart.Weeks : HomeChart.Days;
 }
 
 /// <summary>The time Home's spend and AI providers' Spending count (4.0): this month unless another is chosen.</summary>

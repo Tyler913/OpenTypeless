@@ -58,8 +58,10 @@ public class HomeLayoutTests
             var (weeks, square) = HomeLayout.Activity((double)item!["width"]!);
             Assert.Equal((int)item["weeks"]!, weeks);
             Assert.InRange(square, (double)item["square"]! - 0.01, (double)item["square"]! + 0.01);
-            Assert.True(HomeLayout.MonthRow + 7 * square + 6 * HomeLayout.SquareGap <= HomeLayout.ChartHeight);
+            // No taller than the log it stands beside.
+            Assert.True(HomeLayout.GridHeight(square) + HomeLayout.LegendGap + HomeLayout.LegendHeight <= HomeLayout.LogRoom);
         }
+        Assert.Equal((HomeLayout.Weeks, HomeLayout.MostSquare), HomeLayout.Activity(HomeLayout.ActivityWidth));
     }
 
     /// <summary>The grid's columns are whole pixels and together exactly as wide as the squares and gaps they stand for.</summary>
@@ -95,13 +97,6 @@ public class HomeLayoutTests
             var lines = HomeLayout.Log(days).Select(line => (line.IsDay ? "day " : "") + line.Index).ToArray();
             Assert.Equal(item["lines"]!.AsArray().Select(line => (string)line!).ToArray(), lines);
         }
-    }
-
-    [Fact]
-    public void TheChartIsKeptByName()
-    {
-        foreach (var chart in Enum.GetValues<HomeChart>()) Assert.Equal(chart, HomeCharts.Parse(chart.Stored()));
-        Assert.Equal(HomeChart.Days, HomeCharts.Parse(""));
     }
 
     [Fact]

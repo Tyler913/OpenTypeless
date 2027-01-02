@@ -174,7 +174,9 @@ import Testing
         let input = Mirror(reflecting: Diagnostics.Input()).children.compactMap(\.label)
         #expect(input == ["generated", "appVersion", "build", "os", "architecture", "uiLanguage", "speechEngine", "sttProvider",
                           "sttModel", "sttKeySet", "cleanupEnabled", "cleanupProvider", "cleanupModel", "cleanupKeySet",
-                          "hotkey", "permissions", "uncleanExit", "dictations", "log", "home"])
+                          "hotkey", "permissions", "uncleanExit", "reliability", "historyKept", "dictations", "log", "home"])
+        let figures = Mirror(reflecting: Reliability.Figures(days: 7)).children.compactMap(\.label)
+        #expect(figures == ["days", "finished", "recovered", "withoutCleanup", "copied", "failures", "medianWait", "slowWait"])
         let dictation = Mirror(reflecting: Diagnostics.Dictation(id: "", status: "", duration: 0)).children.compactMap(\.label)
         #expect(dictation == ["id", "status", "duration", "transcription", "transcriptionBackupChunks", "polishFirstToken",
                               "polish", "polishModel", "usedBackup", "delivered", "delivery", "errorKind"])
@@ -203,6 +205,21 @@ import Testing
         if let exit = json["uncleanExit"] as? [String: Any] {
             input.uncleanExit = Diagnostics.UncleanExit(epochMilliseconds: try #require(int64(exit["ms"])),
                                                         detail: string(exit["detail"]), lastResponsive: int64(exit["responsive"]))
+        }
+        input.historyKept = string(json["historyKept"]) ?? ""
+        input.reliability = try (json["reliability"] as? [[String: Any]] ?? []).map { f in
+            func count(_ key: String) throws -> Int { try #require((f[key] as? NSNumber)?.intValue) }
+            var figures = Reliability.Figures(days: try count("days"))
+            figures.finished = try count("finished")
+            figures.recovered = try count("recovered")
+            figures.withoutCleanup = try count("withoutCleanup")
+            figures.copied = try count("copied")
+            figures.failures = (f["failures"] as? [[String: Any]] ?? []).map {
+                Reliability.Failure(cause: string($0["cause"]) ?? "", count: ($0["count"] as? NSNumber)?.intValue ?? 0)
+            }
+            figures.medianWait = double(f["medianWait"])
+            figures.slowWait = double(f["slowWait"])
+            return figures
         }
         input.dictations = (json["dictations"] as? [[String: Any]] ?? []).map { d in
             Diagnostics.Dictation(

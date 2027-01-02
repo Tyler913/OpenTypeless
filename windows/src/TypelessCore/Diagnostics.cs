@@ -284,6 +284,10 @@ public static class Diagnostics
         public string Hotkey { get; set; } = "";
         public List<Permission> Permissions { get; set; } = [];
         public UncleanExit? UncleanExit { get; set; }
+        /// <summary>How dictations went lately (<see cref="TypelessCore.Reliability"/>); empty while History is still being read.</summary>
+        public List<Reliability.Figures> Reliability { get; set; } = [];
+        /// <summary>How long History keeps its dictations ("month"), which the figures can't see past.</summary>
+        public string HistoryKept { get; set; } = "";
         /// <summary>Newest first; the report shows the first <see cref="ReportDictations"/>.</summary>
         public List<Dictation> Dictations { get; set; } = [];
         /// <summary>The log's lines, oldest first, across days; the report shows the last <see cref="ReportLogLines"/>.</summary>
@@ -316,6 +320,16 @@ public static class Diagnostics
         else
         {
             lines.Add("Quit unexpectedly: no");
+        }
+        lines.Add("");
+        if (input.Reliability.Count == 0)
+        {
+            lines.Add("Reliability: unknown, History isn't read yet");
+        }
+        else
+        {
+            lines.Add("Reliability (from History, kept: " + input.HistoryKept + "):");
+            lines.AddRange(input.Reliability.Select(figures => "  " + Reliability.Line(figures)));
         }
         lines.Add("");
         var dictations = input.Dictations.Take(ReportDictations).ToList();

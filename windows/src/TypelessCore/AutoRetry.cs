@@ -59,6 +59,9 @@ public static class AutoRetry
         _ => null,
     };
 
+    /// <summary>Whether <paramref name="raw"/> is one of the names a <see cref="Mark"/> is stored with.</summary>
+    internal static bool IsCause(string raw) => Parse(raw) != null;
+
     /// <summary>
     /// Null for a failure that would only come again: a key, credit, a request the provider won't take, an answer it can't
     /// be right about, the recognizer on this PC, or Esc.

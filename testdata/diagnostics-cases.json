@@ -1,5 +1,5 @@
 {
-  "_comment": "The app's log and the Copy diagnostics report (Diagnostics). timestamps: epoch milliseconds as written in app.log, always UTC. logLines: one line per event, line breaks as ' | ', keys masked. redact: every key shape of the providers the apps support is masked, and nothing else (model names, dictation IDs, UUIDs) is touched. errorKinds: a stored error message reduced to 'http NNN' or 'error' (null for none), so the report never carries the message. markers: the 'running' file's text read back (ms null when it isn't one); write: markerText for that ms and detail. visible: the unclean exit shows for 7 days. seconds: tenths rounded half away from zero. reports: the whole report for an input with no text field; 'expected' is every line, or 'contains'/'absent' are checked against the text; generateLog adds lines 'line 1'…'line N' to the log, generateDictations adds dictations d1…dN (done, 1 s). Read by windows/tests/TypelessCore.Tests/DiagnosticsTests.cs and macos/Tests/TypelessCoreTests/DiagnosticsTests.swift; logDays: the local day of ms for a clock offset seconds east of UTC, which names a daily file. logFileNames: a name read back as its day (null when it isn't a daily file). expiredLogs: the daily files to delete, older than the last 7 days (today included) on the local clock; other files are never named. logWrites: what a line does to a day's file holding fileBytes (5 MB: the line, the one note that the day is full, or nothing). hangs: whether the next 'not responding' line is due after seconds with lines written (2, 10, 30, then every 60 s). hangMessages: such a line. summaries: an unclean exit as the log line and the report say it. A marker may carry 'responsive <ms>', when the main thread last answered; one without it still reads. both must produce exactly this.",
+  "_comment": "The app's log and the Copy diagnostics report (Diagnostics). timestamps: epoch milliseconds as written in app.log, always UTC. logLines: one line per event, line breaks as ' | ', keys masked. redact: every key shape of the providers the apps support is masked, and nothing else (model names, dictation IDs, UUIDs) is touched. errorKinds: a stored error message reduced to 'http NNN' or 'error' (null for none), so the report never carries the message. markers: the 'running' file's text read back (ms null when it isn't one); write: markerText for that ms and detail. visible: the unclean exit shows for 7 days. seconds: tenths rounded half away from zero. reports: the whole report for an input with no text field; 'expected' is every line, or 'contains'/'absent' are checked against the text; generateLog adds lines 'line 1'…'line N' to the log, reliability: the figures of Reliability (testdata/reliability-cases.json has how they come about); generateDictations adds dictations d1…dN (done, 1 s). Read by windows/tests/TypelessCore.Tests/DiagnosticsTests.cs and macos/Tests/TypelessCoreTests/DiagnosticsTests.swift; logDays: the local day of ms for a clock offset seconds east of UTC, which names a daily file. logFileNames: a name read back as its day (null when it isn't a daily file). expiredLogs: the daily files to delete, older than the last 7 days (today included) on the local clock; other files are never named. logWrites: what a line does to a day's file holding fileBytes (5 MB: the line, the one note that the day is full, or nothing). hangs: whether the next 'not responding' line is due after seconds with lines written (2, 10, 30, then every 60 s). hangMessages: such a line. summaries: an unclean exit as the log line and the report say it. A marker may carry 'responsive <ms>', when the main thread last answered; one without it still reads. both must produce exactly this.",
   "timestamps": [
     { "ms": 1796488927123, "text": "2026-12-05T16:42:07.123Z" },
     { "ms": 0, "text": "1970-01-01T00:00:00.000Z" },
@@ -149,6 +149,12 @@
         "hotkey": "Right ⌥",
         "permissions": [ { "name": "microphone", "state": "granted" }, { "name": "accessibility", "state": "granted" } ],
         "uncleanExit": { "ms": 1796402520000, "detail": "OpenTypeless-2026-12-04-164200.ips" },
+        "historyKept": "month",
+        "reliability": [
+          { "days": 7, "finished": 42, "recovered": 1, "withoutCleanup": 2, "copied": 3, "medianWait": 1.24, "slowWait": 4.05,
+            "failures": [ { "cause": "http 401", "count": 2 }, { "cause": "network", "count": 1 } ] },
+          { "days": 30, "finished": 42, "recovered": 1, "withoutCleanup": 2, "copied": 3, "failures": [] }
+        ],
         "dictations": [
           { "id": "20261205-164207-AB12", "status": "done", "duration": 4.25, "transcription": 0.8, "transcriptionBackupChunks": 1,
             "polishFirstToken": 0.4, "polish": 1.2, "polishModel": "deepseek-chat", "usedBackup": true, "delivered": 1.5,
@@ -174,6 +180,10 @@
         "Hotkey: Right ⌥",
         "Permissions: microphone granted, accessibility granted",
         "Quit unexpectedly: launched 2026-12-04T16:42:00.000Z, OpenTypeless-2026-12-04-164200.ips",
+        "",
+        "Reliability (from History, kept: month):",
+        "  last 7 days: 42 finished, 1 recovered by themselves, 3 failed (http 401 × 2, network × 1), 2 without clean-up, 3 copied instead of pasted, release to text 1.2s median, 4.1s 95th percentile",
+        "  last 30 days: 42 finished, 1 recovered by themselves, 0 failed, 2 without clean-up, 3 copied instead of pasted, no wait measured",
         "",
         "Recent dictations (2, newest first):",
         "  20261205-164207-AB12  done  4.3s  speech-to-text 0.8s (backup for 1)  clean-up 1.2s (first token 0.4s) deepseek-chat backup  ready 1.5s  pasted",
@@ -205,6 +215,8 @@
         "Hotkey: Right Ctrl",
         "Permissions: none",
         "Quit unexpectedly: no",
+        "",
+        "Reliability: unknown, History isn't read yet",
         "",
         "Recent dictations: none",
         "",

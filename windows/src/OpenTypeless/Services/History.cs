@@ -381,6 +381,11 @@ public sealed class DictationTiming
     [JsonPropertyName("polishExtraEstimated")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? PolishExtraEstimated { get; set; }
     /// <summary>The clean-up was sent the text around the cursor to spell names by (see <see cref="TypelessCore.CursorContext"/>); the text isn't kept.</summary>
     [JsonPropertyName("usedContext")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? UsedContext { get; set; }
+    /// <summary>
+    /// It was run again after its own run (<see cref="TypelessCore.Reliability.RerunByUser"/>,
+    /// <see cref="TypelessCore.Reliability.RerunByItself"/>): the times are that run's, not a wait after the key.
+    /// </summary>
+    [JsonPropertyName("rerun")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Rerun { get; set; }
     /// <summary>Release → the text ready and handed over for delivery (focus is checked, then it's pasted or copied at once).</summary>
     [JsonPropertyName("delivered")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Delivered { get; set; }
     /// <summary>

@@ -35,6 +35,8 @@ public static partial class AppLog
             Hotkey = settings.Hotkey.DisplayName,
             Permissions = [new Diagnostics.Permission("microphone", Permissions.MicrophoneGranted ? "granted" : "not granted")],
             UncleanExit = UncleanExit(),
+            Reliability = ReliabilityFigures(),
+            HistoryKept = settings.HistoryRetention.ToString().ToLowerInvariant(),
             Log = Lines(),
             Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         };
@@ -54,6 +56,25 @@ public static partial class AppLog
             });
         }
         return Diagnostics.Report(input);
+    }
+
+    /// <summary>How dictations went lately; empty until all of History is read.</summary>
+    private static List<Reliability.Figures> ReliabilityFigures()
+    {
+        if (!HistoryStore.Shared.IsLoaded) return [];
+        var now = Now;
+        var oldest = Reliability.Oldest(now);
+        var entries = HistoryStore.Shared.Records
+            .Where(record => record.Date.ToUnixTimeMilliseconds() > oldest)
+            .Select(record => new Reliability.Entry(record.Date.ToUnixTimeMilliseconds(), record.Kind, record.Status.RawValue(), record.OutputText.Length > 0)
+            {
+                Cause = record.Failure?.Cause,
+                ErrorKind = record.Status == DictationStatus.Failed ? Diagnostics.ErrorKind(record.Error) : null,
+                Delivery = record.Timing?.Delivery,
+                Wait = record.Timing?.Delivered,
+                Rerun = record.Timing?.Rerun,
+            });
+        return Reliability.FiguresOf(entries, now);
     }
 
     /// <summary>Puts the report on the clipboard; the capsule says "Copied", and the unclean exit has been reported.</summary>

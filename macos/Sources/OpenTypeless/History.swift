@@ -228,6 +228,8 @@ struct DictationRecord: Codable, Identifiable, Equatable {
         var polishExtraEstimated: Int?
         /// The clean-up was sent the text around the cursor to spell names by (see CursorContext); the text isn't kept.
         var usedContext: Bool?
+        /// It was run again after its own run (`Reliability.Rerun`): the times are that run's, not a wait after the key.
+        var rerun: String?
         /// Release → the text ready and handed over for delivery (focus is checked, then it's pasted or copied at once).
         var delivered: Double?
         /// "pasted"; "scratchpad" (typed into the Scratchpad's editor); "copied" (focus wasn't a text field); "failed"

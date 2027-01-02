@@ -1813,6 +1813,7 @@ public sealed partial class SessionController
             if (!IsCurrent(generation, token)) return;
             if (!quietly) progress.Reach(new ProcessingProgress.Milestone.Transcribed());
             record.Timing = new DictationTiming { Transcription = started.Elapsed.TotalSeconds };
+            if (before != null) record.Timing.Rerun = quietly ? Reliability.RerunByItself : Reliability.RerunByUser;
             if (pipeline.BackupChunkCount() is var backupChunks and > 0) record.Timing.TranscriptionBackupChunks = backupChunks;
             record.Timing.SpeculativeTail = pipeline.TailWasSpeculative;
             record.Timing.LastChunkRoute = pipeline.LastChunkUsedBackup is { } backup ? backup ? "backup" : "primary" : null;

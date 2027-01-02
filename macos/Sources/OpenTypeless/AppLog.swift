@@ -306,6 +306,8 @@ enum AppLog {
         input.hotkey = settings.hotkey.displayName
         input.permissions = Permissions.summary
         input.uncleanExit = uncleanExit()
+        input.reliability = reliability()
+        input.historyKept = settings.historyRetention.rawValue
         input.dictations = HistoryStore.shared.records.prefix(Diagnostics.reportDictations).map { record in
             Diagnostics.Dictation(
                 id: record.id, status: record.status.rawValue, duration: record.duration,
@@ -318,6 +320,21 @@ enum AppLog {
         input.log = lines()
         input.home = NSHomeDirectory()
         return Diagnostics.report(input)
+    }
+
+    /// How dictations went lately; empty until all of History is read.
+    @MainActor private static func reliability() -> [Reliability.Figures] {
+        guard HistoryStore.shared.isLoaded else { return [] }
+        let now = nowMilliseconds, oldest = Reliability.oldest(nowMilliseconds: now)
+        let entries = HistoryStore.shared.records.lazy.compactMap { record -> Reliability.Entry? in
+            let ms = Int64((record.date.timeIntervalSince1970 * 1000).rounded(.down))
+            guard ms > oldest else { return nil }
+            return Reliability.Entry(
+                epochMilliseconds: ms, kind: record.kind, status: record.status.rawValue, hasText: !record.outputText.isEmpty,
+                cause: record.failure?.cause, errorKind: record.status == .failed ? Diagnostics.errorKind(record.error) : nil,
+                delivery: record.timing?.delivery, wait: record.timing?.delivered, rerun: record.timing?.rerun)
+        }
+        return Reliability.figures(entries, nowMilliseconds: now)
     }
 }
 

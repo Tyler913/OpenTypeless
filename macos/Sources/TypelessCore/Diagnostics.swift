@@ -156,12 +156,13 @@ public enum Diagnostics {
 
     // MARK: - Error kinds
 
+    private static let httpStatus = try! NSRegularExpression(pattern: "(?<![0-9])[45][0-9][0-9](?![0-9])")
+
     /// What a dictation's stored error was, without its words: `http 429` when it names an HTTP error status,
     /// otherwise `error`; nil when there was none.
     public static func errorKind(_ message: String?) -> String? {
         guard let message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        let status = try! NSRegularExpression(pattern: "(?<![0-9])[45][0-9][0-9](?![0-9])")
-        if let match = status.firstMatch(in: message, range: NSRange(message.startIndex..., in: message)),
+        if let match = httpStatus.firstMatch(in: message, range: NSRange(message.startIndex..., in: message)),
            let range = Range(match.range, in: message) {
             return "http " + message[range]
         }
@@ -297,6 +298,10 @@ public enum Diagnostics {
         public var hotkey: String = ""
         public var permissions: [Permission] = []
         public var uncleanExit: UncleanExit?
+        /// How dictations went lately (`Reliability`); empty while History is still being read.
+        public var reliability: [Reliability.Figures] = []
+        /// How long History keeps its dictations ("month"), which the figures can't see past.
+        public var historyKept: String = ""
         /// Newest first; the report shows the first `reportDictations`.
         public var dictations: [Dictation] = []
         /// The log's lines, oldest first, across days; the report shows the last `reportLogLines`.
@@ -327,6 +332,13 @@ public enum Diagnostics {
             lines.append("Quit unexpectedly: " + uncleanExitSummary(exit))
         } else {
             lines.append("Quit unexpectedly: no")
+        }
+        lines.append("")
+        if input.reliability.isEmpty {
+            lines.append("Reliability: unknown, History isn't read yet")
+        } else {
+            lines.append("Reliability (from History, kept: " + input.historyKept + "):")
+            lines.append(contentsOf: input.reliability.map { "  " + Reliability.line($0) })
         }
         lines.append("")
         let dictations = input.dictations.prefix(reportDictations)

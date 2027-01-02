@@ -509,7 +509,7 @@ internal enum EditMove { Same, Replaced, LeftOut, Added }
 /// The edit-distance table of <c>x</c> (its rows) and <c>y</c> (its columns), worked out 64 cells at a time (Myers 1999):
 /// two cells next to each other differ by at most one, so a column is kept as one bit per row for where it goes up by one
 /// and one for where it goes down. The guards compare every part of a long dictation once its last answer is in, and cell
-/// by cell an hour of it took most of a second on macOS before the text went in.
+/// by cell two hours of it took most of a second on macOS before the text went in.
 /// </summary>
 internal sealed class EditTable<T> where T : notnull
 {

@@ -353,8 +353,8 @@ public enum PolishMetrics {
 
 /// The edit-distance table of `x` (its rows) and `y` (its columns), worked out 64 cells at a time (Myers 1999): two cells
 /// next to each other differ by at most one, so a column is kept as one bit per row for where it goes up by one and one for
-/// where it goes down. The guards compare every part of a long dictation once its last answer is in, and cell by cell an
-/// hour of it took most of a second before the text went in.
+/// where it goes down. The guards compare every part of a long dictation once its last answer is in, and cell by cell two
+/// hours of it took most of a second before the text went in.
 struct EditTable {
     /// How a cell was reached: the same letter, another in its place, a letter of `x` left out, or one of `y` added.
     enum Move { case same, replaced, leftOut, added }

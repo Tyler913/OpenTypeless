@@ -52,7 +52,8 @@ more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.
 (`OPENTYPELESS_SETTINGS_OPEN=legacy`), records the sidebar in a burst of frames and reports what flicker_report.py
 measures under "Sidebar flicker burst (report only)". It never fails the run.
 
-`--quick` (a pull request) runs QUICK's three scenarios only, with every check they have; the push to main runs them all.
+`--quick` (a pull request, a push to main) runs QUICK's three scenarios only, with every check they have; main's nightly run
+runs them all.
 """
 import argparse
 import contextlib
@@ -741,7 +742,7 @@ def report(errors, live_errors, live, not_key=(), quick=False):
     counts = [len(expected_files(language, used=name == LIGHT_USED)) for name, language in normal]
     each = f"{min(counts)}" if min(counts) == max(counts) else f"{min(counts)}–{max(counts)}"
     text = "### Native UI rendering smoke test\n\n"
-    drawn = (f"Quick, as for a pull request: {', '.join(name for name, _ in normal)} (main draws the rest)" if quick else
+    drawn = (f"Quick, as for a pull request: {', '.join(name for name, _ in normal)} (main draws the rest at night)" if quick else
              f"{' + '.join(LANGUAGES.values())} × light + dark, and {LIGHT_USED} (English, light, with the sample "
              "data the dark ones have)")
     text += (f"{drawn}; {len(normal)} scenarios, {each} images each: every Settings "

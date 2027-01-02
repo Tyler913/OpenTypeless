@@ -5,12 +5,13 @@
 # The long steps have their own time limits, at least twice their longest recent runs, so a hung step fails in minutes
 # instead of holding the runner until the job's limit (a build once hung for 35 minutes on the Intel runner).
 #
-# `full` (the default: a push to main, a release, a run by hand) is all of it. A pull request (`full: false`) is the part
+# `full` (the default: main every night, a release, a run by hand) is all of it. A pull request or a push to main
+# (`full: false`) is the part
 # that finds what a change broke, in about a third of the time: Apple silicon only, three scenarios of pictures instead
 # of nine and the live ones, and no measurements or soak. What only the rest would find is found on
-# main, after the merge and before any release. Tests and package are jobs of their own, side by side.
+# main, the night after the merge and before any release. Tests and package are jobs of their own, side by side.
 #
-#   ci.yml calls it          when a push or pull request changes macos/
+#   ci.yml calls it          when a push or pull request changes macos/, and every night that follows one
 #   release.yml calls it     for a tag like `1.0.2`
 #   Actions tab → macOS build → Run workflow   a manual run
 name: macOS build

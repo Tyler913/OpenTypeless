@@ -156,7 +156,7 @@ struct ModelsPage: View {
 
     private var cleanUpModelHelp: String? {
         PriceText.joined(
-            settings.polishProvider.minimisesReasoning
+            settings.polishProvider.minimisesReasoning(settings.polishModel)
                 ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : nil,
             PriceText.help(prices.catalog, provider: settings.polishProvider))
     }

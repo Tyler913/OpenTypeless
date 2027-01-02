@@ -283,7 +283,11 @@ public sealed partial class ApiClient
     /// routing and the provider's own fields are a clean-up's (<see cref="PolishBody"/>); a server that turns an optional
     /// one down is asked again with the bare request.
     /// </summary>
-    public async Task<StyleAnswer> LearnStyle(string sample, PolishOptions options, CancellationToken cancellationToken = default)
+    public async Task<StyleAnswer> LearnStyle(string sample, PolishOptions options, CancellationToken cancellationToken = default) =>
+        await OrSuccessor(options.Model, model => LearnStyleAsked(sample, options with { Model = model }, cancellationToken))
+            .ConfigureAwait(false);
+
+    private async Task<StyleAnswer> LearnStyleAsked(string sample, PolishOptions options, CancellationToken cancellationToken)
     {
         try
         {

@@ -299,7 +299,28 @@ public static class ProviderIdExtensions
     /// <summary>Anthropic's API needs <c>max_tokens</c> on every request, the bare one sent again without the optional fields too.</summary>
     public static bool ChatNeedsMaxTokens(this ProviderId id) => id == ProviderId.Anthropic;
 
-    /// <summary>Whether the clean-up switches the model's reasoning off or to its minimum (see <see cref="ReasoningConfig.Direct"/>).</summary>
+    /// <summary>
+    /// The model to ask in place of one that's gone, for models an earlier version chose by itself or the provider names a
+    /// replacement for. Only once the provider has said it has no such model (<see cref="ApiClient.OrSuccessor{T}"/>): until
+    /// then the saved one is asked, which may go on working for those who had it before.
+    /// </summary>
+    public static string? Successor(this ProviderId id, string model) => (id, model.Trim().ToLowerInvariant()) switch
+    {
+        // OpenAI's own replacement for all three, which go on 2027-02-26.
+        (ProviderId.OpenAI, "gpt-4o-transcribe" or "gpt-4o-mini-transcribe" or "whisper-1") => "gpt-transcribe",
+        // Expected to go at the end of 2026, and on 2027-03-01.
+        (ProviderId.Moonshot, "kimi-k2.6") or (ProviderId.DashScope, "qwen-flash") => id.DefaultChatModel(),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Whether the clean-up switches <paramref name="model"/>'s reasoning off or to its minimum: at OpenAI and Groq, only of
+    /// the models that take it.
+    /// </summary>
+    public static bool MinimisesReasoning(this ProviderId id, string model) => id is ProviderId.OpenAI or ProviderId.Groq
+        ? ReasoningConfig.Direct(id, model).Count > 0 : id.MinimisesReasoning();
+
+    /// <summary>Whether the clean-up switches the models' reasoning off or to its minimum (see <see cref="ReasoningConfig.Direct"/>).</summary>
     public static bool MinimisesReasoning(this ProviderId id) => id is ProviderId.OpenRouter or ProviderId.OpenAI
         or ProviderId.Groq or ProviderId.DeepSeek or ProviderId.Gemini
         or ProviderId.Anthropic or ProviderId.Mistral or ProviderId.XAI or ProviderId.DashScope or ProviderId.Zhipu

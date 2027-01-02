@@ -256,6 +256,14 @@ extension APIClient {
     /// the provider's own fields are a clean-up's (`polishBody`); a server that turns an optional one down is asked again
     /// with the bare request.
     public func learnStyle(sample: String, options: PolishOptions) async throws -> StyleAnswer {
+        try await orSuccessor(of: options.model) { model in
+            var options = options
+            options.model = model
+            return try await learnStyleAsked(sample: sample, options: options)
+        }
+    }
+
+    private func learnStyleAsked(sample: String, options: PolishOptions) async throws -> StyleAnswer {
         do {
             return try await styleRequest(sample: sample, options: options, includeOptional: true)
         } catch let APIError.http(status, message, _)

@@ -337,6 +337,40 @@ extension APIClient {
         firstTokenTimeout: Double = APIClient.polishFirstTokenTimeout,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> PolishResult {
+        try await orSuccessor(of: options.model) { model in
+            var options = options
+            options.model = model
+            return try await polishAsked(transcript: transcript, options: options, idleTimeout: idleTimeout, totalTimeout: totalTimeout,
+                                         firstTokenTimeout: firstTokenTimeout, onPartial: onPartial)
+        }
+    }
+
+    /// Asks with `model`, and with the one that took its place (`ProviderID.successor`) once the provider says it has no such
+    /// model; from then on, until the app quits, with that one at once.
+    func orSuccessor<T: Sendable>(of model: String, _ ask: (String) async throws -> T) async throws -> T {
+        guard let next = endpoint.id.successor(of: model) else { return try await ask(model) }
+        let key = Self.bareKey(endpoint.baseURL, model)
+        if Self.gone.contains(key) { return try await ask(next) }
+        do {
+            return try await ask(model)
+        } catch let error as APIError where error.isModelMissing {
+            let result = try await ask(next)
+            Self.gone.insert(key)
+            return result
+        }
+    }
+
+    /// Endpoints and models the provider had no more, whose successor answered (see `orSuccessor`).
+    private static let gone = BareRequests()
+
+    private func polishAsked(
+        transcript: String,
+        options: PolishOptions,
+        idleTimeout: Double,
+        totalTimeout: Double?,
+        firstTokenTimeout: Double,
+        onPartial: (@Sendable (String) -> Void)?
+    ) async throws -> PolishResult {
         // An edit streams out its selection rewritten, so that is what takes time.
         // Nothing at all may come before the first word (a provider that sends no keep-alive comments), so the idle
         // timeout never cuts a first-token deadline longer than the clean-up's short (WO-165): a mode's can be longer.

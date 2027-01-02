@@ -113,6 +113,9 @@ public sealed class HotkeyMonitor
     /// <summary>Presses of the hotkey the session hasn't had yet (see <see cref="ModeDigits.Press"/>'s IsStarting).</summary>
     private int _pressesWaiting;
 
+    /// <summary>The same of Ask's key and the modes': another key pressed for the same then is as late as one pressed during it.</summary>
+    private int _actionPressesWaiting;
+
     /// <summary>
     /// Keys whose key-down was swallowed as an action's shortcut or a mode chord: their auto-repeats and key-up go too.
     /// Hook thread only.
@@ -495,6 +498,8 @@ public sealed class HotkeyMonitor
     private bool IsActionKeyHeld(int key, Check check, uint now)
     {
         if (IsModifier(key)) return IsModifierHeld(key, check, now);
+        // Its key-up came by just as the UI thread changed the hotkey, before the key was noted as the former one's.
+        if (!_held.WentDownLast(key)) return false;
         return check == Check.AfterAway ? _held.IsHeld(key, now) : !_held.StoppedRepeating(key, now);
     }
 
@@ -666,7 +671,7 @@ public sealed class HotkeyMonitor
                 Services.AppLog.Info("hotkey", "ask press");
                 // Alt and Win act on their own release (menu bar / Start menu): masked as the hotkey's are (see above).
                 if (askHotkey.NeedsMenuMask) Win32.PostThreadMessage(_threadId, WM_SEND_MENU_MASK, 0, 0);
-                Fire(OnAskPress, time, "shortcut.ask.press");
+                FireActionPress(() => Fire(OnAskPress, time, "shortcut.ask.press"));
             }
             else if (up && askHotkey.NeedsMenuMask)
             {
@@ -686,7 +691,7 @@ public sealed class HotkeyMonitor
                 _modeHeldSlot = modeSlot;
                 Services.AppLog.Info("hotkey", $"mode {modeSlot} press");
                 if (modeHotkey.NeedsMenuMask) Win32.PostThreadMessage(_threadId, WM_SEND_MENU_MASK, 0, 0);
-                Fire(OnModePress, modeSlot, time, "shortcut.mode.press");
+                FireActionPress(() => Fire(OnModePress, modeSlot, time, "shortcut.mode.press"));
             }
             else if (up && modeHotkey.NeedsMenuMask)
             {
@@ -874,7 +879,7 @@ public sealed class HotkeyMonitor
             if (!IsFree(_askHeldKey, key, time)) return;
             _askHeldKey = key;
             WatchHeld();
-            Fire(OnAskPress, time, "shortcut.ask.press");
+            FireActionPress(() => Fire(OnAskPress, time, "shortcut.ask.press"));
         }
         else if (action.CustomSlot() is { } slot)
         {
@@ -883,7 +888,7 @@ public sealed class HotkeyMonitor
             _modeHeldKey = key;
             WatchHeld();
             _modeHeldSlot = slot;
-            Fire(OnModePress, slot, time, "shortcut.mode.press");
+            FireActionPress(() => Fire(OnModePress, slot, time, "shortcut.mode.press"));
         }
         else
         {
@@ -900,7 +905,8 @@ public sealed class HotkeyMonitor
     private bool IsFree(int held, int key, double time)
     {
         if (held < 0 || held == key) return true;
-        if (DictationRun is not ModeDigits.Run.Idle || Volatile.Read(ref _pressesWaiting) > 0)
+        if (DictationRun is not ModeDigits.Run.Idle || Volatile.Read(ref _pressesWaiting) > 0
+            || Volatile.Read(ref _actionPressesWaiting) > 0)
         {
             Services.AppLog.Info("hotkey", "ignored: another key is held for the same");
             return false;
@@ -1144,6 +1150,18 @@ public sealed class HotkeyMonitor
         if (!dispatcher.TryEnqueue(DispatcherQueuePriority.High, () => Interlocked.Decrement(ref _pressesWaiting)))
         {
             Interlocked.Decrement(ref _pressesWaiting);
+        }
+    }
+
+    /// <summary>The press of Ask's key or a mode's, and once the session has had it, that it has.</summary>
+    private void FireActionPress(Action fire)
+    {
+        if (_dispatcher is not { } dispatcher) return;
+        Interlocked.Increment(ref _actionPressesWaiting);
+        fire();
+        if (!dispatcher.TryEnqueue(DispatcherQueuePriority.High, () => Interlocked.Decrement(ref _actionPressesWaiting)))
+        {
+            Interlocked.Decrement(ref _actionPressesWaiting);
         }
     }
 

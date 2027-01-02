@@ -510,7 +510,7 @@ public sealed class ModelsPage : PageBase
             Title = CleanUpTitle,
             Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「模式」的「听写」里设置；某个应用还可以在「应用」页单独设置。",
                      "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Modes; an app can have its own on the Apps page.")
-                   + (_settings.PolishProvider.MinimisesReasoning()
+                   + (_settings.PolishProvider.MinimisesReasoning(_settings.PolishModel)
                           ? "\n\n" + L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : ""),
         };
         polish.Body.Add(StrengthRow());

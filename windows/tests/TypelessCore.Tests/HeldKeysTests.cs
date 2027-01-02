@@ -105,4 +105,16 @@ public class HeldKeysTests
         Assert.True(keys.Note(F9, down: true, 0x0000_0100)); // 512 ms later, after the wrap
         Assert.True(keys.IsHeld(F9, 0x0000_0200));
     }
+
+    [Fact]
+    public void AKeySeenToComeUpIsNotDownHoweverItWasHeld()
+    {
+        var keys = new HeldKeys();
+        Assert.False(keys.WentDownLast(0x74));
+        keys.Note(0x74, down: true, 0);
+        // Long ago, and never repeated: a mouse's own software sends it so, and it's held all the same.
+        Assert.True(keys.WentDownLast(0x74));
+        keys.Note(0x74, down: false, 60_000);
+        Assert.False(keys.WentDownLast(0x74));
+    }
 }

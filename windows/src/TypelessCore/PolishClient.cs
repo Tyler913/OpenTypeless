@@ -401,7 +401,36 @@ public sealed partial class ApiClient
     /// </summary>
     public async Task<PolishResult> Polish(string transcript, PolishOptions options, double idleTimeout = 25, double? totalTimeout = null,
                                            Action<string>? onPartial = null, CancellationToken cancellationToken = default,
-                                           double firstTokenTimeout = PolishFirstTokenTimeout)
+                                           double firstTokenTimeout = PolishFirstTokenTimeout) =>
+        await OrSuccessor(options.Model, model => PolishAsked(transcript, options with { Model = model }, idleTimeout, totalTimeout,
+                                                              onPartial, cancellationToken, firstTokenTimeout)).ConfigureAwait(false);
+
+    /// <summary>
+    /// Asks with <paramref name="model"/>, and with the one that took its place (<see cref="ProviderIdExtensions.Successor"/>)
+    /// once the provider says it has no such model; from then on, until the app quits, with that one at once.
+    /// </summary>
+    internal async Task<T> OrSuccessor<T>(string model, Func<string, Task<T>> ask)
+    {
+        if (Endpoint.Id.Successor(model) is not { } next) return await ask(model).ConfigureAwait(false);
+        var key = BareKey(model);
+        if (Gone.ContainsKey(key)) return await ask(next).ConfigureAwait(false);
+        try
+        {
+            return await ask(model).ConfigureAwait(false);
+        }
+        catch (ApiException error) when (error.IsModelMissing)
+        {
+            var result = await ask(next).ConfigureAwait(false);
+            Gone.TryAdd(key, 0);
+            return result;
+        }
+    }
+
+    /// <summary>Endpoints and models the provider had no more, whose successor answered (see <see cref="OrSuccessor{T}"/>).</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> Gone = new();
+
+    private async Task<PolishResult> PolishAsked(string transcript, PolishOptions options, double idleTimeout, double? totalTimeout,
+                                                 Action<string>? onPartial, CancellationToken cancellationToken, double firstTokenTimeout)
     {
         // An edit streams out its selection rewritten, so that is what takes time.
         // Nothing at all may come before the first word (a provider that sends no keep-alive comments), so the idle timeout

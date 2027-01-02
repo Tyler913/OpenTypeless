@@ -1,0 +1,43 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites: the outputs a recording lowered or muted that are still to be put back. Each case is a run of steps on one list. 'change': the output is changed (its 'lowered' volume with it, if any). 'undo': the outputs that are there are put back, all but 'running' (the one a recording under way has changed); 'undone' is what was put back and 'left' what stays for another time.",
+  "cases": [
+    {
+      "name": "put back after the recording",
+      "steps": [{ "change": "speakers" }, { "undo": ["speakers"], "undone": ["speakers"], "left": [] }, { "undo": ["speakers"], "undone": [], "left": [] }]
+    },
+    {
+      "name": "headphones gone mid-recording, back later",
+      "steps": [
+        { "change": "headphones" },
+        { "undo": ["speakers"], "undone": [], "left": ["headphones"] },
+        { "change": "speakers" },
+        { "undo": ["speakers", "headphones"], "running": "speakers", "undone": ["headphones"], "left": ["speakers"] },
+        { "undo": ["speakers", "headphones"], "undone": ["speakers"], "left": [] }
+      ]
+    },
+    {
+      "name": "the running recording's output goes and comes back",
+      "steps": [
+        { "change": "headphones" },
+        { "undo": ["headphones"], "running": "headphones", "undone": [], "left": ["headphones"] },
+        { "undo": ["headphones"], "undone": ["headphones"], "left": [] }
+      ]
+    },
+    {
+      "name": "one change an output, the newest",
+      "steps": [
+        { "change": "speakers", "lowered": 0.3 },
+        { "change": "speakers", "lowered": 0.31 },
+        { "undo": [], "undone": [], "left": ["speakers"], "lowered": 0.31 }
+      ]
+    },
+    {
+      "name": "at most eight",
+      "steps": [
+        { "change": "1" }, { "change": "2" }, { "change": "3" }, { "change": "4" }, { "change": "5" },
+        { "change": "6" }, { "change": "7" }, { "change": "8" }, { "change": "9" },
+        { "undo": ["1", "9"], "undone": ["9"], "left": ["2", "3", "4", "5", "6", "7", "8"] }
+      ]
+    }
+  ]
+}

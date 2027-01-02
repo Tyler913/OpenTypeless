@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using OpenTypeless.Services;
 using TypelessCore;
@@ -21,9 +20,8 @@ public sealed class OutputMute
     public const bool CanPause = true;
 
     /// <summary>
-    /// What was changed on the output, kept until it's undone, so a crash mid-recording doesn't leave the PC silent or
-    /// quiet (see <see cref="RestoreLeftover"/>): the endpoint ID alone for a mute (what versions before Lower wrote),
-    /// or <c>lower</c>, the ID, the volume it had and what it was lowered to, one per line.
+    /// What was changed on which outputs, kept until it's undone (see <see cref="OutputChanges"/>), so neither a crash
+    /// mid-recording nor headphones switched off during one leaves an output silent or quiet.
     /// </summary>
     private static string MarkerPath => Path.Combine(AppPaths.Support, "muted-output.txt");
 
@@ -33,6 +31,10 @@ public sealed class OutputMute
     private static Task? s_resuming;
 
     private CancellationTokenSource? _pending;
+    /// <summary>The output the recording under way has changed: put back when that ends, not when a device comes or goes.</summary>
+    private static string? s_running;
+    /// <summary>A look at the outputs that came back is due (see <see cref="DevicesChanged"/>).</summary>
+    private bool _settling;
     /// <summary>The pause under way or done: the apps it paused, to resume.</summary>
     private Task<List<GlobalSystemMediaTransportControlsSession>>? _pausing;
 
@@ -68,6 +70,7 @@ public sealed class OutputMute
     {
         _pending?.Cancel();
         _pending = null;
+        s_running = null;
         Undo();
         if (_pausing is { } pausing)
         {
@@ -83,9 +86,28 @@ public sealed class OutputMute
     /// </summary>
     public static void RestoreLeftover()
     {
+        s_running = null;
         Undo();
         try { s_resuming?.Wait(TimeSpan.FromSeconds(1)); }
         catch (AggregateException) { }
+    }
+
+    /// <summary>
+    /// A device was connected or disconnected: an output that went away while it was muted or lowered is put back once
+    /// it's there again. A moment later, since a Bluetooth output sets its own volume as it connects.
+    /// </summary>
+    public void DevicesChanged()
+    {
+        if (_settling || Saved().All(change => change.DeviceId == s_running)) return;
+        _settling = true;
+        _ = Settle();
+
+        async Task Settle()
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            _settling = false;
+            Undo();
+        }
     }
 
     // MARK: Pause
@@ -160,77 +182,96 @@ public sealed class OutputMute
 
     private static void MuteNow()
     {
-        if (File.Exists(MarkerPath)) return;
+        Undo();
         WithEndpoint(null, (id, volume) =>
         {
-            if (volume.GetMute(out var muted) < 0 || muted) return;
-            // Written first: if the app dies in between, unmuting an output that never got muted is harmless.
-            File.WriteAllText(MarkerPath, id);
-            volume.SetMute(true, 0);
+            if (IsChanged(id) || volume.GetMute(out var muted) < 0 || muted) return false;
+            Save(new OutputChange(id));
+            return volume.SetMute(true, 0) >= 0;
         });
     }
 
     private static void LowerNow()
     {
-        if (File.Exists(MarkerPath)) return;
+        Undo();
         WithEndpoint(null, (id, volume) =>
         {
             // Muted already, or silent: there's nothing to lower.
-            if (volume.GetMute(out var muted) < 0 || muted) return;
-            if (volume.GetMasterVolumeLevelScalar(out var level) < 0 || level <= 0) return;
+            if (IsChanged(id) || volume.GetMute(out var muted) < 0 || muted) return false;
+            if (volume.GetMasterVolumeLevelScalar(out var level) < 0 || level <= 0) return false;
             var lowered = OtherAudios.Lowered(level);
-            WriteLowered(id, level, lowered);
+            Save(new OutputChange(id, level, lowered));
             volume.SetMasterVolumeLevelScalar(lowered, 0);
             // What the output really took: one with coarse steps reads back another volume, and comparing with the
             // computed one would never restore it (round 13c SF-1).
-            if (volume.GetMasterVolumeLevelScalar(out var taken) >= 0 && taken != lowered) WriteLowered(id, level, taken);
+            if (volume.GetMasterVolumeLevelScalar(out var taken) >= 0 && taken != lowered) Save(new OutputChange(id, level, taken));
+            return true;
         });
     }
 
-    /// <summary>The marker for a lowered output: its ID, the volume it had and the one it was lowered to.</summary>
-    private static void WriteLowered(string id, float original, float lowered)
-    {
-        File.WriteAllLines(MarkerPath, new[]
-        {
-            "lower", id, original.ToString("R", CultureInfo.InvariantCulture), lowered.ToString("R", CultureInfo.InvariantCulture),
-        });
-    }
+    /// <summary>Whether the output has a change left: this recording's, or one that couldn't be undone just now either.</summary>
+    private static bool IsChanged(string id) => Saved().Any(change => change.DeviceId == id);
 
-    private static void Undo()
+    /// <summary>What's still to be undone.</summary>
+    private static IReadOnlyList<OutputChange> Saved()
     {
-        string[] lines;
         try
         {
-            if (!File.Exists(MarkerPath)) return;
-            lines = File.ReadAllLines(MarkerPath).Select(line => line.Trim()).ToArray();
-            File.Delete(MarkerPath);
+            if (File.Exists(MarkerPath)) return OutputChanges.Parse(File.ReadAllText(MarkerPath));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             AppLog.Debug("audio", "couldn't read what was muted: " + error.Message);
-            return;
         }
-        // The output may have been unplugged meanwhile; then there's nothing left to undo.
-        if (lines.Length == 4 && lines[0] == "lower")
+        return Array.Empty<OutputChange>();
+    }
+
+    /// <summary>
+    /// Written before the change is made: if the app dies in between, unmuting an output that never got muted is harmless.
+    /// Throws when it can't be (see <see cref="WithEndpoint"/>), and nothing is changed then.
+    /// </summary>
+    private static void Save(OutputChange change)
+    {
+        File.WriteAllText(MarkerPath, OutputChanges.Format(OutputChanges.Adding(change, Saved())));
+        s_running = change.DeviceId;
+    }
+
+    private static void Undo()
+    {
+        var list = Saved();
+        if (list.Count == 0) return;
+        var left = OutputChanges.Undoing(list, s_running, UndoOne);
+        if (left.Any(change => change.DeviceId != s_running))
         {
-            if (lines[1].Length == 0
-                || !float.TryParse(lines[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var original)
-                || !float.TryParse(lines[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var lowered)) return;
-            WithEndpoint(lines[1], (_, volume) =>
-            {
-                // Turned up or down while recording: the speaker's own setting stays.
-                if (volume.GetMasterVolumeLevelScalar(out var current) < 0 || !OtherAudios.IsStillLowered(current, lowered)) return;
-                volume.SetMasterVolumeLevelScalar(original, 0);
-            });
+            AppLog.Info("audio", "an output that was muted or lowered isn't there: put back once it is");
         }
-        else if (lines.Length > 0 && lines[0].Length > 0)
+        if (left.Count == list.Count) return;
+        try
         {
-            WithEndpoint(lines[0], (_, volume) => volume.SetMute(false, 0));
+            // What was undone is crossed off only now: a crash in between undoes it again, which is harmless.
+            if (left.Count == 0) File.Delete(MarkerPath);
+            else File.WriteAllText(MarkerPath, OutputChanges.Format(left));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Debug("audio", "couldn't note what was put back: " + error.Message);
         }
     }
 
-    /// <summary>Runs <paramref name="action"/> on an output's volume control: the one with this ID, or the default output.</summary>
-    private static void WithEndpoint(string? id, Action<string, IAudioEndpointVolume> action)
+    /// <summary>Undoes one change. False when it couldn't be: the output isn't there, or doesn't take it.</summary>
+    private static bool UndoOne(OutputChange change) => WithEndpoint(change.DeviceId, (_, volume) =>
+    {
+        if (change is not { Volume: { } original, Lowered: { } lowered }) return volume.SetMute(false, 0) >= 0;
+        if (volume.GetMasterVolumeLevelScalar(out var current) < 0) return false;
+        // Turned up or down while recording: the speaker's own setting stays.
+        return !OtherAudios.IsStillLowered(current, lowered) || volume.SetMasterVolumeLevelScalar(original, 0) >= 0;
+    });
+
+    /// <summary>
+    /// Runs <paramref name="action"/> on an output's volume control: the one with this ID, or the default output. What it
+    /// answers; false when there's no such output.
+    /// </summary>
+    private static bool WithEndpoint(string? id, Func<string, IAudioEndpointVolume, bool> action)
     {
         AudioRecorder.IMMDeviceEnumerator? enumerator = null;
         AudioRecorder.IMMDevice? device = null;
@@ -241,14 +282,15 @@ public sealed class OutputMute
             var found = id == null
                 ? enumerator.GetDefaultAudioEndpoint(0 /* eRender */, 1 /* eMultimedia */, out device)
                 : enumerator.GetDevice(id, out device);
-            if (found < 0 || device == null || device.GetId(out var deviceId) < 0) return;
+            if (found < 0 || device == null || device.GetId(out var deviceId) < 0) return false;
             var iid = IID_IAudioEndpointVolume;
-            if (device.Activate(ref iid, 23 /* CLSCTX_ALL */, 0, out volume) < 0) return;
-            action(deviceId, (IAudioEndpointVolume)volume);
+            if (device.Activate(ref iid, 23 /* CLSCTX_ALL */, 0, out volume) < 0) return false;
+            return action(deviceId, (IAudioEndpointVolume)volume);
         }
         catch (Exception error) when (error is COMException or InvalidCastException or IOException or UnauthorizedAccessException)
         {
             AppLog.Debug("audio", "couldn't change the output's mute: " + error.Message);
+            return false;
         }
         finally
         {

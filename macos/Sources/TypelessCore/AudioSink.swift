@@ -12,6 +12,8 @@ public final class AudioSink: @unchecked Sendable {
     private let capacity: Int
     private var preRoll: [Int16] = []
     private var handler: Handler?
+    /// Between dictations: whether samples go into the pre-roll (a warm microphone's) or are dropped (see `end`).
+    private var keepsPreRoll = true
 
     /// `preRollSeconds` of audio are kept while no dictation is running.
     public init(preRollSeconds: Double = 0.4) {
@@ -28,6 +30,7 @@ public final class AudioSink: @unchecked Sendable {
             handler(samples)
             return
         }
+        guard keepsPreRoll else { return }
         preRoll.append(contentsOf: samples)
         if preRoll.count > capacity { preRoll.removeFirst(preRoll.count - capacity) }
     }
@@ -44,10 +47,13 @@ public final class AudioSink: @unchecked Sendable {
         return held.count
     }
 
-    /// Stops sending samples on; the pre-roll starts filling again.
-    public func end() {
+    /// Stops sending samples on; the pre-roll starts filling again. `keepsPreRoll`: false when the microphone is being
+    /// stopped too, which may go on while the last request is already out: what it still delivers isn't the next
+    /// dictation's.
+    public func end(keepsPreRoll: Bool = true) {
         lock.withLock {
             handler = nil
+            self.keepsPreRoll = keepsPreRoll
             preRoll.removeAll(keepingCapacity: true)
         }
     }

@@ -122,6 +122,15 @@ extension Translations {
     "fr": "Le micro se coupait sans arrêt. Essayez une autre entrée",
     "de": "Das Mikrofon ist immer wieder ausgefallen. Versuche einen anderen Eingang"
   },
+  "The microphone dropped some of the audio — the text may be incomplete": {
+    "ja": "マイクの音声が一部途切れました。テキストが不完全な可能性があります",
+    "ko": "마이크 소리가 일부 누락되었습니다. 텍스트가 완전하지 않을 수 있습니다",
+    "es": "El micrófono perdió parte del audio; es posible que el texto esté incompleto",
+    "pt": "O microfone perdeu parte do áudio; o texto pode estar incompleto",
+    "ru": "Микрофон пропустил часть звука, текст может быть неполным",
+    "fr": "Le micro a perdu une partie du son ; le texte est peut-être incomplet",
+    "de": "Das Mikrofon hat einen Teil des Tons verloren; der Text ist vielleicht unvollständig"
+  },
   "Yesterday": {
     "ja": "昨日",
     "ko": "어제",
@@ -3010,6 +3019,15 @@ extension Translations {
     "ru": "Выбранный микрофон не подключён, поэтому до его возвращения используется системный по умолчанию.",
     "fr": "Le micro choisi n’est pas connecté : celui par défaut du système est utilisé jusqu’à son retour.",
     "de": "Das gewählte Mikrofon ist nicht verbunden, daher wird bis zu seiner Rückkehr der Systemstandard verwendet."
+  },
+  "The chosen microphone isn't connected, so “{0}” is used until it's back.": {
+    "ja": "選んだマイクが接続されていないため、再接続されるまで「{0}」を使います。",
+    "ko": "선택한 마이크가 연결되어 있지 않아 다시 연결될 때까지 “{0}”을(를) 사용합니다.",
+    "es": "El micrófono elegido no está conectado, así que se usa «{0}» hasta que vuelva.",
+    "pt": "O microfone escolhido não está conectado, então “{0}” é usado até ele voltar.",
+    "ru": "Выбранный микрофон не подключён, поэтому до его возвращения используется «{0}».",
+    "fr": "Le micro choisi n’est pas connecté : « {0} » est utilisé jusqu’à son retour.",
+    "de": "Das gewählte Mikrofon ist nicht verbunden, daher wird bis zu seiner Rückkehr „{0}“ verwendet."
   },
   "The chosen microphone isn't connected, so the default input is used until it's back.": {
     "ja": "選んだマイクが接続されていないため、再接続されるまで既定の入力を使います。",

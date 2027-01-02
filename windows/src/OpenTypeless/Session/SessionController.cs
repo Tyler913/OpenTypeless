@@ -14,7 +14,8 @@ internal sealed class SampleCounter
 {
     private long _count;
     public void Add(int n) => Interlocked.Add(ref _count, n);
-    public double Seconds => AudioFormat.Seconds((int)Interlocked.Read(ref _count));
+    public long Samples => Interlocked.Read(ref _count);
+    public double Seconds => AudioFormat.Seconds((int)Samples);
 }
 
 internal static class TranslationFallbackText
@@ -204,6 +205,13 @@ public sealed partial class SessionController
     private readonly Preconnector _preconnector = new();
     /// <summary>Silences the speakers while recording, when that's switched on.</summary>
     private readonly OutputMute _outputMute = new();
+    /// <summary>Since the running recording began, for what the microphone should have delivered (see <see cref="CaptureWatch.Summary"/>).</summary>
+    private readonly Stopwatch _captureClock = new();
+    /// <summary>
+    /// Why a recording's text may not be all that was said (the microphone went away, or dropped some of it), and which
+    /// recording's: said with its text, or after it, since the capsule goes on to the next phase at once.
+    /// </summary>
+    private (string RecordId, string Message)? _interruption;
     /// <summary>A clean-up started before the key was released, on the transcript a speculative tail gave.</summary>
     private SpeculativePolish? _speculativePolish;
     /// <summary>A mode's request started before the key was released (WO-144), on the transcript a speculative tail gave.</summary>
@@ -295,6 +303,7 @@ public sealed partial class SessionController
         NetworkStatus.Changed += _preconnector.Forget;
         _session.PhaseChanged += () =>
         {
+            KeepAwake.Follow(State);
             // The capsule is the dictation's from now on, whatever redo it showed (WO-167).
             if (State != SessionPhase.Idle) _redoRuns.CapsuleTaken();
             ReportDigitRun();
@@ -357,6 +366,9 @@ public sealed partial class SessionController
             if (_recorder.IsRecording && _openDeviceId == ChosenDeviceId) return;
             _recorder.Stop();
             _recorder.DeviceId = ChosenDeviceId;
+            _recorder.StandInIds = _settings.RecentMicrophones;
+            // The pre-roll fills from here on.
+            _sink.End();
             try
             {
                 _recorder.Start();
@@ -376,6 +388,9 @@ public sealed partial class SessionController
             _sink.End();
         }
     }
+
+    /// <summary>An audio device came or went: an output a recording left muted or lowered may be back.</summary>
+    public void DevicesChanged() => _outputMute.DevicesChanged();
 
     // MARK: - Hotkey events
 
@@ -1036,12 +1051,12 @@ public sealed partial class SessionController
 
     /// <summary>
     /// The name of the input this recording runs on, from the list read off the UI thread (<see cref="MicrophoneList"/>):
-    /// the chosen one when it was opened, else the default; "" when it isn't known.
+    /// the one it was opened on, else the default; "" when it isn't known.
     /// </summary>
     private string RecordingMicrophoneName()
     {
         if (MicrophoneList.Last is not { } microphones) return "";
-        var opened = _openDeviceId is { } openedId ? microphones.All.FirstOrDefault(m => m.Id == openedId) : null;
+        var opened = _recorder.OpenedDeviceId is { } openedId ? microphones.All.FirstOrDefault(m => m.Id == openedId) : null;
         return (opened ?? microphones.Default)?.Name ?? "";
     }
 
@@ -1173,7 +1188,7 @@ public sealed partial class SessionController
         WavFileWriter writer;
         try
         {
-            writer = new WavFileWriter(record.AudioPath);
+            writer = new WavFileWriter(record.AudioPath, appendsLater: true);
         }
         catch (Exception error)
         {
@@ -1222,11 +1237,13 @@ public sealed partial class SessionController
             if (status != before) _dispatcher.TryEnqueue(() => SilenceChanged(status, silence));
         });
         _preRollSeconds = AudioFormat.Seconds(preRoll);
+        _interruption = null;
         try
         {
             if (!_recorder.IsRecording)
             {
                 _recorder.DeviceId = ChosenDeviceId;
+                _recorder.StandInIds = _settings.RecentMicrophones;
                 _recorder.Start();
                 _openDeviceId = ChosenDeviceId;
             }
@@ -1241,6 +1258,9 @@ public sealed partial class SessionController
             Hud.Show(new HudPhase.Error(L("无法开始录音：", "Can't start recording: ") + error.Message), 4);
             return;
         }
+
+        _captureClock.Restart();
+        _recorder.BeginWatch();
 
         _record = record;
         _writer = writer;
@@ -1489,15 +1509,27 @@ public sealed partial class SessionController
         Hud.Model.ShowFinishing(null);
         _warmTimer?.Stop();
         _warmTimer = null;
-        // Stopping delivers what the recorder still holds, so a cold recorder stops first. After End nothing reaches
-        // the writer; a warm recorder goes back to filling the pre-roll.
-        if (!_settings.KeepMicrophoneWarm)
+        // Stopping delivers what the recorder still holds (WASAPI's last buffer is read once more, unlike on macOS), so a
+        // cold recorder is asked for that first. Closing the device, which can take a moment with a Bluetooth one, waits
+        // until the last chunk is out. After End nothing reaches the writer; a warm recorder goes back to filling the
+        // pre-roll.
+        var warm = _settings.KeepMicrophoneWarm;
+        if (!warm) _recorder.DeliverRest();
+        _sink.End(keepsPreRoll: warm);
+        var recorded = _captureClock.Elapsed.TotalSeconds;
+        var goesOn = audioEnded?.Invoke() == true;
+        AppLog.Info("audio", "captured " + CaptureWatch.Summary(
+            Math.Max(0, _counter.Samples - AudioFormat.SampleCount(_preRollSeconds)), recorded));
+        if (_recorder.EndWatch() && _interruption == null && _record is { } watched)
+        {
+            _interruption = (watched.Id, L("麦克风漏掉了一部分声音，文字可能不完整",
+                                           "The microphone dropped some of the audio — the text may be incomplete"));
+        }
+        if (!warm)
         {
             _recorder.Stop();
             _openDeviceId = null;
         }
-        _sink.End();
-        var goesOn = audioEnded?.Invoke() == true;
         // Before the stop sound, which would be lowered or muted too.
         _outputMute.Restore();
         _preview?.Stop();
@@ -1565,7 +1597,8 @@ public sealed partial class SessionController
             pipeline.Cancel();
             _history.Delete(record);
             Reset();
-            Hud.Show(new HudPhase.Hidden());
+            if (TakeInterruption(record.Id) is { } cut) Hud.Show(new HudPhase.Error(cut), 3);
+            else Hud.Show(new HudPhase.Hidden());
             return;
         }
 
@@ -1631,6 +1664,8 @@ public sealed partial class SessionController
             {
                 FailRun(record, error, generation, processing.Token);
             }
+            // Not said with the text: after whatever the capsule says instead (an answer, a failure, another notice).
+            if (TakeInterruption(record.Id) is { } cutShort) Hud.ShowWhenFree(new HudPhase.Error(cutShort), 3);
         }
 
         static TimeSpan TailLeft(long since)
@@ -1638,6 +1673,14 @@ public sealed partial class SessionController
             var left = ReleaseTail - Stopwatch.GetElapsedTime(since);
             return left > TimeSpan.Zero ? left : TimeSpan.Zero;
         }
+    }
+
+    /// <summary>Why the recording isn't all that was said, once; null when it is.</summary>
+    private string? TakeInterruption(string recordId)
+    {
+        if (_interruption is not { } interruption || interruption.RecordId != recordId) return null;
+        _interruption = null;
+        return interruption.Message;
     }
 
     /// <summary>
@@ -2136,6 +2179,7 @@ public sealed partial class SessionController
         {
             Hud.Model.Progress.Reach(new ProcessingProgress.Milestone.Delivered());
             if (record.Timing is { } timing) timing.Delivered = (timing.Transcription ?? 0) + begun.Elapsed.TotalSeconds;
+            notice ??= TakeInterruption(record.Id);
             var delivery = await Deliver(layout.Around(text), notice, generation, dictation, token, watchEdits: !translated,
                                          caret: snippetResult.CaretFromEnd > 0 ? (expanded, snippetResult.CaretFromEnd) : default((string, int)?));
             if (record.Timing != null) record.Timing.Delivery = delivery;
@@ -3139,6 +3183,8 @@ public sealed partial class SessionController
                 // Ctrl+V was sent but nothing took the text: it's on the clipboard.
                 var savedFailed = SaveToScratchpad(text, ScratchpadCapture.Outcome.NotPasted);
                 Finish(new HudPhase.Copied(savedFailed), savedFailed ? 2.2 : 1.6);
+                // Where the text is comes first here, then what's to know about it.
+                if (notice is { } failedNotice) Hud.ShowWhenFree(new HudPhase.Error(failedNotice), 3);
                 return "failed";
         }
     }
@@ -3639,6 +3685,7 @@ public sealed partial class SessionController
         _pipeline?.Cancel();
         // Also right after the key was released, while the last of the audio is still coming in: no waiting for it.
         if (IsCapturing) StopCapture();
+        _interruption = null;
         if (wasRecording)
         {
             if (_record is { } recording)
@@ -3709,8 +3756,9 @@ public sealed partial class SessionController
     {
         var effects = _session.FinishRequested();
         if (effects.Count == 0) return;
-        // Keep whatever was captured: process it rather than throwing it away.
-        Hud.Show(new HudPhase.Error(message), 2);
+        // Keep whatever was captured: process it rather than throwing it away. The capsule says why it ended once the text
+        // is in: now, it would go on to "working" at once.
+        if (_record is { } record) _interruption = (record.Id, message);
         CarryOut(effects);
     }
 

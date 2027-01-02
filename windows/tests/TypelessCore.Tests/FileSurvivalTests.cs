@@ -49,6 +49,17 @@ public class FileSurvivalTests
     }
 
     [Fact]
+    public void ATranscriptOfItsOwnIsNoStart()
+    {
+        var saved = new Dictionary<int, string> { [1] = "the second.", [0] = "The first," };
+        Assert.True(FileTranscription.IsStart("", saved));
+        Assert.True(FileTranscription.IsStart("The first, the second.", saved));
+        // A finished transcript whose segments were cleared for another language, or that says more than they do.
+        Assert.False(FileTranscription.IsStart("The first, the second.", new Dictionary<int, string>()));
+        Assert.False(FileTranscription.IsStart("The first, the second. The third.", saved));
+    }
+
+    [Fact]
     public void ARecordingEndsAndWarnsAsTheSharedCasesSay()
     {
         foreach (var item in Cases("recording-limit-cases", "cases"))

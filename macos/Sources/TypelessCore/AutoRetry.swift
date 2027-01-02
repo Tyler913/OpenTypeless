@@ -92,10 +92,12 @@ public enum AutoRetry {
     public struct Entry: Sendable {
         public var date: Date
         public var mark: Mark
+        public var isFile: Bool
 
-        public init(date: Date, mark: Mark) {
+        public init(date: Date, mark: Mark, isFile: Bool = false) {
             self.date = date
             self.mark = mark
+            self.isFile = isFile
         }
     }
 
@@ -132,9 +134,14 @@ public enum AutoRetry {
         let waiting = entries.enumerated().filter { mayRun($0.element, now: now) }
         guard !waiting.isEmpty else { return .nothing }
         // While the provider is in trouble, one entry finds out for all: the others wait as long as the last failure says.
-        let held = waiting.map { hold(after: $0.element.mark, conditions) }.max() ?? .distantPast
-        let start = max(held, freeSince.addingTimeInterval(quiet), conditions.networkBackAt.addingTimeInterval(settle))
-        let times = waiting.map { (index: $0.offset, date: $0.element.date, due: max(start, due($0.element.mark, conditions))) }
+        // A dictation never waits for what a file ran into, an hour's allowance say.
+        func held(_ entries: [(offset: Int, element: Entry)]) -> Date {
+            entries.map { hold(after: $0.element.mark, conditions) }.max() ?? .distantPast
+        }
+        let byAny = held(waiting), byDictations = held(waiting.filter { !$0.element.isFile })
+        let free = max(freeSince.addingTimeInterval(quiet), conditions.networkBackAt.addingTimeInterval(settle))
+        let times = waiting.map { (index: $0.offset, date: $0.element.date,
+                                   due: max(free, $0.element.isFile ? byAny : byDictations, due($0.element.mark, conditions))) }
         if let first = times.filter({ $0.due <= now }).max(by: { $0.date < $1.date }) { return .run(first.index) }
         return times.map(\.due).min().map { .wait($0) } ?? .nothing
     }

@@ -108,6 +108,7 @@ final class FileTranscriber: ObservableObject {
             record.status = .processing
             record.source = .file
             record.sourceName = url.lastPathComponent
+            record.fileCleanUp = cleanUp
             history.update(record)
             queue.append(Job(recordID: record.id, file: url, cleanUp: cleanUp, original: nil))
             progress[record.id] = .queued
@@ -117,27 +118,37 @@ final class FileTranscriber: ObservableObject {
     }
 
     /// Transcribes a file's saved recording again; the segments already transcribed are reused, as for a dictation.
+    /// With clean-up as it's set now, and if it's cut short it waits to be asked again.
     func retry(_ saved: DictationRecord) {
-        guard saved.isFile, saved.hasAudio, !isActive(saved.id) else { return }
         var record = saved
+        record.failure = nil
+        record.fileCleanUp = settings.fileCleanUp
+        start(record, was: saved)
+    }
+
+    /// `saved`: the entry as it was until now.
+    private func start(_ changed: DictationRecord, was saved: DictationRecord) {
+        guard saved.isFile, saved.hasAudio, !isActive(saved.id) else { return }
+        var record = changed
         record.status = .processing
         record.error = nil
         history.update(record)
         var original = saved
         original.failure = nil
-        queue.append(Job(recordID: record.id, file: nil, cleanUp: settings.fileCleanUp, original: original))
+        queue.append(Job(recordID: record.id, file: nil, cleanUp: record.fileCleanUp ?? settings.fileCleanUp, original: original))
         progress[record.id] = .queued
         startNext()
     }
 
     /// Goes on with a file whose failure time has mended (see `AutoRetry`): a retry nobody had to ask for. Counted as it
-    /// starts, and its mark stays until it ends, so that one cut short by a quit goes on at the next launch.
+    /// starts, and its mark stays until it ends, so that one cut short by a quit goes on at the next launch. With clean-up as
+    /// it was asked for, not as another file has it since.
     func resume(_ saved: DictationRecord) {
         guard let mark = saved.failure, !isActive(saved.id) else { return }
         var record = saved
         record.failure?.tries = mark.tries + 1
         AppLog.info("files", "\(saved.id) goes on by itself, attempt \(mark.tries + 1) (\(mark.cause))")
-        retry(record)
+        start(record, was: saved)
     }
 
     /// Stops a file: one waiting is taken off the queue (a new one deleted, a retry put back as it was); the one running
@@ -259,6 +270,7 @@ final class FileTranscriber: ObservableObject {
         let preset = reuses ? record.chunkTexts : [:]
         // The text of a file that stopped part-way is the start of this run's, not a version of its own.
         let goesOn = reuses && job.original?.status == .failed && record.polishedText == nil
+            && FileTranscription.isStart(record.rawText, of: record.chunkTexts)
         record.chunkTexts = preset
         record.chunkLayout = Chunker.layout
         record.chunkLanguage = language

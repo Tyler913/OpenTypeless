@@ -117,7 +117,7 @@ public static class AutoRetry
     private const double LongestWait = 7 * 24 * 60 * 60;
 
     /// <summary>A failed dictation or file that Re-transcribe could run: its recording is there, and it's no question or edit.</summary>
-    public readonly record struct Entry(DateTimeOffset Date, Mark Mark);
+    public readonly record struct Entry(DateTimeOffset Date, Mark Mark, bool IsFile = false);
 
     /// <param name="NetworkDown">The system says there's no network (and the provider isn't on this PC).</param>
     /// <param name="NetworkBackAt">When the network last changed while up, the launch included.</param>
@@ -140,17 +140,22 @@ public static class AutoRetry
     {
         if (conditions.NetworkDown || conditions.OverLimit || conditions.FreeSince is not { } freeSince) return new Decision.Nothing();
         // While the provider is in trouble, one entry finds out for all: the others wait as long as the last failure says.
-        var start = Later(freeSince + Quiet, conditions.NetworkBackAt + Settle);
+        // A dictation never waits for what a file ran into, an hour's allowance say.
+        var byDictations = Later(freeSince + Quiet, conditions.NetworkBackAt + Settle);
+        var byAny = byDictations;
         foreach (var entry in entries)
         {
-            if (MayRun(entry, now)) start = Later(start, HoldAfter(entry.Mark, conditions));
+            if (!MayRun(entry, now)) continue;
+            var held = HoldAfter(entry.Mark, conditions);
+            byAny = Later(byAny, held);
+            if (!entry.IsFile) byDictations = Later(byDictations, held);
         }
         int? first = null;
         DateTimeOffset? soonest = null;
         for (var i = 0; i < entries.Count; i++)
         {
             if (!MayRun(entries[i], now)) continue;
-            var due = Later(start, Due(entries[i].Mark, conditions));
+            var due = Later(entries[i].IsFile ? byAny : byDictations, Due(entries[i].Mark, conditions));
             if (soonest is not { } sooner || due < sooner) soonest = due;
             if (due <= now && (first is not { } best || entries[i].Date > entries[best].Date)) first = i;
         }

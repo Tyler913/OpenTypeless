@@ -80,6 +80,7 @@ public sealed class FileTranscriber
             record.Status = DictationStatus.Processing;
             record.Source = RecordSource.File;
             record.SourceName = Path.GetFileName(path);
+            record.FileCleanUp = cleanUp;
             _history.Update(record);
             _queue.Add(new Job(record.Id, path, cleanUp, null));
             _progress[record.Id] = new FileTranscription.Progress.Queued();
@@ -89,17 +90,29 @@ public sealed class FileTranscriber
         StartNext();
     }
 
-    /// <summary>Transcribes a file's saved recording again; the segments already transcribed are reused, as for a dictation.</summary>
+    /// <summary>
+    /// Transcribes a file's saved recording again; the segments already transcribed are reused, as for a dictation. With
+    /// clean-up as it's set now, and if it's cut short it waits to be asked again.
+    /// </summary>
     public void Retry(DictationRecord saved)
     {
-        if (!saved.IsFile || !saved.HasAudio || IsActive(saved.Id)) return;
         var record = saved.Copy();
+        record.Failure = null;
+        record.FileCleanUp = _settings.FileCleanUp;
+        Start(record, saved);
+    }
+
+    /// <param name="record">A copy to run.</param>
+    /// <param name="saved">The entry as it was until now.</param>
+    private void Start(DictationRecord record, DictationRecord saved)
+    {
+        if (!saved.IsFile || !saved.HasAudio || IsActive(saved.Id)) return;
         record.Status = DictationStatus.Processing;
         record.Error = null;
         _history.Update(record);
         var original = saved.Copy();
         original.Failure = null;
-        _queue.Add(new Job(record.Id, null, _settings.FileCleanUp, original));
+        _queue.Add(new Job(record.Id, null, record.FileCleanUp ?? _settings.FileCleanUp, original));
         _progress[record.Id] = new FileTranscription.Progress.Queued();
         Changed?.Invoke();
         StartNext();
@@ -108,6 +121,7 @@ public sealed class FileTranscriber
     /// <summary>
     /// Goes on with a file whose failure time has mended (see <see cref="AutoRetry"/>): a retry nobody had to ask for. Counted
     /// as it starts, and its mark stays until it ends, so that one cut short by a quit goes on at the next launch.
+    /// With clean-up as it was asked for, not as another file has it since.
     /// </summary>
     public void Resume(DictationRecord saved)
     {
@@ -115,7 +129,7 @@ public sealed class FileTranscriber
         var record = saved.Copy();
         record.Failure = mark with { Tries = mark.Tries + 1 };
         AppLog.Info("files", $"{saved.Id} goes on by itself, attempt {mark.Tries + 1} ({mark.Cause})");
-        Retry(record);
+        Start(record, saved);
     }
 
     /// <summary>
@@ -278,7 +292,8 @@ public sealed class FileTranscriber
         var reuses = FileTranscription.ReusesTranscripts(record.ChunkLayout, record.ChunkLanguage, language);
         var preset = reuses ? record.ChunkTexts : new Dictionary<int, string>();
         // The text of a file that stopped part-way is the start of this run's, not a version of its own.
-        var goesOn = reuses && job.Original?.Status == DictationStatus.Failed && record.PolishedText == null;
+        var goesOn = reuses && job.Original?.Status == DictationStatus.Failed && record.PolishedText == null
+            && FileTranscription.IsStart(record.RawText, record.ChunkTexts);
         record.ChunkTexts = new Dictionary<int, string>(preset);
         record.ChunkLayout = Chunker.Layout;
         record.ChunkLanguage = language;

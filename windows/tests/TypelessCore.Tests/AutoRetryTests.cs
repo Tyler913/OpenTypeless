@@ -68,7 +68,7 @@ public class AutoRetryTests
         var now = Time(cases["now"])!.Value;
         foreach (var item in cases["next"]!.AsArray())
         {
-            var entries = item!["entries"]!.AsArray().Select(n => new AutoRetry.Entry(Time(n!["date"])!.Value, Mark(n)!)).ToList();
+            var entries = item!["entries"]!.AsArray().Select(n => new AutoRetry.Entry(Time(n!["date"])!.Value, Mark(n)!, (bool?)n["isFile"] ?? false)).ToList();
             var conditions = new AutoRetry.Conditions((bool)item["networkDown"]!, Time(item["networkBackAt"])!.Value, Time(item["freeSince"]),
                                                       (bool)item["overLimit"]!);
             var outcome = item["expected"]!;

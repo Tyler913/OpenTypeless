@@ -126,6 +126,9 @@ import Testing
         let limited = APIError.http(status: 429, message: "slow down", retryAfter: 10)
         cooldown.note("a", after: limited, backoff: 1)
         cooldown.note("a", after: .http(status: 429, message: "", retryAfter: 2), backoff: 1)
+        // A limit that doesn't say when it ends: a file waits half a minute, but holds a dictation back for less than that waits.
+        cooldown.note("file", after: .http(status: 429, message: ""), backoff: 30)
+        #expect(cooldown.remaining("file")?.seconds == 8)
         #expect(cooldown.remaining("a")?.seconds == 10 && cooldown.remaining("a")?.error == limited)
         // Another model, or key, isn't held back.
         #expect(cooldown.remaining("b") == nil)

@@ -77,7 +77,7 @@ public sealed class AutoRetrier(SessionController controller)
         var waiting = Waiting(now);
         var over = UsageStore.Shared.MonthlySpend is { } month && SpendLimit.LevelOf(month.Spent, month.Limit) == SpendLimit.Level.Reached;
         var decision = AutoRetry.Next(
-            waiting.Select(record => new AutoRetry.Entry(record.Date, record.Failure!)).ToList(), now,
+            waiting.Select(record => new AutoRetry.Entry(record.Date, record.Failure!, record.IsFile)).ToList(), now,
             new AutoRetry.Conditions(controller.SpeechNeedsNetwork && NetworkStatus.IsDown, _networkBackAt, _freeSince, over));
         if (decision is AutoRetry.Decision.Run run && controller.CanRecover)
         {

@@ -34,6 +34,8 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     /// Why it failed, while that's something time can mend, and how often it was sent again by itself (see `AutoRetry`).
     /// Nil for anything else, and for an entry from before this was kept: those wait for Re-transcribe.
     var failure: AutoRetry.Mark?
+    /// Whether a file is to be cleaned up, as chosen when it was last asked for; nil for a dictation, and before it was kept.
+    var fileCleanUp: Bool?
     /// Per-chunk transcripts, so a retry only re-sends the chunks that failed.
     var chunkTexts: [Int: String] = [:]
     /// How the recording was cut into those chunks (`Chunker.layout`; nil before it was saved): a retry that cuts it

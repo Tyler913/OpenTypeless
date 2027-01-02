@@ -144,6 +144,9 @@ public class NetworkTests
         var limited = ApiException.Http(429, "slow down", 10);
         cooldown.Note("a", limited, 1);
         cooldown.Note("a", ApiException.Http(429, "", 2), 1);
+        // A limit that doesn't say when it ends: a file waits half a minute, but holds a dictation back for less than that waits.
+        cooldown.Note("file", ApiException.Http(429, ""), 30);
+        Assert.Equal(8, cooldown.Remaining("file")!.Value.Seconds);
         Assert.Equal(10, cooldown.Remaining("a")!.Value.Seconds);
         Assert.Equal(limited, cooldown.Remaining("a")!.Value.Error);
         // Another model, or key, isn't held back.
@@ -222,7 +225,6 @@ public class NetworkTests
         });
         Assert.Equal(5, calls);
     }
-
 
     [Fact]
     public async Task TheEndOfACooldownIsWaitedForNotCountedUp()

@@ -135,6 +135,13 @@ public static class FileTranscription
         layout == Chunker.Layout && (savedLanguage ?? language) == language;
 
     /// <summary>
+    /// Whether <paramref name="text"/> is only what the saved segments come to, the start of a run that goes on from them,
+    /// rather than a transcript of its own: one of those becomes an earlier version before anything takes its place.
+    /// </summary>
+    public static bool IsStart(string text, IReadOnlyDictionary<int, string> chunkTexts) =>
+        text.Length == 0 || text == TranscriptJoiner.Join(chunkTexts.OrderBy(pair => pair.Key).Select(pair => pair.Value));
+
+    /// <summary>
     /// <paramref name="seconds"/> as a file of <paramref name="fileBytes"/> gives its own length; 0 (not known) when that can't
     /// be: nothing at all, or so long that a second of it would be under <see cref="LeastBytesPerSecond"/>. A damaged or
     /// unfinished file can say it lasts for weeks, and would be turned down for want of disk space.

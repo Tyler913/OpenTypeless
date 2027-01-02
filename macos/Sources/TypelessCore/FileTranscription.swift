@@ -95,6 +95,12 @@ public enum FileTranscription {
         layout == Chunker.layout && (savedLanguage ?? language) == language
     }
 
+    /// Whether `text` is only what the saved segments come to, the start of a run that goes on from them, rather than a
+    /// transcript of its own: one of those becomes an earlier version before anything takes its place.
+    public static func isStart(_ text: String, of chunkTexts: [Int: String]) -> Bool {
+        text.isEmpty || text == TranscriptJoiner.join(chunkTexts.sorted { $0.key < $1.key }.map(\.value))
+    }
+
     /// `seconds` as a file of `fileBytes` gives its own length; 0 (not known) when that can't be: nothing at all, or so long
     /// that a second of it would be under `leastBytesPerSecond`. A damaged or unfinished file can say it lasts for weeks, and
     /// would be turned down for want of disk space.

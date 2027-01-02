@@ -41,6 +41,14 @@ import Testing
         }
     }
 
+    @Test func aTranscriptOfItsOwnIsNoStart() {
+        let saved = [1: "the second.", 0: "The first,"]
+        #expect(FileTranscription.isStart("", of: saved) && FileTranscription.isStart("The first, the second.", of: saved))
+        // A finished transcript whose segments were cleared for another language, or that says more than they do.
+        #expect(!FileTranscription.isStart("The first, the second.", of: [:]))
+        #expect(!FileTranscription.isStart("The first, the second. The third.", of: saved))
+    }
+
     @Test func theTracksAPlayerPlaysAreRead() throws {
         for item in try Self.cases("heard") {
             let tracks = (item["tracks"] as! [[Any]]).map { (id: Int32(Self.int($0[0])), isOn: $0[1] as! Bool) }

@@ -51,6 +51,8 @@ public sealed class DictationRecord
     /// Re-transcribe.
     /// </summary>
     [JsonPropertyName("failure")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutoRetry.Mark? Failure { get; set; }
+    /// <summary>Whether a file is to be cleaned up, as chosen when it was last asked for; null for a dictation, and before it was kept.</summary>
+    [JsonPropertyName("fileCleanUp")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? FileCleanUp { get; set; }
     /// <summary>Per-chunk transcripts, so a retry only re-sends the chunks that failed.</summary>
     [JsonPropertyName("chunkTexts")] public Dictionary<int, string> ChunkTexts { get; set; } = new();
     /// <summary>

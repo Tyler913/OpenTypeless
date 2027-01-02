@@ -59,7 +59,7 @@ final class AutoRetrier {
         if controller.redoing || controller.triesOnDevice { return ask(again: now.addingTimeInterval(AutoRetry.quiet)) }
         let waiting = entries(now: now)
         let over = UsageStore.shared.monthlySpend.map { SpendLimit.level(spent: $0.spent, limit: $0.limit) == .reached } ?? false
-        let decision = AutoRetry.next(waiting.map { AutoRetry.Entry(date: $0.date, mark: $0.mark) }, now: now, AutoRetry.Conditions(
+        let decision = AutoRetry.next(waiting.map { AutoRetry.Entry(date: $0.date, mark: $0.mark, isFile: $0.isFile) }, now: now, AutoRetry.Conditions(
             networkDown: controller.speechNeedsNetwork && NetworkStatus.shared.isDown, networkBackAt: networkBackAt,
             freeSince: freeSince, overLimit: over))
         if case let .run(index) = decision, controller.canRecover {

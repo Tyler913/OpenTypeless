@@ -18,9 +18,9 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// The first page. In use it's four parts: the band (<see cref="Band"/>), the one card, with how to dictate, the time
-/// dictating saved, the last 30 days drawn as the voice they were, and four figures; <b>Recent</b>, the log of the last
-/// dictations, open on the page; beside it <b>Activity</b>, a square a day; and <b>Modes</b>, each with the key that starts it. At the size the window opens at all of it
+/// The first page. In use it's three parts: the card (<see cref="Band"/>), with how to dictate, the time
+/// dictating saved, four figures, and the last weeks a square a day; <b>Recent</b>, the log of the last
+/// dictations, open on the page; and <b>Modes</b>, each with the key that starts it. At the size the window opens at all of it
 /// is in sight. Before the first dictation it's the same page, waiting (<see cref="FirstDayCard"/>): the card has somewhere to
 /// try the key and the setup checklist, and Recent says what will stand there.
 /// </summary>
@@ -69,10 +69,7 @@ public sealed class HomePage : PageBase
     private (string Recent, string Others)? _shownKey;
     /// <summary>A change came while the window was minimised: looked at again when it's back on screen.</summary>
     private bool _stale;
-    /// <summary>The window whose Home has shown its bars since it was opened: they come in once an opening, not with each visit.</summary>
-    private static WeakReference<SettingsWindow>? _greeted;
-    /// <summary>Today's words as the chart last drew them, and when the newest line of Recent was said: what's more has just come.</summary>
-    private (DateOnly Day, int Words)? _drawnToday;
+    /// <summary>When the newest line of Recent was said: a later one has just come.</summary>
     private DateTimeOffset? _newest;
     /// <summary>Recent as drawn, to replace alone when only it changed; null when there's none.</summary>
     private Border? _recent;
@@ -188,7 +185,7 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>
-    /// What Home draws, as text: the Recent list, and the rest (the figures, the chart's days, the
+    /// What Home draws, as text: the Recent list, and the rest (the figures, the days, the
     /// spend, the notices, the language and the theme) apart, so that a change of Recent alone can be drawn without the
     /// rest. Equal keys draw the same page. The strip follows the settings in place (<see cref="UpdateStrip"/>).
     /// </summary>
@@ -202,7 +199,7 @@ public sealed class HomePage : PageBase
             .Append(string.Join(",", _settings.Hotkey.KeyCaps)).Append('|').Append(_settings.TypingWordsPerMinute).Append('|');
         if (!ledger.IsEmpty)
         {
-            // Every day the chart could show, and the figures with the spend and the limit.
+            // Every day the weeks could show, and the figures with the spend and the limit.
             var days = new HashCode();
             foreach (var (day, usage) in ledger.Days)
             {
@@ -303,7 +300,7 @@ public sealed class HomePage : PageBase
             }
             body.Add(lead);
             _recent = new Border { Child = Recent() };
-            body.Add(LogAndActivity(_recent, ActivityPart(ledger)));
+            body.Add(_recent);
             // WO-210: once, to someone who dictates and has no mode of their own.
             if (OffersMode(all)) body.Add(TeachRow());
         }
@@ -418,92 +415,46 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>
-    /// The band in use. Everything in it stands on four columns: how to dictate across the top with Open Scratchpad at its
-    /// end; the time saved in the first column, level with the chart's middle, and the chart over the other three
-    /// (<see cref="BandChart"/>); then, under a hairline, a figure to a column. Narrower than <see cref="HomeLayout.AbreastFrom"/>
-    /// the figures stand two and two and the time saved keeps its own width, and under <see cref="HomeLayout.ChartBesideFrom"/>
-    /// the chart stands under it.
+    /// The card in use: how to dictate across the top with Open Scratchpad at its end; then the figures, the time saved over the
+    /// four others two and two in a column of one width, and beside them the weeks, which have the rest. The same at every
+    /// width: a wider page shows more weeks. As macOS.
     /// </summary>
     private Grid Band(UsageLedger ledger, UsageTotals all)
     {
-        var head = HeadLine(leads: false);
-        var saved = TimeSaved(all);
-        var chart = new BandChart(ledger, Growth(ledger));
-        // The time saved's own width isn't one of the four columns on a narrow page, so the two have a grid of their own.
-        var savedColumn = new ColumnDefinition();
-        var lead = new Grid
+        var figures = new Grid
         {
-            ColumnDefinitions = { savedColumn, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
-            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } },
-            Margin = new Thickness(0, Space.L, 0, 0),
-            Children = { saved, chart },
+            ColumnSpacing = HomeLayout.FigureGap,
+            VerticalAlignment = VerticalAlignment.Top,
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
         };
-        // The bars stand 6 in from the chart's own edges, so it's as far to the rule as to the words over them.
-        var rule = new Microsoft.UI.Xaml.Shapes.Rectangle { Height = 1, Fill = Sheet.HairlineBrush, Margin = new Thickness(0, Space.S, 0, Space.M) };
-        var figures = Figures(ledger, all);
-
-        var grid = new Grid { ColumnSpacing = HomeLayout.FigureGap, Children = { head, lead, rule } };
-        foreach (var figure in figures) grid.Children.Add(figure);
-        for (var i = 0; i < figures.Length; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var i = 0; i < 5; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        static void Put(FrameworkElement element, int row, int column, int span)
+        for (var i = 0; i < 3; i++) figures.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var saved = TimeSaved(all);
+        Grid.SetColumnSpan(saved, 2);
+        figures.Children.Add(saved);
+        var each = Figures(ledger, all);
+        for (var i = 0; i < each.Length; i++)
         {
-            Grid.SetRow(element, row);
-            Grid.SetColumn(element, column);
-            Grid.SetColumnSpan(element, span);
+            Grid.SetRow(each[i], 1 + i / 2);
+            Grid.SetColumn(each[i], i % 2);
+            // The spend is a button whose ground reaches past its text: its own margin is kept in that.
+            var top = i < 2 ? Space.L + Space.XS : Space.L;
+            each[i].Margin = each[i] is Button ? new Thickness(-Space.S, top - Space.XS, -Space.S, -Space.XS) : new Thickness(0, top, 0, 0);
+            figures.Children.Add(each[i]);
         }
-        Put(head, 0, 0, 4);
-        Put(lead, 1, 0, 4);
-        Put(rule, 2, 0, 4);
-        bool? shown = null;
-        void Lay(double width)
+        var head = HeadLine(leads: false);
+        var activity = ActivityPart(ledger);
+        Grid.SetColumnSpan(head, 2);
+        Grid.SetRow(figures, 1);
+        Grid.SetRow(activity, 1);
+        Grid.SetColumn(activity, 1);
+        return new Grid
         {
-            if (width <= 0) return;
-            var page = width + 2 * Sheet.PanelInset;
-            var column = HomeLayout.SavedColumn(page, Sheet.PanelInset);
-            var beside = column > 0;
-            savedColumn.Width = new GridLength(column);
-            lead.ColumnSpacing = beside ? HomeLayout.FigureGap : 0;
-            Put(saved, 0, 0, beside ? 1 : 2);
-            Put(chart, beside ? 0 : 1, beside ? 1 : 0, beside ? 1 : 2);
-            chart.Margin = new Thickness(0, beside ? 0 : Space.M, 0, 0);
-            var abreast = HomeLayout.IsAbreast(page);
-            if (shown == abreast) return;
-            shown = abreast;
-            for (var i = 0; i < figures.Length; i++)
-            {
-                if (abreast) Put(figures[i], 3, i, 1);
-                else Put(figures[i], 3 + i / 2, i % 2 * 2, 2);
-                // The spend is a button whose ground reaches past its text: its own margin is kept in that.
-                var top = !abreast && i >= 2 ? Space.L : 0;
-                figures[i].Margin = figures[i] is Button ? new Thickness(-Space.S, top - Space.XS, -Space.S, -Space.XS) : new Thickness(0, top, 0, 0);
-            }
-        }
-        Lay(Body.ActualWidth > 0 ? Body.ActualWidth - 2 * Sheet.PanelInset : NarrowWidth);
-        grid.SizeChanged += (_, e) => Lay(e.NewSize.Width);
-        return grid;
-    }
-
-    /// <summary>How the chart's bars come in: all of them as the window's Home is first seen, today's after a dictation, else not at all.</summary>
-    private VoiceGrowth? Growth(UsageLedger ledger)
-    {
-        var day = UsageStore.Today;
-        var now = ledger.Day(day)?.Words ?? 0;
-        var before = _drawnToday;
-        _drawnToday = (day, now);
-        if (_greeted?.TryGetTarget(out var seen) != true || seen != _window)
-        {
-            var window = _window;
-            _greeted = new WeakReference<SettingsWindow>(window);
-            void Forget()
-            {
-                window.Hidden -= Forget;
-                _greeted = null;
-            }
-            window.Hidden += Forget;
-            return new VoiceGrowth();
-        }
-        return before is { } drawn && drawn.Day == day && now > drawn.Words ? new VoiceGrowth(drawn.Words) : null;
+            ColumnSpacing = HomeLayout.FiguresGap,
+            RowSpacing = Space.L,
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(HomeLayout.FiguresWidth) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } },
+            Children = { head, figures, activity },
+        };
     }
 
     /// <summary>"Time saved" with its "?" over the hero figure, scaled down whole where its column is narrower than it.</summary>
@@ -525,14 +476,14 @@ public sealed class HomePage : PageBase
             StretchDirection = StretchDirection.DownOnly,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        return new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, value } };
+        return new StackPanel { Children = { title, value } };
     }
 
     /// <summary>
     /// The card before the first dictation, with the used one's outline, so that nothing has to go away later: how to dictate
     /// across the top, with Open Scratchpad at its end; then where the key is tried (<see cref="TryBox"/>, no box of its own: the
-    /// words land on the card, under the voice's bars) with the setup checklist beside it past a hairline, or over it where the
-    /// used card's figures stand two and two; and at the foot what else the key does.
+    /// words land on the card, under the voice's bars) with the setup checklist beside it, or over it where the
+    /// page is narrow; and at the foot what else the key does.
     /// </summary>
     private Border FirstDayCard()
     {
@@ -566,7 +517,6 @@ public sealed class HomePage : PageBase
         };
         AutomationProperties.SetAccessibilityView(_tryMark, AccessibilityView.Raw);
         var field = new Grid { Children = { box, _tryMark } };
-        _tryList.BorderBrush = Sheet.HairlineBrush;
         var columns = new Grid
         {
             Margin = new Thickness(0, Space.XL, 0, Space.XL),
@@ -588,10 +538,8 @@ public sealed class HomePage : PageBase
             Grid.SetColumnSpan(field, beside ? 1 : 2);
             Grid.SetColumn(_tryList, beside ? 1 : 0);
             Grid.SetColumnSpan(_tryList, beside ? 1 : 2);
-            _tryList.Width = beside ? ChecklistWidth + Space.XL + 1 : double.NaN;
-            _tryList.BorderThickness = beside ? new Thickness(1, 0, 0, 0) : new Thickness(0, 0, 0, 1);
-            _tryList.Padding = beside ? new Thickness(Space.XL, 0, 0, 0) : new Thickness(0, 0, 0, Space.L);
-            _tryList.Margin = beside ? new Thickness(Space.XXL, 0, 0, 0) : new Thickness(0, 0, 0, Space.XL);
+            _tryList.Width = beside ? ChecklistWidth : double.NaN;
+            _tryList.Margin = beside ? new Thickness(Space.XXXL, 0, 0, 0) : new Thickness(0, 0, 0, Space.XL);
         }
         Lay(Body.ActualWidth > 0 ? Body.ActualWidth - 2 * Sheet.PanelInset : NarrowWidth);
         columns.SizeChanged += (_, e) => Lay(e.NewSize.Width);
@@ -642,8 +590,8 @@ public sealed class HomePage : PageBase
     // MARK: The figures
 
     /// <summary>
-    /// What the dictations add up to, a column each: the words, the speed, the dictations, and the spend with its period. The
-    /// time saved over them leads; these are a row of quiet facts.
+    /// What the dictations add up to: the words, the speed, the dictations, and the spend with its period. The time saved over
+    /// them leads; these are quiet facts.
     /// </summary>
     private FrameworkElement[] Figures(UsageLedger ledger, UsageTotals all)
     {
@@ -687,8 +635,9 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>
-    /// The spend's figure, all of it the button that opens the rest: "Spend", its period with a small "⌄", the month's split
-    /// between speech and clean-up or, while one is set, the limit's bar, and the month's amount.
+    /// The spend's figure, all of it the button that opens the rest: "Spend", the month's amount and, as the other figures' lines
+    /// do, its time under it, with a small "⌄"; while a limit is set, the limit's bar. The split between speech and clean-up is
+    /// the tooltip, and in what it opens.
     /// </summary>
     private Button Spend(UsageTotals today, UsageTotals month, UsageTotals all)
     {
@@ -702,10 +651,9 @@ public sealed class HomePage : PageBase
         chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         chevron.RenderTransform = new RotateTransform { Angle = 90 };
         chevron.VerticalAlignment = VerticalAlignment.Center;
-        var name = TextRow.Before(title, new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { period, chevron } }, Space.S);
-        var split = limit is null && month.Cost > 0 ? SplitText(month) : null;
-        var content = FigureColumn(name, value, null);
-        if (split != null) content.Children.Add(OneLine(split));
+        var split = month.Cost > 0 ? SplitText(month) : null;
+        var content = FigureColumn(title, value, null);
+        content.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { period, chevron } });
         if (limit is { } cap) content.Children.Add(LimitBar(month.Cost, cap, new Thickness(0, Space.XS, 0, 0)));
         var spend = new Button
         {
@@ -732,20 +680,6 @@ public sealed class HomePage : PageBase
             ToolTipService.SetToolTip(spend, split);
         }
         return spend;
-    }
-
-    /// <summary>
-    /// What the month's spend went to, always on one line, as the other figures' lines are: where its column has no room for
-    /// both parts ("Speech $0.19 · Clean-up $0.10") it's the first. The tooltip, Narrator and what a click opens have both.
-    /// </summary>
-    private static Grid OneLine(string split)
-    {
-        var text = Ui.Text(split, TextRole.Caption, Ui.Secondary);
-        // A grid, so that the width to fit is the column's and not the text's own.
-        var line = new Grid { Children = { text } };
-        var whole = TextFit.Width(text, split);
-        line.SizeChanged += (_, e) => text.Text = whole <= e.NewSize.Width ? split : split.Split(" · ")[0];
-        return line;
     }
 
     /// <summary>
@@ -912,7 +846,7 @@ public sealed class HomePage : PageBase
             Width = width, Height = height, RadiusX = width / 2, RadiusY = width / 2, Fill = fill, VerticalAlignment = VerticalAlignment.Center,
         });
         foreach (var height in MarkBars) Bar(MarkBar, height, Brand.VoiceFillBrush);
-        if (state == SessionPhase.Processing) Bar(HomeLayout.CaretWidth, MarkHeight, Brand.CaretBrush);
+        if (state == SessionPhase.Processing) Bar(2, MarkHeight, Brand.CaretBrush);
         if (state == SessionPhase.Recording) mark.Loaded += (_, _) => Breathe(mark);
         return mark;
     }
@@ -1040,42 +974,21 @@ public sealed class HomePage : PageBase
         return part;
     }
 
-    /// <summary>
-    /// The log and the activity: side by side on a page with room for both (<see cref="HomeLayout.ActivityBesideFrom"/>), the
-    /// activity as wide as its sixteen weeks; narrower, one over the other. As macOS.
-    /// </summary>
-    private Grid LogAndActivity(FrameworkElement log, FrameworkElement activity)
-    {
-        var second = new ColumnDefinition();
-        var both = new Grid
-        {
-            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, second },
-            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } },
-            Children = { log, activity },
-        };
-        bool? shown = null;
-        void Lay(double width)
-        {
-            var beside = width >= HomeLayout.ActivityBesideFrom;
-            if (shown == beside) return;
-            shown = beside;
-            second.Width = new GridLength(beside ? HomeLayout.ActivityWidth : 0);
-            both.ColumnSpacing = beside ? HomeLayout.ActivityGap : 0;
-            both.RowSpacing = beside ? 0 : Sheet.PartGap;
-            Grid.SetRow(activity, beside ? 0 : 1);
-            Grid.SetColumn(activity, beside ? 1 : 0);
-        }
-        Lay(Body.ActualWidth > 0 ? Body.ActualWidth : NarrowWidth);
-        both.SizeChanged += (_, e) => Lay(e.NewSize.Width);
-        return both;
-    }
+    private const double ActivityTitleHeight = 20;
 
-    /// <summary>The days of the last weeks, a square each, open on the page under their heading, and what the shades mean.</summary>
-    private StackPanel ActivityPart(UsageLedger ledger) => new()
+    /// <summary>
+    /// The days of the last weeks, a square each, beside the figures: what they are, as a figure says it, the grid, and what its
+    /// shades mean.
+    /// </summary>
+    private static StackPanel ActivityPart(UsageLedger ledger)
     {
-        VerticalAlignment = VerticalAlignment.Top,
-        Children = { new PartHeading(L("使用记录", "Activity")), new ActivityHeatmap { Ledger = ledger }, new ActivityLegend() },
-    };
+        var title = Ui.Text(L("使用记录", "Activity"), TextRole.Caption, Ui.Secondary);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
+        // As tall as the time saved's line with its "?", so the two stand on one line.
+        var head = new Grid { Height = ActivityTitleHeight, Margin = new Thickness(0, 0, 0, Space.XS), Children = { title } };
+        return new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { head, new ActivityHeatmap { Ledger = ledger }, new ActivityLegend() } };
+    }
 
     /// <summary>The mode that ran, for a dictation that wasn't plain: the speaker's own, or Ask, Edit selection, Translate.</summary>
     private static string? ModeOf(DictationRecord record)
@@ -1300,8 +1213,8 @@ public sealed class HomePage : PageBase
     private static Brush CleanupBrush() => ActivityHeatmap.Faded(Brand.InkBrush, 0.5);
 
     /// <summary>
-    /// The Spend card (WO-33): a list of three rows evenly spaced down the card, Today, This month and All time, hairlines
-    /// between them, so the card has no hole whatever its height. The month is the one emphasised: its amount in Title2,
+    /// The Spend card (WO-33): a list of three rows evenly spaced down the card, Today, This month and All time,
+    /// so the card has no hole whatever its height. The month is the one emphasised: its amount in Title2,
     /// under it how it splits between speech and clean-up as a thin two-colour bar with a one-line legend, or the monthly
     /// limit's bar while one is set (the legend stays). Today's and all time's split are on their rows' tooltips. Every
     /// figure the card showed is still here.
@@ -1309,7 +1222,7 @@ public sealed class HomePage : PageBase
     private static Grid SpendSummary(UsageTotals today, UsageTotals month, UsageTotals all, double? limit)
     {
         var grid = new Grid { Padding = new Thickness(Space.L, Space.XS, Space.L, Space.L) };
-        // Rows that size to their content, and between them flexible room with a hairline in its middle: the rows share
+        // Rows that size to their content, and between them flexible room: the rows share
         // whatever height the card has (as tall as the activity grid beside it), at least 8 px apart.
         void Add(FrameworkElement? element, bool flexible = false)
         {
@@ -1323,7 +1236,6 @@ public sealed class HomePage : PageBase
         void Gap()
         {
             Add(null, flexible: true);
-            Add(new Microsoft.UI.Xaml.Shapes.Rectangle { Height = 1, Fill = Palette.Theme("DividerStrokeColorDefaultBrush") });
             Add(null, flexible: true);
         }
         Add(SpendRow(L("今天", "Today"), today));
@@ -1516,7 +1428,7 @@ internal sealed class ActivityLegend : UserControl
         Margin = new Thickness(0, HomeLayout.LegendGap, 0, 0);
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
         Loaded += (_, _) => Render();
-        // The ink is the theme's: drawn again when it changes.
+        // The colours are the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render();
     }
 
@@ -1546,7 +1458,7 @@ internal sealed class ActivityLegend : UserControl
 }
 
 /// <summary>
-/// The last weeks, one column per week, one square per day, shaded in ink by how much was dictated, today's square ringed in the
+/// The last weeks, one column per week, one square per day, in the voice's amber by how much was dictated, today's square ringed in the
 /// text's colour. The width decides how many weeks (<see cref="HomeLayout.Activity"/>), so the grid reaches both its edges. The
 /// day under the pointer says its date, dictations and words in a bubble; what the shades mean is the "?"'s to say. The
 /// squares are one shape a shade (<see cref="ShapeRun"/>).
@@ -1576,7 +1488,7 @@ internal sealed class ActivityHeatmap : UserControl
         {
             if (HomeLayout.Activity(e.NewSize.Width) != _metrics) Render();
         };
-        // The ink is the theme's: drawn again when it changes.
+        // The colours are the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render();
         // The "?" in the grid's corner shows while the pointer is over the grid (it's always there for the keyboard).
         PointerEntered += (_, _) => SetPointerInside(true);
@@ -1822,20 +1734,17 @@ internal sealed class ActivityHeatmap : UserControl
     }
 
     /// <summary>
-    /// Empty days a faint neutral, busier days a ramp of ink in <paramref name="theme"/>. High contrast has no Brand colours:
-    /// there the levels are the system's colour, faded.
+    /// Empty days a faint neutral, busier days a ramp up to the voice's amber in <paramref name="theme"/>: what was said, day by
+    /// day. High contrast has no Brand colours: there the levels are the system's colour, faded.
     /// </summary>
     public static Brush Shade(int level, ElementTheme theme, bool highContrast) => level switch
     {
         0 => Faded(Ui.Primary, 0.07),
-        // 4.1: a grey ramp in ink, not amber (a wall of orange squares looked generated); as macOS.
-        1 => highContrast ? Faded(Brand.VoiceFillBrush, 0.3) : Ink(theme, 0.14),
-        2 => highContrast ? Faded(Brand.VoiceFillBrush, 0.5) : Ink(theme, 0.28),
-        3 => highContrast ? Faded(Brand.VoiceFillBrush, 0.75) : Ink(theme, 0.48),
-        _ => highContrast ? Faded(Brand.VoiceFillBrush, 1) : Ink(theme, 0.72),
+        1 => highContrast ? Faded(Brand.VoiceFillBrush, 0.3) : new SolidColorBrush(Brand.Of(Brand.Heat1, theme)),
+        2 => highContrast ? Faded(Brand.VoiceFillBrush, 0.5) : new SolidColorBrush(Brand.Of(Brand.Heat2, theme)),
+        3 => highContrast ? Faded(Brand.VoiceFillBrush, 0.75) : new SolidColorBrush(Brand.Of(Brand.Heat3, theme)),
+        _ => highContrast ? Faded(Brand.VoiceFillBrush, 1) : new SolidColorBrush(Brand.Of(Brand.VoiceFill, theme)),
     };
-
-    private static SolidColorBrush Ink(ElementTheme theme, double opacity) => new(Brand.Rgb(theme == ElementTheme.Dark ? Brand.Ink.Dark : Brand.Ink.Light, opacity));
 
     /// <summary>A new brush in <paramref name="brush"/>'s colour at <paramref name="opacity"/>: a theme's brush is shared, and isn't faded in place.</summary>
     internal static SolidColorBrush Faded(Brush brush, double opacity) =>

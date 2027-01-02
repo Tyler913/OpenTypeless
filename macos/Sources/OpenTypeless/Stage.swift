@@ -249,7 +249,9 @@ private struct StageSides: Layout {
         let side: CGFloat = 20
         var result = Placed()
         for index in 0..<8 {
-            let tall = height(subviews[index], width)
+            // What's said has no caret beside it here: its heading is as wide as its words, which leaves its line no room.
+            let across = index == 0 ? min(width, subviews[index].sizeThatFits(.unspecified).width) : width
+            let tall = height(subviews[index], across)
             let gap: CGFloat
             switch index % 4 {
             case 0: gap = index == 0 ? 0 : side
@@ -258,7 +260,7 @@ private struct StageSides: Layout {
             default: gap = foot
             }
             let top = tall > 0 ? result.height + gap : result.height
-            result.frames.append(CGRect(x: 0, y: top, width: width, height: tall))
+            result.frames.append(CGRect(x: 0, y: top, width: across, height: tall))
             result.height = top + tall
         }
         return result
@@ -284,7 +286,8 @@ private struct StageSides: Layout {
     }
 }
 
-/// A side's mark and name; what's said has a hairline after it that runs on to the caret. Seen only: the side's words have
+/// A side's mark and name; what's said has a hairline after it that runs on to the caret beside it, and none where the sides
+/// stand one over the other: there it would lead nowhere. Seen only: the side's words have
 /// its name for VoiceOver.
 private struct StageHeading<Mark: View>: View {
     let label: String
@@ -301,7 +304,7 @@ private struct StageHeading<Mark: View>: View {
                 .lineLimit(1)
                 .fixedSize()
                 .fitProbe(label, .detail)
-            if ruled { SheetHairline().padding(.leading, Space.xs) }
+            if ruled { SheetHairline().frame(minWidth: 0, idealWidth: 0).padding(.leading, Space.xs) }
         }
         .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
         .accessibilityHidden(true)

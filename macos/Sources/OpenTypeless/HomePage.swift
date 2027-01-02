@@ -4,9 +4,9 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
-/// The first page. In use it's four parts: the band (`InUseStage`), the one card, with how to dictate, the time dictating
-/// saved, the last 30 days drawn as the voice they were, and four figures; Recent, the log of the last dictations, open on the
-/// page (`RecentLog`); beside it Activity, a square a day (`ActivityPart`); and Modes, each with the key that starts it (`ModeStrip`). At the size the window opens at all of it is
+/// The first page. In use it's three parts: the card (`InUseStage`), with how to dictate, the time dictating
+/// saved, four figures, and the last weeks, a square a day (`ActivityPart`); Recent, the log of the last dictations, open on the
+/// page (`RecentLog`); and Modes, each with the key that starts it (`ModeStrip`). At the size the window opens at all of it is
 /// in sight. Before the first dictation it's the same page, waiting (`FirstDayStage`): the card has somewhere to try the key and
 /// the setup checklist, and Recent says what will stand there.
 struct HomePage: View {
@@ -77,7 +77,7 @@ struct HomePage: View {
                 }
             }
             StageBand {
-                InUseStage(settings: settings, navigation: navigation, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
+                InUseStage(settings: settings, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
             }
             if all.unpriced > 0 {
                 Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
@@ -87,10 +87,7 @@ struct HomePage: View {
                 }
             }
         }
-        LogAndActivity {
-            recent(isFirst: false)
-            ActivityPart(ledger: ledger, today: today)
-        }
+        recent(isFirst: false)
         if offersMode(dictations: all.dictations, unpriced: all.unpriced) {
             TeachModeRow { takeUpMode() } close: { settleMode() }
         }
@@ -295,29 +292,38 @@ private struct HeadLine: View {
     }
 }
 
-/// The band in use. Everything in it stands on four columns (`BandColumns`): how to dictate across the top with Open Scratchpad
-/// at its end; the time saved in the first column and the chart over the other three; then, under a hairline, a figure to a
-/// column. On a narrow page the time saved keeps its own width and the figures stand two and two; narrower still, the chart
-/// stands under the time saved.
+/// The card in use: how to dictate across the top with Open Scratchpad at its end; then the figures, the time saved over the four
+/// others two and two in a column of one width, and beside them the weeks, which have the rest. The same at every width: a wider
+/// page shows more weeks.
 private struct InUseStage: View {
     @ObservedObject var settings: AppSettings
-    let navigation: SettingsNavigation
     let ledger: UsageLedger
     let today: CalendarDay
     let wpm: Int
     let spendHelp: String
 
     var body: some View {
-        let all = ledger.totals()
         VStack(alignment: .leading, spacing: Space.l) {
             HeadLine(settings: settings)
-            BandColumns {
-                saved(all)
-                BandChart(navigation: navigation, ledger: ledger, today: today)
-                SheetHairline()
-                WordsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
-                SpeedFigure(all: all, month: ledger.month(today))
-                DictationsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
+            HStack(alignment: .top, spacing: CGFloat(HomeLayout.figuresGap)) {
+                figures.frame(width: CGFloat(HomeLayout.figuresWidth))
+                ActivityPart(ledger: ledger, today: today)
+            }
+        }
+    }
+
+    private var figures: some View {
+        let all = ledger.totals()
+        let now = ledger.today(today)
+        let month = ledger.month(today)
+        return VStack(alignment: .leading, spacing: Space.l) {
+            saved(all).padding(.bottom, Space.xs)
+            HStack(alignment: .top, spacing: CGFloat(HomeLayout.figureGap)) {
+                WordsFigure(all: all, today: now, month: month)
+                SpeedFigure(all: all, month: month)
+            }
+            HStack(alignment: .top, spacing: CGFloat(HomeLayout.figureGap)) {
+                DictationsFigure(all: all, today: now, month: month)
                 SpendFigure(settings: settings, ledger: ledger, today: today, help: spendHelp)
             }
         }
@@ -353,8 +359,8 @@ private struct InUseStage: View {
 
 /// The card before the first dictation, with the used one's outline, so that nothing has to go away later: how to dictate across
 /// the top, with Open Scratchpad at its end; then where the key is tried (`TryField`, no box of its own: the words land on the
-/// card, under the voice's bars) with the setup checklist beside it past a hairline, or over it where the used card's figures
-/// stand two and two; and at the foot what else the key does.
+/// card, under the voice's bars) with the setup checklist beside it, or over it on a narrow
+/// page; and at the foot what else the key does.
 private struct FirstDayStage: View {
     @ObservedObject var settings: AppSettings
     let controller: SessionController?
@@ -371,7 +377,6 @@ private struct FirstDayStage: View {
             }
             FirstDayColumns {
                 TryField(controller: controller)
-                Rectangle().fill(Sheet.hairline)
                 SetupChecklist(items: items)
             }
             HStack(alignment: .firstTextBaseline, spacing: Space.l) {
@@ -390,29 +395,25 @@ private struct FirstDayStage: View {
     }
 }
 
-/// The first card's middle, for three views in this order: where the key is tried, a hairline, and the checklist. Side by side, or
-/// the checklist over the other where the used card's figures stand two and two (`HomeLayout.isAbreast`). A layout rather than
+/// The first card's middle, for two views: where the key is tried, and the checklist. Side by side, or
+/// the checklist over the other on a narrow page (`HomeLayout.isAbreast`). A layout rather than
 /// two stacks to choose from, so the box keeps its words and its caret while the window is made narrower.
 private struct FirstDayColumns: Layout {
     private static let checklist: CGFloat = 280
 
     private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
-        guard subviews.count == 3 else { return [] }
+        guard subviews.count == 2 else { return [] }
         func height(_ index: Int, _ width: CGFloat) -> CGFloat {
             subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         }
         if HomeLayout.isAbreast(width: Double(width + 2 * Sheet.panelInset)) {
             let list = width - Self.checklist
-            let rule = list - Space.xl - 1
-            let field = rule - Space.xxl
-            let tall = max(height(0, field), height(2, Self.checklist))
-            return [CGRect(x: 0, y: 0, width: field, height: tall), CGRect(x: rule, y: 0, width: 1, height: tall),
-                    CGRect(x: list, y: 0, width: Self.checklist, height: tall)]
+            let field = list - Space.xxxl
+            let tall = max(height(0, field), height(1, Self.checklist))
+            return [CGRect(x: 0, y: 0, width: field, height: tall), CGRect(x: list, y: 0, width: Self.checklist, height: tall)]
         }
-        let list = height(2, width)
-        let rule = list + Space.l
-        let field = rule + 1 + Space.xl
-        return [CGRect(x: 0, y: field, width: width, height: height(0, width)), CGRect(x: 0, y: rule, width: width, height: 1),
+        let list = height(1, width)
+        return [CGRect(x: 0, y: list + Space.xl, width: width, height: height(0, width)),
                 CGRect(x: 0, y: 0, width: width, height: list)]
     }
 
@@ -600,7 +601,7 @@ private struct TryMark: View {
                     Capsule().fill(Brand.voiceFill).frame(width: 5, height: height)
                 }
                 if waits {
-                    Capsule().fill(Brand.caret).frame(width: CGFloat(HomeLayout.caretWidth), height: 21)
+                    Capsule().fill(Brand.caret).frame(width: 2, height: 21)
                 }
             }
             .frame(height: 21)
@@ -638,46 +639,21 @@ struct LimitBar: View {
     }
 }
 
-/// The log and the activity: side by side on a page with room for both (`HomeLayout.activityBesideFrom`), the activity as wide as
-/// its sixteen weeks; narrower, one over the other. As Windows' `HomePage.LogAndActivity`.
-private struct LogAndActivity: Layout {
-    private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
-        func height(_ view: LayoutSubview, _ width: CGFloat) -> CGFloat {
-            view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-        }
-        guard subviews.count == 2 else { return [] }
-        if width >= CGFloat(HomeLayout.activityBesideFrom) {
-            let activity = CGFloat(HomeLayout.activityWidth)
-            let log = width - activity - CGFloat(HomeLayout.activityGap)
-            return [CGRect(x: 0, y: 0, width: log, height: height(subviews[0], log)),
-                    CGRect(x: width - activity, y: 0, width: activity, height: height(subviews[1], activity))]
-        }
-        let log = height(subviews[0], width)
-        return [CGRect(x: 0, y: 0, width: width, height: log),
-                CGRect(x: 0, y: log + Sheet.partGap, width: width, height: height(subviews[1], width))]
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PageFrame.maxWidth
-        return CGSize(width: width, height: frames(subviews, width: width).map(\.maxY).max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (subview, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
-            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
-                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
-        }
-    }
-}
-
-/// The days of the last weeks, a square each, open on the page under their heading, and what the shades mean.
+/// The days of the last weeks, a square each, beside the figures: what they are, as a figure says it, the grid, and what its shades
+/// mean.
 private struct ActivityPart: View {
     let ledger: UsageLedger
     let today: CalendarDay
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PartHeading(title: L("使用记录", "Activity"))
+            Text(L("使用记录", "Activity"))
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .frame(height: Space.l)
+                .padding(.bottom, Space.s)
+                .accessibilityAddTraits(.isHeader)
             ActivityHeatmap(ledger: ledger, today: today)
             legend.padding(.top, CGFloat(HomeLayout.legendGap))
         }
@@ -703,15 +679,15 @@ private struct ActivityPart: View {
     }
 }
 
-/// The last weeks, one column per week, one square per day, shaded in ink by how much was dictated, today's square ringed. The
-/// width chooses the weeks, 16 or more, and the squares fill it (`HomeLayout.activity`).
+/// The last weeks, one column per week, one square per day, in the voice's amber by how much was dictated, today's square ringed. The
+/// width chooses the weeks, and the squares fill it (`HomeLayout.activity`).
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
     /// The square under the pointer, whose day is shown in a bubble right away (`DayBubble`).
     @State private var hovered: Spot?
-    /// The width the grid has, weekday labels included; until it's measured, what it has beside the log.
-    @State private var width = CGFloat(HomeLayout.activityWidth)
+    /// The width the grid has, weekday labels included; until it's measured, the card's at the size the window opens.
+    @State private var width: CGFloat = 572
     /// Whether the pointer is over the grid, which shows its "?".
     @State private var pointerInside = false
 
@@ -849,20 +825,18 @@ struct ActivityHeatmap: View {
         return labels
     }
 
-    /// Empty days a faint neutral, busier days a ramp of ink.
+    /// Empty days a faint neutral, busier days a ramp up to the voice's amber: what was said, day by day.
     static func shade(_ level: Int) -> Color {
         switch level {
         case 0: return Color.primary.opacity(0.07)
-        // 4.1: a grey ramp in ink, not amber: a wall of orange squares shouted. Amber stays for the voice itself (the bars of
-        // the last 30 days, recording).
-        case 1: return Brand.ink.opacity(0.14)
-        case 2: return Brand.ink.opacity(0.28)
-        case 3: return Brand.ink.opacity(0.48)
-        default: return Brand.ink.opacity(0.72)
+        case 1: return Brand.heat1
+        case 2: return Brand.heat2
+        case 3: return Brand.heat3
+        default: return Brand.voiceFill
         }
     }
 
-    /// "Dec 4: 3 dictations · 512 words", for a day of the chart or the grid.
+    /// "Dec 4: 3 dictations · 512 words", for a day of the grid.
     static func tooltip(_ day: CalendarDay, words count: Int, dictations: Int, labels: DayLabels) -> String {
         let date = labels.date(day)
         guard dictations > 0 else { return L("\(date)：没有听写", "\(date): no dictation") }

@@ -211,10 +211,10 @@ public sealed class TrayIcon : IDisposable
 }
 
 /// <summary>
-/// Monochrome tray glyphs drawn with antialiased signed-distance shapes, the same three the mac app's menu bar shows:
-/// idle (the app's mark, its voice bars at half strength and its caret solid), recording (a filled circle with the
-/// mark cut out), processing (the mark, smaller, inside a thin ring; the mac app draws the same geometry in
-/// <c>Logo.menuBarImage(state:)</c>).
+/// Monochrome tray glyphs drawn with antialiased shapes, the same three the mac app's menu bar shows
+/// (<c>Logo.menuBarImage(state:)</c>). What you speak into changes shape round the same bars and cursor: at rest the
+/// icon's key, at half strength with the bars cut out of it; recording, a filled disc with the glyph cut out;
+/// processing, a ring round the glyph.
 /// </summary>
 public static class TrayGlyphs
 {
@@ -222,6 +222,7 @@ public static class TrayGlyphs
     {
         var pixels = new uint[size * size];
         var ink = lightTaskbar ? 0x000000u : 0xFFFFFFu;
+        var key = new KeyMark(size);
         const int samples = 4;
         for (var y = 0; y < size; y++)
         {
@@ -235,7 +236,7 @@ public static class TrayGlyphs
                         // Normalised coordinates in 0…1 across the icon.
                         var u = (x + (sx + 0.5) / samples) / size;
                         var v = (y + (sy + 0.5) / samples) / size;
-                        covered += Ink(state, u, v);
+                        covered += state is TypelessCore.SessionPhase.Recording or TypelessCore.SessionPhase.Processing ? Ink(state, u, v) : key.Ink(u * size, v * size);
                     }
                 }
                 var alpha = (uint)Math.Round(covered * 255 / (samples * samples));
@@ -246,48 +247,102 @@ public static class TrayGlyphs
         return CreateIcon(pixels, size);
     }
 
-    /// <summary>How much ink (0…1) the glyph for <paramref name="state"/> puts at (u, v).</summary>
+    /// <summary>How much ink (0…1) the disc or the ring puts at (u, v), in 0…1 across the icon.</summary>
     private static double Ink(TypelessCore.SessionPhase state, double u, double v)
     {
-        switch (state)
-        {
-            case TypelessCore.SessionPhase.Recording:
-                // Filled disc with the mark knocked out.
-                return Distance(u, v, 0.5, 0.5) <= 0.47 && Mark(u, v, 0.56) == 0 ? 1 : 0;
-            case TypelessCore.SessionPhase.Processing:
-                // A ring of radius 0.41 and 0.11 wide round the mark with its caret 0.56 tall (the recording disc's size):
-                // the two never touch, so the ring is solid ink and the mark keeps its half-strength bars.
-                var ring = Math.Abs(Distance(u, v, 0.5, 0.5) - 0.41) <= 0.055;
-                return ring ? 1 : Mark(u, v, 0.56);
-            default:
-                return Mark(u, v, 0.88);
-        }
+        var distance = Distance(u, v, 0.5, 0.5);
+        if (state == TypelessCore.SessionPhase.Recording) return distance <= 0.47 && Glyph(u, v, 0.54) == 0 ? 1 : 0;
+        // A ring of radius 0.41 and 0.11 wide; the glyph in it is small enough that the two never touch.
+        return Math.Abs(distance - 0.41) <= 0.055 ? 1 : Glyph(u, v, 0.46);
     }
 
     /// <summary>
-    /// The app's mark (<see cref="Logo"/>) centred in the icon with its caret <paramref name="height"/> tall: 1 on the
-    /// caret, 0.5 on a voice bar, 0 elsewhere.
+    /// The glyph (<see cref="Logo"/>) centred in the icon with its cursor <paramref name="height"/> tall: 1 on the
+    /// cursor, 0.5 on a voice bar, 0 elsewhere.
     /// </summary>
-    private static double Mark(double u, double v, double height)
+    private static double Glyph(double u, double v, double height)
     {
-        // Back to tile units, with the mark's centre on the icon's centre.
-        var scale = height / Logo.Caret.Height;
+        // Back to the glyph's units, with its centre on the icon's centre.
+        var caret = Logo.Caret;
+        var scale = height / caret.Height;
         var x = Logo.CenterX + (u - 0.5) / scale;
         var y = 0.5 + (v - 0.5) / scale;
-        if (InCapsule(x, y, Logo.Caret)) return 1;
+        var (left, top, bottom) = (caret.X - caret.Arm / 2, 0.5 - caret.Height / 2, 0.5 + caret.Height / 2);
+        if (InBox(x, y, left, top, caret.Arm, caret.ArmHeight, caret.ArmHeight / 2)
+            || InBox(x, y, left, bottom - caret.ArmHeight, caret.Arm, caret.ArmHeight, caret.ArmHeight / 2)
+            || InBox(x, y, caret.X - Logo.Stroke / 2, top, Logo.Stroke, caret.Height, 0)) return 1;
         foreach (var bar in Logo.Bars)
         {
-            if (InCapsule(x, y, bar)) return 0.5;
+            if (InBox(x, y, bar.X - Logo.Stroke / 2, 0.5 - bar.Height / 2, Logo.Stroke, bar.Height, Logo.Stroke / 2)) return 0.5;
         }
         return 0;
     }
 
-    /// <summary>Whether (x, y) is on a bar of the mark: a vertical capsule centred on y = 0.5.</summary>
-    private static bool InCapsule(double x, double y, (double X, double Height) item)
+    /// <summary>Whether (x, y) is in a rectangle with round corners.</summary>
+    private static bool InBox(double x, double y, double left, double top, double width, double height, double radius)
     {
-        var radius = Logo.Stroke / 2;
-        var dy = Math.Max(0, Math.Abs(y - 0.5) - (item.Height / 2 - radius));
-        return (x - item.X) * (x - item.X) + dy * dy <= radius * radius;
+        radius = Math.Min(radius, Math.Min(width, height) / 2);
+        var dx = Math.Abs(x - left - width / 2) - width / 2 + radius;
+        var dy = Math.Abs(y - top - height / 2) - height / 2 + radius;
+        return Math.Max(dx, 0) * Math.Max(dx, 0) + Math.Max(dy, 0) * Math.Max(dy, 0) <= radius * radius && Math.Max(dx, dy) <= radius;
+    }
+
+    /// <summary>
+    /// The one-colour icon (docs/brand/mark-mono.svg) laid out on the pixels of a <c>size</c> px icon: the key, its bars
+    /// and the cursor start and end on whole pixels, so 16 px stays sharp. The numbers are the artwork's (748 tall).
+    /// </summary>
+    private readonly struct KeyMark
+    {
+        private readonly double _left, _top, _height, _keyWidth, _keyTop, _keyHeight, _keyRadius;
+        private readonly double _barsLeft, _barWidth, _pitch, _stemLeft, _stem, _arm, _armHeight;
+        private readonly double[] _bars;
+
+        public KeyMark(int size)
+        {
+            // Small icons use every row they have; from 21 px on there is room for a margin.
+            var small = size <= 20;
+            var height = small ? size : (int)Math.Round(size * 0.94) / 2 * 2;
+            var scale = height / 748.0;
+            int Px(double units, int least = 1) => Math.Max(least, (int)Math.Round(units * scale));
+            var width = Math.Min(size, Px(684) + (small ? 1 : 0));
+            var (stemLeft, stem) = (Px(432), Px(88, 2));
+            var arm = Px(236, stem + 2);
+            if ((arm - stem) % 2 != 0) arm++;
+            var keyTop = Px(148);
+            var keyHeight = height - 2 * keyTop;
+            var barsLeft = Px(85);
+            var bar = Px(66);
+            // A pixel at least between two bars, and between the last and the cursor.
+            while (bar > 1 && barsLeft + 2 * Math.Max(bar + 1, Px(102)) + bar >= stemLeft) bar--;
+            _bars = new double[3];
+            double[] heights = [140, 270, 184];
+            for (var i = 0; i < 3; i++)
+            {
+                var h = Px(heights[i], bar);
+                _bars[i] = (keyHeight - h) % 2 == 0 ? h : h + 1;
+            }
+            (_left, _top, _height) = ((size - width) / 2, (size - height) / 2, height);
+            (_keyWidth, _keyTop, _keyHeight, _keyRadius) = (width, keyTop, keyHeight, 150 * scale);
+            (_barsLeft, _barWidth, _pitch) = (barsLeft, bar, Math.Max(bar + 1, Px(102)));
+            (_stemLeft, _stem, _arm, _armHeight) = (stemLeft, stem, arm, Px(70));
+        }
+
+        /// <summary>How much ink at (x, y), in pixels: 1 on the cursor, 0.5 on the key, 0 on its bars and elsewhere.</summary>
+        public double Ink(double x, double y)
+        {
+            x -= _left;
+            y -= _top;
+            var armLeft = _stemLeft - (_arm - _stem) / 2;
+            if (InBox(x, y, armLeft, 0, _arm, _armHeight, _armHeight / 2)
+                || InBox(x, y, armLeft, _height - _armHeight, _arm, _armHeight, _armHeight / 2)
+                || InBox(x, y, _stemLeft, _armHeight / 2, _stem, _height - _armHeight, 0)) return 1;
+            if (!InBox(x, y, 0, _keyTop, _keyWidth, _keyHeight, _keyRadius)) return 0;
+            for (var i = 0; i < _bars.Length; i++)
+            {
+                if (InBox(x, y, _barsLeft + i * _pitch, _keyTop + (_keyHeight - _bars[i]) / 2, _barWidth, _bars[i], _barWidth / 2)) return 0;
+            }
+            return 0.5;
+        }
     }
 
     private static double Distance(double u, double v, double cx, double cy) => Math.Sqrt((u - cx) * (u - cx) + (v - cy) * (v - cy));

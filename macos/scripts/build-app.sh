@@ -51,6 +51,9 @@ mkdir -p "$STAGED/Contents/MacOS" "$STAGED/Contents/Resources"
 touch "$STAGING_DIR/.metadata_never_index"
 cp "$BIN" "$STAGED/Contents/MacOS/$APP_NAME"
 cp Resources/AppIcon.icns "$STAGED/Contents/Resources/"
+# The mark's drawings for inside the app (scripts/app_marks.py; `AppMark`).
+mkdir -p "$STAGED/Contents/Resources/Mark"
+cp Resources/Mark/*.png "$STAGED/Contents/Resources/Mark/"
 # The providers' and model makers' marks (scripts/make_logos.py), drawn beside a provider or a model (`BrandMark`).
 mkdir -p "$STAGED/Contents/Resources/Logos"
 cp Resources/Logos/*.pdf "$STAGED/Contents/Resources/Logos/"

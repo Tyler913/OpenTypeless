@@ -1,293 +1,20 @@
 import AppKit
-import Combine
 import SwiftUI
 import TypelessCore
 
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
-// What stands in Home's band (the chart and the figures), and under it on the page (the log of the last dictations and the
-// strip of modes). Their measures are `HomeLayout`'s, shared with Windows.
+// What stands in Home's card (the figures), and under it on the page (the log of the last dictations and the strip of modes).
+// Their measures are `HomeLayout`'s, shared with Windows.
 
-// MARK: - The band's columns
+// MARK: - A day under the pointer
 
-/// The band's four columns, for seven views in this order: the time saved, the chart, the rule under them, and four figures.
-/// Abreast (`HomeLayout.isAbreast`), the time saved has the first column, level with the chart's middle, the chart the other
-/// three, and each figure one. On a narrow page the time saved keeps its own width (`HomeLayout.savedColumn`) and the figures
-/// stand two and two; narrower still, the chart stands under the time saved.
-struct BandColumns: Layout {
-    private struct Place {
-        var frames: [CGRect] = []
-        var height: CGFloat = 0
-    }
-
-    private func height(_ view: LayoutSubview, _ width: CGFloat) -> CGFloat {
-        view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-    }
-
-    private func place(_ subviews: Subviews, width: CGFloat) -> Place {
-        guard subviews.count == 7 else { return Place() }
-        let gap = CGFloat(HomeLayout.figureGap)
-        let page = Double(width + 2 * Sheet.panelInset)
-        let abreast = HomeLayout.isAbreast(width: page)
-        let first = CGFloat(HomeLayout.savedColumn(width: page, inset: Double(Sheet.panelInset)))
-        var place = Place()
-        var y: CGFloat = 0
-        let column = max(0, (width - 3 * gap) / 4)
-        if first > 0 {
-            let chartWidth = max(0, width - first - gap)
-            let saved = height(subviews[0], first)
-            let chart = height(subviews[1], chartWidth)
-            let tall = max(saved, chart)
-            place.frames.append(CGRect(x: 0, y: (tall - saved) / 2, width: first, height: saved))
-            place.frames.append(CGRect(x: first + gap, y: 0, width: chartWidth, height: chart))
-            y = tall
-        } else {
-            let saved = height(subviews[0], width)
-            let chart = height(subviews[1], width)
-            place.frames.append(CGRect(x: 0, y: 0, width: width, height: saved))
-            place.frames.append(CGRect(x: 0, y: saved + Space.m, width: width, height: chart))
-            y = saved + Space.m + chart
-        }
-        // The bars stand 6 in from the chart's own edges, so it's as far to the rule as to the words over them.
-        y += Space.s
-        place.frames.append(CGRect(x: 0, y: y, width: width, height: 1))
-        y += 1 + Space.m
-        let perRow = abreast ? 4 : 2
-        let figure = abreast ? column : max(0, (width - gap) / 2)
-        for start in stride(from: 0, to: 4, by: perRow) {
-            let row = Array(start..<(start + perRow))
-            let heights = row.map { self.height(subviews[3 + $0], figure) }
-            if start > 0 { y += Space.l }
-            for (index, tall) in heights.enumerated() {
-                place.frames.append(CGRect(x: CGFloat(index) * (figure + gap), y: y, width: figure, height: tall))
-            }
-            y += heights.max() ?? 0
-        }
-        place.height = y
-        return place
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PageFrame.maxWidth
-        return CGSize(width: width, height: place(subviews, width: width).height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (subview, frame) in zip(subviews, place(subviews, width: bounds.width).frames) {
-            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
-                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
-        }
-    }
-}
-
-// MARK: - The chart
-
-/// The chart in Home's band: what it shows, with the average as its tooltip, and under it the last 30 days as the voice they
-/// were (`VoiceChart`). As Windows' `BandChart`.
-struct BandChart: View {
-    let navigation: SettingsNavigation
-    let ledger: UsageLedger
-    let today: CalendarDay
-
-    var body: some View {
-        let month = VoiceMonth(ledger: ledger, today: today)
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text(L("最近 30 天", "Last 30 days"))
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
-                .frame(height: Space.l)
-                .help(month.average ?? "")
-            VoiceChart(month: month, navigation: navigation)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// The last 30 days, oldest first, the last being today, and what is said of them.
-struct VoiceMonth {
-    static let count = 30
-
-    struct Day {
-        let date: CalendarDay
-        let words: Int
-        let dictations: Int
-    }
-
-    let days: [Day]
-    let busiest: Int
-
-    init(ledger: UsageLedger, today: CalendarDay) {
-        let days: [Day] = (0..<Self.count).map { index in
-            let date = today.adding(days: index - (Self.count - 1))
-            let usage = ledger.day(date)
-            return Day(date: date, words: usage?.words ?? 0, dictations: usage?.dictations ?? 0)
-        }
-        self.days = days
-        self.busiest = days.map(\.words).max() ?? 0
-    }
-
-    /// "Average on days you dictated: 512 words"; nil before there's one.
-    var average: String? {
-        let active = days.map(\.words).filter { $0 > 0 }
-        guard !active.isEmpty else { return nil }
-        let mean = Double(active.reduce(0, +)) / Double(active.count)
-        let words = UsageFormat.count(Int(mean.rounded()))
-        return L("有听写的日子平均每天 \(words) 字", "Average on days you dictated: \(words) words")
-    }
-
-    /// "Last 30 days: 18,240 words, 412 today", and the average.
-    var summary: String {
-        let total = UsageFormat.count(days.reduce(0) { $0 + $1.words })
-        let now = UsageFormat.count(days.last?.words ?? 0)
-        let text = L("最近 30 天：\(total) 字，今天 \(now) 字", "Last 30 days: \(total) words, \(now) today")
-        guard let average else { return text }
-        return text + ". " + average
-    }
-}
-
-/// The last 30 days drawn as the app draws a voice: a bar a day, as tall as its words against the busiest day's, on one middle
-/// line, in the voice's amber, running up to the caret, which is now. It's the app's own mark with the speaker's month in it. A
-/// day without words is a grey dot. The day under the pointer says its date, dictations and words in a bubble, as the weeks'
-/// squares do; VoiceOver reads it as one picture.
-///
-/// Its one motion: as the window's Home is first seen, every bar grows out of its dot, left to right, and the caret comes last;
-/// after a dictation only today's grows. Each frame draws where the clock is, so a window hidden in the middle comes back to bars
-/// at their height. None with Reduce Motion, nor in the pictures.
-struct VoiceChart: View {
-    let month: VoiceMonth
-    let navigation: SettingsNavigation
-    /// The day under the pointer, by its place.
-    @State private var hovered: Int?
-    /// The motion while it runs; without one the bars are at their height.
-    @State private var growth: Growth?
-
-    private struct Growth: Equatable {
-        let began: Date
-        /// Only today's bar grows, from so many words; nil: all of them, from their dots.
-        var todayFrom: Int?
-    }
-
-    private static let bar = CGFloat(HomeLayout.barWidth)
-    private static let middle = CGFloat(HomeLayout.chartHeight) / 2
-
-    var body: some View {
-        GeometryReader { proxy in
-            if let growth {
-                TimelineView(.animation) { context in
-                    self.chart(width: proxy.size.width, growth: growth, elapsed: context.date.timeIntervalSince(growth.began) * 1000)
-                }
-            } else {
-                self.chart(width: proxy.size.width, growth: nil, elapsed: 0)
-            }
-        }
-        .frame(height: CGFloat(HomeLayout.chartHeight))
-        .onAppear {
-            if HomeGreeting.isFirst(in: navigation) { self.grow(from: nil) }
-        }
-        .onChange(of: month.days.last?.words ?? 0) { before, now in
-            if now > before { self.grow(from: before) }
-        }
-        // Over: back to the still picture.
-        .task(id: growth) {
-            guard growth != nil else { return }
-            try? await Task.sleep(for: .milliseconds(Int(HomeLayout.growthLength(places: VoiceMonth.count + 1)) + 50))
-            if !Task.isCancelled { self.growth = nil }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(month.summary)
-    }
-
-    private func height(_ day: VoiceMonth.Day) -> CGFloat {
-        CGFloat(HomeLayout.bar(words: day.words, busiest: month.busiest))
-    }
-
-    private func grow(from words: Int?) {
-        guard !Motion.reduced, !UISnapshots.active else { return }
-        growth = Growth(began: Date(), todayFrom: words)
-    }
-
-    /// A day's bar as it's drawn now: its height, or while the chart moves, on its way there.
-    private func drawn(_ day: VoiceMonth.Day, at index: Int, growth: Growth?, elapsed: Double) -> CGFloat {
-        let whole = height(day)
-        guard let growth else { return whole }
-        if let before = growth.todayFrom {
-            guard index == month.days.count - 1 else { return whole }
-            let from = CGFloat(HomeLayout.bar(words: before, busiest: month.busiest))
-            return from + (whole - from) * CGFloat(HomeLayout.grown(elapsed: elapsed, place: 0))
-        }
-        return Self.bar + (whole - Self.bar) * CGFloat(HomeLayout.grown(elapsed: elapsed, place: index))
-    }
-
-    private func chart(width: CGFloat, growth: Growth?, elapsed: Double) -> some View {
-        let caret: Double = growth != nil && growth?.todayFrom == nil
-            ? HomeLayout.grown(elapsed: elapsed, place: month.days.count) : 1
-        let step = CGFloat(HomeLayout.barStep(width: Double(width), days: month.days.count))
-        return ZStack(alignment: .topLeading) {
-            ForEach(Array(month.days.enumerated()), id: \.offset) { index, day in
-                Capsule()
-                    .fill(day.words > 0 ? Brand.voiceFill : Color.primary.opacity(0.09))
-                    .frame(width: Self.bar, height: self.drawn(day, at: index, growth: growth, elapsed: elapsed))
-                    .position(x: CGFloat(index) * step + Self.bar / 2, y: Self.middle)
-            }
-            Capsule()
-                .fill(Brand.caret)
-                .frame(width: CGFloat(HomeLayout.caretWidth), height: CGFloat(HomeLayout.caretHeight))
-                .opacity(caret)
-                .position(x: (width - CGFloat(HomeLayout.caretWidth)).rounded(.down) + CGFloat(HomeLayout.caretWidth) / 2, y: Self.middle)
-            if let hovered, month.days.indices.contains(hovered) {
-                self.bubble(hovered, step: step, width: width)
-            }
-        }
-        .frame(width: max(0, width), height: CGFloat(HomeLayout.chartHeight), alignment: .topLeading)
-        .contentShape(Rectangle())
-        .onContinuousHover { phase in
-            switch phase {
-            case .active(let point): self.point(at: point.x, step: step)
-            case .ended: self.hovered = nil
-            }
-        }
-    }
-
-    /// The day whose bar is nearest to `x`; none past the last one's.
-    private func point(at x: CGFloat, step: CGFloat) {
-        guard step > 0 else { return }
-        let index = Int(((x - Self.bar / 2) / step).rounded())
-        let day: Int? = month.days.indices.contains(index) ? index : nil
-        if day != hovered { hovered = day }
-    }
-
-    private func bubble(_ index: Int, step: CGFloat, width: CGFloat) -> some View {
-        let day = month.days[index]
-        let half = height(day) / 2
-        let text = ActivityHeatmap.tooltip(day.date, words: day.words, dictations: day.dictations, labels: DayLabels(AppLanguage.resolved))
-        return DayBubble(text: text, x: CGFloat(index) * step + Self.bar / 2, width: width,
-                         top: Self.middle - half, bottom: Self.middle + half, below: false)
-    }
-}
-
-/// Whether the window's Home has shown its bars since it was opened: they come in once an opening, not with each visit.
-@MainActor private enum HomeGreeting {
-    private static var seen = false
-    private static var closing: AnyCancellable?
-
-    static func isFirst(in navigation: SettingsNavigation) -> Bool {
-        if seen { return false }
-        seen = true
-        // The settings window's navigation outlives the window; it says when that closes.
-        if closing == nil {
-            closing = navigation.$isWindowOpen.sink { open in if !open { seen = false } }
-        }
-        return true
-    }
-}
-
-/// What a day of the band's chart says under the pointer, in a bubble at it right away: a tooltip takes a second, and is easy to
-/// miss on a bar or a square this small. It lies over the chart and takes no pointer.
+/// What a day of the weeks says under the pointer, in a bubble at it right away: a tooltip takes a second, and is easy to
+/// miss on a square this small. It lies over the grid and takes no pointer.
 struct DayBubble: View {
     let text: String
-    /// The middle of the day's mark, and the chart's width, which the bubble stays within.
+    /// The middle of the day's square, and the grid's width, which the bubble stays within.
     let x: CGFloat
     let width: CGFloat
     let top: CGFloat
@@ -318,9 +45,8 @@ struct DayBubble: View {
 
 // MARK: - The figures
 
-/// A figure of the band: what it counts, the figure with its unit small beside it, and a line under it. `accessory` stands after
-/// the title, `under` below the line. A `line` too long for its column is its first part ("Speech $0.19" of "Speech $0.19 ·
-/// Clean-up $0.10"), so the four figures keep one height; all of it is the tooltip.
+/// A figure of the card: what it counts, the figure with its unit small beside it, and a line under it. `accessory` stands after
+/// the title, `under` below the line or in its place.
 private struct BandFigure<Accessory: View, Under: View>: View {
     let title: String
     let value: String
@@ -330,7 +56,7 @@ private struct BandFigure<Accessory: View, Under: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.s) {
+            HStack(spacing: Space.xs) {
                 Text(title)
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)
@@ -343,33 +69,18 @@ private struct BandFigure<Accessory: View, Under: View>: View {
             FigureText(value: value, style: .title2)
                 .fixedSize()
             if let line, !line.isEmpty {
-                let first = line.components(separatedBy: " · ")[0]
-                if first == line {
-                    caption(line, lines: 2)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        caption(line)
-                        caption(first)
-                    }
-                    .help(line)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(line)
-                }
+                Text(line)
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(line, .detail)
             }
             under
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
-    }
-
-    private func caption(_ line: String, lines: Int = 1) -> some View {
-        Text(line)
-            .textStyle(.detail)
-            .foregroundStyle(Sheet.secondary)
-            .lineLimit(lines)
-            .fitProbe(line, .detail)
     }
 }
 
@@ -426,7 +137,8 @@ struct DictationsFigure: View {
     }
 }
 
-/// What it cost in the time chosen, and how that splits; with a monthly limit, how much of it this month has used.
+/// What it cost in the time chosen, which is the line under it and opens the others; with a monthly limit, how much of it this
+/// month has used. How it splits between the two steps is the "?"'s to say, with how it is counted.
 struct SpendFigure: View {
     @ObservedObject var settings: AppSettings
     let ledger: UsageLedger
@@ -437,13 +149,11 @@ struct SpendFigure: View {
     var body: some View {
         let totals = period.totals(in: ledger, today: today)
         let limit = period == .month ? settings.activeSpendLimit : nil
-        let split = limit == nil && totals.cost > 0 ? SpendText.split(totals) : nil
-        BandFigure(title: L("花费", "Spend"), value: UsageFormat.spend(totals.cost), line: split) {
-            HStack(spacing: Space.xs) {
-                SpendPeriodMenu(period: $period)
-                HelpTip(text: help, topic: L("花费", "Spend"))
-            }
+        let split = totals.cost > 0 ? SpendText.split(totals) : nil
+        BandFigure(title: L("花费", "Spend"), value: UsageFormat.spend(totals.cost)) {
+            HelpTip(text: [split, help].compactMap { $0 }.joined(separator: "\n\n"), topic: L("花费", "Spend"))
         } under: {
+            SpendPeriodMenu(period: $period)
             if let limit {
                 LimitBar(spent: totals.cost, limit: limit)
                     .padding(.top, Space.xs)
@@ -470,8 +180,8 @@ struct SpendPeriodMenu: View {
         .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.down"))
         .menuIndicator(.hidden)
         .fixedSize()
-        // The link's height is for the pointer; its line stays a line of text.
-        .padding(.vertical, -Space.xs)
+        // The link's height is for the pointer; its line stays a line of text, level with the figures' beside it.
+        .frame(height: Space.l)
         .accessibilityLabel(L("花费", "Spend"))
         .accessibilityValue(period.title)
     }

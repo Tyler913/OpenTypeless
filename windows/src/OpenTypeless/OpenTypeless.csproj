@@ -28,6 +28,8 @@
   <ItemGroup>
     <Content Include="Assets\AppIcon.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The mark's drawings for inside the app (scripts/app_marks.py; AppMark). -->
+    <Content Include="Assets\Mark\*.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- The providers' and model makers' marks (scripts/make_logos.py; LobeHub's icons, MIT: docs/brand/logos-LICENSE.txt). -->
     <Content Include="Assets\Logos\*.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- Fluent UI System Icons, the ones the app uses (scripts/make-icon-font.py), with their MIT license. -->

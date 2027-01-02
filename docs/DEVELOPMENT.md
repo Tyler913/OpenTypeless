@@ -58,7 +58,7 @@ docs/DEVELOPMENT.md         Building, testing and releasing (this page)
 docs/WINDOWS-PORT.md        How each macOS file and system API maps to Windows
 docs/images/                README screenshots
 docs/brand/                 The logo: vector masters and how to use them
-scripts/make_icon.py        Draws the logo and writes every app icon from it
+scripts/app_marks.py        Takes the mark's small drawings out of the Windows icon, for inside the apps
 ```
 
 The clean-up prompt (`Prompts.swift` / `Prompts.cs`) is byte-identical in both apps; change both together and check the result with [eval/](../eval/).

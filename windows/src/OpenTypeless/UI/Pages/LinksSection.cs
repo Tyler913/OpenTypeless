@@ -64,7 +64,6 @@ internal sealed class LinksSection
         fold.IsOpen = _linksOpen;
         fold.OpenChanged = open => _linksOpen = open;
         Fold = fold;
-        section.Body.Add(new CardDivider());
         section.Body.Add(fold);
         return section;
     }

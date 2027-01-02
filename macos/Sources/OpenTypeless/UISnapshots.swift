@@ -136,7 +136,7 @@ enum UISnapshots {
                     // images on white) sees nothing.
                     let view = HStack(spacing: 0) {
                         SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
-                        Divider()
+                        Surface.sidebar.frame(width: 1)
                         SettingsDetailView(navigation: navigation, controller: controller)
                     }
                     .background(Color(nsColor: .windowBackgroundColor))
@@ -172,7 +172,7 @@ enum UISnapshots {
                     if links && page == .general {
                         let section = HStack(spacing: 0) {
                             SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
-                            Divider()
+                            Surface.sidebar.frame(width: 1)
                             VStack(spacing: 0) {
                                 PlaceHead(page: .general, settings: AppSettings.shared) { _ in }
                                 PageScaffold(page: .general) { LinksSection(settings: AppSettings.shared) }
@@ -442,7 +442,7 @@ enum UISnapshots {
     private static func settingsView(_ navigation: SettingsNavigation, controller: SessionController) -> some View {
         HStack(spacing: 0) {
             SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
-            Divider()
+            Surface.sidebar.frame(width: 1)
             SettingsDetailView(navigation: navigation, controller: controller)
         }
         .background(Color(nsColor: .windowBackgroundColor))
@@ -509,7 +509,7 @@ enum UISnapshots {
         window.center()
         let name = "search-\(language.rawValue).png"
         captureLive(window, to: dir.appendingPathComponent(name)) {
-            guard let field = descendant(NSSearchField.self, of: window.contentView) else {
+            guard let field = descendant(SidebarSearchInput.Field.self, of: window.contentView) else {
                 print("\(name): no search field in the Settings window")
                 return
             }
@@ -1469,7 +1469,7 @@ enum UISnapshots {
         if captureScratchpadWindow(store: store, model: model, to: url) { return }
         let view = HStack(spacing: 0) {
             ScratchpadSidebar(store: store, model: model).frame(width: ScratchpadMetrics.sidebar)
-            Divider()
+            Surface.sidebar.frame(width: 1)
             ScratchpadDetail(store: store, model: model)
         }
         .background(Color(nsColor: .windowBackgroundColor))

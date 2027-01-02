@@ -22,7 +22,7 @@ namespace OpenTypeless.UI;
 /// </summary>
 public enum SettingsOpenSource { Popover, Menu, Dock, Link, Launch }
 
-/// <summary>The settings window: a Mica window with a sidebar of six places (WO-217), kept alive while hidden.</summary>
+/// <summary>The settings window: a sidebar of six places (WO-217) and the page beside it, kept alive while hidden.</summary>
 public sealed partial class SettingsWindow : Window
 {
     private readonly SessionController _controller;
@@ -42,13 +42,12 @@ public sealed partial class SettingsWindow : Window
     /// </summary>
     private readonly AutoSuggestBox _search = new()
     {
-        // The small icon size, as the search glyph in Windows' own boxes (WO-26).
-        QueryIcon = Ui.Icon(Glyphs.Search, IconSize.Small),
         // The suggestions are views, not text: arrowing through them leaves what was typed in the box.
         UpdateTextOnSelect = false,
     };
 
     private readonly SettingsSearchResults _results;
+    private readonly PlacesSidebar _places;
 
     /// <summary>How long after the last keystroke the result count is said: each keystroke's own announcement cut off Narrator's echo of the letter typed.</summary>
     private static readonly TimeSpan AnnounceDelay = TimeSpan.FromMilliseconds(300);
@@ -63,12 +62,14 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(SessionController controller)
     {
         _controller = controller;
-        _status = Foot(out _statusDot, out _statusText, out _version);
         InitializeComponent();
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
         ExtendsContentIntoTitleBar = true;
-        SetTitleBar(TitleBarArea);
+        var strip = new TitleStrip(this, "OpenTypeless");
+        Grid.SetColumnSpan(strip, 2);
+        Root.Children.Add(strip);
+        SetTitleBar(strip);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -103,29 +104,34 @@ public sealed partial class SettingsWindow : Window
         _announce.Interval = AnnounceDelay;
         _announce.IsRepeating = false;
         _results = new SettingsSearchResults(_search);
-        BuildNavigation();
-        // The status and the version at the sidebar's foot (round 9, WO-217): it follows the session's state as it changes.
-        Nav.PaneFooter = _status;
-        _status.Click += (_, _) => OpenStatus();
-        _status.SizeChanged += (_, _) => FitVersion();
-        // A click on the page that's shown already changes no selection; where Modes shows a mode alone its list comes back
-        // (WO-177), and the other pages do nothing.
-        Nav.ItemInvoked += (_, args) =>
-        {
-            if (args.InvokedItemContainer is NavigationViewItem { Tag: SettingsPlace place } && _page.Place() == place && PageHost.Content is ShortcutPage keys)
-                keys.ShowList();
-        };
-        _status.ActualThemeChanged += (_, _) => UpdateStatus(force: true);
-        _controller.StateChanged += OnStateChanged;
-
-        // Find a setting, in the sidebar under the app's name (WO-22); Ctrl+K gives it the focus (WO-217), and so does Ctrl+F
-        // but on History, whose own search box takes it. Ctrl+1…6 open the places (BuildNavigation).
+        // Find a setting, over the places (WO-22); Ctrl+K gives it the focus (WO-217), and so does Ctrl+F but on History, whose
+        // own search box takes it. Ctrl+1…6 open the places.
         _search.TextChanged += OnSearchTextChanged;
         _search.QuerySubmitted += OnSearchSubmitted;
-        Sheet.ShapeField(_search);
-        Nav.AutoSuggestBox = _search;
-        PaintLayer();
-        Layer.ActualThemeChanged += (_, _) => PaintLayer();
+        _places = new PlacesSidebar(Sheet.SearchField(_search, "Ctrl K"));
+        _places.Chosen += OnChosen;
+        // A click on the page that's shown already: where Modes shows a mode alone its list comes back (WO-177), and the other
+        // pages do nothing.
+        _places.ChosenAgain += place =>
+        {
+            if (_page.Place() == place && PageHost.Content is ShortcutPage keys) keys.ShowList();
+        };
+        // A Ctrl+number opens the place as a click does, without landing anywhere; on the place already shown, nothing happens
+        // (its page isn't built again, WO-26).
+        _places.Called += place =>
+        {
+            if (_page.Place() != place || !Shows(_page)) Navigate(place.Pages()[0]);
+        };
+        _places.StatusClicked += OpenStatus;
+        SideHost.Content = _places;
+        BuildNavigation();
+        _controller.StateChanged += OnStateChanged;
+        PaintGrounds();
+        Root.ActualThemeChanged += (_, _) =>
+        {
+            PaintGrounds();
+            UpdateStatus(force: true);
+        };
         if (Content is UIElement root)
         {
             var find = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F, Modifiers = Windows.System.VirtualKeyModifiers.Control };
@@ -153,7 +159,7 @@ public sealed partial class SettingsWindow : Window
     /// <paramref name="landsOnIssue"/> false opens the page as a sidebar click does.
     /// <para>
     /// One step, as on macOS (WO-28): the page shown already isn't built again, the window is shown and activated only
-    /// when it isn't the window in front already, and the sidebar's item takes the focus only then, so the NavigationView
+    /// when it isn't the window in front already, and the sidebar's item takes the focus only then, so the sidebar
     /// isn't selected or focused again on an activation. One app.log line per opening (<paramref name="from"/>).
     /// </para>
     /// </summary>
@@ -194,7 +200,7 @@ public sealed partial class SettingsWindow : Window
             ForegroundHelper.Bring(Hwnd);
             // Programmatic focus on the selected page's item: no keyboard focus rectangle on the first item.
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                () => (Nav.SelectedItem as Control)?.Focus(FocusState.Programmatic));
+                _places.FocusChosen);
         }
         _refresh.Start();
         UpdateSetupBadges();
@@ -233,23 +239,8 @@ public sealed partial class SettingsWindow : Window
     public void Navigate(SettingsPage page)
     {
         _page = page;
-        var item = Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag is SettingsPlace place && place == page.Place());
-        if (item != null && !ReferenceEquals(Nav.SelectedItem, item))
-        {
-            _navigating = true;
-            try
-            {
-                Nav.SelectedItem = item; // raises SelectionChanged → ShowPage
-            }
-            finally
-            {
-                _navigating = false;
-            }
-        }
-        else
-        {
-            ShowPage(page);
-        }
+        _places.Choose(page.Place());
+        ShowPage(page);
     }
 
     /// <summary>
@@ -372,14 +363,24 @@ public sealed partial class SettingsWindow : Window
         _results.Hide();
     }
 
-    /// <summary>The sheet the pages stand on (4.10): every page's ground, with a hairline and a rounded corner where it meets the title bar and the sidebar.</summary>
-    private void PaintLayer()
+    /// <summary>The sidebar's ground and the page's, each from the window's top edge to its foot.</summary>
+    private void PaintGrounds()
     {
-        Layer.Background = Sheet.PageBrush;
-        Layer.BorderBrush = Sheet.PanelBorderBrush;
-        Layer.BorderThickness = new Thickness(1, 1, 0, 0);
-        Layer.CornerRadius = new CornerRadius(Radius.Overlay, 0, 0, 0);
+        if (_grounds == null)
+        {
+            _grounds = (new Border(), new Border());
+            Grid.SetColumn(_grounds.Value.Page, 1);
+            foreach (var ground in new[] { _grounds.Value.Side, _grounds.Value.Page })
+            {
+                Grid.SetRowSpan(ground, 2);
+                Root.Children.Insert(0, ground);
+            }
+        }
+        _grounds.Value.Side.Background = Sheet.SidebarBrush;
+        _grounds.Value.Page.Background = Sheet.PageBrush;
     }
+
+    private (Border Side, Border Page)? _grounds;
 
     /// <summary>Ctrl+F: the search box takes the focus; on History, History's own search box does.</summary>
     private void OnFind(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -391,33 +392,21 @@ public sealed partial class SettingsWindow : Window
             _search.Focus(FocusState.Keyboard);
     }
 
-    private void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    /// <summary>
+    /// A click in the sidebar opens the place's first tab: the selection moves on this frame and the page, which takes a moment
+    /// to build, follows on the next, rather than the click showing nothing until the page is ready.
+    /// </summary>
+    private void OnChosen(SettingsPlace place)
     {
-        if (args.SelectedItem is NavigationViewItem { Tag: SettingsPlace place })
+        if (_page.Place() != place) _page = place.Pages()[0];
+        var page = _page;
+        var request = ++_pageRequest;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            // A click opens the place's first tab; Navigate has set the page already.
-            if (_page.Place() != place) _page = place.Pages()[0];
-            var page = _page;
-            if (_navigating)
-            {
-                ShowPage(page);
-            }
-            else
-            {
-                // A click in the sidebar: the selection moves on this frame and the page, which takes a moment to
-                // build, follows on the next, rather than the click showing nothing until the page is ready.
-                var request = ++_pageRequest;
-                DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-                {
-                    if (request == _pageRequest && _page == page) ShowPage(page);
-                });
-            }
-        }
-        UpdateNavigationIcons();
+            if (request == _pageRequest && _page == page) ShowPage(page);
+        });
     }
 
-    /// <summary>Set while <see cref="Navigate"/> selects a page, which is shown at once.</summary>
-    private bool _navigating;
     /// <summary>Counts sidebar clicks, so only the last of several quick ones builds its page.</summary>
     private int _pageRequest;
 
@@ -476,123 +465,17 @@ public sealed partial class SettingsWindow : Window
 
     private void BuildNavigation()
     {
-        Nav.MenuItems.Clear();
         HeadHost.Content = null; // in another language, its next page makes it again
-        var number = 0;
-        foreach (var place in SettingsPlaceInfo.All)
-        {
-            var item = new NavigationViewItem
-            {
-                Tag = place,
-                Content = place.Title(),
-                // The icon box is 16 px: the 16 px drawing, unscaled (UpdateNavigationIcons).
-                Icon = Ui.Icon(place.Glyph(), IconSize.Medium),
-                // Its Ctrl+number in the tooltip (WO-22).
-                KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Auto,
-            };
-            // Ctrl+1…6 in the sidebar's order: opens the place as a click does, without landing anywhere; on the place
-            // already shown, nothing happens (its page isn't built again, WO-26).
-            var accelerator = new KeyboardAccelerator
-            {
-                Key = (Windows.System.VirtualKey)((int)Windows.System.VirtualKey.Number1 + number++),
-                Modifiers = Windows.System.VirtualKeyModifiers.Control,
-            };
-            accelerator.Invoked += (_, e) =>
-            {
-                e.Handled = true;
-                if (_page.Place() != place || !Shows(_page)) Navigate(place.Pages()[0]);
-            };
-            item.KeyboardAccelerators.Add(accelerator);
-            Nav.MenuItems.Add(item);
-        }
-        // Its shortcut in the empty box, as macOS shows ⌘K at its end (WO-217).
-        _search.PlaceholderText = L("搜索", "Search") + " · Ctrl+K";
+        _places.Build();
+        _search.PlaceholderText = L("搜索", "Search");
         AutomationProperties.SetName(_search, L("查找设置", "Find a setting"));
         ClearSearch();
-        UpdateNavigationIcons();
+        UpdateStatus(force: true);
         UpdateSetupBadges();
     }
 
-    /// <summary>
-    /// The places' glyphs (WO-217): quiet, with no hue of their own, since amber and crimson say what's said and what's
-    /// written; the chosen place's filled and in the text colour, the others regular and secondary, as in Fluent apps.
-    /// </summary>
-    private void UpdateNavigationIcons()
-    {
-        foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
-        {
-            if (item is not { Tag: SettingsPlace place, Icon: FontIcon icon }) continue;
-            var chosen = ReferenceEquals(item, Nav.SelectedItem);
-            Ui.SetGlyph(icon, place.Glyph(), filled: chosen);
-            icon.Foreground = chosen ? Ui.Primary : Ui.Secondary;
-        }
-    }
-
-    /// <summary>
-    /// The sidebar's foot (WO-217, where the status chip and the About line were): a dot, the state and the version on one
-    /// line. An ink dot and "Ready · Right Alt" at rest, amber and "Recording", crimson and "Processing", the warning dot and
-    /// "Needs setup" while something stands in the way of a dictation, which a click leads to then; otherwise it opens Home.
-    /// The app's mark is in the title bar; the project's links are on General, in About &amp; diagnostics.
-    /// </summary>
-    private readonly Button _status;
-    private readonly Microsoft.UI.Xaml.Shapes.Ellipse _statusDot;
-    private readonly TextBlock _statusText;
-    private readonly TextBlock _version;
     /// <summary>What the foot shows now; it's changed only when this changes (no redraw on an activation or a keystroke).</summary>
     private string? _statusKey;
-
-    private static Button Foot(out Microsoft.UI.Xaml.Shapes.Ellipse dot, out TextBlock text, out TextBlock version)
-    {
-        dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = StatusDot, Height = StatusDot, VerticalAlignment = VerticalAlignment.Center };
-        text = Ui.Text("", TextRole.Caption, Ui.Secondary);
-        text.MaxLines = 1;
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.VerticalAlignment = VerticalAlignment.Center;
-        version = Ui.Text(Updater.Shared.CurrentVersion.ToString(), TextRole.Caption, Ui.Secondary);
-        version.MaxLines = 1;
-        version.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(text, 1);
-        Grid.SetColumn(version, 2);
-        return new Button
-        {
-            Content = new Grid
-            {
-                ColumnSpacing = Space.S,
-                ColumnDefinitions =
-                {
-                    new ColumnDefinition { Width = GridLength.Auto },
-                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                    new ColumnDefinition { Width = GridLength.Auto },
-                },
-                Children = { dot, text, version },
-            },
-            Height = FootHeight,
-            CornerRadius = Card.Radius,
-            Padding = new Thickness(FootPadding, 0, FootPadding, 0),
-            // 8 from the sidebar's foot, as on macOS (WO-103).
-            Margin = new Thickness(Space.S, Space.XS, Space.S, Space.S),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            BorderThickness = new Thickness(0),
-            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
-        };
-    }
-
-    /// <summary>The version stands beside the state only where both fit whole: a long state ("Configuration requise") has the line.</summary>
-    private void FitVersion()
-    {
-        var room = _status.ActualWidth - 2 * FootPadding;
-        if (room <= 0) return;
-        double Width(string text)
-        {
-            var probe = Ui.Text(text, TextRole.Caption);
-            probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            return Math.Ceiling(probe.DesiredSize.Width);
-        }
-        var fits = StatusDot + Space.S + Width(_statusText.Text) + Space.S + Width(_version.Text) <= room;
-        var visibility = fits ? Visibility.Visible : Visibility.Collapsed;
-        if (_version.Visibility != visibility) _version.Visibility = visibility;
-    }
 
     /// <summary>A click on the foot: to what still stands in the way of a dictation, else to Home.</summary>
     private void OpenStatus()
@@ -611,30 +494,22 @@ public sealed partial class SettingsWindow : Window
         if (!_allowClose) UpdateStatus();
     });
 
-    private const double FootHeight = 32;
-    private const double FootPadding = Space.M;
-    private const double StatusDot = 8;
-
-    /// <summary>Sets the foot's dot and line from the session's state and the setup issues, when they say something new.</summary>
+    /// <summary>
+    /// The sidebar's foot: amber and "Recording", crimson and "Processing", or the warning dot and "Needs setup" while something
+    /// stands in the way of a dictation. Ready, it says nothing.
+    /// </summary>
     private void UpdateStatus(bool force = false)
     {
-        var (text, brush, kind) = _controller.State switch
+        (string? text, Microsoft.UI.Xaml.Media.Brush? dot) = _controller.State switch
         {
-            SessionPhase.Recording => (L("录音中", "Recording"), Brand.VoiceFillBrush, "recording"),
-            SessionPhase.Processing => (L("处理中", "Processing"), Brand.CaretBrush, "processing"),
-            _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.WarningFillBrush, "setup"),
-            _ => (MetaChip.ReadyText(_settings.Hotkey.DisplayName), Brand.InkBrush, "ready"),
+            SessionPhase.Recording => (L("录音中", "Recording"), Brand.VoiceFillBrush),
+            SessionPhase.Processing => (L("处理中", "Processing"), Brand.CaretBrush),
+            _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.WarningFillBrush),
+            _ => ((string?)null, (Microsoft.UI.Xaml.Media.Brush?)null),
         };
-        var key = kind + "\u001F" + text;
-        if (!force && key == _statusKey) return;
-        _statusKey = key;
-        _statusText.Text = text;
-        _statusDot.Fill = brush;
-        AutomationProperties.SetName(_status, text);
-        AutomationProperties.SetLiveSetting(_status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        AutomationProperties.SetHelpText(_status, $"OpenTypeless {_version.Text}");
-        ToolTipService.SetToolTip(_status, $"OpenTypeless {_version.Text} · {UiLines.OpenSourceLicence}");
-        FitVersion();
+        if (!force && text == _statusKey) return;
+        _statusKey = text;
+        _places.ShowStatus(text, dot);
     }
 
     /// <summary>
@@ -646,34 +521,7 @@ public sealed partial class SettingsWindow : Window
         UpdateStatus();
         _attention = SetupIssues.Current(_settings).Select(issue => issue.Page).ToHashSet();
         if (HeadHost.Content is PlaceHead head) head.Show(_page, _attention);
-        var name = L("需要处理", "Needs attention");
-        foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
-        {
-            if (item.Tag is not SettingsPlace place) continue;
-            var needed = _attention.Any(page => page.Place() == place);
-            if (needed && item.InfoBadge == null)
-            {
-                // An InfoBadge with neither a value nor an icon is a dot. The attention style places it as Fluent's, and
-                // its own size makes it 8 × 8 as the foot's dot and macOS' sidebar dot (WO-67: Fluent's 4 px dot
-                // was barely visible).
-                var badge = new InfoBadge { Background = Brand.WarningFillBrush };
-                if (Palette.Resource<Style?>("AttentionDotInfoBadgeStyle", null) is { } style) badge.Style = style;
-                badge.Width = StatusDot;
-                badge.Height = StatusDot;
-                badge.MinWidth = StatusDot;
-                badge.MinHeight = StatusDot;
-                badge.CornerRadius = new CornerRadius(StatusDot / 2);
-                badge.VerticalAlignment = VerticalAlignment.Center;
-                AutomationProperties.SetName(badge, name);
-                item.InfoBadge = badge;
-                AutomationProperties.SetItemStatus(item, name);
-            }
-            else if (!needed && item.InfoBadge != null)
-            {
-                item.InfoBadge = null;
-                AutomationProperties.SetItemStatus(item, "");
-            }
-        }
+        _places.Warn(place => _attention.Any(page => page.Place() == place));
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)

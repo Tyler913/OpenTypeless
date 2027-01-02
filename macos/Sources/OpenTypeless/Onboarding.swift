@@ -339,14 +339,14 @@ private struct StepHeader: View {
 
 // MARK: - Welcome
 
-/// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of every
-/// step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a dictation as
+/// The first step shows rather than tells (round 9 §4.11): the name with the app's mark beside it, at the height of every
+/// step's title (WO-183: over the name, the mark put it 110 lower than the next step's), the promise, then a dictation as
 /// it was said and as it lands, in the middle of what's left between the promise and the footer.
 private struct WelcomeStep: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Space.s) {
-                AppTile(size: 32)
+                AppMark(size: 32)
                 Text("OpenTypeless")
                     .textStyle(.title)
                     .accessibilityAddTraits(.isHeader)
@@ -641,7 +641,6 @@ private struct OnDeviceCard: View {
                             "Speech is recognised on this Mac; your recordings never leave it. Clean-up still needs a provider; without one, your words go in as spoken.")) {
                 EmptyView()
             }
-            CardDivider(inset: RowMetrics.textInset)
             CardRow(icon: "arrow.down.circle", title: L("语音模型", "Speech model"),
                     subtitle: L("macOS 自带，第一次使用时下载。", "Built into macOS; downloaded the first time you use it.")) {
                 Text(languageName).textStyle(.caption).foregroundStyle(Sheet.secondary)
@@ -667,7 +666,6 @@ private struct ModelSummary: View {
         VStack(alignment: .leading, spacing: Space.s) {
             Card {
                 row(icon: "waveform", title: L("语音转文字", "Speech to text"), model: models.stt)
-                CardDivider(inset: Self.textInset)
                 row(icon: "text.badge.checkmark", title: L("文字整理", "Clean-up"), model: models.chat)
             }
             Text(L("之后可以随时在「设置 → AI 服务商」里更换。", "You can change them any time in Settings → AI providers."))
@@ -829,7 +827,6 @@ private struct TryStep: View {
                     .controlSize(.small)
                 }
             }
-            if needsMicrophone && needsAccessibility { CardDivider(inset: RowMetrics.textInset) }
             if needsAccessibility {
                 CardRow(icon: "accessibility", title: L("辅助功能", "Accessibility"),
                         subtitle: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor")) {

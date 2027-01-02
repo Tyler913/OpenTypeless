@@ -425,7 +425,6 @@ struct AskedLatelyCard: View {
             } else {
                 asked {
                     ForEach(Array(Self.picture.enumerated()), id: \.offset) { index, sample in
-                        if index > 0 { CardDivider() }
                         AskedRow(question: sample.question, answer: sample.answer, stamp: sample.stamp) {}
                     }
                 }
@@ -437,7 +436,6 @@ struct AskedLatelyCard: View {
             } else {
                 asked {
                     ForEach(questions) { question in
-                        if question.id != questions.first?.id { CardDivider() }
                         AskedRow(question: question.question, answer: question.answer,
                                  stamp: RecentStamp.text(of: question.date)) { self.open(question.id) }
                     }
@@ -461,7 +459,6 @@ struct AskedLatelyCard: View {
             EmptyView()
         } content: {
             ForEach(Array(AskedLately.examples.enumerated()), id: \.offset) { index, example in
-                if index > 0 { CardDivider() }
                 AskedRow(question: example, answer: nil, stamp: nil) { self.ask(example) }
             }
         }

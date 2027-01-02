@@ -322,7 +322,7 @@ public sealed class UndoFootModel
 
 /// <summary>
 /// The foot of a list (WO-68, WO-78): while its page's <see cref="UndoFootModel"/> can undo a removal from this list, its
-/// <see cref="UndoNote"/> on a sheet's row (the section draws the hairline above it); or the one line it was told to say
+/// <see cref="UndoNote"/> on a sheet's row ; or the one line it was told to say
 /// (<see cref="UndoFootModel.Tell"/>). Collapsed otherwise, so the section
 /// hides its line too. As macOS' <c>UndoFoot</c>.
 /// </summary>

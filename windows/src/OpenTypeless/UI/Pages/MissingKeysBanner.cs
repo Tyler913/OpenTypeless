@@ -130,7 +130,7 @@ internal sealed class MissingKeysBanner : UserControl
         return true;
     }
 
-    /// <summary>The edge in the warning's colour, or the calm green once every key here works.</summary>
+    /// <summary>The edge in the warning's colour, or ink once every key here works.</summary>
     private void Paint()
     {
         var works = _lines.Count > 0 && _lines.All(line => line.State == State.Works);

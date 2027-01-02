@@ -15,7 +15,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// Settings for particular apps (see <see cref="AppProfile"/>), on the quiet sheet (round 11 §4): one column. "App
-/// profiles" has each as a row between hairlines: the app's own icon (it identifies the app) or a website's globe, its
+/// profiles" has each as a row: the app's own icon (it identifies the app) or a website's globe, its
 /// name and what it changes on one line. Clicking a row folds its settings open under it, from the name's edge on, one app
 /// at a time. What adds an app and a website (WO-209) stands at the end of the section's title line; until there's a
 /// profile, which there is none of to start with, the two are the card's rows and say what they're for. Below them, the
@@ -101,8 +101,7 @@ public sealed class AppsPage : PageBase
                 continue;
             }
             var row = openRow = ProfileRow(profile, true, out var summary);
-            // The row and its settings are one item of the list: the hairline over the row is the list's, the ones in
-            // the fold start under the name.
+            // The row and its settings are one item of the list.
             var fold = new AppProfileFold(profile, changed =>
             {
                 // A changed setting is an edit, after which a removal can't be undone (WO-68).
@@ -665,7 +664,7 @@ internal static class AppChooser
 
 /// <summary>
 /// One app's settings, folded open under its row (round 11 §4): from the app's name on (<see cref="AppsPage.NameEdge"/>),
-/// so one edge runs through the names and the settings, with a hairline on top of each row. First what people change (WO-173): the mode the dictation key runs (WO-135), the
+/// so one edge runs through the names and the settings. First what people change (WO-173): the mode the dictation key runs (WO-135), the
 /// spoken language and Enter as pop-ups that name what Default gives, and the app's own preferences in a field under
 /// their title (for the clean-up and the mode, WO-141). Then the strength and the layout (only used while the text is
 /// cleaned up) under one line, "Clean-up and layout ›", which says both while it's closed; under a mode that runs they're
@@ -811,11 +810,10 @@ internal sealed class AppProfileFold : UserControl
             _line.IsOpen = !_line.IsOpen;
         };
 
-        // A hairline on top of every row, from the names' edge (the first under the app's row).
+        // From the names' edge.
         var rows = new StackPanel { Padding = new Thickness(AppsPage.NameEdge, 0, 0, 0) };
         foreach (var element in new UIElement[] { mode, language, enter, _preferences, _line, footer })
         {
-            rows.Children.Add(new CardDivider { Inset = 0 });
             rows.Children.Add(element);
         }
         Content = rows;

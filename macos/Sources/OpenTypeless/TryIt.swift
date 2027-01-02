@@ -537,7 +537,7 @@ private struct EscapeKey: NSViewRepresentable {
             let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
             guard event.keyCode == 53, modifiers.isEmpty else { return false }
             guard let text = window?.firstResponder as? NSTextView else { return true }
-            return !text.hasMarkedText() && !(text.delegate is NSSearchField)
+            return !text.hasMarkedText() && !(text.delegate is SidebarSearchInput.Field)
         }
     }
 }

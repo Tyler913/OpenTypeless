@@ -5,66 +5,38 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="OpenTypeless">
 
-    <Window.SystemBackdrop>
-        <MicaBackdrop />
-    </Window.SystemBackdrop>
-
     <!-- design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid) -->
-    <Grid>
+    <!--
+        Two grounds from the window's top edge to its foot, the sidebar's and the page's, a step of grey apart and no line
+        between (docs/DESIGN-LANGUAGE.md). The title strip lies over both; its mark and name are the sidebar's first line.
+    -->
+    <Grid x:Name="Root">
         <Grid.RowDefinitions>
-            <!-- As tall as the title bar: 32 without content of its own, with the standard caption buttons. -->
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="32" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-        <!--
-            The native title bar (WinAppSDK 1.7+), as Windows 11 Settings': the app's icon and name, said once, here; the
-            system's height, drag regions and caption-button insets; dimmed while the window is inactive. The sidebar and
-            pages sit under it on the same Mica.
-        -->
-        <TitleBar x:Name="TitleBarArea" Grid.Row="0" Title="OpenTypeless">
-            <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.png" />
-            </TitleBar.IconSource>
-        </TitleBar>
+        <ContentControl x:Name="SideHost" Grid.Row="1" Grid.Column="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsTabStop="False" />
 
-        <NavigationView
-            x:Name="Nav"
-            Grid.Row="1"
-            PaneDisplayMode="Left"
-            IsBackButtonVisible="Collapsed"
-            IsPaneToggleButtonVisible="False"
-            IsSettingsVisible="False"
-            OpenPaneLength="208"
-            SelectionChanged="OnSelectionChanged">
-
-            <!-- The pages sit on a sheet of their own beside the sidebar's Mica (4.10, PaintLayer in the code), its top corner
-                 rounded, as in Windows 11's File Explorer and Store. -->
-            <NavigationView.Resources>
-                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
-                <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
-                <!--
-                    WO-103: the places' rows 36 tall with the item's 2 above and below, as in Windows 11 Settings.
-                -->
-                <x:Double x:Key="NavigationViewItemOnLeftMinHeight">32</x:Double>
-            </NavigationView.Resources>
-
-            <Grid x:Name="Layer">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <!-- WO-217: a place's name and its tabs (Settings, Words), over the tab's page; empty on the other places. -->
-                <ContentControl x:Name="HeadHost" Grid.Row="0" HorizontalContentAlignment="Stretch" IsTabStop="False" />
-                <ContentControl x:Name="PageHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <!-- A page slides up into place as it opens, as in Windows 11 Settings. -->
-                    <ContentControl.ContentTransitions>
-                        <TransitionCollection>
-                            <EntranceThemeTransition FromVerticalOffset="24" />
-                        </TransitionCollection>
-                    </ContentControl.ContentTransitions>
-                </ContentControl>
-            </Grid>
-        </NavigationView>
+        <Grid x:Name="Layer" Grid.Row="1" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <!-- WO-217: a place's name and its tabs (Settings, Words), over the tab's page; empty on the other places. -->
+            <ContentControl x:Name="HeadHost" Grid.Row="0" HorizontalContentAlignment="Stretch" IsTabStop="False" />
+            <ContentControl x:Name="PageHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                <!-- A page slides up into place as it opens, as in Windows 11 Settings. -->
+                <ContentControl.ContentTransitions>
+                    <TransitionCollection>
+                        <EntranceThemeTransition FromVerticalOffset="24" />
+                    </TransitionCollection>
+                </ContentControl.ContentTransitions>
+            </ContentControl>
+        </Grid>
     </Grid>
 </Window>

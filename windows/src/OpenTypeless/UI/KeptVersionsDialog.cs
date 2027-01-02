@@ -116,12 +116,10 @@ public sealed class KeptVersionsDialog
         _useButtons.Clear();
         for (var index = 0; index < listed.Count; index++)
         {
-            if (_list.Children.Count > 0) _list.Children.Add(Divider());
             _list.Children.Add(Row(listed[index], index, HasRoom(listed[index])));
         }
         if (more > 0)
         {
-            _list.Children.Add(Divider());
             _list.Children.Add(Note(L($"还有 {more} 个", $"and {more} more")));
         }
         if (listed.Count == 0) _list.Children.Add(Note(L("没有保留的旧版本了。", "No older versions are kept now.")));
@@ -175,8 +173,6 @@ public sealed class KeptVersionsDialog
         }
         return null;
     }
-
-    private static Border Divider() => new() { Height = 1, Background = Sheet.HairlineBrush, Margin = new Thickness(Space.M, 0, Space.M, 0) };
 
     private static TextBlock Note(string text)
     {

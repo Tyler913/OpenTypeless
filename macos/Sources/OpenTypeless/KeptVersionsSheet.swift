@@ -40,11 +40,9 @@ struct KeptVersionsSheet: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(listed) { version in
-                            if version.id != listed.first?.id { CardDivider() }
                             row(version)
                         }
                         if more > 0 {
-                            CardDivider()
                             Text(L("还有 \(more) 个", "and \(more) more"))
                                 .textStyle(.detail)
                                 .foregroundStyle(Sheet.secondary)

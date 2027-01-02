@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 
 /// The two steps on top of AI providers (WO-100; the Models page before). On the stage (4.0) the way from your voice to the
 /// cursor with the model of each step on it (`ModelFlow`: the maker's mark, the model's short name, its step and provider,
-/// Change opening the picker); under it a section for each step's everyday settings, everything else (hosts, prices to enter,
+/// each a button that opens the picker); under it a section for each step's everyday settings, everything else (hosts, prices to enter,
 /// speech's backup, offline recognition) folded under the step's More options, whose line says what they are. The providers
 /// the steps use without a key are asked for theirs in a banner above the stage (`MissingKeysBanner`). Providers and Spending
 /// follow (`AIProvidersPage`).
@@ -108,34 +108,41 @@ struct ModelsPage: View {
     @ViewBuilder private var speechCard: some View {
         if settings.speechEngine == .onDevice {
             // On-device is an engine beside the providers: no model to change, no key, price or backup.
-            FlowCard(section: Self.speechTitle, name: L("设备端", "On-device"), detail: Self.speechTitle) {
+            FlowCard(section: Self.speechTitle, name: L("设备端", "On-device")) {
                 SymbolMark(symbol: "laptopcomputer")
-            } trailing: {
-                EmptyView()
             }
         } else {
             FlowCard(section: Self.speechTitle, row: Self.modelTitle, name: Self.shortName(settings.sttModel, settings.sttProvider),
-                     detail: "\(Self.speechTitle)\u{00A0}· \(settings.sttProvider.displayName)", help: speechModelHelp) {
+                     provider: settings.sttProvider.displayName,
+                     help: Self.cardHelp(settings.sttProvider, settings.sttModel, speechModelHelp),
+                     value: "\(settings.sttProvider.displayName), \(settings.sttModel)") {
                 ProviderMark.view(model: settings.sttModel, provider: settings.sttProvider, size: StepMetrics.markSide)
-            } trailing: {
-                ModelChange(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
-                            settings: settings, model: $settings.sttModel, models: sttModels, speech: true) { settings.selectSTTProvider($0) }
+            } picker: { close in
+                StepModelPicker(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
+                                settings: settings, model: $settings.sttModel, models: sttModels, speech: true, close: close) { settings.selectSTTProvider($0) }
             }
         }
     }
 
     /// The model stays in view while clean-up is off (keeping its value), and says so under its name.
     private var cleanUpCard: some View {
-        let state = settings.polishEnabled ? settings.polishProvider.displayName : PolishStrength.off.displayName
-        return FlowCard(section: Self.cleanUpTitle, row: Self.modelTitle,
-                        name: Self.shortName(settings.polishModel, settings.polishProvider),
-                        detail: "\(Self.cleanUpTitle)\u{00A0}· \(state)", help: cleanUpModelHelp) {
+        FlowCard(section: Self.cleanUpTitle, row: Self.modelTitle,
+                 name: Self.shortName(settings.polishModel, settings.polishProvider),
+                 provider: settings.polishEnabled ? settings.polishProvider.displayName : PolishStrength.off.displayName,
+                 help: Self.cardHelp(settings.polishProvider, settings.polishModel, cleanUpModelHelp),
+                 value: "\(settings.polishProvider.displayName), \(settings.polishModel)") {
             ProviderMark.view(model: settings.polishModel, provider: settings.polishProvider, size: StepMetrics.markSide)
                 .opacity(settings.polishEnabled ? 1 : 0.5)
-        } trailing: {
-            ModelChange(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
-                        settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
+        } picker: { close in
+            StepModelPicker(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
+                            settings: settings, model: $settings.polishModel, models: chatModels, close: close) { settings.selectPolishProvider($0) }
         }
+    }
+
+    /// A card's tooltip: the provider and the model's whole ID, which the card shortens, over what else there is to know of it.
+    private static func cardHelp(_ provider: ProviderID, _ model: String, _ more: String?) -> String {
+        let whole = model.trimmingCharacters(in: .whitespaces).isEmpty ? provider.displayName : "\(provider.displayName) · \(model)"
+        return PriceText.joined(whole, more) ?? whole
     }
 
     /// What the speech model takes of the vocabulary, and where its price comes from.
@@ -174,10 +181,9 @@ struct ModelsPage: View {
                 }
             }
             if settings.speechEngine == .onDevice {
-                // Only while it needs noticing (downloading, failed, no model for the language), its hairline above it.
+                // Only while it needs noticing (downloading, failed, no model for the language).
                 OnDeviceModelRow(locale: onDeviceLocale, icon: "arrow.down.circle")
             }
-            CardDivider()
             CardRow(icon: "character.bubble", title: L("说话语言", "Spoken language"),
                     help: L("固定语言可以提高准确率；中英混说请选自动", "Fixing it can help accuracy; use Auto for mixed speech")) {
                 SheetPopUp(title: L("说话语言", "Spoken language"), selection: $settings.sttLanguage, value: languageName) {
@@ -188,7 +194,6 @@ struct ModelsPage: View {
                 }
             }
             if settings.speechEngine == .provider {
-                CardDivider()
                 sttMore
             }
         }
@@ -206,24 +211,20 @@ struct ModelsPage: View {
         if sttMoreShown {
             Group {
                 if settings.sttProvider == .openrouter {
-                    // Only when the model has more than one host; its hairline with it.
+                    // Only when the model has more than one host.
                     SpeechHostRow(settings: settings, model: settings.sttModel)
                 } else {
-                    CardDivider()
                     PriceRow(settings: settings, provider: settings.sttProvider, model: settings.sttModel, speech: true)
                 }
-                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: Self.backupTitle,
                         help: L("某一段比平时慢很多（按音频长度和最近的速度估算）或者失败时，同时请求备用服务商，用先返回的那个",
                                 "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins"),
                         isOn: $settings.sttBackupEnabled)
                 if settings.sttBackupEnabled {
-                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用服务商", "Backup provider")) {
                         ProviderPicker(selection: settings.sttBackupProvider, options: ProviderID.allCases.filter(\.supportsSTT),
                                        settings: settings) { settings.selectSTTBackupProvider($0) }
                     }
-                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用模型 ID", "Backup model ID"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true),
                             help: PriceText.joined(L("选一个不同厂商的模型，两边不容易同时变慢", "Pick a model from another vendor so both are rarely slow at once"),
@@ -231,17 +232,15 @@ struct ModelsPage: View {
                         ModelField(text: $settings.sttBackupModel, models: backupSTTModels)
                     }
                     if settings.sttBackupProvider != .openrouter {
-                        CardDivider(inset: FoldIndent.divider)
                         PriceRow(settings: settings, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true)
                     }
                 }
-                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: L("离线时用设备端识别", "Use on-device recognition when offline"),
                         help: L("网络断开时，用 macOS 自带的语音识别在这台 Mac 上转写，听写照样出字。准确率不如云端模型，并且要先下载说话语言的语音模型。文字整理也需要网络：离线时文字按识别结果直接插入。",
                                 "When the network is down, speech is recognised on this Mac with the speech recognition built into macOS, so dictation still gives you text. It's less accurate than cloud models and needs the speech model for your spoken language downloaded first. Clean-up needs the network too: offline, the text goes in as recognised."),
                         isOn: $settings.onDeviceWhenOffline)
                 if settings.onDeviceWhenOffline, let locale = offlineLocale, !locale.isEmpty {
-                    OfflineModelRow(locale: locale, missing: offlineModelMissing, dividerInset: FoldIndent.divider)
+                    OfflineModelRow(locale: locale, missing: offlineModelMissing)
                 }
             }
             .padding(.leading, FoldIndent.rows)
@@ -266,7 +265,6 @@ struct ModelsPage: View {
             }
             // Off: the backup, the host and the price are hidden, and keep their values.
             if settings.polishEnabled {
-                CardDivider()
                 CardRow(title: Self.backupTitle,
                         help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
                                 "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins")) {
@@ -276,7 +274,6 @@ struct ModelsPage: View {
                         self.polishMoreOpen = true
                     }
                 }
-                CardDivider()
                 polishMore
             }
         }
@@ -292,18 +289,15 @@ struct ModelsPage: View {
         if polishMoreShown {
             Group {
                 if settings.polishProvider == .openrouter {
-                    HostRow(settings: settings, model: settings.polishModel, dividerInset: FoldIndent.divider)
+                    HostRow(settings: settings, model: settings.polishModel)
                 } else {
-                    CardDivider(inset: FoldIndent.divider)
                     PriceRow(settings: settings, provider: settings.polishProvider, model: settings.polishModel, speech: false)
                 }
                 if settings.polishBackupEnabled {
-                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用服务商", "Backup provider")) {
                         ProviderPicker(selection: settings.polishBackupProvider, options: ProviderID.allCases.filter(\.supportsChat),
                                        settings: settings) { settings.selectPolishBackupProvider($0) }
                     }
-                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用模型 ID", "Backup model ID"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false),
                             help: PriceText.joined(L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once"),
@@ -311,9 +305,8 @@ struct ModelsPage: View {
                         ModelField(text: $settings.polishBackupModel, models: backupChatModels)
                     }
                     if settings.polishBackupProvider == .openrouter {
-                        HostRow(settings: settings, model: settings.polishBackupModel, dividerInset: FoldIndent.divider)
+                        HostRow(settings: settings, model: settings.polishBackupModel)
                     } else {
-                        CardDivider(inset: FoldIndent.divider)
                         PriceRow(settings: settings, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false)
                     }
                 }
@@ -462,9 +455,9 @@ private struct BackupMenu: View {
     }
 }
 
-/// A step's Change (round 11, in place of round 9b's chip): a sheet button that opens `ModelPicker`, which holds the
-/// provider, the provider's models and a field for any model ID. Its tooltip is the whole ID the row shortens.
-private struct ModelChange: View {
+/// What a step's card opens: the shared picker (`ModelPicker`) with the provider's drop-down over its models. A provider picked
+/// here keeps it open, on that provider's models.
+private struct StepModelPicker: View {
     let provider: ProviderID
     let options: [ProviderID]
     @ObservedObject var settings: AppSettings
@@ -472,25 +465,17 @@ private struct ModelChange: View {
     let models: [APIClient.ModelInfo]
     /// The speech step's: its models have no price per token and none used lately (WO-189).
     var speech = false
+    let close: () -> Void
     let onSelect: (ProviderID) -> Void
-    @State private var open = false
 
     var body: some View {
-        Button(L("更换", "Change")) { open.toggle() }
-            .help(model.trimmingCharacters(in: .whitespaces).isEmpty ? provider.displayName : "\(provider.displayName) · \(model)")
-            .accessibilityLabel(L("模型", "Model"))
-            .accessibilityValue("\(provider.displayName), \(model)")
-            .accessibilityHint(L("选择服务商和模型", "Choose the provider and the model"))
-            .popover(isPresented: $open, arrowEdge: .bottom) {
-                // A provider picked here keeps it open, on that provider's models.
-                ModelPicker(model: $model, provider: speech ? nil : provider, models: models, close: { open = false }) {
-                    HStack(spacing: Space.s) {
-                        Text(L("服务商", "Provider")).textStyle(.body).foregroundStyle(.secondary)
-                        Spacer(minLength: Space.s)
-                        ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
-                    }
-                }
+        ModelPicker(model: $model, provider: speech ? nil : provider, models: models, close: close) {
+            HStack(spacing: Space.s) {
+                Text(L("服务商", "Provider")).textStyle(.body).foregroundStyle(.secondary)
+                Spacer(minLength: Space.s)
+                ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
             }
+        }
     }
 }
 
@@ -526,16 +511,12 @@ extension View {
 
 /// The speech model of the recognizer on this Mac for the spoken language: shown only while it needs noticing (being
 /// downloaded, failed to download, or no model for the language); fetched as soon as on-device is picked. A row of the
-/// card (WO-35), "Speech model" with what's happening under it and the progress or Retry at its end, and its hairline
-/// with it, only while it shows: above it inside a fold, below it under Where it runs.
+/// card (WO-35), "Speech model" with what's happening under it and the progress or Retry at its end.
 private struct OnDeviceModelRow: View {
     /// The spoken language's locale: nil until looked up, "" when there's no model for the language.
     let locale: String?
     /// The row's icon at the top of the card; none inside a fold, whose rows have none.
     var icon: String? = nil
-    /// The hairline goes below the row (at the top of the card, before Spoken language) rather than above it.
-    var dividerBelow = false
-    var dividerInset: CGFloat? = nil
     @ObservedObject private var models = OnDeviceModels.shared
 
     static var title: String { L("语音模型", "Speech model") }
@@ -557,11 +538,7 @@ private struct OnDeviceModelRow: View {
     }
 
     var body: some View {
-        if let shown {
-            if !dividerBelow { CardDivider(inset: dividerInset) }
-            row(shown)
-            if dividerBelow { CardDivider(inset: dividerInset) }
-        }
+        if let shown { row(shown) }
     }
 
     @ViewBuilder private func row(_ shown: Shown) -> some View {
@@ -591,18 +568,16 @@ private struct OnDeviceModelRow: View {
 
 /// The speech model on-device recognition needs to stand in while offline (see `OfflineFallback`): a Download button
 /// while it isn't on this Mac (`missing`), then its download as `OnDeviceModelRow` shows it, and nothing once it's here.
-/// Inside More options' fold, so without an icon, its hairline above it.
+/// Inside More options' fold, so without an icon.
 private struct OfflineModelRow: View {
     let locale: String
     let missing: Bool
-    var dividerInset: CGFloat? = nil
     @ObservedObject private var models = OnDeviceModels.shared
 
     var body: some View {
         if models.statuses[locale] != nil {
-            OnDeviceModelRow(locale: locale, dividerInset: dividerInset)
+            OnDeviceModelRow(locale: locale)
         } else if missing {
-            CardDivider(inset: dividerInset)
             CardRow(title: OnDeviceModelRow.title) {
                 Button(L("下载", "Download")) { models.install(locale) }
                     .rowButton()
@@ -666,7 +641,6 @@ private struct SpeechHostRow: View {
         // Nothing at all without a choice to show, so a settings form has no empty row for it. The page loads the hosts.
         Group {
             if hosts.count > 1 {
-                CardDivider()
                 CardRow(icon: HostRow.symbol, title: L("托管方", "Host"), help: subtitle) {
                     Text(L("自动（按价格）", "Automatic (by price)")).textStyle(.caption).foregroundStyle(.secondary)
                 }
@@ -767,7 +741,6 @@ struct SpendLimitSection: View {
             CardRow(title: L("本月", "This month"), subtitle: month.cost > 0 ? SpendText.split(month) : nil) {
                 FigureText(value: UsageFormat.spend(month.cost), style: .title2).fixedSize()
             }
-            CardDivider()
             // What it does is in its "?": a reminder only, never a stop.
             CardRow(title: L("每月花费上限", "Monthly spending limit"),
                     subtitle: L("到了会提醒，不会停下", "It reminds you, never stops you"), help: Self.help) {
@@ -785,11 +758,9 @@ struct SpendLimitSection: View {
                     .accessibilityLabel(spentLine)
             }
             if !priced.isEmpty {
-                CardDivider()
                 FoldRow(title: L("价格", "Prices"), summary: pricesLine, isOpen: $pricesOpen) { EmptyView() }
                 if pricesOpen {
                     ForEach(priced) { model in
-                        CardDivider(inset: FoldIndent.divider)
                         PriceRow(settings: settings, provider: model.provider, model: model.model, speech: model.speech,
                                  title: ModelsPage.shortName(model.model, model.provider))
                     }

@@ -104,9 +104,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
         // Not a run-loop turn later, like the above: a Return pressed just after the recording ended would still be
-        // taken for the send key then, and kept from the app for nothing.
+        // taken for the send key then, and kept from the app for nothing. Nor is Esc let through for that turn once a
+        // dictation is under way, whatever else there is for it to stop.
         controller.$state
-            .sink { [weak self] state in self?.updateSendKey(state) }
+            .sink { [weak self] state in
+                self?.updateSendKey(state)
+                if state != .idle, self?.hotkey.swallowsEscape == false { self?.hotkey.swallowsEscape = true }
+            }
             .store(in: &cancellables)
 
         // Permission changes go in app.log (granted or not, nothing else).
@@ -239,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateSendKey(_ state: SessionController.State) {
         let key = state == .recording ? settings.sendKey : .off
         if hotkey.recordingSendKey != key { hotkey.recordingSendKey = key }
+        if hotkey.sendKey != settings.sendKey { hotkey.sendKey = settings.sendKey }
     }
 
     /// After the guide: the page for whatever is still missing, or Home.

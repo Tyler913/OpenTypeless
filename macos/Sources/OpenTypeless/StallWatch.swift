@@ -2,8 +2,8 @@ import AppKit
 import TypelessCore
 
 /// Notes in the log when the main thread was blocked (docs/DESIGN.md §Diagnostics), so a report of "typing lagged" or
-/// "it froze" can be checked: the hotkey's event tap runs on the main thread, so every key on the Mac waits while it's
-/// busy.
+/// "it froze" can be checked: while it's busy the app's windows, the capsule and the hotkey's answer wait. Keys typed
+/// elsewhere don't: the event taps have a thread of their own (`HotkeyTaps`).
 ///
 /// A timer on a background queue sends the main thread a ping every 100 ms, one at a time, while the main thread is awake:
 /// a run-loop observer parks the timer as the thread goes to wait for events and starts it again as the thread wakes. A

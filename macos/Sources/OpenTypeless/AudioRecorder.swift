@@ -19,8 +19,8 @@ import TypelessCore
 /// Every touch of the engine happens on the recorder's own serial queue, never on the main thread (2.15.1). A sample
 /// of a frozen 2.15.0 showed the main thread stuck for good inside `AVAudioEngine.inputNode` as a dictation started:
 /// AVFAudio asked CoreAudio for the input's sub-devices over and over while an AirPods route was changing, and the
-/// engine's own configuration-change handler waited on the lock it held. The hotkey's event tap runs on the main run
-/// loop, so the whole app, and typing on the Mac with it, stopped until it was killed. Now `start` waits at most
+/// engine's own configuration-change handler waited on the lock it held. The hotkey's event tap ran on the main run
+/// loop then, so the whole app, and typing on the Mac with it, stopped until it was killed. Now `start` waits at most
 /// `startTimeout` for the queue and `stop` at most `stopTimeout` (`stop(then:)`, a dictation's, doesn't wait at all). A queue that doesn't answer in time is given up: the
 /// recorder moves to a new queue, the stuck work tidies up after itself if it ever returns, and the start fails with
 /// `RecorderError.notResponding`, which the capsule shows. This is the Windows recorder's design too (its capture runs

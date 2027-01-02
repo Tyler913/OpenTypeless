@@ -1629,7 +1629,7 @@ final class SessionController: ObservableObject {
                     }
                 } else {
                     outcome = try await customAnswer(layout.body, mode: custom, dictation: dictation, context: modeContextText,
-                                                     onPartial: onPolishPartial(expected: layout.body))
+                                                     onReceived: onPolishPartial(expected: layout.body))
                 }
                 ledger.add(outcome)
                 if outcome.fallbacks.isEmpty {
@@ -1690,11 +1690,11 @@ final class SessionController: ObservableObject {
             } else {
                 dropSpeculativePolish()
                 let body = layout.body, dictated = layout.dictatedBreaks
-                let onPartial = onPolishPartial(expected: body)
+                let onReceived = onPolishPartial(expected: body)
                 let early = earlyPolish
                 polishing = Task {
                     try await self.polish(body, with: dictation, translation: translation, context: context, sent: sent,
-                                          dictatedLineBreaks: dictated, onPartial: onPartial, early: early)
+                                          dictatedLineBreaks: dictated, onReceived: onReceived, early: early)
                 }
             }
             // Saved while the clean-up runs, so the transcript survives a crash.
@@ -1703,13 +1703,13 @@ final class SessionController: ObservableObject {
                 if let translation {
                     // The translation, or when it can't be used as it is, the clean-up (when that's on): one more request.
                     let body = layout.body, dictated = layout.dictatedBreaks
-                    let onPartial = onPolishPartial(expected: body)
+                    let onReceived = onPolishPartial(expected: body)
                     var cleanUp: (@Sendable () async throws -> SegmentedPolishResult)?
                     if dictation.polishEnabled {
                         cleanUp = { [weak self] () async throws -> SegmentedPolishResult in
                             guard let self else { throw APIError.cancelled }
                             return try await self.polish(body, with: dictation, translation: nil, context: context, sent: sent,
-                                                         dictatedLineBreaks: dictated, onPartial: onPartial)
+                                                         dictatedLineBreaks: dictated, onReceived: onReceived)
                         }
                     }
                     let outcome = try await withTaskCancellationHandler {
@@ -1892,7 +1892,7 @@ final class SessionController: ObservableObject {
         let polished: SegmentedPolishResult
         do {
             polished = try await edit(selection, by: record.rawText, instructions: dictation.extraInstructions,
-                                      onPartial: onPolishPartial(expected: selection))
+                                      onReceived: onPolishPartial(expected: selection))
             ledger.add(polished)
         } catch {
             // Esc: `cancel` has kept the record as cancelled.
@@ -2148,10 +2148,10 @@ final class SessionController: ObservableObject {
     /// told what each request is billed at (WO-167).
     private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings, context: String = "",
                               meter: RequestMeter? = nil,
-                              onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
+                              onReceived: (@Sendable (Int) -> Void)? = nil) async throws -> SegmentedPolishResult {
         let routes = try customRoutes(mode: mode, dictation: dictation, context: context)
         return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup,
-                                         starred: settings.starredWords, meter: meter, onPartial: onPartial)
+                                         starred: settings.starredWords, meter: meter, onPartial: Self.lengths(onReceived))
     }
 
     /// The routes a mode's request goes by: the clean-up's provider with the mode's own model (WO-161) or the clean-up's,
@@ -2233,7 +2233,7 @@ final class SessionController: ObservableObject {
     /// The edit of `selection` by `instruction`, with the clean-up's models and routes, and the speaker's clean-up
     /// preferences `instructions`.
     private func edit(_ selection: String, by instruction: String, instructions: String, meter: RequestMeter? = nil,
-                      onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
+                      onReceived: (@Sendable (Int) -> Void)? = nil) async throws -> SegmentedPolishResult {
         guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
@@ -2243,7 +2243,7 @@ final class SessionController: ObservableObject {
             route($0, model: settings.polishBackupModel, instructions: instructions, translation: nil, selection: selection)
         }
         return try await SelectionCommand.run(instruction: instruction, primary: primary, backup: backup, meter: meter,
-                                              onPartial: onPartial)
+                                              onPartial: Self.lengths(onReceived))
     }
 
     /// Saves how long the clean-up (or translation) `outcome` took after the key was released (one started ahead of
@@ -2299,16 +2299,22 @@ final class SessionController: ObservableObject {
         let partials: PartialRelay
     }
 
-    /// Where a clean-up started ahead of time sends its partial text: nowhere until the dictation takes it over, so one
+    /// Where a clean-up started ahead of time says how much has come: nowhere until the dictation takes it over, so one
     /// that is dropped never moves the bar.
     private final class PartialRelay: @unchecked Sendable {
         private let lock = NSLock()
-        private var _target: (@Sendable (String) -> Void)?
-        var target: (@Sendable (String) -> Void)? {
+        private var _target: (@Sendable (Int) -> Void)?
+        var target: (@Sendable (Int) -> Void)? {
             get { lock.withLock { _target } }
             set { lock.withLock { _target = newValue } }
         }
-        func send(_ text: String) { target?(text) }
+        func send(_ received: Int) { target?(received) }
+    }
+
+    /// `onReceived` for a request that hands its text over: told how long that is.
+    private static func lengths(_ onReceived: (@Sendable (Int) -> Void)?) -> (@Sendable (String) -> Void)? {
+        guard let onReceived else { return nil }
+        return { onReceived($0.utf16.count) }
     }
 
     /// The answer of a clean-up started ahead of time, once it's in (a `Task`'s value can't be read without waiting).
@@ -2362,7 +2368,7 @@ final class SessionController: ObservableObject {
             guard let self else { throw APIError.cancelled }
             do {
                 let result = try await self.polish(body, with: dictation, translation: translation, context: context,
-                                                   sent: sent, dictatedLineBreaks: dictated, onPartial: { partials.send($0) })
+                                                   sent: sent, dictatedLineBreaks: dictated, onReceived: { partials.send($0) })
                 outcome.result = result
                 return result
             } catch {
@@ -2450,7 +2456,7 @@ final class SessionController: ObservableObject {
             guard let self else { throw APIError.cancelled }
             do {
                 let result = try await self.customAnswer(body, mode: custom, dictation: dictation, context: modeContextText,
-                                                         onPartial: { partials.send($0) })
+                                                         onReceived: { partials.send($0) })
                 outcome.result = result
                 if !result.fallbacks.isEmpty {
                     outcome.failed = true
@@ -2639,11 +2645,10 @@ final class SessionController: ObservableObject {
     }
 
     /// Moves the bar as the clean-up streams in: its first token, then its length against the transcript's.
-    private func onPolishPartial(expected transcript: String) -> @Sendable (String) -> Void {
+    private func onPolishPartial(expected transcript: String) -> @Sendable (Int) -> Void {
         let expected = transcript.utf16.count
         let bar = hud.model.bar
-        return { text in
-            let received = text.utf16.count
+        return { received in
             DispatchQueue.main.async { bar.reach(.polishing(received: received, expected: expected)) }
         }
     }
@@ -2836,7 +2841,7 @@ final class SessionController: ObservableObject {
     func polish(_ raw: String, with dictation: DictationSettings? = nil, translation: TranslationTarget? = nil,
                 context: String? = nil, sent: ContextSent? = nil, dictatedLineBreaks: Bool = false, forFile: Bool = false,
                 holdWhile: (@Sendable () -> Bool)? = nil,
-                onPartial: (@Sendable (String) -> Void)? = nil,
+                onReceived: (@Sendable (Int) -> Void)? = nil,
                 early: EarlyPolish? = nil, meter: RequestMeter? = nil) async throws -> SegmentedPolishResult {
         guard let routes = polishRoutes(dictation: dictation, translation: translation, context: context, sent: sent,
                                         dictatedLineBreaks: dictatedLineBreaks, forFile: forFile) else {
@@ -2844,7 +2849,7 @@ final class SessionController: ObservableObject {
         }
         return try await SegmentedPolish.run(transcript: raw, primary: routes.primary, backup: routes.backup,
                                              concurrency: forFile ? FileTranscription.cleanUpConcurrency : nil,
-                                             holdWhile: holdWhile, onPartial: onPartial, early: early, meter: meter)
+                                             holdWhile: holdWhile, onReceived: onReceived, early: early, meter: meter)
     }
 
     /// The routes `polish` sends its requests on; nil when the clean-up provider isn't set up.

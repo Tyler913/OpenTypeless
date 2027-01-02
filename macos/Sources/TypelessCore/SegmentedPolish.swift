@@ -326,7 +326,7 @@ public enum SegmentedPolish {
         backup: PolishRoute?,
         concurrency: Int? = nil,
         holdWhile: (@Sendable () -> Bool)? = nil,
-        onPartial: (@Sendable (String) -> Void)? = nil,
+        onReceived: (@Sendable (Int) -> Void)? = nil,
         early: EarlyPolish? = nil,
         meter: RequestMeter? = nil
     ) async throws -> SegmentedPolishResult {
@@ -354,7 +354,7 @@ public enum SegmentedPolish {
                 }
             }
             return try await request.send(meter: meter, onPartial: partial)
-        }, onPartial: onPartial, keepsLineBreaks: options.dictatedLineBreaks,
+        }, onReceived: onReceived, keepsLineBreaks: options.dictatedLineBreaks,
            sendsSurrounding: dictation && options.translation == nil, asksAlone: { part, surrounding in
             // A model on this computer answers one request at a time: a second would only hold the first one up.
             !primary.client.endpoint.id.isLocal
@@ -398,7 +398,8 @@ public enum SegmentedPolish {
     /// Cleans up the parts of `transcript` with `polish`, all at once (or `concurrency` at a time), and puts each part's
     /// answer through `Prompts.fallback` (`Prompts.translationFallback` when it's a translation into `translation`): a
     /// part whose answer is unusable, or that got none, goes in as spoken. Throws only when no part got an answer (the
-    /// first part's error), or when cancelled. `onPartial` gets the parts' text so far, joined. `vocabulary`: the
+    /// first part's error), or when cancelled. `onReceived` gets how long the parts' text is so far, all of
+    /// them together (UTF-16 units). `vocabulary`: the
     /// speaker's terms, which a translation keeps as they are. `context`: the text around the cursor the requests carry,
     /// if any. `keepsLineBreaks`: the transcript's line breaks were dictated, and those between two parts are put back as
     /// they were. `strength`: how heavily the parts were cleaned up, which the guards allow for.
@@ -411,13 +412,13 @@ public enum SegmentedPolish {
         concurrency: Int? = nil,
         holdWhile: (@Sendable () -> Bool)? = nil,
         polish: @escaping @Sendable (String, (@Sendable (String) -> Void)?) async throws -> HedgedPolishResult,
-        onPartial: (@Sendable (String) -> Void)? = nil,
+        onReceived: (@Sendable (Int) -> Void)? = nil,
         keepsLineBreaks: Bool = false
     ) async throws -> SegmentedPolishResult {
         try await runParts(transcript: transcript, translation: translation, vocabulary: vocabulary, context: context,
                            strength: strength, concurrency: concurrency, holdWhile: holdWhile,
                            polish: { part, _, partial in try await polish(part, partial) },
-                           onPartial: onPartial, keepsLineBreaks: keepsLineBreaks, sendsSurrounding: false)
+                           onReceived: onReceived, keepsLineBreaks: keepsLineBreaks, sendsSurrounding: false)
     }
 
     /// `run(transcript:…polish:…)`, with `polish` given each part's surrounding parts (see `surrounding`) when
@@ -434,7 +435,7 @@ public enum SegmentedPolish {
         concurrency: Int? = nil,
         holdWhile: (@Sendable () -> Bool)? = nil,
         polish: @escaping @Sendable (String, SurroundingParts?, (@Sendable (String) -> Void)?) async throws -> HedgedPolishResult,
-        onPartial: (@Sendable (String) -> Void)? = nil,
+        onReceived: (@Sendable (Int) -> Void)? = nil,
         keepsLineBreaks: Bool = false,
         sendsSurrounding: Bool = false,
         asksAlone: (@Sendable (String, SurroundingParts) -> Bool)? = nil,
@@ -445,7 +446,7 @@ public enum SegmentedPolish {
         let texts = split.map(\.text)
         let breaks = keepsLineBreaks ? [0] + split.dropLast().map(\.breaksAfter) : []
         let start = ProcessInfo.processInfo.systemUptime
-        let progress = PartialProgress(count: texts.count, onChange: onPartial)
+        let progress = PartialProgress(count: texts.count, onChange: onReceived)
         let gate = concurrency.map { AsyncSemaphore(max(1, $0)) }
         let surroundings = texts.indices.map { sendsSurrounding ? surrounding(texts, $0) : nil }
         let slots = RaceSlots(maxParallelAlone)
@@ -677,23 +678,27 @@ private final class ReusedCount: @unchecked Sendable {
     var value: Int { lock.withLock { count } }
 }
 
-/// Each part's text so far, passed on joined, so the progress bar moves with all of them together.
+/// How much of each part has come so far, passed on as one sum, so the progress bar moves with all of them together. Only
+/// the lengths: joining the texts for every token, with 30 parts coming in at once, took seconds of CPU.
 private final class PartialProgress: @unchecked Sendable {
     private let lock = NSLock()
-    private var texts: [String]
-    private let onChange: (@Sendable (String) -> Void)?
+    private var lengths: [Int]
+    private var total = 0
+    private let onChange: (@Sendable (Int) -> Void)?
 
-    init(count: Int, onChange: (@Sendable (String) -> Void)?) {
-        texts = Array(repeating: "", count: count)
+    init(count: Int, onChange: (@Sendable (Int) -> Void)?) {
+        lengths = Array(repeating: 0, count: count)
         self.onChange = onChange
     }
 
     func update(_ index: Int, _ text: String) {
         guard let onChange else { return }
-        // Under the lock, so the joined texts are passed on in order.
+        let length = text.utf16.count
+        // Under the lock, so the sums are passed on in order.
         lock.withLock {
-            texts[index] = text
-            onChange(texts.count == 1 ? text : SegmentedPolish.join(texts))
+            total += length - lengths[index]
+            lengths[index] = length
+            onChange(total)
         }
     }
 }

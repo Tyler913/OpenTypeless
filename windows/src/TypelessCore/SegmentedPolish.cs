@@ -375,7 +375,7 @@ public static class SegmentedPolish
     /// stopped (WO-167, see <see cref="RequestMeter"/>).
     /// </remarks>
     public static async Task<SegmentedPolishResult> Run(string transcript, PolishRoute primary, PolishRoute? backup,
-                                                        Action<string>? onPartial = null, CancellationToken cancellationToken = default,
+                                                        Action<int>? onReceived = null, CancellationToken cancellationToken = default,
                                                         int? concurrency = null, Func<bool>? holdWhile = null,
                                                         EarlyPolish? early = null, RequestMeter? meter = null)
     {
@@ -402,7 +402,7 @@ public static class SegmentedPolish
                                         }
                                         return await request.Send(partial, token, meter).ConfigureAwait(false);
                                     },
-                                    onPartial, cancellationToken, options.Translation, options.Vocabulary, options.Context,
+                                    onReceived, cancellationToken, options.Translation, options.Vocabulary, options.Context,
                                     concurrency, holdWhile, options.DictatedLineBreaks,
                                     sendsSurrounding: dictation && options.Translation is null, strength: options.Strength,
                                     // A model on this computer answers one request at a time: a second would only hold the first up.
@@ -448,22 +448,23 @@ public static class SegmentedPolish
     /// <paramref name="concurrency"/> at a time), and puts each part's answer through <see cref="Prompts.Fallback"/>
     /// (<see cref="Prompts.TranslationFallback"/> when it's a translation into <paramref name="translation"/>): a part whose
     /// answer is unusable, or that got none, goes in as spoken. Throws only when no part got an answer (the first part's
-    /// error), or when cancelled. <paramref name="onPartial"/> gets the parts' text so far, joined.
+    /// error), or when cancelled. <paramref name="onReceived"/> gets how long the parts' text is so
+    /// far, all of them together.
     /// <paramref name="vocabulary"/>: the speaker's terms, which a translation keeps as they are. <paramref name="context"/>:
     /// the text around the cursor the requests carry, if any. <paramref name="keepsLineBreaks"/>: the transcript's line
     /// breaks were dictated, and those between two parts are put back as they were.
     /// </summary>
     public static Task<SegmentedPolishResult> Run(string transcript,
                                                   Func<string, Action<string>?, CancellationToken, Task<HedgedPolishResult>> polish,
-                                                  Action<string>? onPartial = null, CancellationToken cancellationToken = default,
+                                                  Action<int>? onReceived = null, CancellationToken cancellationToken = default,
                                                   TranslationTarget? translation = null, IReadOnlyList<string>? vocabulary = null,
                                                   string? context = null, int? concurrency = null, Func<bool>? holdWhile = null,
                                                   bool keepsLineBreaks = false) =>
-        RunParts(transcript, (part, _, partial, token) => polish(part, partial, token), onPartial, cancellationToken, translation,
+        RunParts(transcript, (part, _, partial, token) => polish(part, partial, token), onReceived, cancellationToken, translation,
                  vocabulary, context, concurrency, holdWhile, keepsLineBreaks, sendsSurrounding: false);
 
     /// <summary>
-    /// <see cref="Run(string, Func{string, Action{string}?, CancellationToken, Task{HedgedPolishResult}}, Action{string}?, CancellationToken, TranslationTarget?, IReadOnlyList{string}?, string?, int?, Func{bool}?, bool)"/>,
+    /// <see cref="Run(string, Func{string, Action{string}?, CancellationToken, Task{HedgedPolishResult}}, Action{int}?, CancellationToken, TranslationTarget?, IReadOnlyList{string}?, string?, int?, Func{bool}?, bool)"/>,
     /// with <paramref name="polish"/> given each part's surrounding parts (see <see cref="Surrounding"/>) when
     /// <paramref name="sendsSurrounding"/> and there's more than one part; an answer that copied from them beyond what
     /// the clean-up allows is then not used, and such a part is also asked on its own at the same time, unless
@@ -474,7 +475,7 @@ public static class SegmentedPolish
     /// </summary>
     public static async Task<SegmentedPolishResult> RunParts(string transcript,
                                                              Func<string, SurroundingParts?, Action<string>?, CancellationToken, Task<HedgedPolishResult>> polish,
-                                                             Action<string>? onPartial = null, CancellationToken cancellationToken = default,
+                                                             Action<int>? onReceived = null, CancellationToken cancellationToken = default,
                                                              TranslationTarget? translation = null, IReadOnlyList<string>? vocabulary = null,
                                                              string? context = null, int? concurrency = null, Func<bool>? holdWhile = null,
                                                              bool keepsLineBreaks = false, bool sendsSurrounding = false,
@@ -487,7 +488,7 @@ public static class SegmentedPolish
         var texts = split.Select(p => p.Text).ToList();
         int[] breaks = keepsLineBreaks ? split.Take(split.Count - 1).Select(p => p.BreaksAfter).Prepend(0).ToArray() : [];
         var clock = Stopwatch.StartNew();
-        var progress = new PartialProgress(texts.Count, onPartial);
+        var progress = new PartialProgress(texts.Count, onReceived);
         var gate = concurrency is { } limit ? new SemaphoreSlim(Math.Max(1, limit)) : null;
         var surroundings = texts.Select((_, index) => sendsSurrounding ? Surrounding(texts, index) : null).ToList();
         var slots = new RaceSlots(maxParallelAlone);
@@ -763,19 +764,24 @@ public static class SegmentedPolish
 
     internal static bool IsWordEnd(Rune rune, Rune? next) => Rune.IsWhiteSpace(rune) || WordCount.IsCjkWordCharacter(rune.Value);
 
-    /// <summary>Each part's text so far, passed on joined, so the progress bar moves with all of them together.</summary>
-    private sealed class PartialProgress(int count, Action<string>? onChange)
+    /// <summary>
+    /// How much of each part has come so far, passed on as one sum, so the progress bar moves with all of them together. Only
+    /// the lengths: joining the texts for every token, with 30 parts coming in at once, took seconds of CPU.
+    /// </summary>
+    private sealed class PartialProgress(int count, Action<int>? onChange)
     {
-        private readonly string[] _texts = Enumerable.Repeat("", count).ToArray();
+        private readonly int[] _lengths = new int[count];
+        private int _total;
 
         public void Update(int index, string text)
         {
             if (onChange is null) return;
-            // Under the lock, so the joined texts are passed on in order.
-            lock (_texts)
+            // Under the lock, so the sums are passed on in order.
+            lock (_lengths)
             {
-                _texts[index] = text;
-                onChange(_texts.Length == 1 ? text : Join(_texts));
+                _total += text.Length - _lengths[index];
+                _lengths[index] = text.Length;
+                onChange(_total);
             }
         }
     }

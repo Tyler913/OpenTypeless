@@ -1955,9 +1955,9 @@ public sealed partial class SessionController
                 if (translation != null)
                 {
                     // The translation, or when it can't be used as it is, the clean-up (when that's on): one more request.
-                    var onPartial = OnPolishPartial(body);
+                    var onReceived = OnPolishPartial(body);
                     Func<Task<SegmentedPolishResult>>? cleanUp = dictation.PolishEnabled
-                        ? () => Polish(body, dictation, null, context, sent, onPartial, token, dictatedLineBreaks: layout.DictatedBreaks)
+                        ? () => Polish(body, dictation, null, context, sent, onReceived, token, dictatedLineBreaks: layout.DictatedBreaks)
                         : null;
                     var outcome = await TranslatedPolish.Run(() => polishing, cleanUp, token, ledger);
                     if (outcome.Translated && outcome.Translation is { } translatedResult)
@@ -2435,11 +2435,11 @@ public sealed partial class SessionController
     /// </summary>
     /// <remarks><paramref name="context"/>: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo
     /// sends. <paramref name="meter"/>: a redo's, told what each request is billed at (WO-167).</remarks>
-    private async Task<SegmentedPolishResult> CustomAnswer(string body, CustomMode mode, DictationSettings dictation, Action<string>? onPartial,
+    private async Task<SegmentedPolishResult> CustomAnswer(string body, CustomMode mode, DictationSettings dictation, Action<int>? onReceived,
                                                            CancellationToken token, string context = "", RequestMeter? meter = null)
     {
         var (primary, backup) = CustomRoutes(mode, dictation, context);
-        return await CustomModes.Run(body, primary, backup, onPartial, token, meter: meter, starred: _settings.StarredWords);
+        return await CustomModes.Run(body, primary, backup, Lengths(onReceived), token, meter: meter, starred: _settings.StarredWords);
     }
 
     /// <summary>
@@ -2530,7 +2530,7 @@ public sealed partial class SessionController
     /// The edit of <paramref name="selection"/> by <paramref name="instruction"/>, with the clean-up's models and routes, and
     /// the speaker's clean-up preferences <paramref name="instructions"/>.
     /// </summary>
-    private async Task<SegmentedPolishResult> Edit(string selection, string instruction, string instructions, Action<string>? onPartial,
+    private async Task<SegmentedPolishResult> Edit(string selection, string instruction, string instructions, Action<int>? onReceived,
                                                    CancellationToken token, RequestMeter? meter = null)
     {
         if (_settings.PolishEndpoint is not { } endpoint || !_settings.IsConfigured(_settings.PolishProvider))
@@ -2541,7 +2541,7 @@ public sealed partial class SessionController
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
             ? Route(backupEndpoint, _settings.PolishBackupModel, instructions, null, selection: selection)
             : null;
-        return await SelectionCommand.Run(instruction, primary, backup, onPartial, token, meter);
+        return await SelectionCommand.Run(instruction, primary, backup, Lengths(onReceived), token, meter);
     }
 
     /// <summary>
@@ -2598,13 +2598,13 @@ public sealed partial class SessionController
                                             Task<SegmentedPolishResult> Task, CancellationTokenSource Cancel, PartialRelay Partials);
 
     /// <summary>
-    /// Where a clean-up started ahead of time sends its partial text: nowhere until the dictation takes it over, so one
+    /// Where a clean-up started ahead of time says how much has come: nowhere until the dictation takes it over, so one
     /// that is dropped never moves the bar.
     /// </summary>
     private sealed class PartialRelay
     {
-        public volatile Action<string>? Target;
-        public void Send(string text) => Target?.Invoke(text);
+        public volatile Action<int>? Target;
+        public void Send(int received) => Target?.Invoke(received);
     }
 
     /// <summary>
@@ -2951,15 +2951,15 @@ public sealed partial class SessionController
     }
 
     /// <summary>Moves the bar as the clean-up streams in: its first token, then its length against the transcript's.</summary>
-    private Action<string> OnPolishPartial(string transcript)
+    private Action<int> OnPolishPartial(string transcript)
     {
         var progress = Hud.Model.Progress;
-        return text =>
-        {
-            var received = text.Length;
+        return received =>
             _dispatcher.TryEnqueue(() => progress.Reach(new ProcessingProgress.Milestone.Polishing(received, transcript.Length)));
-        };
     }
+
+    /// <summary><paramref name="onReceived"/> for a request that hands its text over: told how long that is.</summary>
+    private static Action<string>? Lengths(Action<int>? onReceived) => onReceived is null ? null : text => onReceived(text.Length);
 
     /// <summary>
     /// Pastes at the cursor unless focus is clearly not a text input, or has moved to another window since the
@@ -3158,9 +3158,9 @@ public sealed partial class SessionController
     /// sends a few parts at a time, on the file client, each part waiting to start while <paramref name="holdWhile"/> says
     /// so (a dictation is under way).
     /// </summary>
-    internal Task<SegmentedPolishResult> Polish(string raw, Action<string>? onPartial, CancellationToken token, bool forFile = false,
+    internal Task<SegmentedPolishResult> Polish(string raw, Action<int>? onReceived, CancellationToken token, bool forFile = false,
                                                 Func<bool>? holdWhile = null) =>
-        Polish(raw, null, null, null, null, onPartial, token, forFile, holdWhile);
+        Polish(raw, null, null, null, null, onReceived, token, forFile, holdWhile);
 
     /// <summary>
     /// Cleans up <paramref name="raw"/> with the dictation's preferences (the global ones and its app profile's; null: the
@@ -3176,17 +3176,17 @@ public sealed partial class SessionController
     /// <param name="dictatedLineBreaks"><paramref name="raw"/>'s line breaks were said as commands, and are kept (see <see cref="SpokenLayout"/>).</param>
     /// <param name="meter">A redo's, told what each request is billed at (WO-167).</param>
     private async Task<SegmentedPolishResult> Polish(string raw, DictationSettings? dictation, TranslationTarget? translation,
-                                                     string? context, ContextSent? sent, Action<string>? onPartial,
+                                                     string? context, ContextSent? sent, Action<int>? onReceived,
                                                      CancellationToken token, bool forFile = false, Func<bool>? holdWhile = null,
                                                      bool dictatedLineBreaks = false, EarlyPolish? early = null,
                                                      RequestMeter? meter = null)
     {
         var (primary, backup) = PolishRoutes(dictation, translation, context, sent, forFile, dictatedLineBreaks);
-        return await SegmentedPolish.Run(raw, primary, backup, onPartial, token,
+        return await SegmentedPolish.Run(raw, primary, backup, onReceived, token,
                                          forFile ? FileTranscription.CleanUpConcurrency : null, holdWhile, early, meter);
     }
 
-    /// <summary>The routes <see cref="Polish(string, DictationSettings?, TranslationTarget?, string?, ContextSent?, Action{string}?, CancellationToken, bool, Func{bool}?, bool, EarlyPolish?, RequestMeter?)"/> sends its requests on.</summary>
+    /// <summary>The routes <see cref="Polish(string, DictationSettings?, TranslationTarget?, string?, ContextSent?, Action{int}?, CancellationToken, bool, Func{bool}?, bool, EarlyPolish?, RequestMeter?)"/> sends its requests on.</summary>
     private (PolishRoute Primary, PolishRoute? Backup) PolishRoutes(DictationSettings? dictation, TranslationTarget? translation, string? context,
                                                                     ContextSent? sent, bool forFile, bool dictatedLineBreaks)
     {

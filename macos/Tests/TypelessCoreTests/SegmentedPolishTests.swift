@@ -158,21 +158,23 @@ import Testing
     @Test func partsAreCleanedInParallelAndChecked() async throws {
         let transcript = chinese(sentences: 30)
         let parts = SegmentedPolish.parts(of: transcript)
-        let partials = TextLog()
+        let received = Recorded<Int>()
         let outcome = try await SegmentedPolish.run(transcript: transcript, polish: { part, onPartial in
             // The second part comes back summarised; the others cleaned up (here: the filler-free text as is).
             let text = part.contains("第15个") ? "讨论了缓存和数据库的性能问题。" : part
             onPartial?(text)
             try await Task.sleep(nanoseconds: 50_000_000)
             return answer(text)
-        }, onPartial: { partials.add($0) })
+        }, onReceived: { received.add($0) })
         #expect(outcome.parts.count == 3)
         #expect(outcome.parts.map(\.fallback) == [nil, .summarised, nil])
         // The summarised part goes in as spoken, between the parts that were cleaned up.
         #expect(outcome.text == SegmentedPolish.join(parts))
         // Every answer is billed, the rejected one too.
         #expect(outcome.answers.count == 3)
-        #expect(partials.all.last?.count == outcome.parts.map { $0.answer!.result.text.count }.reduce(0, +))
+        // Told how much has come from all of them together, never less than before.
+        #expect(received.all.last == outcome.parts.map { $0.answer!.result.text.utf16.count }.reduce(0, +))
+        #expect(received.all.count == 3 && received.all == received.all.sorted())
     }
 
     @Test func failedPartGoesInAsSpokenUnlessAllFail() async throws {

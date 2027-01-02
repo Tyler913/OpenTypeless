@@ -85,7 +85,7 @@ public struct HotkeyReader {
 
     /// The dictation key.
     public var hotkey = KeyChord(keyCode: 63, isModifierOnly: true) {
-        didSet { forgetHotkey() }
+        didSet { forgetHotkey(oldValue) }
     }
 
     /// The shortcuts of actions besides dictating. Their keys are always kept from the focused app, whatever the session
@@ -112,7 +112,7 @@ public struct HotkeyReader {
 
     /// A new shortcut is being recorded: the hotkey and the shortcuts do nothing.
     public var isSuspended = false {
-        didSet { forgetHotkey() }
+        didSet { forgetHotkey(hotkey) }
     }
 
     /// The mouse's buttons are being recorded as well: told of, and kept from the focused app.
@@ -127,8 +127,10 @@ public struct HotkeyReader {
     private var dictateHeldKey: Int64?
     /// Which of the two pressed what the session was last told of: the other one, pressed meanwhile, is nothing new, and
     /// only the same one's release ends it.
-    private enum Presser { case hotkey, dictate }
+    private enum Presser { case hotkey, dictate, former }
     private var presser: Presser?
+    /// The key of a hotkey that was changed or switched off while it was held: its release still ends what its press began.
+    private var formerKey: Int64?
     /// When the hotkey last went down.
     private var pressedAt: TimeInterval = 0
     /// An Esc key-down was swallowed: its auto-repeats and its key-up are swallowed too, even once the dictation has
@@ -246,9 +248,9 @@ public struct HotkeyReader {
 
     private mutating func read(_ event: KeyEvent, isKeyDown: (Int64) -> Bool) -> Bool {
         let key = event.key
-        // A held action's shortcut let go of: told whatever else happened meanwhile (its key-up is swallowed below as the
-        // rest of its press).
-        if event.kind == .up { letGo(of: key, at: event.at) }
+        // What a key holds ends as it's let go of, whatever else happened meanwhile: a shortcut being recorded, the
+        // shortcuts changed, another key held. (Its key-up is swallowed below as the rest of its press.)
+        if event.kind == .up || event.kind == .modifier && !MacModifiers.isHeld(key, in: event.flags) { letGo(of: key, at: event.at) }
         // First of all: whatever changed since a press was swallowed (a shortcut being recorded, the hotkey or the mode
         // chords changed in Settings), the rest of it is swallowed too, or the focused app gets half a key press.
         if let swallowed = restOfSwallowedPress(event) { return swallowed }
@@ -372,8 +374,9 @@ public struct HotkeyReader {
             return true
         }
         // After the combo above, which cancels a dictation the shortcut's modifier may have just started.
-        if let action = shortcuts.action(keyCode: key, modifiers: modifiers) {
-            if !event.isRepeat { perform(action, key: key, at: event.at) }
+        // A new press only: ⌘⌥A went through, and ⌘ let go of first leaves ⌥A repeating, whose key-up the app has to see.
+        if !event.isRepeat, let action = shortcuts.action(keyCode: key, modifiers: modifiers) {
+            perform(action, key: key, at: event.at)
             swallowedKeys.insert(key)
             return true
         }
@@ -463,32 +466,20 @@ public struct HotkeyReader {
     }
 
     /// Ask's key, a modifier on its own (WO-105), went down or up: held like a modifier-only hotkey, its press starts a
-    /// question and its release ends it. Let through to the focused app, as a modifier-only hotkey is.
+    /// question and its release, read before (`letGo`), ends it. Let through to the focused app, as a modifier-only hotkey is.
     private mutating func readAskModifier(_ event: KeyEvent) {
-        let down = MacModifiers.isHeld(event.key, in: event.flags)
-        if down, askHeldKey == nil {
-            askHeldKey = event.key
-            note("ask press")
-            tell(.askPress(event.at))
-        } else if !down, askHeldKey == event.key {
-            askHeldKey = nil
-            note("ask release")
-            tell(.askRelease(event.at))
-        }
+        guard MacModifiers.isHeld(event.key, in: event.flags), isFree(askHeldKey, for: event.key, at: event.at) else { return }
+        askHeldKey = event.key
+        note("ask press")
+        tell(.askPress(event.at))
     }
 
     /// A custom mode's key, a modifier on its own (WO-124), went down or up: read as Ask's is.
     private mutating func readModeModifier(_ slot: Int, _ event: KeyEvent) {
-        let down = MacModifiers.isHeld(event.key, in: event.flags)
-        if down, modeHeld == nil {
-            modeHeld = (slot: slot, key: event.key)
-            note("mode \(slot) press")
-            tell(.modePress(slot, event.at))
-        } else if !down, let held = modeHeld, held.key == event.key {
-            modeHeld = nil
-            note("mode \(held.slot) release")
-            tell(.modeRelease(held.slot, event.at), endsRecording: true)
-        }
+        guard MacModifiers.isHeld(event.key, in: event.flags), isFree(modeHeld?.key, for: event.key, at: event.at) else { return }
+        modeHeld = (slot: slot, key: event.key)
+        note("mode \(slot) press")
+        tell(.modePress(slot, event.at))
     }
 
     // MARK: What's held
@@ -498,12 +489,15 @@ public struct HotkeyReader {
     private mutating func perform(_ action: ShortcutAction, key: Int64, at time: TimeInterval) {
         note("shortcut \(action.rawValue)" + (MouseButton.isMouse(key) ? " (mouse)" : ""))
         if action == .dictate {
+            guard isFree(dictateHeldKey, for: key, at: time) else { return }
             dictateHeldKey = key
             tellPress(at: time, by: .dictate)
         } else if action == .ask {
+            guard isFree(askHeldKey, for: key, at: time) else { return }
             askHeldKey = key
             tell(.askPress(time))
         } else if let slot = action.customSlot {
+            guard isFree(modeHeld?.key, for: key, at: time) else { return }
             modeHeld = (slot: slot, key: key)
             tell(.modePress(slot, time))
         } else {
@@ -511,8 +505,26 @@ public struct HotkeyReader {
         }
     }
 
+    /// Whether `key` may hold what `held` holds so far. One press at a time, as with the hotkey: followed instead of the
+    /// first, its release would be told and the first's wouldn't, and the recording would go on (one mode's key pressed
+    /// with another's held, or a shortcut changed while it's held). Once that recording is over (Esc), `held` makes way.
+    private mutating func isFree(_ held: Int64?, for key: Int64, at time: TimeInterval) -> Bool {
+        guard let held, held != key else { return true }
+        guard dictationRun == .idle, waiting.isEmpty else {
+            note("ignored: another key is held for the same")
+            return false
+        }
+        letGo(of: held, at: time)
+        return true
+    }
+
     /// A key or mouse button was let go of: what it holds, if anything, ends.
     private mutating func letGo(of key: Int64, at time: TimeInterval) {
+        if formerKey == key {
+            formerKey = nil
+            note("release of the hotkey as it was")
+            tellRelease(at: time, by: .former)
+        }
         if dictateHeldKey == key {
             dictateHeldKey = nil
             note("dictate release")
@@ -558,16 +570,20 @@ public struct HotkeyReader {
         (isDown ? hotkeyModifiers : 0) | (dictateHeldKey != nil ? shortcuts.chords[.dictate]?.modifiers ?? 0 : 0)
     }
 
-    /// The hotkey is another one, or off while a shortcut is recorded: its release won't be told. So a press the session
-    /// hasn't had yet isn't either, or it would start a recording that nothing ends; one that ends a recording is.
-    private mutating func forgetHotkey() {
+    /// The hotkey is another one, or off while a shortcut is recorded. A press the session hasn't had yet was most likely
+    /// meant for what changed it, and isn't told; one that ends a recording is. What the press already began goes on until
+    /// its key (`former`'s) is let go of.
+    private mutating func forgetHotkey(_ former: KeyChord) {
         isDown = false
         guard presser == .hotkey else { return }
-        presser = nil
-        guard let press = waiting.last(where: { if case .press = $0.event { return true } else { return false } }),
-              !press.endsRecording else { return }
-        waiting.removeAll { $0.number == press.number }
-        note("press dropped: the shortcut changed before it was read")
+        if let press = waiting.last(where: { if case .press = $0.event { return true } else { return false } }), !press.endsRecording {
+            presser = nil
+            waiting.removeAll { $0.number == press.number }
+            note("press dropped: the shortcut changed before it was read")
+        } else {
+            presser = .former
+            formerKey = former.keyCode
+        }
     }
 
     // MARK: Mouse buttons
@@ -609,7 +625,7 @@ public struct HotkeyReader {
         swallowedKeys = swallowedKeys.filter(isKeyDown)
         if escapeSwallowed, !isKeyDown(Self.escape) { escapeSwallowed = false }
         // A mouse button's release comes from elsewhere (see `buttonsMissed`).
-        for key in [dictateHeldKey, askHeldKey, modeHeld?.key].compactMap({ $0 }) where !MouseButton.isMouse(key) && !isKeyDown(key) {
+        for key in [dictateHeldKey, askHeldKey, modeHeld?.key, formerKey].compactMap({ $0 }) where !MouseButton.isMouse(key) && !isKeyDown(key) {
             letGo(of: key, at: now)
         }
         guard isDown, !isSuspended else { return }
@@ -636,7 +652,7 @@ public struct HotkeyReader {
         suppressedModifiers = SuppressedModifiers()
         // A button heard from Logitech's own reports is still followed there.
         for code in buttons.lost(.system) { letGo(of: code, at: now) }
-        for key in [dictateHeldKey, askHeldKey, modeHeld?.key].compactMap({ $0 }) where !MouseButton.isMouse(key) {
+        for key in [dictateHeldKey, askHeldKey, modeHeld?.key, formerKey].compactMap({ $0 }) where !MouseButton.isMouse(key) {
             letGo(of: key, at: now)
         }
         guard isDown else { return }

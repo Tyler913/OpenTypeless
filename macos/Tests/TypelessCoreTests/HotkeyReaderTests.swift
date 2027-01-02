@@ -233,6 +233,84 @@ private let optionSpace = KeyChord(keyCode: space, modifiers: MacModifiers.optio
         #expect(stops.reader.waiting.map(\.event) == [.press(100)])
     }
 
+    // MARK: Found by the random sequences (`KeysRandomTests`)
+
+    @Test func aHeldHotkeyChangedMeanwhileStillEndsWhatItBegan() {
+        for suspends in [true, false] {
+            let keys = Keys()
+            #expect(!keys.modifier(fn, fnFlag, at: 100))
+            keys.takeIn()
+            if suspends { keys.reader.isSuspended = true } else { keys.reader.hotkey = optionSpace }
+            #expect(!keys.modifier(fn, 0, at: 102))
+            #expect(keys.told == [.press(100), .release(102)])
+            // And changed once more while it's held, or with its release gone by while the tap was off.
+            keys.reader.isSuspended = false
+            keys.reader.hotkey = KeyChord(keyCode: fn, isModifierOnly: true)
+            #expect(!keys.modifier(fn, fnFlag, at: 110))
+            keys.takeIn()
+            keys.reader.hotkey = optionSpace
+            keys.reader.isSuspended = true
+            keys.reader.keysMissed(flags: 0, isKeyDown: { _ in false }, now: 112)
+            keys.collect()
+            #expect(keys.told.suffix(2) == [.press(110), .release(112)])
+        }
+    }
+
+    @Test func aModifierThatHoldsAQuestionOrAModeEndsItWhateverChanged() {
+        let rightOption: Int64 = 61, flag = MacModifiers.option | 0x40
+        let chord = KeyChord(keyCode: rightOption, isModifierOnly: true)
+        for (action, ends) in [(ShortcutAction.ask, HotkeyEvent.askRelease(102)), (.customMode1, .modeRelease(1, 102))] {
+            let changes: [(Keys) -> Void] = [
+                { $0.reader.isSuspended = true },
+                { $0.reader.shortcuts = ShortcutMap() },
+                // With the hotkey held it's a mode chord.
+                { $0.reader.modeChordKeys = [rightOption]; _ = $0.down(96, flag, at: 101) },
+            ]
+            for change in changes {
+                let keys = Keys {
+                    $0.hotkey = KeyChord(keyCode: 96)
+                    $0.shortcuts = ShortcutMap([action: chord])
+                }
+                #expect(!keys.modifier(rightOption, flag, at: 100))
+                keys.takeIn()
+                change(keys)
+                _ = keys.modifier(rightOption, 0, at: 102)
+                #expect(keys.told.contains(ends))
+            }
+        }
+    }
+
+    @Test func ofTwoKeysForTheSameTheFirstIsFollowed() {
+        let f13: Int64 = 105, f5: Int64 = 96
+        let keys = Keys {
+            $0.shortcuts = ShortcutMap([.customMode1: KeyChord(keyCode: f13), .customMode2: KeyChord(keyCode: f5)])
+        }
+        #expect(keys.down(f13, at: 100))
+        keys.takeIn()
+        keys.reader.dictationRun = .other
+        #expect(keys.down(f5, at: 101))
+        #expect(keys.up(f5, at: 102))
+        #expect(keys.up(f13, at: 103))
+        #expect(keys.told == [.modePress(1, 100), .modeRelease(1, 103)])
+        // Once Esc has stopped the recording, the key still held for it is in nobody's way.
+        #expect(keys.down(f13, at: 110))
+        keys.takeIn()
+        keys.reader.dictationRun = .idle
+        #expect(keys.down(f5, at: 111))
+        #expect(keys.told.last == .modePress(2, 111))
+        #expect(keys.up(f5, at: 113))
+        #expect(keys.told.last == .modeRelease(2, 113))
+    }
+
+    @Test func aKeyThatWentThroughIsNoShortcutOnceAModifierIsLetGoOf() {
+        let option = optionFlag, command = MacModifiers.command | 0x08, a: Int64 = 0
+        let keys = Keys { $0.shortcuts = ShortcutMap([.pasteLastDictation: KeyChord(keyCode: a, modifiers: MacModifiers.option)]) }
+        #expect(!keys.down(a, option | command))
+        #expect(!keys.down(a, option, again: true)) // ⌘ let go of first
+        #expect(!keys.up(a, option))
+        #expect(keys.told.isEmpty)
+    }
+
     // MARK: After an outage
 
     @Test func aReleaseMissedWhileTheTapWasOffIsTold() {

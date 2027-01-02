@@ -209,6 +209,27 @@ public class PerformanceTests
     }
 
     /// <summary>
+    /// Once the last answer is in, every part of a long dictation is checked against what was said before any of it goes
+    /// in: 60 parts of 300 English words are about two hours of speech. Comparing them letter by letter took 0.8 s on macOS.
+    /// </summary>
+    [PerformanceFact]
+    public void GuardsOnALongCleanUp()
+    {
+        string[] words = ["the", "quick", "brown", "fox", "jumps", "over", "a", "lazy", "dog", "while", "we", "talk",
+                          "about", "shipping", "next", "release", "on", "time"];
+        var said = Enumerable.Range(0, 300).Select(i => words[(i * 7 + i / 3) % words.Length]).ToList();
+        var input = "um " + string.Join(" ", said) + " please";
+        var output = string.Join(" ", said) + " thanks";
+        Performance.Measure("Clean-up's guards: 60 parts of 300 words", budget: 400, () =>
+        {
+            for (var part = 0; part < 60; part++)
+            {
+                Assert.Null(Prompts.Fallback(input, output, truncated: false, context: "See you on Tuesday then"));
+            }
+        });
+    }
+
+    /// <summary>
     /// Snippets are expanded in the whole dictation between the clean-up and the paste, while the user waits for the
     /// text: 50 snippets in a dictation of about 24,000 characters with a trigger in every sentence.
     /// </summary>

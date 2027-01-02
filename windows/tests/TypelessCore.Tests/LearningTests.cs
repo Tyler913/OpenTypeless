@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -212,6 +213,25 @@ public class PolishMetricsTests
     {
         Assert.Equal(1, PolishMetrics.Similarity("用 SwiftUI 写", "用SwiftUI写。"));
         Assert.Equal(0.75, PolishMetrics.Similarity("abcd", "abcf"));
+    }
+
+    private static JsonArray EditTableCases([CallerFilePath] string source = "") =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "edit-table-cases.json")))!
+            ["cases"]!.AsArray();
+
+    /// <summary>testdata/edit-table-cases.json, shared with the macOS tests, so both apps' guards judge by the same changes.</summary>
+    [Fact]
+    public void SharedEditTableCases()
+    {
+        foreach (var item in EditTableCases())
+        {
+            var (from, to) = ((string)item!["from"]!, (string)item["to"]!);
+            Assert.True((int)item["distance"]! == PolishMetrics.EditDistance(from.ToCharArray(), to.ToCharArray()), $"{from} → {to}");
+            var expected = item["edits"]!.AsArray()
+                .Select(edit => new PolishMetrics.Edit((int)edit![0]!, (int)edit[1]!, (int)edit[2]!)).ToList();
+            var edits = PolishMetrics.Edits(PolishMetrics.Scalars(from), PolishMetrics.Scalars(to));
+            Assert.True(edits != null && expected.SequenceEqual(edits), $"{from} → {to}");
+        }
     }
 }
 

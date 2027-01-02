@@ -13,6 +13,8 @@ public sealed class AudioSink
     private readonly int _capacity;
     private readonly List<short> _preRoll = new();
     private Action<short[]>? _handler;
+    /// <summary>Between dictations: whether samples go into the pre-roll (a warm microphone's) or are dropped (see <see cref="End"/>).</summary>
+    private bool _keepsPreRoll = true;
 
     /// <param name="preRollSeconds">Audio kept while no dictation is running.</param>
     public AudioSink(double preRollSeconds = 0.4)
@@ -35,6 +37,7 @@ public sealed class AudioSink
                 _handler(samples);
                 return;
             }
+            if (!_keepsPreRoll) return;
             _preRoll.AddRange(samples);
             if (_preRoll.Count > _capacity) _preRoll.RemoveRange(0, _preRoll.Count - _capacity);
         }
@@ -54,11 +57,16 @@ public sealed class AudioSink
     }
 
     /// <summary>Stops sending samples on; the pre-roll starts filling again.</summary>
-    public void End()
+    /// <param name="keepsPreRoll">
+    /// False when the microphone is being stopped too, which may go on while the last request is already out: what it
+    /// still delivers isn't the next dictation's.
+    /// </param>
+    public void End(bool keepsPreRoll = true)
     {
         lock (_lock)
         {
             _handler = null;
+            _keepsPreRoll = keepsPreRoll;
             _preRoll.Clear();
         }
     }

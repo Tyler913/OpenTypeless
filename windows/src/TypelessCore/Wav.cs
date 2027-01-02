@@ -194,6 +194,10 @@ public sealed class WavFileWriter : IDisposable
     private int _dataBytes;
     private bool _closed;
     private Exception? _failure;
+    /// <summary>Whether appending only queues (see the constructor), and the last block queued, done once it's written.</summary>
+    private readonly bool _appendsLater;
+    private readonly object _queueLock = new();
+    private Task _written = Task.CompletedTask;
 
     public string Path { get; }
 
@@ -206,9 +210,15 @@ public sealed class WavFileWriter : IDisposable
         get { lock (_lock) return _failure; }
     }
 
-    public WavFileWriter(string path)
+    /// <param name="appendsLater">
+    /// For a recording, whose samples come on the capture thread: a disk that stalls (one waking up, antivirus software, a
+    /// network folder) would hold that thread up, and the microphone's 200 ms buffer would run over meanwhile. Each block
+    /// is then written on the thread pool, in order, and everything else here waits for what's queued.
+    /// </param>
+    public WavFileWriter(string path, bool appendsLater = false)
     {
         Path = path;
+        _appendsLater = appendsLater;
         // Unbuffered (a buffer size of 1 turns it off), like the macOS FileHandle: each block is in the file as soon as
         // it's appended, so a recording the app never got to close (it quit or crashed) still has all its audio.
         _stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete, bufferSize: 1);
@@ -220,6 +230,29 @@ public sealed class WavFileWriter : IDisposable
     public void Append(ReadOnlySpan<short> samples)
     {
         if (samples.IsEmpty) return;
+        if (!_appendsLater)
+        {
+            Write(samples);
+            return;
+        }
+        var block = samples.ToArray();
+        lock (_queueLock)
+        {
+            _written = _written.ContinueWith(_ => Write(block), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>Everything appended so far is in the file (or failed). Never under <see cref="_lock"/>, which the writing takes.</summary>
+    private void WaitForQueued()
+    {
+        if (!_appendsLater) return;
+        Task written;
+        lock (_queueLock) written = _written;
+        written.Wait();
+    }
+
+    private void Write(ReadOnlySpan<short> samples)
+    {
         lock (_lock)
         {
             if (_closed || _failure != null) return;
@@ -238,6 +271,7 @@ public sealed class WavFileWriter : IDisposable
     /// <summary>Patches the RIFF/data sizes so the file is valid. Safe to call more than once.</summary>
     public void FinalizeHeader()
     {
+        WaitForQueued();
         lock (_lock)
         {
             if (_closed) return;
@@ -301,6 +335,7 @@ public sealed class WavFileWriter : IDisposable
     /// </summary>
     public Task CloseLater()
     {
+        WaitForQueued();
         lock (_lock)
         {
             if (_closed) return Task.CompletedTask;

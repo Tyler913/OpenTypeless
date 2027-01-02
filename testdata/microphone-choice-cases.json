@@ -1,0 +1,18 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites. 'remember': the microphones chosen by hand, newest first, after 'chosen' is picked. 'pick': the microphone to open; null is the system default.",
+  "remember": [
+    { "chosen": "usb", "recent": [], "expected": ["usb"] },
+    { "chosen": "usb", "recent": ["desk", "usb"], "expected": ["usb", "desk"] },
+    { "chosen": "", "recent": ["desk"], "expected": ["desk"] },
+    { "chosen": "f", "recent": ["e", "d", "c", "b", "a"], "expected": ["f", "e", "d", "c", "b"] }
+  ],
+  "pick": [
+    { "chosen": null, "recent": ["usb"], "connected": ["usb", "airpods"], "expected": null },
+    { "chosen": "", "recent": ["usb"], "connected": ["usb"], "expected": null },
+    { "chosen": "usb", "recent": ["usb", "desk"], "connected": ["desk", "usb"], "expected": "usb" },
+    { "chosen": "usb", "recent": [], "connected": ["usb"], "expected": "usb" },
+    { "chosen": "usb", "recent": ["usb", "desk", "built-in"], "connected": ["built-in", "desk", "airpods"], "expected": "desk" },
+    { "chosen": "usb", "recent": ["usb", "desk", "built-in"], "connected": ["built-in", "airpods"], "expected": "built-in" },
+    { "chosen": "usb", "recent": ["usb", "desk"], "connected": ["airpods"], "expected": null }
+  ]
+}

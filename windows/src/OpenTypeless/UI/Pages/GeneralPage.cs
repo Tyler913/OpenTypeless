@@ -710,12 +710,29 @@ public sealed class GeneralPage : PageBase
             Glyph = Glyphs.Info, Title = $"OpenTypeless {_updater.CurrentVersion}", Subtitle = UpdateStatus(), Trailing = UpdateAction(),
         };
         _updates.Body.Add(_updateRow);
-        _updates.Body.Add(new CardRow
+        var check = new CardRow { Glyph = Glyphs.Sync, Title = L("自动检查更新", "Check automatically"), Help = CheckHelp() };
+        var install = new CardRow
         {
-            Glyph = Glyphs.Sync, Title = L("自动检查更新", "Check automatically"),
-            Help = L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
-            Trailing = Toggle(_settings.AutoCheckUpdates, on => _settings.AutoCheckUpdates = on),
+            Glyph = Glyphs.Download, Title = L("自动安装更新", "Install automatically"),
+            Subtitle = L("趁你不用电脑时安装，不弹窗口", "While you're away, without opening a window"),
+            Help = L("新版本发布满一天后，在登录后不久，或电脑 30 分钟没人使用时安装，然后重新启动 OpenTypeless。正在听写、转写文件或有窗口打开时不会安装。",
+                     "Once a version has been out for a day, it installs soon after you log in, or when nobody has used the computer for 30 minutes, and OpenTypeless starts again. Never while you dictate, a file is being transcribed or one of its windows is open."),
+            Visibility = _settings.AutoCheckUpdates ? Visibility.Visible : Visibility.Collapsed,
+        };
+        check.Trailing = Toggle(_settings.AutoCheckUpdates, on =>
+        {
+            _settings.AutoCheckUpdates = on;
+            install.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (_updateRow is { } row) row.Subtitle = UpdateStatus();
         });
+        install.Trailing = Toggle(_settings.AutoInstallUpdates, on =>
+        {
+            _settings.AutoInstallUpdates = on;
+            check.Help = CheckHelp();
+            if (_updateRow is { } row) row.Subtitle = UpdateStatus();
+        });
+        _updates.Body.Add(check);
+        _updates.Body.Add(install);
         if (_updater.Update is { } update)
         {
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
@@ -787,6 +804,10 @@ public sealed class GeneralPage : PageBase
         return new CardRow { Glyph = glyph, Title = title, Trailing = open };
     }
 
+    private string CheckHelp() => _settings.AutoInstallUpdates
+        ? L("每天一次，在后台下载", "Once a day. Downloads in the background")
+        : L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose");
+
     private string UpdateStatus()
     {
         var version = _updater.Update?.Version.ToString() ?? "";
@@ -803,9 +824,11 @@ public sealed class GeneralPage : PageBase
             Updater.UpdatePhase.Available => L($"有新版本 {version}", $"Version {version} is available"),
             Updater.UpdatePhase.Downloading => L($"正在下载 {version}… {(int)(_updater.Progress * 100)}%",
                                                  $"Downloading {version}… {(int)(_updater.Progress * 100)}%"),
-            Updater.UpdatePhase.Ready => _updater.InstallPending
-                ? L("这次听写结束后自动重启并更新", "Restarts to update when this dictation finishes")
-                : L($"{version} 已下载，重启即可完成更新", $"{version} is downloaded. Restart to finish updating"),
+            Updater.UpdatePhase.Ready when _updater.InstallPending => L("这次听写结束后自动重启并更新", "Restarts to update when this dictation finishes"),
+            Updater.UpdatePhase.Ready when _settings is { AutoCheckUpdates: true, AutoInstallUpdates: true } => _updater.GaveUpInstalling
+                ? L($"{version} 没能自动安装，请点重启并更新", $"{version} couldn't install by itself. Restart to update")
+                : L($"{version} 已下载，会自动安装", $"{version} is downloaded and will install by itself"),
+            Updater.UpdatePhase.Ready => L($"{version} 已下载，重启即可完成更新", $"{version} is downloaded. Restart to finish updating"),
             Updater.UpdatePhase.Installing => L("正在重启…", "Restarting…"),
             _ => _updater.Error ?? "",
         };

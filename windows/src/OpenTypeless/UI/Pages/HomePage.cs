@@ -119,8 +119,12 @@ public sealed class HomePage : PageBase
         _prices.RefreshIfStale(TimeSpan.FromHours(1));
     }
 
+    /// <summary>The page has said which version came by itself.</summary>
+    private bool _saidUpdated;
+
     protected override void OnClosed()
     {
+        if (_saidUpdated) Updater.Shared.UpdatedNoticeSeen();
         _renderDelay.Stop();
         _window.WindowChanged -= OnWindowChanged;
         _usage.Changed -= OnChanged;
@@ -291,6 +295,14 @@ public sealed class HomePage : PageBase
                 var fix = new Button { Content = L("设置", "Fix") };
                 fix.Click += (_, _) => Fix(page);
                 lead.Children.Add(WarningNotice.Make(Glyphs.Warning, text, fix));
+            }
+            // Once after an update that installed by itself (4.13): the page gone, it isn't said again.
+            if (Updater.Shared.UpdatedTo is { } version)
+            {
+                var notes = new Button { Content = L("发布说明", "Release notes") };
+                notes.Click += (_, _) => Updater.OpenInBrowser(UpdateCheck.PageUrl(version));
+                lead.Children.Add(new NoticeBar(Glyphs.Completed, Tint.Green, L($"已更新到 {version}", $"Updated to {version}"), notes));
+                _saidUpdated = true;
             }
             lead.Children.Add(StageBand(Band(ledger, all)));
             if (all.Unpriced > 0)

@@ -39,7 +39,7 @@ public static class SettingsTransfer
     {
         // WO-186: Style's About me.
         ["aboutMeName"] = Kind.Text, ["aboutMeSignOff"] = Kind.Text, ["aboutMeWork"] = Kind.Text,
-        ["appLanguage"] = Kind.Text, ["autoCheckUpdates"] = Kind.Bool, ["commandChord"] = Kind.Text,
+        ["appLanguage"] = Kind.Text, ["autoCheckUpdates"] = Kind.Bool, ["autoInstallUpdates"] = Kind.Bool, ["commandChord"] = Kind.Text,
         ["commandModeEnabled"] = Kind.Bool, ["extraInstructions"] = Kind.Text, ["fileCleanUp"] = Kind.Bool,
         ["fitToSurroundingText"] = Kind.Bool, ["handsFreePause"] = Kind.Integer, ["historyRetention"] = Kind.Text, ["hudPosition"] = Kind.Text,
         ["keepMicrophoneWarm"] = Kind.Bool, ["language"] = Kind.Text, ["learnFromEdits"] = Kind.Bool,

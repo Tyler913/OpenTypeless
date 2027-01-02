@@ -280,6 +280,9 @@ public sealed partial class SessionController
     /// <summary>Audio and video files being transcribed into History, alongside (never instead of) dictating.</summary>
     public FileTranscriber Files => _files ??= new FileTranscriber(this);
 
+    /// <summary>A dictation, a question's card, a redo or a file under way: an update mustn't install by itself over it.</summary>
+    public bool IsBusy => State != SessionPhase.Idle || KeepsEscape || _files is { IsBusy: true };
+
     /// <summary>Quitting: a file being transcribed keeps what it has (see <see cref="FileTranscriber.StopForQuit"/>), if one ever started.</summary>
     public void StopFilesForQuit() => _files?.StopForQuit();
 

@@ -1130,6 +1130,69 @@ extension Translations {
     "fr": "Une fois par jour. Téléchargement en arrière-plan ; installation quand vous le décidez",
     "de": "Einmal täglich. Lädt im Hintergrund; installiert, wann du willst"
   },
+  "Once a day. Downloads in the background": {
+    "ja": "1日1回。バックグラウンドでダウンロードします",
+    "ko": "하루에 한 번. 백그라운드에서 다운로드합니다",
+    "es": "Una vez al día. Descarga en segundo plano",
+    "pt": "Uma vez por dia. Baixa em segundo plano",
+    "ru": "Раз в день. Загрузка в фоне",
+    "fr": "Une fois par jour. Téléchargement en arrière-plan",
+    "de": "Einmal täglich. Lädt im Hintergrund"
+  },
+  "Install automatically": {
+    "ja": "自動でインストール",
+    "ko": "자동으로 설치",
+    "es": "Instalar automáticamente",
+    "pt": "Instalar automaticamente",
+    "ru": "Устанавливать автоматически",
+    "fr": "Installer automatiquement",
+    "de": "Automatisch installieren"
+  },
+  "While you're away, without opening a window": {
+    "ja": "席を外している間に、ウインドウを開かずに行います",
+    "ko": "자리를 비운 사이에, 창을 열지 않고 설치합니다",
+    "es": "Mientras no estás, sin abrir ninguna ventana",
+    "pt": "Enquanto você está longe, sem abrir janela",
+    "ru": "Пока вас нет, не открывая окон",
+    "fr": "Pendant votre absence, sans ouvrir de fenêtre",
+    "de": "Während du weg bist, ohne ein Fenster zu öffnen"
+  },
+  "Once a version has been out for a day, it installs soon after you log in, or when nobody has used the computer for 30 minutes, and OpenTypeless starts again. Never while you dictate, a file is being transcribed or one of its windows is open.": {
+    "ja": "公開から1日たったバージョンを、ログインの直後か、パソコンが30分間使われていないときにインストールし、OpenTypeless を起動し直します。音声入力中、ファイルの文字起こし中、ウインドウを開いている間はインストールしません。",
+    "ko": "공개된 지 하루가 지난 버전을 로그인 직후나 컴퓨터를 30분 동안 쓰지 않을 때 설치하고 OpenTypeless를 다시 시작합니다. 받아쓰는 중이거나 파일을 변환하는 중이거나 창이 열려 있을 때는 설치하지 않습니다.",
+    "es": "Cuando una versión lleva un día publicada, se instala poco después de iniciar sesión o cuando nadie ha usado el ordenador durante 30 minutos, y OpenTypeless vuelve a abrirse. Nunca mientras dictas, se transcribe un archivo o hay una de sus ventanas abierta.",
+    "pt": "Quando uma versão está publicada há um dia, ela é instalada logo após o login ou quando ninguém usa o computador por 30 minutos, e o OpenTypeless abre de novo. Nunca enquanto você dita, um arquivo é transcrito ou uma de suas janelas está aberta.",
+    "ru": "Через день после выхода версия устанавливается вскоре после входа в систему или когда компьютером не пользовались 30 минут, и OpenTypeless запускается снова. Не во время диктовки, расшифровки файла или пока открыто одно из его окон.",
+    "fr": "Une version publiée depuis un jour s’installe peu après l’ouverture de session, ou quand personne n’a utilisé l’ordinateur pendant 30 minutes, puis OpenTypeless redémarre. Jamais pendant une dictée, la transcription d’un fichier ou quand une de ses fenêtres est ouverte.",
+    "de": "Ist eine Version einen Tag alt, wird sie kurz nach der Anmeldung installiert oder wenn 30 Minuten lang niemand den Computer benutzt hat, und OpenTypeless startet neu. Nie, während du diktierst, eine Datei transkribiert wird oder eines seiner Fenster offen ist."
+  },
+  "{0} couldn't install by itself. Restart to update": {
+    "ja": "{0} を自動でインストールできませんでした。再起動して更新してください",
+    "ko": "{0} 버전을 자동으로 설치하지 못했습니다. 다시 시작하여 업데이트하세요",
+    "es": "{0} no se pudo instalar automáticamente. Reinicia para actualizar",
+    "pt": "Não foi possível instalar a versão {0} automaticamente. Reinicie para atualizar",
+    "ru": "Версию {0} не удалось установить автоматически. Перезапустите, чтобы обновить",
+    "fr": "{0} n’a pas pu s’installer automatiquement. Redémarrez pour mettre à jour",
+    "de": "{0} konnte nicht automatisch installiert werden. Zum Aktualisieren neu starten"
+  },
+  "{0} is downloaded and will install by itself": {
+    "ja": "{0} をダウンロードしました。自動でインストールされます",
+    "ko": "{0} 버전을 다운로드했습니다. 자동으로 설치됩니다",
+    "es": "{0} está descargada y se instalará automáticamente",
+    "pt": "A versão {0} foi baixada e será instalada automaticamente",
+    "ru": "Версия {0} загружена и установится автоматически",
+    "fr": "{0} est téléchargée et s’installera automatiquement",
+    "de": "{0} ist geladen und wird automatisch installiert"
+  },
+  "Updated to {0}": {
+    "ja": "{0} に更新しました",
+    "ko": "{0} 버전으로 업데이트했습니다",
+    "es": "Actualizado a la versión {0}",
+    "pt": "Atualizado para a versão {0}",
+    "ru": "Обновлено до версии {0}",
+    "fr": "Mis à jour vers la version {0}",
+    "de": "Auf {0} aktualisiert"
+  },
   "Development builds don’t check for updates": {
     "ja": "開発版はアップデートを確認しません",
     "ko": "개발 빌드는 업데이트를 확인하지 않습니다",

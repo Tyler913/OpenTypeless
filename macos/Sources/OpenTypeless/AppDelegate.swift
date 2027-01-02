@@ -152,8 +152,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         updater.canInstallNow = { [weak self] in self?.controller.state == .idle }
+        updater.isBusy = { [weak self] in
+            guard let self else { return true }
+            return self.controller.state != .idle || self.controller.keepsEscape || !self.controller.files.progress.isEmpty
+        }
+        updater.hasOpenWindow = { [weak self] in
+            guard let self else { return true }
+            // The capsule and the menu bar's own item are windows too, without a title bar.
+            return self.popover.isShown || self.onboarding.isShown
+                || NSApp.windows.contains { $0.styleMask.contains(.titled) && ($0.isVisible || $0.isMiniaturized) }
+        }
         // Nor an update check, which could install one.
-        if !SoakMeasure.measuresLaunch { updater.start() }
+        if !SoakMeasure.measuresLaunch { updater.start(atLogin: launchedAtLogin || LaunchAtLogin.wasLaunchedAtLogin()) }
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.shared.start()
         // Launching reads every dictation (most of it decoded off the main thread and dropped) and draws the first window:
@@ -191,6 +201,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onboarding.show()
             return
         }
+        // Updated by itself (4.13): nobody asked, so nothing opens. The panel says what's missing, if anything is.
+        if updater.relaunchedSilently {
+            AppLog.info("launch", "after an update that installed by itself: no window")
+            return
+        }
+        if updater.isUnderTest { return }
         // Otherwise ask for what we need up front, so the first dictation just works.
         if !Permissions.microphoneGranted { Permissions.requestMicrophone { _ in } }
         if !Permissions.accessibilityGranted {

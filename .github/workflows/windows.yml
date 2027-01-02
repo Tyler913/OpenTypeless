@@ -22,7 +22,7 @@ jobs:
   build:
     name: Build (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 50
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -296,6 +296,19 @@ jobs:
           if (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name OpenTypeless -ErrorAction SilentlyContinue) { Fail 'the login entry is still there' }
           if (Get-Process OpenTypeless -ErrorAction SilentlyContinue) { Fail 'the app is still running' }
           Write-Output "The installer installs, the app starts, and the uninstaller removes it"
+
+      # A whole update taken by the packaged app itself, from a release list on the runner (scripts/ci/run_update_check.py):
+      # nothing installed with the switch off; installed, without a window, with it on; left alone after failing twice. In
+      # folders of its own, after the installer's check, which looks for what an app leaves behind. About five minutes.
+      - name: Update by itself
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          $zip = (Resolve-Path "dist\OpenTypeless-$version-windows-${{ matrix.arch }}.zip").Path
+          python ../scripts/ci/run_update_check.py (Join-Path $env:RUNNER_TEMP 'OpenTypeless 便携版\OpenTypeless') $zip "$env:RUNNER_TEMP\update"
+          if ($LASTEXITCODE) { throw 'The app did not update by itself as it should' }
 
       - name: Collect Windows diagnostics
         if: always()

@@ -44,6 +44,9 @@ public sealed class ScratchpadWindow : Window
         _shared.ShowNote(text);
     }
 
+    /// <summary>Whether it's on the screen, or minimised.</summary>
+    public static bool IsShown => _shared is { } window && window.AppWindow.IsVisible;
+
         /// <summary>Closes it, its notes saved, when the app quits.</summary>
     public static void CloseForQuit()
     {

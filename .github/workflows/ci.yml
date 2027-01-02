@@ -12,13 +12,18 @@
 # windows/src/TypelessCore, so its test suite also runs on Linux: it reports in about a minute, long before the
 # Windows build, and a third OS keeps the timing-based tests honest about scheduling.
 #
+# A pull request runs the quick half of each build (macos.yml, windows.yml: one architecture, a third of the pictures, no
+# measurements), so it answers in about a quarter of an hour; the push to main that merges it runs everything. To run
+# everything on a branch first: Actions → macOS build / Windows build → Run workflow.
+#
 # Every run also checks translations, workflow syntax, CI gates and packaging templates.
 # Changes to docs/ and README*.md build nothing. Changes to eval/ build both apps. A change to a workflow file builds
 # the app it belongs to; a change to this file builds both.
 #
 # "CI passed" is the one check to require in branch protection. It fails if any build that ran failed, and
 # passes when no build needed to run, so a macOS-only pull request isn't left waiting for a Windows build. It also
-# passes, with a warning, when all that's missing is an arm64 Mac that GitHub had no runner for (check_gate.py).
+# passes, with a warning, when all that's missing from a full run is an arm64 Mac that GitHub had no runner for
+# (check_gate.py); a pull request has no Intel Mac to stand in for it, and is run again.
 name: CI
 
 on:
@@ -80,12 +85,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macos == 'true'
     uses: ./.github/workflows/macos.yml
+    with:
+      full: ${{ github.event_name != 'pull_request' }}
 
   windows:
     name: Windows
     needs: changes
     if: needs.changes.outputs.windows == 'true'
     uses: ./.github/workflows/windows.yml
+    with:
+      full: ${{ github.event_name != 'pull_request' }}
 
   # Users' machines don't all run en-US in UTC: the same suite again under a decimal comma (de-DE), Turkish casing
   # rules (tr-TR, where "i".ToUpper() is "İ") and Chinese with China's time zone (zh-CN, most users), so a price,

@@ -2666,7 +2666,7 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertEqual(len(changed), 2)
             newest = max(records, key=lambda r: r["date"])
             self.assertTrue(newest["rawText"].startswith("Um, let's move"))
-            self.assertEqual(newest["polishedText"], "Let's move the launch review to Friday at 3, and invite the design team.")
+            self.assertEqual(newest["polishedText"], "Let's move the launch to Friday at 3, and post the notes on GitHub.")
             for _, _, text, raw in run_snapshots.SAMPLE_DICTATIONS:
                 match = next(r for r in records if r["polishedText"] == text)
                 self.assertEqual(match["rawText"], raw or text)

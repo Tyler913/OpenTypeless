@@ -132,8 +132,8 @@ LIGHT_USED_LIVE = f"{LIGHT_USED}-live"
 # light scenarios start from an empty folder, so both the first-run pages and the pages in use are drawn.
 # (hours ago, seconds, the text inserted, what was heard when clean-up changed it: None when it didn't)
 SAMPLE_DICTATIONS = (
-    (0.4, 12, "Let's move the launch review to Friday at 3, and invite the design team.",
-     "Um, let's move the launch review to Thursday, no, Friday at 3, and, uh, invite the design team."),
+    (0.4, 12, "Let's move the launch to Friday at 3, and post the notes on GitHub.",
+     "Um, let's move the launch to Thursday, no, Friday at 3, and, uh, post the notes on get hub."),
     (1.2, 14, "我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。",
      "那个，我想在设置页加一个 toggle，嗯，用户可以在 light mode 和 dark mode 之间切换，默认就是跟随 system。"),
     (2.1, 38, "A few things for the release:\n\n- Update the changelog\n- Tag the build\n- Post the notes in the channel",

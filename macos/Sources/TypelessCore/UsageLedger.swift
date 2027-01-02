@@ -67,20 +67,48 @@ public struct CalendarDay: Hashable, Comparable, Sendable, CustomStringConvertib
         self.day = day
     }
 
-    /// The day `date` falls on in `calendar`'s time zone (the user's, by default).
-    public init(_ date: Date, calendar: Calendar = .current) {
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    /// The day `date` falls on in `zone`, in the Gregorian calendar whatever the Mac's own is (as on Windows): with a
+    /// Buddhist one the days were kept as 2569-09-28, and no month, week or grid on Home found them.
+    public init(_ date: Date, in zone: TimeZone = .current) {
+        let parts = Self.gregorian(zone).dateComponents([.year, .month, .day], from: date)
         self.init(year: parts.year ?? 1970, month: parts.month ?? 1, day: parts.day ?? 1)
     }
 
-    /// UTC, where every day is 24 hours: the fallback when a day has no midnight in the user's time zone.
-    private static let utc: Calendar = {
+    private static func gregorian(_ zone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.timeZone = zone
         return calendar
-    }()
+    }
 
-    private var utcDate: Date { Self.utc.date(from: DateComponents(year: year, month: month, day: day))! }
+    /// The day a key written in `calendar` (the Mac's own, before the days were always Gregorian) stands for; nil for one
+    /// that isn't certainly such a key. Certain means: its year can't be a Gregorian one (after 2300 or before 1900), and
+    /// read in `calendar` it's a day since the app exists, up to `now`.
+    init?(key: String, writtenIn calendar: Calendar, now: Date) {
+        guard Self.otherCalendars.contains(calendar.identifier), let day = CalendarDay(key: key, anyMonth: true),
+              day.year > 2300 || day.year < 1900 else { return nil }
+        var calendar = calendar
+        calendar.timeZone = Self.utc.timeZone
+        // The era of today: a Japanese year counts from its own.
+        let parts = DateComponents(era: calendar.component(.era, from: now), year: day.year, month: day.month, day: day.day, hour: 12)
+        guard let date = calendar.date(from: parts) else { return nil }
+        let back = calendar.dateComponents([.year, .month, .day], from: date)
+        let real = CalendarDay(date, in: Self.utc.timeZone)
+        guard back.year == day.year, back.month == day.month, back.day == day.day, real.year >= 2025,
+              real <= CalendarDay(now, in: Self.utc.timeZone).adding(days: 1) else { return nil }
+        self = real
+    }
+
+    /// The calendars whose year, month and day name one day. (Not the Chinese one, whose leap months are numbered like the
+    /// month before; the Indian and Ethiopian years could be Gregorian ones.)
+    private static let otherCalendars: Set<Calendar.Identifier> = [
+        .buddhist, .japanese, .republicOfChina, .persian, .islamic, .islamicCivil, .islamicTabular, .islamicUmmAlQura, .hebrew,
+        .coptic, .ethiopicAmeteAlem,
+    ]
+
+    /// UTC, where every day is 24 hours.
+    private static let utc: Calendar = {
+        gregorian(TimeZone(identifier: "UTC")!)
+    }()
 
     public func adding(days: Int) -> CalendarDay { CalendarDay(daysSince1970: daysSince1970 + days) }
 
@@ -113,11 +141,6 @@ public struct CalendarDay: Hashable, Comparable, Sendable, CustomStringConvertib
 
     public var firstOfMonth: CalendarDay { CalendarDay(year: year, month: month, day: 1) }
 
-    /// Midnight at the start of this day in `calendar`'s time zone, for formatting.
-    public func date(in calendar: Calendar = .current) -> Date {
-        calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? utcDate
-    }
-
     /// "2026-09-28"
     public var key: String {
         // By hand rather than String(format:), which was most of a Home page redraw: it looks up hundreds of days.
@@ -129,9 +152,12 @@ public struct CalendarDay: Hashable, Comparable, Sendable, CustomStringConvertib
         return padded(year, 4) + "-" + padded(month, 2) + "-" + padded(day, 2)
     }
 
-    public init?(key: String) {
+    public init?(key: String) { self.init(key: key, anyMonth: false) }
+
+    /// `anyMonth`: a 13th month too, which some calendars have (Hebrew, Coptic, Ethiopian).
+    private init?(key: String, anyMonth: Bool) {
         let parts = key.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        guard parts.count == 3, (1...(anyMonth ? 13 : 12)).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
         self.init(year: parts[0], month: parts[1], day: parts[2])
     }
 
@@ -160,6 +186,22 @@ public struct DayUsage: Codable, Equatable, Sendable {
     }
 
     public init() {}
+
+    /// The same day's usage kept under two keys, as one.
+    func adding(_ other: DayUsage) -> DayUsage {
+        var sum = self
+        sum.words += other.words
+        sum.dictations += other.dictations
+        sum.speakingSeconds += other.speakingSeconds
+        // A part from before busy time was kept counts its recording, as `UsageLedger.addDictation` does.
+        if busySeconds != nil || other.busySeconds != nil {
+            sum.busySeconds = (busySeconds ?? speakingSeconds) + (other.busySeconds ?? other.speakingSeconds)
+        }
+        sum.transcriptionCost += other.transcriptionCost
+        sum.cleanupCost += other.cleanupCost
+        sum.unpriced += other.unpriced
+        return sum
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -363,9 +405,15 @@ public struct UsageLedger: Equatable, Sendable {
     }
 
     /// Nil when the data isn't a saved ledger.
-    init?(storedData: Data) {
+    /// `calendar`: the Mac's own, which days were written in before they were always Gregorian. They're read as the day they
+    /// were where that's certain (see `CalendarDay.init(key:writtenIn:now:)`), and saved so with the next change; any other
+    /// stays as it is.
+    init?(storedData: Data, calendar: Calendar = .current, now: Date = Date()) {
         guard let stored = try? JSONDecoder().decode(Stored.self, from: storedData) else { return nil }
-        days = stored.days.filter { CalendarDay(key: $0.key) != nil }
+        for (key, usage) in stored.days {
+            guard let day = CalendarDay(key: key, writtenIn: calendar, now: now)?.key ?? CalendarDay(key: key).map({ _ in key }) else { continue }
+            days[day] = days[day].map { $0.adding(usage) } ?? usage
+        }
     }
 
     /// Nil when there's no file yet (first run of a version that keeps it). A file that can't be parsed is moved aside

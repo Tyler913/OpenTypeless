@@ -5,8 +5,8 @@ import Carbon.HIToolbox
 /// Asks the Accessibility API what currently has keyboard focus, to decide between pasting at the
 /// cursor and leaving the text on the clipboard.
 ///
-/// Every call goes into the other app and waits for its answer, so none is made on the main thread, where the hotkey's
-/// event tap lives (every key on the Mac waits while it's busy): the probes are `async`, run their calls one at a time on
+/// Every call goes into the other app and waits for its answer, so none is made on the main thread, where the hotkey is
+/// answered and the capsule drawn: the probes are `async`, run their calls one at a time on
 /// one serial queue, each within its budget (0.5 s, 0.3 s, 0.15 s), and are given up on 0.1 s past it with the answer
 /// they give when the time runs out. An answer that comes later is dropped.
 enum FocusProbe {

@@ -30,6 +30,14 @@ public enum HotkeyPress {
         stamp > 0 && stamp <= now && now - stamp < maxEventAge ? stamp : now
     }
 
+    /// The time of an event stamped `stamp` (a `CGEvent`'s). macOS documents the stamp as nanoseconds since the start, but
+    /// it has been the processor's ticks too, 42 times fewer on Apple silicon: whichever makes it a moment ago. Read from
+    /// the stamp, not through an `NSEvent`: making one may ask for the keyboard's layout, which only the main thread may.
+    public static func eventTime(stamp: UInt64, secondsPerTick: Double, now: TimeInterval) -> TimeInterval {
+        let seconds = Double(stamp) / 1e9
+        return eventTime(seconds, now: now) == seconds ? seconds : eventTime(Double(stamp) * secondsPerTick, now: now)
+    }
+
     /// Whether a key going down is kept from the focused app because a chord modifier's press was swallowed and it's
     /// still held. Let through, the key would reach the app without that modifier, as another shortcut altogether:
     /// with ⇧ the translation chord, ⌘⇧Q (log out) as ⌘Q (quit), ⌘⌃Space as ⌘Space. Its auto-repeats and release go

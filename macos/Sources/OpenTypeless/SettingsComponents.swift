@@ -10,14 +10,11 @@ import UniformTypeIdentifiers
 // rows, the provider picker, the model ID field with its browse menu, OpenRouter's host row, and small formatting
 // extensions History, Home and the menu-bar panel use too.
 
-/// How a folded group's rows sit under its header. On a sheet (round 11 §1) they are set in 16 (`Sheet.foldIndent`) with
-/// the same hairlines as every row, starting at the indent (the padded rows' own edge: a sheet's `CardDivider` takes no
-/// inset). Only the settings pages fold rows, and they are all sheets.
+/// How a folded group's rows sit under its header. On a sheet (round 11 §1) they are set in 16 (`Sheet.foldIndent`).
+/// Only the settings pages fold rows, and they are all sheets.
 enum FoldIndent {
     /// The rows' leading padding.
     static let rows = Sheet.foldIndent
-    /// A hairline's inset inside the padded rows: none, it starts at the indent.
-    static let divider: CGFloat = 0
 }
 
 /// The header of a group of settings folded under one row (WO-29): its icon and title, a one-line summary while it's
@@ -251,8 +248,6 @@ struct HostRow: View {
     let model: String
     /// The row's icon at the top of the card (`HostRow.symbol`); none inside a fold.
     var icon: String? = nil
-    /// Its hairline's inset: the default, or a fold's (`FoldIndent.divider`).
-    var dividerInset: CGFloat? = nil
     @ObservedObject private var cache = OpenRouterHosts.shared
 
     static let symbol = "server.rack"
@@ -262,7 +257,6 @@ struct HostRow: View {
         // Nothing at all without a choice to show, so a settings form has no empty row for it. The page loads the hosts.
         Group {
             if hosts.count > 1 || chosen != nil {
-                CardDivider(inset: dividerInset)
                 CardRow(icon: icon, title: L("托管方", "Host"), help: subtitle) {
                     // The sheet's pop-up (round 11 §2): the host's name on it, each host's price and uptime in the menu.
                     SheetPopUp(title: L("托管方", "Host"), selection: Binding(

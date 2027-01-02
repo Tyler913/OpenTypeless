@@ -5,8 +5,8 @@ import TypelessCore
 
 // MARK: - How it runs (4.0, WO-218a)
 
-/// "How it runs": a card of settings rows, one under the other, a hairline between two of them. The rows are what a `CardSection`
-/// takes, so a search result lands on them as on any section's; leave the `CardDivider`s out. Windows: `RunsCard`.
+/// "How it runs": a card of settings rows, one under the other. The rows are what a `CardSection`
+/// takes, so a search result lands on them as on any section's. Windows: `RunsCard`.
 ///
 ///     RunsCard(landingSection: mode.title) {
 ///         RunsRow { CardRow(title: L("按键", "Key")) { key } }
@@ -22,12 +22,6 @@ struct RunsCard<Rows: View>: View {
     var body: some View {
         CardSection(title: title, help: help, landingSection: landingSection) {
             VStack(spacing: 0) { rows }
-                .padding(.top, -1)
-                // Every row has a hairline on its top edge; the first one's stands 1 pt over the rows' top, cut off here. The
-                // sides and the foot aren't cut: a landing's fill reaches past a row.
-                .mask {
-                    Rectangle().padding(EdgeInsets(top: 0, leading: -Sheet.panelInset, bottom: -Space.xs, trailing: -Sheet.panelInset))
-                }
         }
     }
 }
@@ -37,11 +31,8 @@ struct RunsRow<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(spacing: 0) {
-            SheetHairline()
-            VStack(alignment: .leading, spacing: 0) { content }
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
+        VStack(alignment: .leading, spacing: 0) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

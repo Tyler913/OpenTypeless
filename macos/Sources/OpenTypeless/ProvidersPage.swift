@@ -109,11 +109,9 @@ struct ProvidersPage: View {
                 listedRow(item)
             }
             if !available.isEmpty {
-                CardDivider()
                 MoreProvidersRow(summary: Self.moreSummary(available), isOpen: $model.addOpen)
                 if model.addOpen {
-                    BoundedList(items: Self.moreItems(available), searchPrompt: Self.searchPrompt, searchKey: { $0.searchText },
-                                divided: true) { item in
+                    BoundedList(items: Self.moreItems(available), searchPrompt: Self.searchPrompt, searchKey: { $0.searchText }) { item in
                         moreRow(item)
                     }
                     // Set in by the fold's indent, as every folded group's rows.
@@ -325,11 +323,8 @@ private struct ProviderRow: View {
 
             if expanded {
                 VStack(alignment: .leading, spacing: 0) {
-                    CardDivider()
                     keyRow
-                    CardDivider()
                     if addressShown { addressRow } else { standardAddressRow }
-                    CardDivider()
                     actions
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.foldWidth = $0 }

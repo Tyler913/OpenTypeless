@@ -37,7 +37,6 @@ struct ModeExamplesSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if isOpen {
-                CardDivider()
                 list.padding(.vertical, Space.m)
             }
             UndoFoot(model: undo, list: ModeExamplesText.undoList(mode.id))

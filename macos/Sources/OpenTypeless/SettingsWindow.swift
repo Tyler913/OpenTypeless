@@ -595,12 +595,12 @@ struct SettingsSidebar: View {
         // key or active state, changes what it draws.
         .scrollContentBackground(.hidden)
         .background(Surface.sidebar.ignoresSafeArea())
-        // The app's status and version (WO-217), pinned 12 from the sidebar's foot. On the sidebar's own surface (WO-103),
+        // What the app is doing (WO-217), pinned to the sidebar's foot. On the sidebar's own surface (WO-103),
         // so a row the list scrolls under it is hidden rather than drawn through it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SidebarFoot(status: status, navigation: navigation)
                 .background { if UISnapshots.active { SidebarProbe(part: .footer) } }
-                .padding(.horizontal, SidebarSelection.inset)
+                .padding(.horizontal, SidebarSelection.inset) // spacing-exempt: the system selection's own inset
                 .padding(.bottom, Space.s)
                 .frame(maxWidth: .infinity)
                 .background(Surface.sidebar.ignoresSafeArea())
@@ -619,7 +619,7 @@ struct SettingsSidebar: View {
                 .symbolVariant(isCurrent ? .fill : .none)
                 .font(.icon(IconSize.medium))
                 .foregroundStyle(isCurrent ? Brand.ink : Sheet.secondary)
-                .frame(width: IconSize.large, height: IconSize.large)
+                .frame(width: IconSize.medium)
                 .accessibilityHidden(true)
             // WO-113: probed, so a name cut at the minimum is in trimmed.txt and clipped.txt.
             Text(place.title).lineLimit(1).fitProbe(place.title, nil)
@@ -631,36 +631,28 @@ struct SettingsSidebar: View {
                     .accessibilityLabel(L("需要处理", "Needs attention"))
             }
         }
-        .padding(.vertical, Space.xs)
+        .frame(height: Sheet.searchHeight + SidebarSelection.gap)
         // The snapshots' sidebar.txt (WO-103): where the last place's row ends.
         .background { if UISnapshots.active && place == SettingsPlace.allCases.last { SidebarProbe(part: .lastRow) } }
         .modifier(SelectedRowInk(isSelected: isCurrent))
         .modifier(ClickOnShownPage(isShown: isCurrent) { navigation.clickedShownPage() })
         .listItemTint(.monochrome)
         .listRowBackground(SidebarSelection(isSelected: isCurrent))
+        // Its icon stands under the search's magnifier, its name under the search's words.
+        .listRowInsets(EdgeInsets(top: 0, leading: Self.rowInset, bottom: 0, trailing: Self.rowInset))
         .tag(place)
     }
 
-    /// A native search field, edge to edge with the selection below it (WO-26): no row insets, as the header has none,
-    /// and out past the sidebar's own row margin, which leaves even an inset-less row 5 pt inside the selection's 10 pt
+    /// Every search's look (`SearchField`), edge to edge with the selection below it (WO-26): no row insets, as the header has
+    /// none, and out past the sidebar's own row margin, which leaves even an inset-less row 5 pt inside the selection's 10 pt
     /// on either side, so the field and the selected page share one left edge (and one right edge).
     ///
-    /// ⌘K at its end while it's empty, which gives it the focus (⌘F does too, but on History).
+    /// ⌘K gives it the focus (⌘F does too, but on History).
     private func searchField(current: SettingsPlace) -> some View {
-        SidebarSearchField(search: search)
-            .overlay(alignment: .trailing) {
-                if search.query.isEmpty {
-                    Text(verbatim: "⌘K")
-                        .textStyle(.caption)
-                        .foregroundStyle(Sheet.secondary)
-                        .padding(.trailing, Space.s)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
+        SidebarSearch(search: search)
             // From inside the list's first row, the table the rows are in is found and its own highlight turned off.
             .background(SystemSelectionHidden(place: current).accessibilityHidden(true))
-            .padding(.top, Space.s)
+            .padding(.top, Space.xs)
             .padding(.horizontal, SidebarSelection.inset - Self.rowMargin) // spacing-exempt: the sidebar's own row margin
             .padding(.bottom, Space.s)
             .listRowInsets(EdgeInsets())
@@ -690,6 +682,8 @@ struct SettingsSidebar: View {
     /// How far in from the row's edges the sidebar lays out an inset-less row's content (measured in the snapshots: the
     /// field drew at 15 pt, the selection at 10 pt).
     private static let rowMargin: CGFloat = 15
+    /// From there to where a row's icon starts, `Space.m` inside the selection's edge.
+    private static let rowInset: CGFloat = SidebarSelection.inset + Space.m - rowMargin
 
     /// The results: each row's title with the letters typed heavier, and under it where it is, with its page's symbol
     /// before it, only where that changes, so five settings of one page say it once (VoiceOver hears it with
@@ -798,9 +792,9 @@ enum SidebarMetrics {
     /// The least the sidebar is wide (4.0's pictures), and the most it grows to for a long name.
     static let minimumWidth: CGFloat = 208
     static let maximumWidth: CGFloat = 280
-    /// What a place's row takes besides its name: the list's margins and the selection's inset on both sides, the symbol
-    /// and its gap (3.16.0's snapshots: of a 220 sidebar, the name had 133), and the warning dot with its gap.
-    static let rowChrome: CGFloat = 87 + SidebarMetrics.dot + Space.s
+    /// What a place's row takes besides its name: the selection's inset and the row's on both sides, the symbol and its gap,
+    /// and the warning dot with its gap.
+    static let rowChrome: CGFloat = 2 * 10 + Sheet.searchText + Space.m + SidebarMetrics.dot + Space.s
     /// The sidebar's width (WO-113): wide enough for its longest name in every UI language, at the sidebar's font, so no
     /// name is cut at the minimum window. Between `minimumWidth` and `maximumWidth`; the page beside it gives the room
     /// (`SettingsWindowController.makeWindow`). The same in every language, so the window's minimum doesn't change with it.
@@ -815,9 +809,6 @@ enum SidebarMetrics {
         }
         return min(SidebarMetrics.maximumWidth, max(SidebarMetrics.minimumWidth, widest + SidebarMetrics.rowChrome))
     }()
-    /// The foot's row, and the app's tile (or the state's dot) in it.
-    static let foot: CGFloat = 32
-    static let footTile: CGFloat = 20
     static let dot: CGFloat = 8
 }
 
@@ -870,32 +861,20 @@ final class SidebarStatus: ObservableObject {
     }
 }
 
-/// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready · Fn"
-/// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one, and
-/// while something stands in the way of a dictation the warning dot with "Needs setup"; a click leads there then, and to Home
-/// otherwise. The links to the project are on General, in About & diagnostics.
+/// The sidebar's foot: a dot and a line in the places' two columns while the app has something to say, amber and "Recording",
+/// crimson and "Processing", or the warning dot and "Needs setup", which a click leads to. Ready, it keeps its place and
+/// says nothing: that's no news, and the version is on Settings › General. Windows: `PlacesSidebar.ShowStatus`.
 private struct SidebarFoot: View {
     @ObservedObject var status: SidebarStatus
     let navigation: SettingsNavigation
-    @ObservedObject private var updater = Updater.shared
     @State private var hovering = false
 
-    private var text: String {
-        switch status.kind {
-        case let .ready(key): return MetaChip.readyText(key: key)
-        case .recording: return L("录音中", "Recording")
-        case .processing: return L("处理中", "Processing")
-        case .needsSetup: return MetaChip.needsSetupText
-        }
-    }
-
-    /// The state's dot; nil at rest, where the app's tile stands.
-    private var dot: Color? {
+    private var line: (text: String, dot: Color)? {
         switch status.kind {
         case .ready: return nil
-        case .recording: return Brand.voiceFill
-        case .processing: return Brand.caret
-        case .needsSetup: return Brand.warningFill
+        case .recording: return (L("录音中", "Recording"), Brand.voiceFill)
+        case .processing: return (L("处理中", "Processing"), Brand.caret)
+        case .needsSetup: return (MetaChip.needsSetupText, Brand.warningFill)
         }
     }
 
@@ -909,49 +888,34 @@ private struct SidebarFoot: View {
     }
 
     var body: some View {
-        let text = text
-        Button(action: open) {
-            // Where a long state and the version don't fit side by side, the state has the line.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Space.s) {
-                    state(text).fixedSize()
-                    Spacer(minLength: 0)
-                    Text(updater.currentVersionText)
-                        .textStyle(.caption)
+        if let line {
+            Button(action: open) {
+                HStack(spacing: Sheet.searchText - Space.m - IconSize.medium) {
+                    Circle()
+                        .fill(line.dot)
+                        .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
+                        .frame(width: IconSize.medium)
+                    Text(line.text)
+                        .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
-                        .fixedSize()
+                        .lineLimit(1)
                 }
-                state(text)
+                .padding(.horizontal, Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: Sheet.searchHeight)
+                .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+                    .fill(hovering ? Brand.selection : Color.clear))
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, Space.s)
-            .frame(maxWidth: .infinity, minHeight: SidebarMetrics.foot, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering ? Brand.selection : Color.clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .help("OpenTypeless \(updater.currentVersionText) · " + UiLines.openSourceLicence)
-        .accessibilityLabel(text)
-        .accessibilityValue("OpenTypeless \(updater.currentVersionText)")
-        .accessibilityHint(status.kind == .needsSetup ? L("需要处理", "Needs attention") : SettingsPage.home.title)
-        .accessibilityAddTraits(.updatesFrequently)
-    }
-
-    /// The app's tile or the state's dot, and what it says.
-    private func state(_ text: String) -> some View {
-        HStack(spacing: Space.s) {
-            if let dot {
-                Circle()
-                    .fill(dot)
-                    .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
-                    .frame(width: SidebarMetrics.footTile, height: SidebarMetrics.footTile)
-            } else {
-                AppTile(size: SidebarMetrics.footTile)
-            }
-            Text(text)
-                .textStyle(.caption)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .accessibilityLabel(line.text)
+            .accessibilityHint(status.kind == .needsSetup ? L("需要处理", "Needs attention") : SettingsPage.home.title)
+            .accessibilityAddTraits(.updatesFrequently)
+        } else {
+            Color.clear
+                .frame(height: Sheet.searchHeight)
+                .accessibilityHidden(true)
         }
     }
 }
@@ -997,11 +961,14 @@ private struct SidebarSelection: View {
 
     /// The system selection's own inset from the row's edges, which the search field lines up with too.
     static let inset: CGFloat = 10
+    /// Between two rows' fills.
+    static let gap: CGFloat = Space.xs
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
+        RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
             .fill(isSelected ? Brand.selection : Color.clear)
             .padding(.horizontal, Self.inset) // spacing-exempt: the system selection's own inset
+            .padding(.vertical, Self.gap / 2)
     }
 }
 
@@ -1197,34 +1164,69 @@ private final class SidebarHighlightGuard {
     }
 }
 
-/// The sidebar's search field: an `NSSearchField`, its placeholder ("Search") its name for VoiceOver. Typing searches as
-/// you go; ↓ and ↑ move through the results while the field keeps the focus, Return opens the selected one, Esc clears
-/// the field and gives the pages back. `SettingsSearch.focusRequest` changing (⌘F) gives it the focus.
-private struct SidebarSearchField: NSViewRepresentable {
+/// The sidebar's search in every search's look, ⌘K at its end.
+private struct SidebarSearch: View {
     @ObservedObject var search: SettingsSearch
+    @State private var focused = false
+
+    var body: some View {
+        SearchField(isEmpty: search.query.isEmpty, focused: focused, shortcut: "⌘K", clear: { search.clear() }) {
+            SidebarSearchInput(search: search, focused: $focused)
+        }
+        .onTapGesture { search.focusRequest += 1 }
+    }
+}
+
+/// What's typed in it: a plain AppKit field with no look of its own, its placeholder ("Search") its name for VoiceOver. Typing
+/// searches as you go; ↓ and ↑ move through the results while the field keeps the focus (an input method's own ↓ stays its
+/// own), Return opens the selected one, Esc clears the field and gives the pages back. `SettingsSearch.focusRequest` changing
+/// (⌘F) gives it the focus.
+struct SidebarSearchInput: NSViewRepresentable {
+    @ObservedObject var search: SettingsSearch
+    @Binding var focused: Bool
+
+    final class Field: NSTextField {
+        var onFocus: (() -> Void)?
+
+        override func becomeFirstResponder() -> Bool {
+            let took = super.becomeFirstResponder()
+            if took { onFocus?() }
+            return took
+        }
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator(search: search) }
 
-    func makeNSView(context: Context) -> NSSearchField {
-        let field = NSSearchField()
+    func makeNSView(context: Context) -> Field {
+        let field = Field()
         let placeholder = L("搜索", "Search")
-        field.placeholderString = placeholder
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.font = .systemFont(ofSize: NSFont.systemFontSize)
+        field.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [
+            .foregroundColor: NSColor(Sheet.prompt), .font: NSFont.systemFont(ofSize: NSFont.systemFontSize),
+        ])
         field.setAccessibilityLabel(placeholder)
         // The label colour, as any text being typed (WO-26: the off-screen picture drew the query fainter than the
         // placeholder; the live picture of a query typed into the focused field is the check).
         field.textColor = .labelColor
-        field.controlSize = .regular
-        field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator
-        // The clear button sends the action without a text change.
-        field.target = context.coordinator
-        field.action = #selector(Coordinator.searched(_:))
         field.stringValue = search.query
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         context.coordinator.focusRequest = search.focusRequest
         return field
     }
 
-    func updateNSView(_ field: NSSearchField, context: Context) {
+    func updateNSView(_ field: Field, context: Context) {
+        context.coordinator.focused = $focused
+        field.onFocus = { [coordinator = context.coordinator] in
+            DispatchQueue.main.async { coordinator.focused?.wrappedValue = true }
+        }
         if field.stringValue != search.query { field.stringValue = search.query }
         if context.coordinator.focusRequest != search.focusRequest {
             context.coordinator.focusRequest = search.focusRequest
@@ -1233,21 +1235,22 @@ private struct SidebarSearchField: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSSearchFieldDelegate {
+    final class Coordinator: NSObject, NSTextFieldDelegate {
         let search: SettingsSearch
+        var focused: Binding<Bool>?
         var focusRequest = 0
 
         init(search: SettingsSearch) {
             self.search = search
         }
 
-        @objc func searched(_ sender: NSSearchField) {
-            if search.query != sender.stringValue { search.query = sender.stringValue }
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            if search.query != field.stringValue { search.query = field.stringValue }
         }
 
-        func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSSearchField else { return }
-            searched(field)
+        func controlTextDidEndEditing(_ notification: Notification) {
+            focused?.wrappedValue = false
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
@@ -1375,14 +1378,14 @@ struct PageScaffold<Accessory: View, Content: View>: View {
         // The sheet's page under the toolbar too (a colour as a background fills past the safe area by itself), over
         // the window's canvas, which Home and History keep.
         .background(Sheet.page)
-        // `.secondary` on the sheet is the sheet's own secondary; its accent is the calm green; a button that names no
+        // `.secondary` on the sheet is the sheet's own secondary; its accent is ink; a button that names no
         // style of its own is the sheet's filled one.
         .foregroundStyle(Sheet.primary, Sheet.secondary)
         .tint(Sheet.accent)
         .buttonStyle(SheetButtonStyle())
     }
 
-    /// The sheet's title: 24 pt semibold, the page's "?" beside it, its one action at the end.
+    /// The sheet's title: 22 pt semibold, the page's "?" beside it, its one action at the end.
     private var sheetTitle: some View {
         HStack(spacing: Space.s) {
             Text(page.title)
@@ -1643,7 +1646,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// search field, which the sidebar's list can then take back, two changes of focus that each redraw the sidebar as
     /// it opens. Taken back in the same turn, before anything is drawn; ⌘F (`focusSettingsSearch`) still gives it the focus.
     private func keepSearchFieldUnfocused(in window: NSWindow) {
-        guard let editor = window.firstResponder as? NSTextView, editor.delegate is NSSearchField else { return }
+        guard let editor = window.firstResponder as? NSTextView, editor.delegate is SidebarSearchInput.Field else { return }
         window.makeFirstResponder(nil)
     }
 

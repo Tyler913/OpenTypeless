@@ -509,7 +509,7 @@ enum UISnapshots {
         window.center()
         let name = "search-\(language.rawValue).png"
         captureLive(window, to: dir.appendingPathComponent(name)) {
-            guard let field = descendant(NSSearchField.self, of: window.contentView) else {
+            guard let field = descendant(SidebarSearchInput.Field.self, of: window.contentView) else {
                 print("\(name): no search field in the Settings window")
                 return
             }

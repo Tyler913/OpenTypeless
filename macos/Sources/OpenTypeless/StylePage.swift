@@ -127,7 +127,6 @@ struct StylePage: View {
     private var spellingRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardRow(title: L("从我的修改中学习", "Learn from my corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
-            CardDivider()
             CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), help: Self.contextHelp,
                     isOn: $settings.useCursorContext)
         }
@@ -858,22 +857,17 @@ enum StarredWordsText {
 }
 
 /// What a row of Words' two lists is drawn on: no line between two of them, which ruled the page like a form, but a fill
-/// under the one that's pointed at or has the keyboard, 8 past its ends. The panel's own colour covers the hairline the list
-/// (`BoundedList`) draws over each row. As Windows' `ListRowGround`.
+/// under the one that's pointed at or has the keyboard, 8 past its ends. As Windows' `ListRowGround`.
 private struct ListRowGround: ViewModifier {
     let pointedAt: Bool
 
     func body(content: Content) -> some View {
         content.background {
-            ZStack {
-                Sheet.panel
-                RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-                    .fill(Sheet.controlFillHover)
-                    .opacity(pointedAt ? 1 : 0)
-            }
-            .padding(.top, -1)
-            .padding(.horizontal, -Space.s)
-            .allowsHitTesting(false)
+            RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+                .fill(Sheet.controlFillHover)
+                .opacity(pointedAt ? 1 : 0)
+                .padding(.horizontal, -Space.s)
+                .allowsHitTesting(false)
         }
     }
 }
@@ -1160,7 +1154,6 @@ private struct SnippetSection: View {
         .padding(.vertical, settings.snippets.isEmpty ? 0 : Space.xs)
         UndoFoot(model: undo, list: UndoLists.snippets)
         if let editing, addingNew {
-            if !settings.snippets.isEmpty { CardDivider() }
             SnippetEditor(settings: settings, snippet: editing, undo: undo) { self.editing = nil }
         }
     }

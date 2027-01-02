@@ -11,7 +11,7 @@ import TypelessCore
 
 // MARK: - The band's columns
 
-/// The band's four columns, for seven views in this order: the time saved, the chart, the rule under them, and four figures.
+/// The band's four columns, for six views in this order: the time saved, the chart, and four figures.
 /// Abreast (`HomeLayout.isAbreast`), the time saved has the first column, level with the chart's middle, the chart the other
 /// three, and each figure one. On a narrow page the time saved keeps its own width (`HomeLayout.savedColumn`) and the figures
 /// stand two and two; narrower still, the chart stands under the time saved.
@@ -26,7 +26,7 @@ struct BandColumns: Layout {
     }
 
     private func place(_ subviews: Subviews, width: CGFloat) -> Place {
-        guard subviews.count == 7 else { return Place() }
+        guard subviews.count == 6 else { return Place() }
         let gap = CGFloat(HomeLayout.figureGap)
         let page = Double(width + 2 * Sheet.panelInset)
         let abreast = HomeLayout.isAbreast(width: page)
@@ -49,15 +49,12 @@ struct BandColumns: Layout {
             place.frames.append(CGRect(x: 0, y: saved + Space.m, width: width, height: chart))
             y = saved + Space.m + chart
         }
-        // The bars stand 6 in from the chart's own edges, so it's as far to the rule as to the words over them.
-        y += Space.s
-        place.frames.append(CGRect(x: 0, y: y, width: width, height: 1))
-        y += 1 + Space.m
+        y += Space.xl
         let perRow = abreast ? 4 : 2
         let figure = abreast ? column : max(0, (width - gap) / 2)
         for start in stride(from: 0, to: 4, by: perRow) {
             let row = Array(start..<(start + perRow))
-            let heights = row.map { self.height(subviews[3 + $0], figure) }
+            let heights = row.map { self.height(subviews[2 + $0], figure) }
             if start > 0 { y += Space.l }
             for (index, tall) in heights.enumerated() {
                 place.frames.append(CGRect(x: CGFloat(index) * (figure + gap), y: y, width: figure, height: tall))

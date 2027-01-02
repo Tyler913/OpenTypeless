@@ -377,11 +377,9 @@ struct ShortcutPage: View {
         let hotkey = settings.hotkey
         return CardSection(title: L("听写快捷键", "Dictation shortcut")) {
             dictationKeyRow(L("开始听写", "Start dictating"))
-            CardDivider()
             CardRow(title: L("常用按键", "Common keys")) { presetPicker }
             if hotkey == .fn {
                 // A hint about the Fn key, on the section that picks it. Windows puts its AltGr note under this section.
-                CardDivider()
                 CardRow(icon: "globe", title: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker"),
                         help: L("建议把「系统设置 → 键盘 → 按下 🌐 键时」设为「不执行任何操作」，避免轻点 Fn 时弹出表情面板。",
                                 "Set System Settings → Keyboard → “Press 🌐 key to” → “Do Nothing”, so tapping Fn doesn’t open the emoji picker.")) {
@@ -389,7 +387,6 @@ struct ShortcutPage: View {
                         .buttonStyle(SheetLinkButtonStyle())
                 }
             }
-            CardDivider()
             howItWorks
         }
     }
@@ -574,7 +571,6 @@ struct ShortcutPage: View {
                     help: L("在两次听写之间按下时生效。可以是 ⌃ ⌥ ⇧ ⌘ 组合键（如 ⌃⌘V），也可以是 F1–F20。",
                             "They work between dictations. Use a combination with ⌃ ⌥ ⇧ ⌘ (⌃⌘V…) or F1–F20.")) {
             ForEach(Array(Self.moreActions.enumerated()), id: \.element) { index, action in
-                if index > 0 { CardDivider() }
                 actionRow(action)
             }
         }
@@ -1373,7 +1369,6 @@ struct ShortcutPage: View {
                                spoken: { $0.title }) { Self.sendKeyFace($0) }
                 .help(settings.sendKey.title)
             }
-            CardDivider()
             CardRow(icon: "return", title: L("插入后自动回车", "Press Return after inserting"),
                     subtitle: L("用发送键结束时，改为按发送键", "When you end with the send key, it's pressed instead"),
                     help: L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
@@ -1476,7 +1471,6 @@ struct LinksSection: View {
                     help: L("打开后，链接可以开始听写，也可以粘贴、撤销或重做上一条。任何网页都能放这样的链接，所以默认关闭；停止、取消、草稿本和设置始终可用。",
                             "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work."),
                     isOn: $settings.linksStartDictation)
-            CardDivider()
             CardRow(icon: "chevron.left.forwardslash.chevron.right", title: title) {
                 HStack(spacing: Space.m) {
                     Text(String(AppLink.examples.count))
@@ -1500,11 +1494,9 @@ struct LinksSection: View {
                 }
             }
             if linksOpen {
-                CardDivider()
-                // Set in under the fold's title, a hairline between them.
+                // Set in under the fold's title.
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(AppLink.examples.enumerated()), id: \.element) { index, link in
-                        if index > 0 { CardDivider(inset: 0) }
                         row(link)
                     }
                 }
@@ -1752,7 +1744,6 @@ private struct ModeChooser: View {
             ChooserRow(symbol: "plus", title: L("空白模式", "Blank mode"), line: L("自己写指令", "Write the instruction yourself"), isAdded: false) {
                 self.pick(nil)
             }
-            SheetHairline().padding(Space.xs)
             ForEach(examples) { example in
                 ChooserRow(symbol: Self.symbol(of: example), title: example.name, line: example.line,
                            tip: example.instruction, isAdded: example.isAdded) {

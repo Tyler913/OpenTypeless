@@ -174,10 +174,9 @@ struct ModelsPage: View {
                 }
             }
             if settings.speechEngine == .onDevice {
-                // Only while it needs noticing (downloading, failed, no model for the language), its hairline above it.
+                // Only while it needs noticing (downloading, failed, no model for the language).
                 OnDeviceModelRow(locale: onDeviceLocale, icon: "arrow.down.circle")
             }
-            CardDivider()
             CardRow(icon: "character.bubble", title: L("说话语言", "Spoken language"),
                     help: L("固定语言可以提高准确率；中英混说请选自动", "Fixing it can help accuracy; use Auto for mixed speech")) {
                 SheetPopUp(title: L("说话语言", "Spoken language"), selection: $settings.sttLanguage, value: languageName) {
@@ -188,7 +187,6 @@ struct ModelsPage: View {
                 }
             }
             if settings.speechEngine == .provider {
-                CardDivider()
                 sttMore
             }
         }
@@ -206,24 +204,20 @@ struct ModelsPage: View {
         if sttMoreShown {
             Group {
                 if settings.sttProvider == .openrouter {
-                    // Only when the model has more than one host; its hairline with it.
+                    // Only when the model has more than one host.
                     SpeechHostRow(settings: settings, model: settings.sttModel)
                 } else {
-                    CardDivider()
                     PriceRow(settings: settings, provider: settings.sttProvider, model: settings.sttModel, speech: true)
                 }
-                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: Self.backupTitle,
                         help: L("某一段比平时慢很多（按音频长度和最近的速度估算）或者失败时，同时请求备用服务商，用先返回的那个",
                                 "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins"),
                         isOn: $settings.sttBackupEnabled)
                 if settings.sttBackupEnabled {
-                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用服务商", "Backup provider")) {
                         ProviderPicker(selection: settings.sttBackupProvider, options: ProviderID.allCases.filter(\.supportsSTT),
                                        settings: settings) { settings.selectSTTBackupProvider($0) }
                     }
-                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用模型 ID", "Backup model ID"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true),
                             help: PriceText.joined(L("选一个不同厂商的模型，两边不容易同时变慢", "Pick a model from another vendor so both are rarely slow at once"),
@@ -231,17 +225,15 @@ struct ModelsPage: View {
                         ModelField(text: $settings.sttBackupModel, models: backupSTTModels)
                     }
                     if settings.sttBackupProvider != .openrouter {
-                        CardDivider(inset: FoldIndent.divider)
                         PriceRow(settings: settings, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true)
                     }
                 }
-                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: L("离线时用设备端识别", "Use on-device recognition when offline"),
                         help: L("网络断开时，用 macOS 自带的语音识别在这台 Mac 上转写，听写照样出字。准确率不如云端模型，并且要先下载说话语言的语音模型。文字整理也需要网络：离线时文字按识别结果直接插入。",
                                 "When the network is down, speech is recognised on this Mac with the speech recognition built into macOS, so dictation still gives you text. It's less accurate than cloud models and needs the speech model for your spoken language downloaded first. Clean-up needs the network too: offline, the text goes in as recognised."),
                         isOn: $settings.onDeviceWhenOffline)
                 if settings.onDeviceWhenOffline, let locale = offlineLocale, !locale.isEmpty {
-                    OfflineModelRow(locale: locale, missing: offlineModelMissing, dividerInset: FoldIndent.divider)
+                    OfflineModelRow(locale: locale, missing: offlineModelMissing)
                 }
             }
             .padding(.leading, FoldIndent.rows)
@@ -266,7 +258,6 @@ struct ModelsPage: View {
             }
             // Off: the backup, the host and the price are hidden, and keep their values.
             if settings.polishEnabled {
-                CardDivider()
                 CardRow(title: Self.backupTitle,
                         help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
                                 "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins")) {
@@ -276,7 +267,6 @@ struct ModelsPage: View {
                         self.polishMoreOpen = true
                     }
                 }
-                CardDivider()
                 polishMore
             }
         }
@@ -292,18 +282,15 @@ struct ModelsPage: View {
         if polishMoreShown {
             Group {
                 if settings.polishProvider == .openrouter {
-                    HostRow(settings: settings, model: settings.polishModel, dividerInset: FoldIndent.divider)
+                    HostRow(settings: settings, model: settings.polishModel)
                 } else {
-                    CardDivider(inset: FoldIndent.divider)
                     PriceRow(settings: settings, provider: settings.polishProvider, model: settings.polishModel, speech: false)
                 }
                 if settings.polishBackupEnabled {
-                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用服务商", "Backup provider")) {
                         ProviderPicker(selection: settings.polishBackupProvider, options: ProviderID.allCases.filter(\.supportsChat),
                                        settings: settings) { settings.selectPolishBackupProvider($0) }
                     }
-                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用模型 ID", "Backup model ID"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false),
                             help: PriceText.joined(L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once"),
@@ -311,9 +298,8 @@ struct ModelsPage: View {
                         ModelField(text: $settings.polishBackupModel, models: backupChatModels)
                     }
                     if settings.polishBackupProvider == .openrouter {
-                        HostRow(settings: settings, model: settings.polishBackupModel, dividerInset: FoldIndent.divider)
+                        HostRow(settings: settings, model: settings.polishBackupModel)
                     } else {
-                        CardDivider(inset: FoldIndent.divider)
                         PriceRow(settings: settings, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false)
                     }
                 }
@@ -526,16 +512,12 @@ extension View {
 
 /// The speech model of the recognizer on this Mac for the spoken language: shown only while it needs noticing (being
 /// downloaded, failed to download, or no model for the language); fetched as soon as on-device is picked. A row of the
-/// card (WO-35), "Speech model" with what's happening under it and the progress or Retry at its end, and its hairline
-/// with it, only while it shows: above it inside a fold, below it under Where it runs.
+/// card (WO-35), "Speech model" with what's happening under it and the progress or Retry at its end.
 private struct OnDeviceModelRow: View {
     /// The spoken language's locale: nil until looked up, "" when there's no model for the language.
     let locale: String?
     /// The row's icon at the top of the card; none inside a fold, whose rows have none.
     var icon: String? = nil
-    /// The hairline goes below the row (at the top of the card, before Spoken language) rather than above it.
-    var dividerBelow = false
-    var dividerInset: CGFloat? = nil
     @ObservedObject private var models = OnDeviceModels.shared
 
     static var title: String { L("语音模型", "Speech model") }
@@ -557,11 +539,7 @@ private struct OnDeviceModelRow: View {
     }
 
     var body: some View {
-        if let shown {
-            if !dividerBelow { CardDivider(inset: dividerInset) }
-            row(shown)
-            if dividerBelow { CardDivider(inset: dividerInset) }
-        }
+        if let shown { row(shown) }
     }
 
     @ViewBuilder private func row(_ shown: Shown) -> some View {
@@ -591,18 +569,16 @@ private struct OnDeviceModelRow: View {
 
 /// The speech model on-device recognition needs to stand in while offline (see `OfflineFallback`): a Download button
 /// while it isn't on this Mac (`missing`), then its download as `OnDeviceModelRow` shows it, and nothing once it's here.
-/// Inside More options' fold, so without an icon, its hairline above it.
+/// Inside More options' fold, so without an icon.
 private struct OfflineModelRow: View {
     let locale: String
     let missing: Bool
-    var dividerInset: CGFloat? = nil
     @ObservedObject private var models = OnDeviceModels.shared
 
     var body: some View {
         if models.statuses[locale] != nil {
-            OnDeviceModelRow(locale: locale, dividerInset: dividerInset)
+            OnDeviceModelRow(locale: locale)
         } else if missing {
-            CardDivider(inset: dividerInset)
             CardRow(title: OnDeviceModelRow.title) {
                 Button(L("下载", "Download")) { models.install(locale) }
                     .rowButton()
@@ -666,7 +642,6 @@ private struct SpeechHostRow: View {
         // Nothing at all without a choice to show, so a settings form has no empty row for it. The page loads the hosts.
         Group {
             if hosts.count > 1 {
-                CardDivider()
                 CardRow(icon: HostRow.symbol, title: L("托管方", "Host"), help: subtitle) {
                     Text(L("自动（按价格）", "Automatic (by price)")).textStyle(.caption).foregroundStyle(.secondary)
                 }
@@ -767,7 +742,6 @@ struct SpendLimitSection: View {
             CardRow(title: L("本月", "This month"), subtitle: month.cost > 0 ? SpendText.split(month) : nil) {
                 FigureText(value: UsageFormat.spend(month.cost), style: .title2).fixedSize()
             }
-            CardDivider()
             // What it does is in its "?": a reminder only, never a stop.
             CardRow(title: L("每月花费上限", "Monthly spending limit"),
                     subtitle: L("到了会提醒，不会停下", "It reminds you, never stops you"), help: Self.help) {
@@ -785,11 +759,9 @@ struct SpendLimitSection: View {
                     .accessibilityLabel(spentLine)
             }
             if !priced.isEmpty {
-                CardDivider()
                 FoldRow(title: L("价格", "Prices"), summary: pricesLine, isOpen: $pricesOpen) { EmptyView() }
                 if pricesOpen {
                     ForEach(priced) { model in
-                        CardDivider(inset: FoldIndent.divider)
                         PriceRow(settings: settings, provider: model.provider, model: model.model, speech: model.speech,
                                  title: ModelsPage.shortName(model.model, model.provider))
                     }

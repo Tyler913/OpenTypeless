@@ -161,8 +161,8 @@ enum Surface {
 
 /// The quiet sheet (round 11, docs/evolution/research/design-direction-round11.md §3): the colours of every settings page
 /// (General, Shortcut, Vocabulary & Style, Apps, Providers, Models). A flat page with no cards: a plain title, quiet
-/// section labels, rows between hairlines, a control at each row's end. Home, the sidebar, the capsule and the onboarding
-/// keep their own colours. The shared building blocks (`CardSection`, `CardRow`, `CardDivider`, `Card`, `Banner`, the
+/// section labels, rows with no line between them, a control at each row's end. Home, the sidebar, the capsule and the onboarding
+/// keep their own colours. The shared building blocks (`CardSection`, `CardRow`, `Card`, `Banner`, the
 /// switch and `SheetButtonStyle`) take these whenever they are on a sheet (`\.settingsCards`, set by `PageScaffold`).
 enum Sheet {
     /// The page behind the sections.
@@ -246,7 +246,7 @@ enum Sheet {
     static let switchWidth: CGFloat = 36 // metric: sheet.switchWidth
     static let switchHeight: CGFloat = 20 // metric: sheet.switchHeight
     static let switchKnob: CGFloat = 16 // metric: sheet.switchKnob
-    /// A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).
+    /// A section's panel (3.0): its corners, and how far its rows are set in from its edges.
     static let panelRadius: CGFloat = 12 // metric: sheet.panelRadius
     static let panelInset: CGFloat = 20 // metric: sheet.panelInset
 }
@@ -467,7 +467,7 @@ enum Theme {
     static let cardBorder = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.06, darkOpacity: 0.08)
 }
 
-/// A settings row's measures (WO-32; round 9 took the tile away), shared by `CardRow`, `CardDivider` and the rows pages
+/// A settings row's measures (WO-32; round 9 took the tile away), shared by `CardRow` and the rows pages
 /// draw themselves. Windows' `CardRow` has the same glyph frame, a 16 inset and a 12 gap (its grid), and 48 for one line.
 enum RowMetrics {
     /// How far a card's row is set in from the card's edges.
@@ -693,7 +693,7 @@ struct RowIcon: View {
 extension EnvironmentValues {
     /// True on a settings page's quiet sheet (round 11; `PageScaffold` sets it on General, Shortcut, Vocabulary & Style,
     /// Apps, Providers and Models): the building blocks then draw the sheet's look (`Sheet`): a section is a label over
-    /// its rows with no card, a row has no icon and a hairline on its top, a `Card` is flat, a `Banner` is a tinted
+    /// its rows with no card, a row has no icon, a `Card` is flat, a `Banner` is a tinted
     /// outline, the switch is the sheet's. Elsewhere (Home, History, the panel, the onboarding) they keep their cards.
     var settingsCards: Bool {
         get { self[SettingsCardsKey.self] }
@@ -766,7 +766,7 @@ struct Card<Content: View>: View {
 
     var body: some View {
         if onSheet {
-            // On a sheet (round 11) a card is flat: its rows stand on the page between their hairlines.
+            // On a sheet (round 11) a card is flat: its rows stand on the page.
             VStack(alignment: .leading, spacing: 0) { content }
         } else {
             VStack(alignment: .leading, spacing: 0) { content }
@@ -872,8 +872,7 @@ struct SectionTitle: View {
 }
 
 /// The heading of a part that stands open on the page, with no panel: `title` in `title3` and ink at the page's edge, and
-/// under it a rule the whole width (`Sheet.rule`), `Sheet.labelGap` above and below it, so what follows needs no gap of its
-/// own. At the line's end, on the title's baseline, what `trailing` says: with an `action`, the way to all of it ("History"
+/// `gap` over what follows, which needs no gap of its own. At the line's end, on the title's baseline, what `trailing` says: with an `action`, the way to all of it ("History"
 /// with the chevron drawn here); with none, a quiet fact. Between two parts stand `Sheet.partGap`. What's operated stands in
 /// a `CardSection`. Windows: `PartHeading`.
 struct PartHeading: View {
@@ -881,25 +880,21 @@ struct PartHeading: View {
     var trailing: String? = nil
     var action: (() -> Void)? = nil
 
+    /// Between the title and what it's over.
+    private static let gap: CGFloat = Space.m
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.l) {
-                Text(title)
-                    .textStyle(.title3)
-                    .foregroundStyle(Sheet.primary)
-                    .lineLimit(1)
-                    .fitProbe(title, .title3)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                end
-            }
-            Rectangle()
-                .fill(Sheet.rule)
-                .frame(height: 1)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Sheet.labelGap)
-                .accessibilityHidden(true)
+        HStack(alignment: .firstTextBaseline, spacing: Space.l) {
+            Text(title)
+                .textStyle(.title3)
+                .foregroundStyle(Sheet.primary)
+                .lineLimit(1)
+                .fitProbe(title, .title3)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            end
         }
+        .padding(.bottom, Self.gap)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -950,8 +945,7 @@ struct CardSection<Content: View>: View {
     var body: some View {
         if onSheet {
             // The label on the panel's edge (4.0), 8 over a rounded panel (`CardSurface`) whose rows
-            // stand `Sheet.panelInset` in from its sides, a hairline between two of them (`CardDivider`), none above the
-            // first or under the last. A footer under the panel, on the label's edge.
+            // stand `Sheet.panelInset` in from its sides, one under the other with no line between. A footer under the panel, on the label's edge.
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Space.l) {
                     heading
@@ -965,7 +959,8 @@ struct CardSection<Content: View>: View {
                 lead
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.horizontal, Sheet.panelInset)
-                    .padding(.vertical, Space.xs)
+                    // With no line between the rows, a step more room round them than between them.
+                    .padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, maxHeight: fills ? CGFloat.infinity : nil, alignment: .topLeading)
                     .background { CardSurface() }
                 if let footer {
@@ -1043,8 +1038,7 @@ struct CardRow<Trailing: View>: View {
 
     /// On a sheet (round 11): no icon (`icon` stays in the API, for search and accessibility, but isn't drawn), the title
     /// in `body`, an optional short description of up to two lines in `detail` (whole in a tooltip), the "?" with the full
-    /// help beside the title, and the control at the end. No inset and no fill; the hairline above is the section's or a
-    /// `CardDivider`'s. At least 36 tall.
+    /// help beside the title, and the control at the end. No inset and no fill. At least 36 tall.
     private var sheetTitle: some View {
         HStack(spacing: 5) {
             Text(title)
@@ -1647,26 +1641,6 @@ private struct InkSwitch: View {
     }
 }
 
-/// A hairline between a card's rows. On a sheet (`settingsCards`) it runs across the rows' whole width; elsewhere it
-/// starts at `inset`, by default the rows' inset (14).
-struct CardDivider: View {
-    var inset: CGFloat? = nil
-    @Environment(\.settingsCards) private var onSheet
-
-    var body: some View {
-        if onSheet {
-            // On a sheet (round 11) the hairline on top of the next row: across the rows' whole width (a fold's rows are
-            // set in by their container, so theirs starts at the fold's indent). `inset` is for the cards elsewhere.
-            SheetHairline()
-        } else {
-            Rectangle()
-                .fill(Theme.hairline)
-                .frame(height: 1)
-                .padding(.leading, inset ?? RowMetrics.inset)
-        }
-    }
-}
-
 /// Views laid out left to right in rows, starting a new row where the next one doesn't fit (chips such as the
 /// vocabulary's terms). Each row's views are centred on the row; a view wider than the whole width is offered that
 /// width. The same layout as Windows' `ChipPanel`.
@@ -1894,7 +1868,8 @@ struct InkButtonStyle: ButtonStyle {
 
 // MARK: - The quiet sheet (round 11)
 
-/// The sheet's 1 px line (`sheet.hairline`): under a section's label and on top of every row after the first.
+/// The sheet's 1 pt line (`sheet.hairline`), for an edge something scrolls under and the stage's flow; never between rows
+/// (docs/DESIGN-LANGUAGE.md).
 struct SheetHairline: View {
     var body: some View {
         Rectangle()
@@ -2141,7 +2116,8 @@ struct SheetNumberField: View {
         .padding(.leading, 10)
         .padding(.trailing, Space.xs)
         .frame(height: Sheet.controlHeight)
-        .sheetFieldGround()
+        // The body of the pop-up over it: its number is changed as often with the arrows as it's typed.
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         .fixedSize()
         .accessibilityElement(children: .contain)
     }
@@ -2380,15 +2356,14 @@ enum BoundedListMetrics {
     static let measured = 16
 }
 
-/// A section's list of rows that never grows without bound (WO-51). Up to `maxHeight` it is the rows, a hairline between
-/// them, as the section's other rows are; past it, it scrolls inside the panel (the scroller at the panel's edge), with a
+/// A section's list of rows that never grows without bound (WO-51). Up to `maxHeight` it is the rows,
+/// as the section's other rows are; past it, it scrolls inside the panel (the scroller at the panel's edge), with a
 /// fade over the edge that has more rows past it. From `BoundedListMetrics.searchFrom` rows it has a search field over
 /// it (`searchKey` gives an item's text, `ListFilter` keeps the rows it finds), unless the page filters it from a field
-/// of its own (`query`, the vocabulary's add field). `divided`: rows stand above it in the section, so a hairline goes on
-/// top of its first row (or its field). `reveal`: an item brought into view inside the list, the least scroll that shows
+/// of its own (`query`, the vocabulary's add field). `reveal`: an item brought into view inside the list, the least scroll that shows
 /// it, when it changes (a row just opened or added). Past `BoundedListMetrics.lazyFrom` rows, a row is made as it comes near
 /// what can be seen (WO-190). Rows that open in place stay in the list; give such a list `BoundedListMetrics.tallMaxHeight`.
-/// `rowHeight`: every row is this tall, the hairline over it included (4.0, the vocabulary's words), so nothing is measured
+/// `rowHeight`: every row is this tall (4.0, the vocabulary's words), so nothing is measured
 /// and a keystroke lays out only the rows it brings.
 struct BoundedList<Item: Identifiable, Row: View>: View {
     let items: [Item]
@@ -2397,7 +2372,6 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     /// The page's own field's text, filtering the list in place of a field of the list's own.
     var query: String? = nil
     var maxHeight: CGFloat = BoundedListMetrics.maxHeight
-    var divided = false
     var reveal: Item.ID? = nil
     /// How many rows there are without the page's own filter, for a page that passes the ones it leaves; nil: `items`' count.
     var held: Int? = nil
@@ -2408,7 +2382,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     /// The rows' height as last measured; until then, a sheet row's each.
     @State private var contentHeight: CGFloat?
     @State private var edges = ScrollEdges()
-    /// Each row's height with its hairline, as last measured: where the list ends cuts one visibly (`ListCut`).
+    /// Each row's height as last measured: where the list ends cuts one visibly (`ListCut`).
     @State private var rowHeights: [Item.ID: CGFloat] = [:]
     /// Every made row's height, for one that moves up among a long list's first (a word just starred, WO-200): the list's
     /// end is right at once. Not in the view's state, so scrolling draws nothing again.
@@ -2468,7 +2442,6 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                                          maxHeight: Double(maxHeight)))
         VStack(alignment: .leading, spacing: 0) {
             if searches {
-                if divided { CardDivider() }
                 SheetSearchField(prompt: searchPrompt, text: $ownQuery)
                     .padding(.vertical, RowMetrics.sheetVerticalPadding)
             }
@@ -2478,7 +2451,6 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                         RowStack(isLong: isLong) {
                             if let rowHeight { evenRows(shown, rowHeight) } else { measuredRows(shown, isLong: isLong) }
                             if shown.isEmpty, query == nil {
-                                if divided || searches { CardDivider() }
                                 Text(L("没有匹配“\(ownQuery)”的项", "Nothing matches “\(ownQuery)”"))
                                     .textStyle(.detail)
                                     .foregroundStyle(Sheet.secondary)
@@ -2521,11 +2493,10 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// The rows of a list that doesn't measure them, a hairline over each.
+    /// The rows of a list that doesn't measure them.
     private func evenRows(_ shown: [Item], _ height: CGFloat) -> some View {
         ForEach(shown) { item in
             VStack(alignment: .leading, spacing: 0) {
-                CardDivider()
                 row(item).frame(maxHeight: .infinity)
             }
             .frame(height: height)
@@ -2536,7 +2507,6 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
         ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
             let taken = height(of: item.id, isLong: isLong)
             VStack(alignment: .leading, spacing: 0) {
-                if index > 0 || divided || searches { CardDivider() }
                 row(item)
             }
             .id(item.id)
@@ -2647,20 +2617,60 @@ extension View {
     }
 }
 
-/// A list's search field on a sheet (WO-51): a magnifier and the text on the field's ground, the control's height and
-/// corners, an ink edge while it has the focus (as the vocabulary's add field), a ✕ that clears it, and Esc clears it.
+/// Every search field in the app (the sidebar's, History's, a list's): the magnifier at the left where what follows has its
+/// icons, the words where it has its names, a tint of the ground (`Sheet.search`) and no edge but while it's typed in. `shortcut`
+/// stands at its end while it's empty, a ✕ that clears it while it isn't. Windows: `Sheet.SearchField`.
+struct SearchField<Input: View>: View {
+    let isEmpty: Bool
+    let focused: Bool
+    var shortcut: String? = nil
+    let clear: () -> Void
+    @ViewBuilder let input: Input
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+        HStack(spacing: Sheet.searchText - Space.m - IconSize.medium) {
+            Image(systemName: "magnifyingglass")
+                .font(.icon(IconSize.regular, weight: .medium))
+                .foregroundStyle(Sheet.secondary)
+                .frame(width: IconSize.medium)
+                .accessibilityHidden(true)
+            input.frame(maxWidth: .infinity, alignment: .leading)
+            if !isEmpty {
+                Button(action: clear) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.icon(IconSize.small, weight: .medium))
+                        .foregroundStyle(Sheet.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(L("清除", "Clear"))
+                .accessibilityLabel(L("清除", "Clear"))
+            } else if let shortcut {
+                Text(verbatim: shortcut)
+                    .textStyle(.caption)
+                    .foregroundStyle(Sheet.secondary)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, Space.m)
+        .frame(maxWidth: .infinity)
+        .frame(height: Sheet.searchHeight)
+        .background(shape.fill(Sheet.search))
+        .overlay(shape.strokeBorder(Brand.ink.opacity(focused ? 0.55 : 0), lineWidth: 1).allowsHitTesting(false))
+        .contentShape(shape)
+        .animation(Motion.reduced ? nil : Motion.quick, value: focused)
+    }
+}
+
+/// A list's own search (WO-51); Esc clears it.
 struct SheetSearchField: View {
     let prompt: String
     @Binding var text: String
     @FocusState private var focused: Bool
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-        HStack(spacing: Space.s) {
-            Image(systemName: "magnifyingglass")
-                .font(.icon(IconSize.small, weight: .semibold))
-                .foregroundStyle(Sheet.secondary)
-                .accessibilityHidden(true)
+        SearchField(isEmpty: text.isEmpty, focused: focused, clear: { text = "" }) {
             TextField("", text: $text)
                 .fieldPrompt(prompt, isEmpty: text.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
@@ -2669,23 +2679,8 @@ struct SheetSearchField: View {
                 .multilineTextAlignment(.leading)
                 .focused($focused)
                 .onExitCommand { text = "" }
-            if !text.isEmpty {
-                Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.icon(IconSize.small, weight: .medium))
-                        .foregroundStyle(Sheet.secondary)
-                }
-                .buttonStyle(.plain)
-                .help(L("清除", "Clear"))
-                .accessibilityLabel(L("清除", "Clear"))
-            }
         }
-        .padding(.horizontal, Space.m)
-        .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
-        .sheetFieldGround(focused: focused)
-        .contentShape(shape)
         .onTapGesture { focused = true }
-        .animation(Motion.reduced ? nil : Motion.quick, value: focused)
     }
 }
 

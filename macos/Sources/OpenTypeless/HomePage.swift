@@ -296,7 +296,7 @@ private struct HeadLine: View {
 }
 
 /// The band in use. Everything in it stands on four columns (`BandColumns`): how to dictate across the top with Open Scratchpad
-/// at its end; the time saved in the first column and the chart over the other three; then, under a hairline, a figure to a
+/// at its end; the time saved in the first column and the chart over the other three; then a figure to a
 /// column. On a narrow page the time saved keeps its own width and the figures stand two and two; narrower still, the chart
 /// stands under the time saved.
 private struct InUseStage: View {
@@ -314,7 +314,6 @@ private struct InUseStage: View {
             BandColumns {
                 saved(all)
                 BandChart(navigation: navigation, ledger: ledger, today: today)
-                SheetHairline()
                 WordsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
                 SpeedFigure(all: all, month: ledger.month(today))
                 DictationsFigure(all: all, today: ledger.today(today), month: ledger.month(today))
@@ -353,7 +352,7 @@ private struct InUseStage: View {
 
 /// The card before the first dictation, with the used one's outline, so that nothing has to go away later: how to dictate across
 /// the top, with Open Scratchpad at its end; then where the key is tried (`TryField`, no box of its own: the words land on the
-/// card, under the voice's bars) with the setup checklist beside it past a hairline, or over it where the used card's figures
+/// card, under the voice's bars) with the setup checklist beside it, or over it where the used card's figures
 /// stand two and two; and at the foot what else the key does.
 private struct FirstDayStage: View {
     @ObservedObject var settings: AppSettings
@@ -371,7 +370,6 @@ private struct FirstDayStage: View {
             }
             FirstDayColumns {
                 TryField(controller: controller)
-                Rectangle().fill(Sheet.hairline)
                 SetupChecklist(items: items)
             }
             HStack(alignment: .firstTextBaseline, spacing: Space.l) {
@@ -390,7 +388,7 @@ private struct FirstDayStage: View {
     }
 }
 
-/// The first card's middle, for three views in this order: where the key is tried, a hairline, and the checklist. Side by side, or
+/// The first card's middle, for two views: where the key is tried, and the checklist. Side by side, or
 /// the checklist over the other where the used card's figures stand two and two (`HomeLayout.isAbreast`). A layout rather than
 /// two stacks to choose from, so the box keeps its words and its caret while the window is made narrower.
 private struct FirstDayColumns: Layout {
@@ -403,16 +401,12 @@ private struct FirstDayColumns: Layout {
         }
         if HomeLayout.isAbreast(width: Double(width + 2 * Sheet.panelInset)) {
             let list = width - Self.checklist
-            let rule = list - Space.xl - 1
-            let field = rule - Space.xxl
-            let tall = max(height(0, field), height(2, Self.checklist))
-            return [CGRect(x: 0, y: 0, width: field, height: tall), CGRect(x: rule, y: 0, width: 1, height: tall),
-                    CGRect(x: list, y: 0, width: Self.checklist, height: tall)]
+            let field = list - Space.xxxl
+            let tall = max(height(0, field), height(1, Self.checklist))
+            return [CGRect(x: 0, y: 0, width: field, height: tall), CGRect(x: list, y: 0, width: Self.checklist, height: tall)]
         }
-        let list = height(2, width)
-        let rule = list + Space.l
-        let field = rule + 1 + Space.xl
-        return [CGRect(x: 0, y: field, width: width, height: height(0, width)), CGRect(x: 0, y: rule, width: width, height: 1),
+        let list = height(1, width)
+        return [CGRect(x: 0, y: list + Space.xl, width: width, height: height(0, width)),
                 CGRect(x: 0, y: 0, width: width, height: list)]
     }
 

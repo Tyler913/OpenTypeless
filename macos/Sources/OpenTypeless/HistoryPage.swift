@@ -366,21 +366,18 @@ struct HistoryPage: View {
         .frame(minWidth: 280, idealWidth: 420, maxWidth: 420, alignment: .leading)
     }
 
-    /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes
+    /// The list's foot, 36 tall, the entries fading out over it: how many dictations there are and how much room History takes
     /// ("128 dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it. The count
     /// and the size are the facts and always show whole (round 11a): where "Recordings: 1 month" doesn't fit beside them,
     /// the menu says "1 month" after a waveform, which keeps the subject (WO-52), and its tooltip says it in full.
     private func storageFooter(_ shown: HistoryListMemo<DictationRecord>.Shown) -> some View {
         // What the list shows, counted once (WO-99).
         let count = Self.countLine(shown)
-        return VStack(spacing: 0) {
-            SheetHairline()
-            ViewThatFits(in: .horizontal) {
-                footerRow(short: false, count: count, inAll: shown.isFiltered)
-                footerRow(short: true, count: count, inAll: shown.isFiltered)
-            }
-            .frame(height: Self.footerHeight - 1)
+        return ViewThatFits(in: .horizontal) {
+            footerRow(short: false, count: count, inAll: shown.isFiltered)
+            footerRow(short: true, count: count, inAll: shown.isFiltered)
         }
+        .frame(height: Self.footerHeight)
     }
 
     /// The foot's line, its retention menu labelled in full or, `short`, with the period alone.
@@ -453,8 +450,7 @@ struct HistoryPage: View {
     @FocusState private var listFocused: Bool
 
     private var searchField: some View {
-        HStack(spacing: Space.s) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Sheet.secondary)
+        SearchField(isEmpty: query.isEmpty, focused: searchFocused, clear: { query = "" }) {
             TextField("", text: $query)
                 .fieldPrompt(L("搜索听写内容", "Search dictations"), isEmpty: query.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
@@ -468,18 +464,9 @@ struct HistoryPage: View {
                     listFocused = true
                     return .handled
                 }
-            if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.tertiary)
-            }
         }
         .font(TextStyle.body.font())
         .foregroundStyle(Sheet.primary)
-        .padding(.horizontal, Space.m)
-        // The sheet's field (round 11 §2): its fill and corners, a little taller than a row's control for a field you type in.
-        .frame(height: Sheet.controlHeight + Space.xs)
-        .sheetFieldGround(focused: searchFocused)
         // On the title's edge (round 11a).
         .padding(.bottom, Space.s)
     }
@@ -669,7 +656,7 @@ struct HistoryPage: View {
                     .padding(.horizontal, Space.s)
                     .padding(.bottom, Space.l)
                 }
-                // The entries fade out over the list's last 16 pt rather than end mid-line at the foot's hairline.
+                // The entries fade out over the list's last 16 pt rather than end mid-line at the foot.
                 .mask {
                     VStack(spacing: 0) {
                         Color.black
@@ -735,16 +722,15 @@ struct HistoryPage: View {
         UndoNotes.deletedDictations(history.undoableCount)
     }
 
-    /// The app's one Undo look (`UndoNote`, WO-78), "Deleted dictation · Undo", on a small panel over the foot of what it lies
-    /// on, a little lifted from the text it may cover while it's there.
+    /// The app's one Undo look (`UndoNote`, WO-78), "Deleted dictation · Undo", on a small capsule of glass over the
+    /// foot of what it lies on.
     @ViewBuilder private var undoNote: some View {
         if history.undoable != nil || UISnapshots.historyDeleted {
-            let shape = RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
             UndoNote(message: undoMessage) { self.undoDelete() }
-                .padding(.horizontal, Space.m)
+                .padding(.horizontal, Space.l)
                 .frame(minHeight: Sheet.controlHeight + Space.s)
-                .background { shape.fill(Sheet.panel).shadow(color: Color.black.opacity(0.1), radius: Space.s, y: 2) }
-                .overlay { shape.strokeBorder(Sheet.fieldBorder, lineWidth: 1) }
+                // What floats over the page is glass, as the capsule and the answer's card are (docs/DESIGN-LANGUAGE.md).
+                .glassEffect(.regular, in: .capsule)
                 .transition(.opacity)
         }
     }
@@ -1895,14 +1881,13 @@ private struct HistoryDetail: View {
         return L("较早的版本 · \(versions.count) · 最近 \(last)", "Earlier versions · \(versions.count) · last \(last)")
     }
 
-    /// The earlier versions (WO-142), a hairline between two: what made it and when, its text (folded at
+    /// The earlier versions (WO-142): what made it and when, its text (folded at
     /// `RedoVersions.foldedLines` behind "Show all"), and Copy and Use this version under it. Use this version swaps it
     /// with the text the entry has, and copies it; nothing is pasted or sent. The detail then scrolls to its start, where
     /// that text is (WO-174).
     private func earlierVersions(_ versions: [EarlierVersion], proxy: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        VStack(alignment: .leading, spacing: Space.xl) {
             ForEach(Array(versions.enumerated()), id: \.offset) { index, version in
-                if index > 0 { SheetHairline() }
                 earlierVersion(version, index: index, proxy: proxy)
             }
         }
@@ -2881,7 +2866,6 @@ private struct FileImportSheet: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(Array(urls.enumerated()), id: \.offset) { index, url in
-                            if index > 0 { CardDivider() }
                             row(url)
                         }
                     }

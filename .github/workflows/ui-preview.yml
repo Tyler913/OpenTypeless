@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: preview-${{ github.ref }}
+  group: preview-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   win:

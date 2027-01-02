@@ -658,6 +658,17 @@ public static partial class Win32
 
     // MARK: Processes
 
+    /// <summary>Not after an update to the app's files, nor after one that restarts the computer: what's left is a crash and a hang.</summary>
+    public const int RESTART_NO_PATCH = 4;
+    public const int RESTART_NO_REBOOT = 8;
+
+    /// <summary>An HRESULT. <paramref name="commandLine"/> is without the program's name.</summary>
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    public static extern int RegisterApplicationRestart(string? commandLine, int flags);
+
+    [DllImport("kernel32.dll")]
+    public static extern int UnregisterApplicationRestart();
+
     public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     public const uint TOKEN_QUERY = 0x0008;
 

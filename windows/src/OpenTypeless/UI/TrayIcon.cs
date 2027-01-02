@@ -240,6 +240,7 @@ public sealed class TrayIcon : IDisposable
         if (msg == 0x0016 && wParam != 0)
         {
             Services.StallWatch.Shared.Stop();
+            Services.CrashRestarter.Stop();
             Services.GuardedDispatch.Run("session-end.scratchpad", Services.ScratchpadStore.SavePending);
             Services.GuardedDispatch.Run("session-end.settings", Services.AppSettings.Shared.Flush);
             Services.AppDataWrites.Queue.Flush();

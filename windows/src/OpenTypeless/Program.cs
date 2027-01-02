@@ -50,6 +50,9 @@ public static class Program
     /// <summary>Started by the login Run entry rather than by the user.</summary>
     public static bool LaunchedAtLogin { get; private set; }
 
+    /// <summary>Opened again by Windows after a crash or a hang (see <see cref="Services.CrashRestarter"/>): nobody asked for a window.</summary>
+    public static bool RestartedAfterCrash { get; private set; }
+
     /// <summary>Raised (on a background thread) when a second copy of the app is launched.</summary>
     public static event Action? ActivationRequested;
 
@@ -88,6 +91,7 @@ public static class Program
             MouseProbe = (Path.GetFullPath(args[mouse + 1]), Math.Max(1, seconds), args.Contains("--simulate"));
         }
         LaunchedAtLogin = args.Contains("--autostart");
+        RestartedAfterCrash = args.Contains(TypelessCore.CrashRestart.Argument);
         LaunchLink = Services.LinkProtocol.LinkIn(args);
 
         Mutex? mutex = null;
@@ -95,8 +99,12 @@ public static class Program
         {
             // One copy per user session: launching again just brings up the settings of the running one.
             mutex = new Mutex(true, MutexName, out var created);
+            // The copy that crashed may not be quite gone yet.
+            if (!created && RestartedAfterCrash) created = TakesOver(mutex);
             if (!created)
             {
+                // The user was quicker and has the app open: it stays as it is.
+                if (RestartedAfterCrash) return 0;
                 // A link goes to the running copy, which follows it without coming to the front.
                 if (LaunchLink is { } link && Services.LinkProtocol.Forward(link)) return 0;
                 try
@@ -133,6 +141,19 @@ public static class Program
         });
         GC.KeepAlive(mutex);
         return SnapshotExitCode;
+    }
+
+    /// <summary>Waits for the copy that holds <paramref name="mutex"/> to end; false when it's there to stay.</summary>
+    private static bool TakesOver(Mutex mutex)
+    {
+        try
+        {
+            return mutex.WaitOne(TimeSpan.FromSeconds(10));
+        }
+        catch (AbandonedMutexException)
+        {
+            return true; // it ended without letting go, and this copy has it now
+        }
     }
 
     [ThreadStatic] private static bool _loggingException;

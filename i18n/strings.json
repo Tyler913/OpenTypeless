@@ -6767,6 +6767,15 @@
     "fr": "Impossible de refaire : {0}",
     "de": "Erneutes Bereinigen fehlgeschlagen: {0}"
   },
+  "Couldn't re-transcribe — the entry is unchanged": {
+    "ja": "再文字起こしできませんでした。記録は変更されていません",
+    "ko": "다시 받아쓰지 못했습니다. 기록은 바뀌지 않았습니다",
+    "es": "No se pudo volver a transcribir; la entrada no ha cambiado",
+    "pt": "Não foi possível transcrever de novo; o registro não mudou",
+    "ru": "Не удалось расшифровать заново — запись не изменилась",
+    "fr": "Nouvelle transcription impossible — l’entrée est inchangée",
+    "de": "Erneutes Transkribieren nicht möglich – der Eintrag bleibt unverändert"
+  },
   "Couldn't translate — the entry is unchanged": {
     "ja": "翻訳できませんでした。記録は変更されていません",
     "ko": "번역하지 못했습니다. 기록은 바뀌지 않았습니다",

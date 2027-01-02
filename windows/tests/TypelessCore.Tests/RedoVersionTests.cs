@@ -95,6 +95,24 @@ public class RedoVersionTests : EnglishUi
         }
     }
 
+    /// <summary>A retry that comes to nothing leaves a finished entry as it was, and one that comes to the same text keeps no copy.</summary>
+    [Fact]
+    public void RetryKeepsTheText()
+    {
+        var file = File("redo-version-cases.json");
+        foreach (var item in file["throughRetry"]!.AsArray())
+        {
+            var kept = RedoVersions.KeptThroughRetry((bool)item!["finished"]!, (string)item["current"]!);
+            Assert.True((bool)item["kept"]! == kept, (string)item["name"]!);
+        }
+        foreach (var item in file["without"]!.AsArray())
+        {
+            var result = RedoVersions.Without((string)item!["current"]!, Versions(item["versions"]));
+            Assert.True(result is null or { Count: > 0 });
+            Assert.True(Shown(Versions(item["expected"])!).SequenceEqual(Shown(result ?? [])), (string)item["name"]!);
+        }
+    }
+
     [Fact]
     public void AModesTextIsVersionOneAfterARetranscribe()
     {

@@ -210,6 +210,37 @@ public sealed class DictationRecord
         RedoneFrom = null;
     }
 
+    /// <summary>It's finished and has its text, so a retry that comes to nothing leaves it as it is (<see cref="RedoVersions.KeptThroughRetry"/>).</summary>
+    [JsonIgnore] public bool IsKeptThroughRetry =>
+        RedoVersions.KeptThroughRetry(Status.PruningKind() == HistoryPruning.Kind.Finished, OutputText);
+
+    /// <summary>This run of a retry as History keeps it once it came to nothing: the entry as it was <paramref name="before"/>, with what the run cost.</summary>
+    public DictationRecord PutBack(DictationRecord before)
+    {
+        var kept = before.Copy();
+        kept.Cost = Cost;
+        kept.Counted = before.Counted ?? Counted;
+        return kept;
+    }
+
+    /// <summary>
+    /// This run as History keeps it once Esc stopped it: cancelled, for a day. A retry's entry (<paramref name="before"/>)
+    /// doesn't become that: it's put back when it had its text, and stays what it was (failed, with its recording to send
+    /// again) otherwise.
+    /// </summary>
+    public DictationRecord Stopped(DictationRecord? before)
+    {
+        if (before == null || before.Id != Id)
+        {
+            Status = DictationStatus.Cancelled;
+            return this;
+        }
+        if (before.IsKeptThroughRetry) return PutBack(before);
+        Status = before.Status.PruningKind() == HistoryPruning.Kind.InProgress ? DictationStatus.Failed : before.Status;
+        Error = before.Error;
+        return this;
+    }
+
     /// <summary>
     /// Makes <paramref name="version"/> its text again, as it was made (Use this version, WO-142): its clean-up, what went
     /// in, its mode and its mode's name. One an older version kept knows only its text, which comes back as the clean-up's

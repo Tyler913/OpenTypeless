@@ -88,6 +88,20 @@ import Testing
         }
     }
 
+    /// A retry that comes to nothing leaves a finished entry as it was, and one that comes to the same text keeps no copy.
+    @Test func retryKeepsTheText() throws {
+        let file = try Self.file()
+        for item in file["throughRetry"] as! [[String: Any]] {
+            let kept = RedoVersions.keptThroughRetry(finished: item["finished"] as! Bool, current: item["current"] as! String)
+            #expect(kept == item["kept"] as! Bool, "\(item["name"]!)")
+        }
+        for item in file["without"] as! [[String: Any]] {
+            let result = RedoVersions.without(item["current"] as! String, in: Self.versions(item["versions"]))
+            #expect(result?.isEmpty != true)
+            #expect(Self.shown(result ?? []) == Self.shown(Self.versions(item["expected"])!), "\(item["name"]!)")
+        }
+    }
+
     @Test func aModesTextIsVersionOneAfterARetranscribe() throws {
         // A file run as a mode, then transcribed again: the mode's text is version 1, and Use this version puts it back
         // with the mode's fields, so its chip shows again.

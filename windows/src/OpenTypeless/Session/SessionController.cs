@@ -145,6 +145,8 @@ public sealed partial class SessionController
     private TranscriptionPipeline? _pipeline;
     private WavFileWriter? _writer;
     private DictationRecord? _record;
+    /// <summary>The entry a retry under way runs on, as it was before: what Esc or a failure leaves in History (<see cref="DictationRecord.Stopped"/>).</summary>
+    private DictationRecord? _retriedFrom;
 
     /// <summary>
     /// Whether <paramref name="id"/> is the dictation being recorded or processed right now, a retry included: History
@@ -1678,6 +1680,11 @@ public sealed partial class SessionController
             {
                 if (_history.Records.Any(r => r.Id == record.Id))
                 {
+                    if (_retriedFrom is { IsKeptThroughRetry: true } before && before.Id == record.Id)
+                    {
+                        FinishRetryPutBack(record, before, error.Message);
+                        return;
+                    }
                     record.Status = DictationStatus.Failed;
                     record.Error = error.Message;
                     _history.Update(record);
@@ -1689,10 +1696,20 @@ public sealed partial class SessionController
         Finish(new HudPhase.Error(L("转写失败，可在托盘菜单重试", "Failed — retry from the tray menu")), 4);
     }
 
+    /// <summary>A retry failed on an entry that has its text: that stays (see <see cref="RedoVersions.KeptThroughRetry"/>), and the capsule says so.</summary>
+    private void FinishRetryPutBack(DictationRecord record, DictationRecord before, string error)
+    {
+        Note("retry failed: the entry keeps its text");
+        _history.Update(record.PutBack(before));
+        LastError = error;
+        Finish(new HudPhase.Error(L("重新转写失败，记录没有改动", "Couldn't re-transcribe — the entry is unchanged")), 4);
+    }
+
     // MARK: - Processing
 
+    /// <param name="before">A retry's: the entry it runs on, as it was before.</param>
     private async Task Process(DictationRecord record, TranscriptionPipeline pipeline, int generation, DictationSettings dictation,
-                               CancellationToken token)
+                               CancellationToken token, DictationRecord? before = null)
     {
         var sent = _contextSent;
         var started = Stopwatch.StartNew();
@@ -1727,13 +1744,20 @@ public sealed partial class SessionController
             {
                 record.Status = DictationStatus.Done;
                 Account(record, pipeline, null, TakeDiscardedPolishes(), sent);
-                _history.Update(record);
+                // A retry that hears nothing (another model, another language) doesn't take the text the entry has.
+                _history.Update(before is { IsKeptThroughRetry: true } ? record.PutBack(before) : record);
                 Finish(new HudPhase.Error(L("没有识别到语音", "No speech detected")), 2);
                 return;
             }
+            if (before != null)
+            {
+                // The text a retry replaces is kept as its newest earlier version, as a redo keeps it, and as a file's is.
+                record.VersionLabel = null;
+                if (before.IsKeptThroughRetry) record.Keep(before.CurrentVersion(before.CurrentLabel(dictation.EffectiveStrength)));
+            }
             if (record.IsCommand) await EditSelection(record, pipeline, generation, dictation, token);
             else if (record.IsAsk) await AnswerQuestion(record, pipeline, generation, dictation, token);
-            else await PolishAndDeliver(record, layout, pipeline, generation, dictation, token, sent);
+            else await PolishAndDeliver(record, layout, pipeline, generation, dictation, token, sent, before);
         }
         catch (PipelineFailure failure)
         {
@@ -1745,6 +1769,11 @@ public sealed partial class SessionController
             record.Status = DictationStatus.Failed;
             record.Error = failure.Message;
             Account(record, pipeline, null, TakeDiscardedPolishes(), sent);
+            if (before is { IsKeptThroughRetry: true })
+            {
+                FinishRetryPutBack(record, before, failure.Message);
+                return;
+            }
             _history.Update(record);
             LastError = failure.Message;
             // An edit can't be retried: its selection isn't kept. A language the on-device model doesn't know is said as
@@ -1764,6 +1793,11 @@ public sealed partial class SessionController
             AppLog.Info("session", $"{record.Id} failed: {AppLog.Kind(error)}");
             record.Error = error.Message;
             Account(record, pipeline, null, TakeDiscardedPolishes(), sent);
+            if (before is { IsKeptThroughRetry: true })
+            {
+                FinishRetryPutBack(record, before, error.Message);
+                return;
+            }
             _history.Update(record);
             LastError = error.Message;
             Finish(new HudPhase.Error(error.Message), 5);
@@ -1788,7 +1822,8 @@ public sealed partial class SessionController
     /// stays out of the clean-up, whose answer is trimmed, and goes back on around its text.
     /// </param>
     private async Task PolishAndDeliver(DictationRecord record, SpokenLayout.LaidOut layout, TranscriptionPipeline pipeline, int generation,
-                                        DictationSettings dictation, CancellationToken token, ContextSent sent)
+                                        DictationSettings dictation, CancellationToken token, ContextSent sent,
+                                        DictationRecord? before = null)
     {
         var begun = Stopwatch.StartNew();
         var body = layout.Body;
@@ -1899,9 +1934,8 @@ public sealed partial class SessionController
                 {
                     var billed = ledger.All;
                     if (billed.Count == 0) return;
-                    record.Status = DictationStatus.Cancelled;
                     Account(record, pipeline, null, billed, sent);
-                    _history.Update(record);
+                    _history.Update(record.Stopped(before));
                     return;
                 }
                 AppLog.Info("session", $"{record.Id} custom mode failed: {AppLog.Kind(error)}");
@@ -2041,9 +2075,8 @@ public sealed partial class SessionController
                     // translation was billed. (Cancel has kept the record as cancelled; so it stays, now with its cost.)
                     var billed = ledger.All;
                     if (billed.Count == 0) return;
-                    record.Status = DictationStatus.Cancelled;
                     Account(record, pipeline, null, billed, sent);
-                    _history.Update(record);
+                    _history.Update(record.Stopped(before));
                     return;
                 }
                 // With no network, said as such: there was nothing to fix.
@@ -2107,10 +2140,13 @@ public sealed partial class SessionController
         }
         // Esc came before the text was in place (or while it went in): Cancel has kept the record as cancelled, and so
         // it stays, now with its clean-up.
-        if (token.IsCancellationRequested) record.Status = DictationStatus.Cancelled;
+        var stopped = token.IsCancellationRequested;
+        if (stopped) record.Status = DictationStatus.Cancelled;
+        if (before != null) record.EarlierVersions = RedoVersions.Without(record.OutputText, record.EarlierVersions);
         // Costs, the usage ledger and History are written once the text is in place: nobody is waiting on them.
         var counted = record.Counted == true;
         Account(record, pipeline, polished, discarded, sent);
+        if (stopped) record = record.Stopped(before);
         _history.Update(record);
         // Counted just now: it finished for the first time (a retry of one already counted isn't new).
         if (!counted && record.Counted == true) StyleLearner.Shared.DictationFinished(record);
@@ -3564,6 +3600,7 @@ public sealed partial class SessionController
                 record.ChunkLanguage = dictation.Language;
                 _history.Update(record);
                 _record = record;
+                _retriedFrom = saved.Copy();
 
                 // No speculative tail: see MakePipeline.
                 var pipeline = MakePipeline(preset, dictation.Language, speculate: false);
@@ -3578,7 +3615,7 @@ public sealed partial class SessionController
                     }
                     pipeline.Append(samples.AsSpan(start, Math.Min(RetryBlockSamples, samples.Length - start)));
                 }
-                await Process(record, pipeline, generation, dictation, processing.Token);
+                await Process(record, pipeline, generation, dictation, processing.Token, _retriedFrom);
                 FailIfUnfinished(record, generation, processing.Token);
             }
             catch (Exception error)
@@ -3624,9 +3661,8 @@ public sealed partial class SessionController
                 // processing still winding down then counts none of it again (see Account).
                 Account(record, pipeline, null, TakeBilledPolishes(), _contextSent);
             }
-            record.Status = DictationStatus.Cancelled;
             NoteContext(record, _contextSent);
-            _history.Update(record);
+            _history.Update(record.Stopped(_retriedFrom));
         }
         Reset();
         if (silently) Hud.Show(new HudPhase.Hidden());
@@ -3693,6 +3729,7 @@ public sealed partial class SessionController
         _preRollSeconds = 0;
         _pipeline = null;
         _record = null;
+        _retriedFrom = null;
         _dictationSettings = null;
         _pasteTarget = 0;
         DropSelection();

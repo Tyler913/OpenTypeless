@@ -477,6 +477,18 @@
       "folds": false
     }
   ],
+  "throughRetry": [
+    { "name": "a finished entry keeps its text", "finished": true, "current": "See you at 5.", "kept": true },
+    { "name": "one with nothing heard has nothing to keep", "finished": true, "current": " \n", "kept": false },
+    { "name": "a failed one's half transcript gives way", "finished": false, "current": "See you", "kept": false },
+    { "name": "Chinese", "finished": true, "current": "五点见。", "kept": true }
+  ],
+  "without": [
+    { "name": "the same text again leaves none", "current": "See you at 5.", "versions": [{ "text": "See you at 5.", "label": "Clean-up · Standard" }], "expected": [] },
+    { "name": "another text stays", "current": "See you at 5.", "versions": [{ "text": "See you at five", "label": "As said" }], "expected": [{ "text": "See you at five", "label": "As said" }] },
+    { "name": "only the same one goes", "current": "b", "versions": [{ "text": "a", "label": "1" }, { "text": "b", "label": "2" }, { "text": "c", "label": "3" }], "expected": [{ "text": "a", "label": "1" }, { "text": "c", "label": "3" }] },
+    { "name": "none kept", "current": "a", "versions": [], "expected": [] }
+  ],
   "retranscribe": [
     {
       "name": "a mode's notes are kept",

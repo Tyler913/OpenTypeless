@@ -1132,7 +1132,8 @@ public static class UISnapshots
     /// WO-210 (with <c>--history-long</c>, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's
     /// own: <c>default-en-home-teach.png</c> at the size the window opens at, and
     /// <c>narrow-de-home-teach.png</c> in German at the minimum, scrolled to the row. Then Home after an update that installed
-    /// by itself (4.13): <c>default-en-home-updated.png</c> and <c>narrow-de-home-updated.png</c>. As macOS.
+    /// by itself (4.13): <c>default-en-home-updated.png</c> and <c>narrow-de-home-updated.png</c>; and General's Install automatically,
+    /// on: <c>default-en-settings-general-updates.png</c> and <c>narrow-de-settings-general-updates.png</c>. As macOS.
     /// </summary>
     private static async Task CaptureHomeTeach(SettingsWindow window, string directory, List<string> log)
     {
@@ -1159,6 +1160,22 @@ public static class UISnapshots
             }
             await Capture(root, Path.Combine(directory, name));
         }
+        // General landed on Install automatically, switched on, with an update waiting for its moment.
+        async Task InstallsByItself(AppLanguage language, string size, string name)
+        {
+            settings.AppLanguage = language;
+            settings.AutoInstallUpdates = true;
+            var page = UpdateCheck.PageUrl(AppVersion.Parse("4.14.0")!);
+            Updater.Shared.ShowSample(Updater.UpdatePhase.Ready, update: new AvailableUpdate(AppVersion.Parse("4.14.0")!, "", "", page, "", page, 0, null));
+            var (_, width, height) = SettingsSizes.First(entry => entry.Prefix == size);
+            window.Navigate(SettingsPage.Modes);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+            await Task.Delay(300);
+            window.Land(new SettingsAnchor(SettingsPage.General, L("更新", "Updates"), L("自动安装更新", "Install automatically")));
+            await Task.Delay(1200);
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        var installsBefore = settings.AutoInstallUpdates;
         var restore = settings.ShowSnapshotModes([], []);
         TeachesMode = true;
         try
@@ -1173,11 +1190,16 @@ public static class UISnapshots
             await Shown("default", 0, "default-en-home-updated.png");
             settings.AppLanguage = AppLanguage.De;
             await Shown("narrow", 0, "narrow-de-home-updated.png");
+            _homeUpdatedTo = null;
+            await InstallsByItself(AppLanguage.En, "default", "default-en-settings-general-updates.png");
+            await InstallsByItself(AppLanguage.De, "narrow", "narrow-de-settings-general-updates.png");
         }
         finally
         {
             _homeUpdatedTo = null;
             TeachesMode = false;
+            settings.AutoInstallUpdates = installsBefore;
+            Updater.Shared.ShowSample(Updater.UpdatePhase.Idle);
             settings.AppLanguage = languageBefore;
             restore();
         }

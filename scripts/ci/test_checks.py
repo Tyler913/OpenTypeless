@@ -1050,6 +1050,9 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(check_snapshots.picture_scope(name), "home", name)
             for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
                 self.assertIn(name, (ROOT / path).read_text(), path)
+        for name in check_snapshots.HOME_UPDATED_PICTURES[2:]:
+            self.assertIn(name, expected_files("en", used=True))
+            self.assertEqual(check_snapshots.picture_scope(name), "settings-general", name)
 
     def test_a_websites_settings_are_pictured_by_both_apps(self):
         # WO-209: Apps with a website open, and Add website's field with an error, in en-light-used only, after the page

@@ -103,6 +103,13 @@ class Feed:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
 
+def start(command, env):
+    """Starts the app, and waits for it in the background: one that quit but was never waited for still counts as running
+    on macOS (a zombie), and the install waits for it in vain."""
+    process = subprocess.Popen(command, env=dict(os.environ, **env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    threading.Thread(target=process.wait, daemon=True).start()
+
+
 class Mac:
     settings_kept = "typingWordsPerMinute"
 
@@ -137,8 +144,7 @@ class Mac:
         # The copy that opens after the swap comes from `open`, which hands on launchd's environment, not ours.
         for key, value in env.items():
             subprocess.run(["launchctl", "setenv", key, value], check=True)
-        subprocess.Popen([str(self.app / "Contents/MacOS/OpenTypeless")], env=dict(os.environ, **env),
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        start([str(self.app / "Contents/MacOS/OpenTypeless")], env)
 
     def pids(self):
         told = subprocess.run(["pgrep", "-f", str(self.app / "Contents/MacOS/OpenTypeless")], capture_output=True, text=True, check=False)
@@ -159,7 +165,7 @@ class Mac:
     def stop(self):
         for pid in self.pids():
             subprocess.run(["kill", "-9", str(pid)], check=False)
-        for key in ("OPENTYPELESS_UPDATE_FEED", "OPENTYPELESS_SUPPORT_DIR"):
+        for key in ("OPENTYPELESS_UPDATE_FEED", "OPENTYPELESS_SUPPORT_DIR", "OPENTYPELESS_DEBUG"):
             subprocess.run(["launchctl", "unsetenv", key], check=False)
 
 
@@ -199,7 +205,7 @@ class Windows:
         return None
 
     def launch(self, env):
-        subprocess.Popen([str(self.app / "OpenTypeless.exe"), "--autostart"], env=dict(os.environ, **env))
+        start([str(self.app / "OpenTypeless.exe"), "--autostart"], env)
 
     def pids(self):
         told = subprocess.run(["pwsh", "-NoProfile", "-Command",
@@ -239,8 +245,10 @@ class Windows:
             subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=False, capture_output=True)
 
 
-def log_of(data):
-    return "".join(file.read_text(encoding="utf-8", errors="replace") for file in sorted(data.rglob("*.log")))
+def log_of(data, debug=False):
+    """The app's log; `debug`: Windows' debug.log too, which has the exceptions, and the log's lines again."""
+    return "".join(file.read_text(encoding="utf-8", errors="replace") for file in sorted(data.rglob("*.log"))
+                   if debug or file.name != "debug.log")
 
 
 def wait_for(what, seconds):
@@ -270,7 +278,7 @@ def run(name, new, zip_path, output):
     if name == "fails":
         app.hold()
     try:
-        app.launch({"OPENTYPELESS_UPDATE_FEED": f"{feed.url}/releases.json",
+        app.launch({"OPENTYPELESS_UPDATE_FEED": f"{feed.url}/releases.json", "OPENTYPELESS_DEBUG": "1",
                     "OPENTYPELESS_DATA_DIR" if WINDOWS else "OPENTYPELESS_SUPPORT_DIR": str(app.data)})
         if name == "off":
             if not wait_for(lambda: f"/{zip_path.name}" in feed.asked, 60):
@@ -315,8 +323,7 @@ def run(name, new, zip_path, output):
             app.release()
         feed.server.shutdown()
     if errors:
-        lines = log_of(app.data).splitlines()
-        print("\n".join(line for line in lines if "update" in line or "launch" in line) or "\n".join(lines[-40:]) or "no log")
+        print("\n".join(log_of(app.data, debug=True).splitlines()[-150:]) or "no log")
         print("asked for:", feed.asked)
     return errors
 

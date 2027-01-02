@@ -71,6 +71,11 @@ public sealed class Updater
     /// <summary>The version such an install brought, until Home has said so once.</summary>
     public AppVersion? UpdatedTo { get; private set; }
 
+    /// <summary>
+    /// The first check, and the tries after sign-in. Kept in fields: a running timer nobody holds can go with the next
+    /// garbage collection, and never tick.
+    /// </summary>
+    private DispatcherQueueTimer? _launchTimer, _loginTimer;
     private DispatcherQueueTimer? _silentTimer;
     /// <summary>When the app opened at sign-in; null when it was opened some other way.</summary>
     private DateTimeOffset? _loginLaunch;
@@ -124,7 +129,7 @@ public sealed class Updater
         ReportPreviousInstall();
         if (atLogin || _testFeed != null) _loginLaunch = DateTimeOffset.Now;
         var dispatcher = DispatcherQueue.GetForCurrentThread();
-        var launch = dispatcher.CreateTimer();
+        var launch = _launchTimer = dispatcher.CreateTimer();
         launch.Interval = TimeSpan.FromSeconds(10);
         launch.IsRepeating = false;
         launch.Tick += (_, _) =>
@@ -134,7 +139,7 @@ public sealed class Updater
         };
         launch.Start();
         // The network may not be up yet at sign-in, or a dictation under way: tried again while it's still "at sign-in".
-        var login = dispatcher.CreateTimer();
+        var login = _loginTimer = dispatcher.CreateTimer();
         login.Interval = TimeSpan.FromSeconds(20);
         login.Tick += (_, _) =>
         {

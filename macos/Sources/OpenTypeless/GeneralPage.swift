@@ -330,6 +330,8 @@ private struct UpdatesSection: View {
                         }
                         Button(L("发布说明", "Release notes")) { NSWorkspace.shared.open(update.pageURL) }
                     }
+                    // The title gives way, not the button, which was cut to "Release n…" in the two columns.
+                    .fixedSize()
                 }
             }
         }

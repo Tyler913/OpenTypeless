@@ -15,6 +15,6 @@ The README is the product's shop window, and it goes stale unless each change lo
 What the README has to stay:
 
 - **Short and calm.** One sentence under a picture. No filler, no superlatives, nothing the app can't do today.
-- **Pictures like a product page, not a folder of screenshots.** One idea and one headline each, real windows, both macOS and Windows, wide where the page is at its best. Never a mock-up of the interface.
+- **Pictures like a product page, not a folder of screenshots.** One idea and one headline each, real windows, both macOS and Windows, a whole window just wide enough for its columns (the size it opens at): a wider one looks empty. Never a mock-up of the interface.
 
 `scripts/ci/test_readme.py` holds the parts a machine can: the length, the same shape in every language, and that each picture shown is one CI draws.

@@ -5,23 +5,22 @@ import TypelessCore
 
 // MARK: - The way of a dictation (4.0)
 
-/// AI providers' stage: the way from your voice to the cursor, with the two models it goes through on it (4.10: no cards on the card), each
-/// with Change. Beside each other where the page has room, one under the other where it hasn't. Two cards always. Windows:
-/// `ModelFlow`.
+/// AI providers' stage: the way from your voice to the cursor, with the two models it goes through on it, on one line at every
+/// width: what gives way in a narrow window is the line between them, then the end of a long name. Each model is a button that
+/// opens its picker. Two cards always. Windows: `PipelineStage`.
 struct ModelFlow<Cards: View>: View {
     @ViewBuilder var cards: Cards
 
     var body: some View {
         ModelFlowLayout {
-            FlowEnd(label: L("你的声音", "Your voice")) { FlowVoice() }
-            FlowEnd(label: L("光标处", "At the cursor")) { Capsule().fill(Brand.caret).frame(width: 4, height: 26) }
+            FlowVoice().flowEnd(L("你的声音", "Your voice"))
+            FlowCaret().flowEnd(L("光标处", "At the cursor"))
             cards
-            FlowLine()
-            FlowLine()
-            FlowLine()
+            FlowLine(from: Brand.voiceFill, to: FlowLine.plain)
+            FlowLine(from: FlowLine.plain, to: FlowLine.plain)
+            FlowLine(from: FlowLine.plain, to: Brand.caret)
         }
-        .padding(.horizontal, Space.xl)
-        .padding(.vertical, Space.xl)
+        .padding(Sheet.panelInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { StageWash().clipShape(RoundedRectangle(cornerRadius: Sheet.panelRadius, style: .continuous)) }
         .background { CardSurface() }
@@ -29,28 +28,19 @@ struct ModelFlow<Cards: View>: View {
     }
 }
 
-/// An end of the way: its mark, and its name under it.
-private struct FlowEnd<Mark: View>: View {
-    let label: String
-    @ViewBuilder var mark: Mark
-
-    var body: some View {
-        VStack(spacing: Space.s) {
-            mark.frame(height: 26).accessibilityHidden(true)
-            Text(label)
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
-                .fixedSize()
-                .fitProbe(label, .detail)
-        }
-        .accessibilityElement(children: .combine)
+private extension View {
+    /// An end of the way: a mark that says by itself what it is, its name in the tooltip and for VoiceOver.
+    func flowEnd(_ label: String) -> some View {
+        contentShape(Rectangle())
+            .help(label)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
     }
 }
 
 /// The logo's voice bars, in amber.
 private struct FlowVoice: View {
-    private static let bars: [CGFloat] = [13, 25, 17]
+    private static let bars: [CGFloat] = [13, 26, 17]
 
     var body: some View {
         HStack(spacing: 3) { // spacing-exempt: a glyph, not a layout
@@ -61,111 +51,109 @@ private struct FlowVoice: View {
     }
 }
 
-private struct FlowLine: View {
+/// The logo's text cursor, in crimson.
+private struct FlowCaret: View {
     var body: some View {
-        Rectangle().fill(Sheet.hairline).frame(height: 1).accessibilityHidden(true)
+        ZStack {
+            Rectangle().frame(width: 4, height: 24)
+            VStack(spacing: 0) {
+                Capsule().frame(width: 12, height: 4)
+                Spacer(minLength: 0)
+                Capsule().frame(width: 12, height: 4)
+            }
+        }
+        .foregroundStyle(Brand.caret)
+        .frame(width: 12, height: 26)
     }
 }
 
-/// Seven views: the two ends, the two cards and the three lines between them. On one line the cards are as wide as each
-/// other, at most `cardMax`, and the lines share the rest. Where the cards would be narrower than `cardMin`, the ends stand
-/// at the two ends of a first line with one line between them, and the cards under it, one over the other.
+/// A stretch of the way: it leaves the voice in its amber and comes to the cursor in its crimson.
+private struct FlowLine: View {
+    let from: Color
+    let to: Color
+
+    static let plain = Color.primary.opacity(0.16)
+
+    var body: some View {
+        Capsule()
+            .fill(LinearGradient(colors: [from, to], startPoint: .leading, endPoint: .trailing))
+            .frame(height: 2)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Seven views: the two ends, the two cards and the three lines between them, on one line. The cards are as wide as each other,
+/// at most `cardMax`, and the lines share the rest, at least `lineMin` each.
 private struct ModelFlowLayout: Layout {
-    private static let cardMin: CGFloat = 260
     private static let cardMax: CGFloat = 312
     private static let lineMin: CGFloat = 16
+    private static let gap = Space.s
 
     private struct Measured {
-        var isWide = false
         var ends: [CGSize] = []
         var card: CGFloat = 0
-        var cardHeights: [CGFloat] = []
+        var line: CGFloat = 0
         var height: CGFloat = 0
     }
 
     private func measure(_ width: CGFloat, _ subviews: Subviews) -> Measured {
         var measured = Measured()
         measured.ends = [subviews[0], subviews[1]].map { $0.sizeThatFits(.unspecified) }
-        let ends = measured.ends[0].width + measured.ends[1].width
-        let room = (width - ends - 3 * (Self.lineMin + 2 * Space.m)) / 2
-        measured.isWide = room >= Self.cardMin
-        measured.card = measured.isWide ? min(Self.cardMax, room.rounded(.down)) : width
+        // What's left beside the two ends and the gaps round the three lines.
+        let room = width - measured.ends[0].width - measured.ends[1].width - 6 * Self.gap
+        measured.card = max(0, min(Self.cardMax, ((room - 3 * Self.lineMin) / 2).rounded(.down)))
+        measured.line = max(0, (room - 2 * measured.card) / 3)
         let offered = ProposedViewSize(width: measured.card, height: nil)
-        measured.cardHeights = [subviews[2], subviews[3]].map { $0.sizeThatFits(offered).height }
-        let end = max(measured.ends[0].height, measured.ends[1].height)
-        let cards = measured.cardHeights
-        if measured.isWide {
-            // One height for the two, so their edges stand on one line.
-            let tallest = max(cards[0], cards[1])
-            measured.cardHeights = [tallest, tallest]
-            measured.height = max(end, tallest)
-        } else {
-            measured.height = end + Space.l + cards[0] + Space.s + cards[1]
-        }
+        // One height for the two, so their edges stand on one line.
+        measured.height = [subviews[2], subviews[3]].map { $0.sizeThatFits(offered).height }.max() ?? 0
         return measured
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
         guard subviews.count == 7 else { return CGSize(width: width, height: 0) }
-        return CGSize(width: width, height: measure(width, subviews).height)
+        let measured = measure(width, subviews)
+        return CGSize(width: width, height: max(measured.height, measured.ends[0].height, measured.ends[1].height))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 7 else { return }
         let measured = measure(bounds.width, subviews)
-        let first = measured.ends[0]
-        let last = measured.ends[1]
-        if measured.isWide {
-            let line = max(0, (bounds.width - first.width - last.width - 2 * measured.card - 6 * Space.m) / 3)
-            var x = bounds.minX
-            place(subviews[0], x: x, y: bounds.midY, size: first)
-            x += first.width + Space.m
-            for index in 0..<2 {
-                place(subviews[4 + index], x: x, y: bounds.midY, size: CGSize(width: line, height: 1))
-                x += line + Space.m
-                place(subviews[2 + index], x: x, y: bounds.midY, size: CGSize(width: measured.card, height: measured.cardHeights[index]))
-                x += measured.card + Space.m
-            }
-            place(subviews[6], x: x, y: bounds.midY, size: CGSize(width: line, height: 1))
-            place(subviews[1], x: bounds.maxX - last.width, y: bounds.midY, size: last)
-        } else {
-            let end = max(first.height, last.height)
-            let middle = bounds.minY + end / 2
-            place(subviews[0], x: bounds.minX, y: middle, size: first)
-            place(subviews[1], x: bounds.maxX - last.width, y: middle, size: last)
-            let line = max(0, bounds.width - first.width - last.width - 2 * Space.m)
-            place(subviews[4], x: bounds.minX + first.width + Space.m, y: middle, size: CGSize(width: line, height: 1))
-            // The other two have nothing to join here.
-            for index in 5..<7 {
-                place(subviews[index], x: bounds.minX, y: middle, size: .zero)
-            }
-            var y = bounds.minY + end + Space.l
-            for index in 0..<2 {
-                let height = measured.cardHeights[index]
-                place(subviews[2 + index], x: bounds.minX, y: y + height / 2, size: CGSize(width: measured.card, height: height))
-                y += height + Space.s
-            }
+        var x = bounds.minX
+        func place(_ index: Int, _ size: CGSize) {
+            subviews[index].place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
+            x += size.width + Self.gap
         }
-    }
-
-    /// `y` is the view's middle.
-    private func place(_ subview: LayoutSubview, x: CGFloat, y: CGFloat, size: CGSize) {
-        subview.place(at: CGPoint(x: x, y: y), anchor: .leading, proposal: ProposedViewSize(size))
+        let card = CGSize(width: measured.card, height: measured.height)
+        let line = CGSize(width: measured.line, height: 2)
+        place(0, measured.ends[0])
+        place(4, line)
+        place(2, card)
+        place(5, line)
+        place(3, card)
+        place(6, line)
+        place(1, measured.ends[1])
     }
 }
 
-/// A model on the way: its mark, its short name with its step and its provider under it, and Change. What search calls
-/// Model in the step's section lands here.
-struct FlowCard<Mark: View, Trailing: View>: View {
+/// A model on the way: its mark, its short name, and its step with its provider under it, or the step alone where there's no room
+/// for both. All of it is the button that opens `picker`; without one (`FlowCard(…)` on this Mac's own recognition) there's
+/// nothing to choose. What search calls Model in the step's section lands here.
+struct FlowCard<Mark: View, Picker: View>: View {
     /// The step's section in the settings index, and the row in it; nil: nothing lands here.
     let section: String
     var row: String? = nil
     let name: String
-    let detail: String
+    /// Who runs the step; nil: the step alone says it.
+    var provider: String? = nil
+    /// The model's whole ID, and what else there is to know of it: the tooltip's.
     var help: String? = nil
+    /// What VoiceOver says is chosen.
+    var value = ""
     @ViewBuilder var mark: Mark
-    @ViewBuilder var trailing: Trailing
+    /// What a click opens, told how to close it.
+    @ViewBuilder var picker: (_ close: @escaping () -> Void) -> Picker
+    @State private var open = false
     @Environment(\.settingsLanding) private var landing
 
     private var landsHere: Bool {
@@ -173,7 +161,27 @@ struct FlowCard<Mark: View, Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: Space.m) {
+        Group {
+            if Picker.self == EmptyView.self {
+                face(opens: false)
+                    .background(FlowCardGround(fill: Sheet.controlFill))
+                    .help(help ?? name)
+                    .accessibilityElement(children: .combine)
+            } else {
+                Button { open.toggle() } label: { face(opens: true) }
+                    .buttonStyle(FlowCardButtonStyle(isOpen: open))
+                    .help(help ?? name)
+                    .accessibilityLabel("\(section), \(L("模型", "Model"))")
+                    .accessibilityValue(value)
+                    .accessibilityHint(L("选择服务商和模型", "Choose the provider and the model"))
+                    .popover(isPresented: $open, arrowEdge: .bottom) { picker { open = false } }
+            }
+        }
+        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+    }
+
+    private func face(opens: Bool) -> some View {
+        HStack(spacing: Space.s) {
             mark
             VStack(alignment: .leading, spacing: 0) {
                 Text(name)
@@ -181,22 +189,69 @@ struct FlowCard<Mark: View, Trailing: View>: View {
                     .foregroundStyle(Sheet.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(detail)
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(detail, .detail)
+                if let provider {
+                    ViewThatFits(in: .horizontal) {
+                        line("\(section)\u{00A0}· \(provider)")
+                        line(section)
+                    }
+                } else {
+                    line(section)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .help([name, help].compactMap { $0 }.joined(separator: "\n\n"))
-            trailing.fixedSize()
+            if opens {
+                Image(systemName: "chevron.down")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .imageScale(.small)
+                    .foregroundStyle(Sheet.secondary)
+                    .accessibilityHidden(true)
+            }
         }
-        .padding(.horizontal, Space.s)
-        .padding(.vertical, Space.xs)
-        .frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(section)
-        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+        .padding(.horizontal, Space.m)
+        .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
+        .contentShape(Rectangle())
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(text)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .fitProbe(text, .detail)
+    }
+}
+
+extension FlowCard where Picker == EmptyView {
+    init(section: String, name: String, @ViewBuilder mark: () -> Mark) {
+        self.init(section: section, name: name, mark: mark, picker: { _ in EmptyView() })
+    }
+}
+
+private struct FlowCardGround: View {
+    let fill: Color
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(fill)
+    }
+}
+
+/// A model's button: the sheet's control fill, stronger under the pointer and while its picker is open.
+private struct FlowCardButtonStyle: ButtonStyle {
+    let isOpen: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        FlowCardBody(configuration: configuration, isOpen: isOpen)
+    }
+
+    private struct FlowCardBody: View {
+        let configuration: Configuration
+        let isOpen: Bool
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .background(FlowCardGround(fill: hovering || isOpen || configuration.isPressed ? Sheet.controlFillHover : Sheet.controlFill))
+                .onHover { hovering = $0 }
+        }
     }
 }

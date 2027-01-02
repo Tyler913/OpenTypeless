@@ -6449,15 +6449,6 @@ extension Translations {
     "fr": "Autorisé",
     "de": "Erlaubt"
   },
-  "Last 30 days": {
-    "ja": "過去 30 日間",
-    "ko": "최근 30일",
-    "es": "Últimos 30 días",
-    "pt": "Últimos 30 dias",
-    "ru": "Последние 30 дней",
-    "fr": "30 derniers jours",
-    "de": "Letzte 30 Tage"
-  },
   "Less": {
     "ja": "少",
     "ko": "적음",
@@ -6475,24 +6466,6 @@ extension Translations {
     "ru": "Больше",
     "fr": "Plus",
     "de": "Mehr"
-  },
-  "Average on days you dictated: {0} words": {
-    "ja": "話した日の平均：{0} 語",
-    "ko": "받아쓴 날 평균: {0}단어",
-    "es": "Media de los días en que dictaste: {0} palabras",
-    "pt": "Média dos dias em que você ditou: {0} palavras",
-    "ru": "В среднем за день с диктовкой, слов: {0}",
-    "fr": "Moyenne des jours où vous avez dicté : {0} mots",
-    "de": "Im Schnitt an Tagen mit Diktat: {0} Wörter"
-  },
-  "Last 30 days: {0} words, {1} today": {
-    "ja": "過去 30 日間：{0} 語、今日 {1} 語",
-    "ko": "최근 30일: {0}단어, 오늘 {1}단어",
-    "es": "Últimos 30 días: {0} palabras, {1} hoy",
-    "pt": "Últimos 30 dias: {0} palavras, {1} hoje",
-    "ru": "Последние 30 дней: слов — {0}, сегодня — {1}",
-    "fr": "30 derniers jours : {0} mots, {1} aujourd’hui",
-    "de": "Letzte 30 Tage: {0} Wörter, {1} heute"
   },
   "Add {0}": {
     "ja": "{0} を追加",

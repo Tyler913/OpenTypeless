@@ -14,54 +14,23 @@ public class HomeLayoutTests
     }
 
     [Fact]
-    public void TheFiguresAndTheChartStandAbreastWhereThereIsRoom()
+    public void TheFirstCardHasTwoColumnsWhereThereIsRoom()
     {
         foreach (var item in Cases()["abreast"]!.AsArray())
         {
             Assert.Equal((bool)item!["abreast"]!, HomeLayout.IsAbreast((double)item["width"]!));
         }
-        foreach (var item in Cases()["saved"]!.AsArray())
-        {
-            Assert.Equal((double)item!["saved"]!, HomeLayout.SavedColumn((double)item["width"]!, (double)item["inset"]!), 2);
-        }
     }
 
     [Fact]
-    public void ADaysBarIsItsWords()
-    {
-        foreach (var item in Cases()["bars"]!.AsArray())
-        {
-            Assert.Equal((double)item!["height"]!, HomeLayout.Bar((int)item["words"]!, (int)item["busiest"]!), 2);
-        }
-        foreach (var item in Cases()["steps"]!.AsArray())
-        {
-            Assert.InRange(HomeLayout.BarStep((double)item!["width"]!, 30), (double)item["step"]! - 0.01, (double)item["step"]! + 0.01);
-        }
-    }
-
-    [Fact]
-    public void TheBarsGrowToTheirHeightAndStayThere()
-    {
-        foreach (var item in Cases()["growth"]!.AsArray())
-        {
-            Assert.Equal((double)item!["grown"]!, HomeLayout.Grown((double)item["elapsed"]!, (int)item["place"]!), 4);
-        }
-        Assert.Equal(633, HomeLayout.GrowthLength(31));
-        Assert.Equal(1, HomeLayout.Grown(HomeLayout.GrowthLength(31), 30));
-    }
-
-    [Fact]
-    public void TheGridShowsSixteenWeeksOrMore()
+    public void AWiderGridShowsMoreWeeks()
     {
         foreach (var item in Cases()["activity"]!.AsArray())
         {
             var (weeks, square) = HomeLayout.Activity((double)item!["width"]!);
             Assert.Equal((int)item["weeks"]!, weeks);
             Assert.InRange(square, (double)item["square"]! - 0.01, (double)item["square"]! + 0.01);
-            // No taller than the log it stands beside.
-            Assert.True(HomeLayout.GridHeight(square) + HomeLayout.LegendGap + HomeLayout.LegendHeight <= HomeLayout.LogRoom);
         }
-        Assert.Equal((HomeLayout.Weeks, HomeLayout.MostSquare), HomeLayout.Activity(HomeLayout.ActivityWidth));
     }
 
     /// <summary>The grid's columns are whole pixels and together exactly as wide as the squares and gaps they stand for.</summary>

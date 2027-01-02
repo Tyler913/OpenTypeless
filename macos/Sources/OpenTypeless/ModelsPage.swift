@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 
 /// The two steps on top of AI providers (WO-100; the Models page before). On the stage (4.0) the way from your voice to the
 /// cursor with the model of each step on it (`ModelFlow`: the maker's mark, the model's short name, its step and provider,
-/// Change opening the picker); under it a section for each step's everyday settings, everything else (hosts, prices to enter,
+/// each a button that opens the picker); under it a section for each step's everyday settings, everything else (hosts, prices to enter,
 /// speech's backup, offline recognition) folded under the step's More options, whose line says what they are. The providers
 /// the steps use without a key are asked for theirs in a banner above the stage (`MissingKeysBanner`). Providers and Spending
 /// follow (`AIProvidersPage`).
@@ -108,34 +108,41 @@ struct ModelsPage: View {
     @ViewBuilder private var speechCard: some View {
         if settings.speechEngine == .onDevice {
             // On-device is an engine beside the providers: no model to change, no key, price or backup.
-            FlowCard(section: Self.speechTitle, name: L("设备端", "On-device"), detail: Self.speechTitle) {
+            FlowCard(section: Self.speechTitle, name: L("设备端", "On-device")) {
                 SymbolMark(symbol: "laptopcomputer")
-            } trailing: {
-                EmptyView()
             }
         } else {
             FlowCard(section: Self.speechTitle, row: Self.modelTitle, name: Self.shortName(settings.sttModel, settings.sttProvider),
-                     detail: "\(Self.speechTitle)\u{00A0}· \(settings.sttProvider.displayName)", help: speechModelHelp) {
+                     provider: settings.sttProvider.displayName,
+                     help: Self.cardHelp(settings.sttProvider, settings.sttModel, speechModelHelp),
+                     value: "\(settings.sttProvider.displayName), \(settings.sttModel)") {
                 ProviderMark.view(model: settings.sttModel, provider: settings.sttProvider, size: StepMetrics.markSide)
-            } trailing: {
-                ModelChange(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
-                            settings: settings, model: $settings.sttModel, models: sttModels, speech: true) { settings.selectSTTProvider($0) }
+            } picker: { close in
+                StepModelPicker(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
+                                settings: settings, model: $settings.sttModel, models: sttModels, speech: true, close: close) { settings.selectSTTProvider($0) }
             }
         }
     }
 
     /// The model stays in view while clean-up is off (keeping its value), and says so under its name.
     private var cleanUpCard: some View {
-        let state = settings.polishEnabled ? settings.polishProvider.displayName : PolishStrength.off.displayName
-        return FlowCard(section: Self.cleanUpTitle, row: Self.modelTitle,
-                        name: Self.shortName(settings.polishModel, settings.polishProvider),
-                        detail: "\(Self.cleanUpTitle)\u{00A0}· \(state)", help: cleanUpModelHelp) {
+        FlowCard(section: Self.cleanUpTitle, row: Self.modelTitle,
+                 name: Self.shortName(settings.polishModel, settings.polishProvider),
+                 provider: settings.polishEnabled ? settings.polishProvider.displayName : PolishStrength.off.displayName,
+                 help: Self.cardHelp(settings.polishProvider, settings.polishModel, cleanUpModelHelp),
+                 value: "\(settings.polishProvider.displayName), \(settings.polishModel)") {
             ProviderMark.view(model: settings.polishModel, provider: settings.polishProvider, size: StepMetrics.markSide)
                 .opacity(settings.polishEnabled ? 1 : 0.5)
-        } trailing: {
-            ModelChange(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
-                        settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
+        } picker: { close in
+            StepModelPicker(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
+                            settings: settings, model: $settings.polishModel, models: chatModels, close: close) { settings.selectPolishProvider($0) }
         }
+    }
+
+    /// A card's tooltip: the provider and the model's whole ID, which the card shortens, over what else there is to know of it.
+    private static func cardHelp(_ provider: ProviderID, _ model: String, _ more: String?) -> String {
+        let whole = model.trimmingCharacters(in: .whitespaces).isEmpty ? provider.displayName : "\(provider.displayName) · \(model)"
+        return PriceText.joined(whole, more) ?? whole
     }
 
     /// What the speech model takes of the vocabulary, and where its price comes from.
@@ -448,9 +455,9 @@ private struct BackupMenu: View {
     }
 }
 
-/// A step's Change (round 11, in place of round 9b's chip): a sheet button that opens `ModelPicker`, which holds the
-/// provider, the provider's models and a field for any model ID. Its tooltip is the whole ID the row shortens.
-private struct ModelChange: View {
+/// What a step's card opens: the shared picker (`ModelPicker`) with the provider's drop-down over its models. A provider picked
+/// here keeps it open, on that provider's models.
+private struct StepModelPicker: View {
     let provider: ProviderID
     let options: [ProviderID]
     @ObservedObject var settings: AppSettings
@@ -458,25 +465,17 @@ private struct ModelChange: View {
     let models: [APIClient.ModelInfo]
     /// The speech step's: its models have no price per token and none used lately (WO-189).
     var speech = false
+    let close: () -> Void
     let onSelect: (ProviderID) -> Void
-    @State private var open = false
 
     var body: some View {
-        Button(L("更换", "Change")) { open.toggle() }
-            .help(model.trimmingCharacters(in: .whitespaces).isEmpty ? provider.displayName : "\(provider.displayName) · \(model)")
-            .accessibilityLabel(L("模型", "Model"))
-            .accessibilityValue("\(provider.displayName), \(model)")
-            .accessibilityHint(L("选择服务商和模型", "Choose the provider and the model"))
-            .popover(isPresented: $open, arrowEdge: .bottom) {
-                // A provider picked here keeps it open, on that provider's models.
-                ModelPicker(model: $model, provider: speech ? nil : provider, models: models, close: { open = false }) {
-                    HStack(spacing: Space.s) {
-                        Text(L("服务商", "Provider")).textStyle(.body).foregroundStyle(.secondary)
-                        Spacer(minLength: Space.s)
-                        ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
-                    }
-                }
+        ModelPicker(model: $model, provider: speech ? nil : provider, models: models, close: close) {
+            HStack(spacing: Space.s) {
+                Text(L("服务商", "Provider")).textStyle(.body).foregroundStyle(.secondary)
+                Spacer(minLength: Space.s)
+                ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
             }
+        }
     }
 }
 

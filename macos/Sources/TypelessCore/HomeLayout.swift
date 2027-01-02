@@ -1,69 +1,24 @@
 import Foundation
 
-/// Home's measures: the band with its chart and figures, the log of the last dictations, and the strip of modes at the page's
+/// Home's measures: the card with its figures and the weeks beside them, the log of the last dictations, and the strip of modes at the page's
 /// foot. The same as Windows (`HomeLayout`), with shared cases in `testdata/home-page-cases.json`.
 public enum HomeLayout {
-    // The band
+    // The card
 
-    /// The narrowest page whose band has its four figures in a row: the chart over them takes the columns of the last three,
-    /// so everything in the band stands on the same four lines. Under it the figures stand two and two.
+    /// The narrowest page whose first card, before there's a dictation, has the checklist beside where the key is tried; under it
+    /// over it.
     public static let abreastFrom: Double = 720
-    /// The narrowest page whose band has the chart beside the time saved, which then keeps `savedWidth`; under it the chart
-    /// stands under the time saved.
-    public static let chartBesideFrom: Double = 560
-    /// The time saved's column where the figures stand two and two: "8 Std. 58 Min." fits.
-    public static let savedWidth: Double = 168
-    /// Between two of the band's columns.
-    public static let figureGap: Double = 16
 
-    /// Whether the band of a page `width` wide has its four figures in a row.
+    /// Whether the first card of a page `width` wide has its two parts beside each other.
     public static func isAbreast(width: Double) -> Bool { width >= abreastFrom }
 
-    /// How wide the time saved is, in the band of a page `width` wide whose padding is `inset`: the first of the four columns,
-    /// or its own width, with the chart beside it; 0 where the chart stands under it.
-    public static func savedColumn(width: Double, inset: Double) -> Double {
-        if isAbreast(width: width) { return max(0, width - 2 * inset - 3 * figureGap) / 4 }
-        return width >= chartBesideFrom ? savedWidth : 0
-    }
-
-    // The chart
-
-    /// The chart's height.
-    public static let chartHeight: Double = 100
-    /// The busiest day's bar.
-    public static let mostBar: Double = 88
-    /// A day's bar is this wide, and a day without words a dot of it.
-    public static let barWidth: Double = 7
-    /// The caret the bars run up to, and the room before it.
-    public static let caretWidth: Double = 2
-    public static let caretHeight: Double = 52
-    public static let caretGap: Double = 14
-
-    /// A day's bar, for `words` of the `busiest` day's: never shorter than it's wide, so the quietest day is a dot.
-    public static func bar(words: Int, busiest: Int) -> Double {
-        guard words > 0, busiest > 0 else { return barWidth }
-        return max(barWidth, mostBar * min(1, Double(words) / Double(busiest)))
-    }
-
-    /// From one day's bar to the next, for `days` of them that run up to the caret in `width`.
-    public static func barStep(width: Double, days: Int) -> Double {
-        guard days > 1 else { return 0 }
-        return max(0, width - caretWidth - caretGap - barWidth) / Double(days - 1)
-    }
-
-    /// How long a bar takes to grow, and how much later than the one before it each starts, in milliseconds.
-    public static let growthTime: Double = 333
-    public static let growthStep: Double = 10
-
-    /// How much of its way from a dot to its height the bar at `place` has gone, `elapsed` milliseconds after the first one
-    /// started: fast at first, never past its height. It's all of it from `growthLength` on, however late anyone asks, so no bar
-    /// can stay a dot.
-    public static func grown(elapsed: Double, place: Int) -> Double {
-        1 - pow(1 - min(1, max(0, (elapsed - Double(place) * growthStep) / growthTime)), 4)
-    }
-
-    /// When the last of `places` has grown.
-    public static func growthLength(places: Int) -> Double { Double(max(0, places - 1)) * growthStep + growthTime }
+    /// The figures' column, at the card's start at every width: the time saved, and under it the four others two and two. The
+    /// weeks have the rest, so a wider page shows more of them and nothing else moves.
+    public static let figuresWidth: Double = 272
+    /// Between the figures and the weeks.
+    public static let figuresGap: Double = 32
+    /// Between two figures beside each other.
+    public static let figureGap: Double = 16
 
     // The activity
 
@@ -72,18 +27,13 @@ public enum HomeLayout {
     /// The months' line over the squares, the gap under it included.
     public static let monthRow: Double = 18
     /// The least weeks shown, and the most.
-    public static let weeks = 16
+    public static let weeks = 8
     public static let mostWeeks = 53
-    /// The largest a day's square gets: a wider grid shows more weeks instead.
-    public static let mostSquare: Double = 13
+    /// The largest a day's square gets, with which the grid, its heading and its legend are as tall as the figures: a wider grid shows
+    /// more weeks instead.
+    public static let mostSquare: Double = 16
     /// Between two squares.
     public static let squareGap: Double = 3
-    /// The grid's width beside the log: the least weeks at the largest square. Under `activityBesideFrom` of page it stands
-    /// under the log, as wide as the page.
-    public static let activityWidth: Double = labelWidth + Double(weeks) * mostSquare + Double(weeks - 1) * squareGap
-    /// Between the log and the grid beside it.
-    public static let activityGap: Double = 32
-    public static let activityBesideFrom: Double = 800
     /// What the shades mean, under the grid: a line of text, and the gap over it.
     public static let legendHeight: Double = 16
     public static let legendGap: Double = 12

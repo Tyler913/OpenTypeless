@@ -12,7 +12,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// The models, AI providers' stage and its two steps (4.0, WO-218), as macOS draws them. The page's own body is the stage
-/// (<see cref="PipelineStage"/>: the way your voice takes, each step's model with Change) and over it the keys the steps miss
+/// (<see cref="PipelineStage"/>: the way your voice takes, each step's model a button) and over it the keys the steps miss
 /// (<see cref="MissingKeysBanner"/>, WO-181). The page that holds it lays out the sections: <see cref="Speech"/> beside
 /// <see cref="CleanUp"/>, each with the step's few everyday settings and everything else (hosts, prices, offline recognition)
 /// folded under its More options, and <see cref="Spending"/>.
@@ -29,7 +29,7 @@ public sealed class ModelsPage : PageBase
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
     private readonly SessionController _controller;
-    /// <summary>Each step's Change (round 11, round 9b's chip), which opens the provider, the models and a field for any ID.</summary>
+    /// <summary>What opens each step's model: the provider, the models and a field for any ID.</summary>
     private readonly ModelChip _sttChip;
     private readonly ModelChip _chatChip;
     private readonly ModelField _sttBackupField = new(speech: true);
@@ -209,8 +209,8 @@ public sealed class ModelsPage : PageBase
     internal bool LandOnMissingKey(string section) => _missingKeys.LandOn(section);
 
     /// <summary>
-    /// A landing on what isn't a row of its section's card (4.0): a step's Model, whose card on the stage lights and whose
-    /// Change takes the focus. False for everything else.
+    /// A landing on what isn't a row of its section's card (4.0): a step's Model, whose card on the stage lights and takes
+    /// the focus. False for everything else.
     /// </summary>
     internal bool LandOnModel(string section, string? row, bool hold)
     {
@@ -300,12 +300,12 @@ public sealed class ModelsPage : PageBase
         else
         {
             _sttCard.Show(ProviderMark.Make(_settings.SttModel, _settings.SttProvider, MarkSide), ShortName(_settings.SttModel, _settings.SttProvider),
-                          $"{SpeechTitle} · {_settings.SttProvider.DisplayName()}", _settings.SttModel);
+                          SpeechTitle, _settings.SttProvider.DisplayName());
         }
         // The model stays in view while clean-up is off (keeping its value), and says so under its name.
         var off = !_settings.PolishEnabled;
         _chatCard.Show(ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, MarkSide), ShortName(_settings.PolishModel, _settings.PolishProvider),
-                       $"{CleanUpTitle} · {(off ? PolishStrength.Off.DisplayName() : _settings.PolishProvider.DisplayName())}", _settings.PolishModel, off);
+                       CleanUpTitle, off ? PolishStrength.Off.DisplayName() : _settings.PolishProvider.DisplayName(), off);
     }
 
     /// <summary>A model's mark on the stage, as tall as a provider's in the list.</summary>
@@ -958,8 +958,8 @@ internal sealed class ModelField : UserControl
 }
 
 /// <summary>
-/// A step's Change (round 11, in place of round 9b's chip): a sheet button at the end of the step's row. It opens the
-/// shared picker (<see cref="ModelPicker"/>) with the provider's drop-down over its models. Picking a provider draws the page
+/// What opens a step's model: the whole of its card on the stage (<see cref="Wear"/>), or for a backup a drop-down at the end of
+/// its row. It opens the shared picker (<see cref="ModelPicker"/>) with the provider's drop-down over its models. Picking a provider draws the page
 /// again, and the picker opens again on that provider's models.
 /// </summary>
 internal sealed class ModelChip : UserControl
@@ -986,7 +986,7 @@ internal sealed class ModelChip : UserControl
     /// <param name="selectProvider">Told the provider picked.</param>
     /// <param name="speech">The speech step's: its models have no price per token and none used lately (WO-189).</param>
     /// <param name="none">
-    /// A backup, which there may be none of (4.0): a drop-down with the model's name in place of Change, whose picker has "No
+    /// A backup, which there may be none of (4.0): a drop-down with the model's name, whose picker has "No
     /// backup" over the providers; told that it was picked.
     /// </param>
     public ModelChip(IEnumerable<ProviderId> options, Action<ProviderId> selectProvider, bool speech = false, Action? none = null)
@@ -996,16 +996,12 @@ internal sealed class ModelChip : UserControl
         _selectProvider = selectProvider;
 
         // The sheet's button (round 11 §2): its fill from the page's resources, 26 tall with the control's corners.
-        if (none == null)
-        {
-            _button.Content = L("更换", "Change");
-        }
-        else
+        if (none != null)
         {
             _value = new TextBlock { MaxLines = 1, MaxWidth = 200, TextTrimming = TextTrimming.CharacterEllipsis };
             _button.Content = _value;
+            Sheet.Shape(_button);
         }
-        Sheet.Shape(_button);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, L("选择服务商和模型", "Choose the provider and the model"));
 
         // The picker, with the provider over its models.
@@ -1055,6 +1051,19 @@ internal sealed class ModelChip : UserControl
         Content = _button;
     }
 
+    /// <summary>The button is the step's card: <paramref name="face"/> is all of it, as wide as it's given.</summary>
+    public void Wear(ModelFace face)
+    {
+        _button.Content = face;
+        _button.Padding = new Thickness(0);
+        _button.CornerRadius = new CornerRadius(Sheet.ControlRadius);
+        if (!Brand.HighContrast) _button.BorderThickness = new Thickness(0);
+        _button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        _flyout.Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom;
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+    }
+
     private void Reopen()
     {
         if (!_reopen || !IsLoaded) return;
@@ -1066,10 +1075,10 @@ internal sealed class ModelChip : UserControl
 
     private static string NoBackup => L("无备用", "No backup");
 
-    /// <summary>A landing on the step's Model: Change takes the focus.</summary>
+    /// <summary>A landing on the step's Model: its button takes the focus.</summary>
     public bool FocusButton() => _button.Focus(FocusState.Programmatic);
 
-    /// <summary>Shows the step's provider and model: in Change's tooltip and name, and in the picker.</summary>
+    /// <summary>Shows the step's provider and model: in the button's tooltip and name, and in the picker.</summary>
     /// <param name="provider">The provider.</param>
     /// <param name="model">The model's ID.</param>
     /// <param name="off">A backup there's none of: what it was stays in the picker, to choose again.</param>

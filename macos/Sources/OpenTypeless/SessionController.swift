@@ -259,7 +259,7 @@ final class SessionController: ObservableObject {
 
     init() {
         // Watched from now on, so the first dictation already knows whether the network is down.
-        _ = NetworkStatus.shared
+        NetworkStatus.shared.onChange { [preconnector] in preconnector.forget() }
         editWatcher.onCorrections = { [weak self] corrections, quiet in
             guard let self, self.settings.learnFromEdits else { return }
             let added = self.settings.learn(corrections)
@@ -323,7 +323,10 @@ final class SessionController: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil,
                                                           queue: .main) { [weak self] _ in
             // Waking to the login screen is unlocked later, by the notification above.
-            MainActor.assumeIsolated { if !SessionController.screenIsLocked { self?.systemUnlocked() } }
+            MainActor.assumeIsolated {
+                self?.preconnector.forget()
+                if !SessionController.screenIsLocked { self?.systemUnlocked() }
+            }
         }
     }
 

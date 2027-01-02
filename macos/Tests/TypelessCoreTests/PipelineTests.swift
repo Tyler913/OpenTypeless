@@ -8,6 +8,8 @@ final class MockOpenRouter: URLProtocol {
     nonisolated(unsafe) static var handler: ((URLRequest, Data) -> (Int, Data))?
     /// Seconds to hold a response back (answered later on another queue, so other requests aren't held up).
     nonisolated(unsafe) static var delay: ((Data) -> TimeInterval)?
+    /// Header fields a response with this status carries; none when unset.
+    nonisolated(unsafe) static var headers: ((Int) -> [String: String])?
     nonisolated(unsafe) static var lock = NSLock()
     private var stopped = false
 
@@ -40,7 +42,8 @@ final class MockOpenRouter: URLProtocol {
     }
 
     private func respond(_ status: Int, _ data: Data) {
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
+                                       headerFields: MockOpenRouter.headers?(status))!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)

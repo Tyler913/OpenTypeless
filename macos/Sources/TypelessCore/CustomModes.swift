@@ -597,7 +597,7 @@ public enum CustomModes {
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> SegmentedPolishResult {
         let start = ProcessInfo.processInfo.systemUptime
-        let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false)
+        let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false, longestWait: RetryPolicy.cleanUpLongestWait)
         let answer: HedgedPolishResult
         // WO-149: its own cap, by the answer it may write; WO-158: its own first-token deadline, by its prompt.
         let total = totalTimeout(transcript: transcript)

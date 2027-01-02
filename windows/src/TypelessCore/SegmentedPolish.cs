@@ -94,7 +94,7 @@ public sealed record SurroundingParts(string? Before, string? After);
 /// </summary>
 public sealed record PartRequest(string Text, PolishRoute Primary, PolishRoute? Backup, string Key)
 {
-    private static RetryPolicy Policy => new(MaxAttempts: 2, RetriesTimeouts: false,
+    private static RetryPolicy Policy => new(MaxAttempts: 2, RetriesTimeouts: false, LongestWait: RetryPolicy.CleanUpLongestWait,
                                              StopsEarly: failed => failed.Offline == NetworkFailure.NoConnection);
 
     /// <summary>The request for <paramref name="text"/>, sent with <paramref name="surrounding"/> as the parts around it.</summary>

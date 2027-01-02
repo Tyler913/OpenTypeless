@@ -93,6 +93,14 @@ public protocol SpeechToTextRoute: Sendable {
     /// One chunk's transcript, with what it used (`usage.audioSeconds` filled in), retried by `policy`.
     func transcribeDetailedWithRetry(samples: [Int16], options: APIClient.TranscriptionOptions, policy: RetryPolicy,
                                      onRetry: ((Int, APIError) -> Void)?) async throws -> APIClient.TranscriptionResult
+
+    /// Whether a request would only wait for now, the provider having asked for that (see `RateLimitCooldown`): nothing is
+    /// sent ahead of time then.
+    func isHeldBack(_ options: APIClient.TranscriptionOptions) -> Bool
+}
+
+extension SpeechToTextRoute {
+    public func isHeldBack(_ options: APIClient.TranscriptionOptions) -> Bool { false }
 }
 
 extension APIClient: SpeechToTextRoute {}

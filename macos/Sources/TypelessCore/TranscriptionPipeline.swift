@@ -150,6 +150,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private var failureStreak = 0
     /// Failed chunks the provider turned down as it would any request (see `ChunkCounts.refused`).
     private var refusals: Set<Int> = []
+    /// Chunks whose last failure was the provider's rate limit: `finish`'s last round sends each just once more.
+    private var rateLimited: Set<Int> = []
     private var tasks: [Int: Task<Void, Never>] = [:]
     /// Usage of every successful request, retries of the same chunk included (each one was billed).
     private var usages: [RequestUsage] = []
@@ -384,7 +386,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     }
 
     /// Flushes the remaining audio (`endRecording`) and waits for every chunk. Failed chunks get one more full retry
-    /// round before giving up, so a brief network blip during a long dictation doesn't lose it.
+    /// round before giving up, so a brief network blip during a long dictation doesn't lose it; one that failed on the
+    /// provider's rate limit gets one more attempt, once that has passed, rather than four more uploads into it.
     public func finish() async throws -> String {
         endRecording()
 
@@ -392,7 +395,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
 
         let failed = failedIndices().filter { index in lock.withLock { !permanentFailures.contains(index) } }
         if !failed.isEmpty, !isCancelled {
-            for index in failed { restart(index) }
+            for index in failed { restart(index, lastRound: true) }
             await waitForAll()
         }
         if isCancelled { throw APIError.cancelled }
@@ -516,7 +519,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         restart(chunk.index)
     }
 
-    private func restart(_ index: Int) {
+    private func restart(_ index: Int, lastRound: Bool = false) {
         lock.lock()
         guard let chunk = chunks[index] else { lock.unlock(); return }
         if AudioLevel.isSilent(chunk.samples) || chunk.duration < 0.3 || isOnlyThePauseBeforeRelease(chunk) {
@@ -528,10 +531,11 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         }
         results[index] = .queued
         asked = true
+        let once = lastRound && rateLimited.contains(index)
         let task = Task { [weak self] in
             guard let self else { return }
             await self.semaphore.wait()
-            let outcome = await self.run(chunk)
+            let outcome = await self.run(chunk, once: once)
             await self.semaphore.signal()
             self.record(index, outcome)
         }
@@ -634,6 +638,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         }
         guard let lastSpeech = pauses.lastSpeechEnd(pressedAt: stopPressedAt),
               pauses.sampleCount - lastSpeech >= AudioFormat.sampleCount(forSeconds: Self.pauseSeconds),
+              // It would only wait, and add to what the provider counts; once that has passed, the pause may still be on.
+              !client.isHeldBack(options),
               let chunk = chunker.peek(), chunk.duration >= 0.3, !AudioLevel.isSilent(chunk.samples) else { return }
         if case .done = results[chunk.index] { return }
 
@@ -720,12 +726,13 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private typealias Outcome = (state: ChunkState, permanent: Bool, route: Answerer)
 
     /// `report` is false for a speculative tail: nothing is waiting on it yet, so the observer isn't told.
-    private func run(_ chunk: AudioChunk, report: Bool = true) async -> Outcome {
+    /// `once`: a single attempt, with no retries.
+    private func run(_ chunk: AudioChunk, report: Bool = true, once: Bool = false) async -> Outcome {
         if Task.isCancelled { return (.failed(APIError.cancelled.localizedDescription), true, .primary) }
         if report { observer?(chunk.index, .transcribing(attempt: 1)) }
         let chunk = trimSilence ? chunk.trimmed() : chunk
         do {
-            let (result, route) = try await transcribe(chunk, report: report)
+            let (result, route) = try await transcribe(chunk, report: report, once: once)
             // The recognizer on this computer bills nothing: its chunks cost nothing at the provider's price.
             if let usage = result.usage, route != .offline {
                 lock.withLock { if route == .backup { backupUsages.append(usage) } else { usages.append(usage) } }
@@ -733,7 +740,10 @@ public final class TranscriptionPipeline: @unchecked Sendable {
             return (.done(result.text), false, route)
         } catch {
             let apiError = APIError.from(error)
-            if apiError.refusesEveryRequest { lock.withLock { _ = refusals.insert(chunk.index) } }
+            lock.withLock {
+                if apiError.refusesEveryRequest { refusals.insert(chunk.index) }
+                if apiError.isRateLimit { rateLimited.insert(chunk.index) } else { rateLimited.remove(chunk.index) }
+            }
             return (.failed(apiError.localizedDescription), !apiError.isRetryable, .primary)
         }
     }
@@ -745,9 +755,11 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     }
 
     private func attempt(_ route: any SpeechToTextRoute, _ options: APIClient.TranscriptionOptions, _ chunk: AudioChunk,
-                         policy: RetryPolicy? = nil, report: Bool) async throws -> APIClient.TranscriptionResult {
-        try await route.transcribeDetailedWithRetry(
-            samples: chunk.samples, options: options, policy: policy ?? providerPolicy,
+                         policy: RetryPolicy? = nil, report: Bool, once: Bool = false) async throws -> APIClient.TranscriptionResult {
+        var policy = policy ?? providerPolicy
+        if once { policy.maxAttempts = 1 }
+        return try await route.transcribeDetailedWithRetry(
+            samples: chunk.samples, options: options, policy: policy,
             onRetry: { [observer] attempt, error in
                 if ProcessInfo.processInfo.environment["OPENTYPELESS_DEBUG"] != nil {
                     FileHandle.standardError.write(Data("  chunk \(chunk.index) attempt \(attempt) failed: \(error)\n".utf8))
@@ -775,8 +787,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     /// One chunk. With the recognizer on this computer to stand in (`offline`), on it while the network is down or once
     /// the dictation has gone over to it, and on it too when the provider can't be reached for it: the rest of the
     /// dictation then goes there too, without waiting on the network again.
-    private func transcribe(_ chunk: AudioChunk, report: Bool) async throws -> (APIClient.TranscriptionResult, Answerer) {
-        guard let offline, let offlineReady else { return try await transcribeOnProvider(chunk, report: report) }
+    private func transcribe(_ chunk: AudioChunk, report: Bool, once: Bool) async throws -> (APIClient.TranscriptionResult, Answerer) {
+        guard let offline, let offlineReady else { return try await transcribeOnProvider(chunk, report: report, once: once) }
         let switched = lock.withLock { switchedOffline }
         let down = offline.networkDown()
         // Readiness is only waited for (a moment, once) when it matters.
@@ -785,7 +797,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
             return (try await recognizeOffline(chunk, on: offline, report: report), .offline)
         }
         do {
-            return try await transcribeOnProvider(chunk, report: report)
+            return try await transcribeOnProvider(chunk, report: report, once: once)
         } catch {
             guard !Task.isCancelled,
                   OfflineFallback.takesOver(after: APIError.from(error), retriesLeft: false, networkDown: offline.networkDown(),
@@ -815,17 +827,19 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     /// One chunk, on the primary route; with a backup route, the backup is asked too once the primary has failed,
     /// or is late (see `TranscriptionLatency`, and `raceSeconds` for a chunk sent after the recording ended) and the
     /// recording has ended, and whichever answers first is used; the other is cancelled.
-    private func transcribeOnProvider(_ chunk: AudioChunk, report: Bool) async throws -> (APIClient.TranscriptionResult, Answerer) {
+    private func transcribeOnProvider(_ chunk: AudioChunk, report: Bool,
+                                      once: Bool) async throws -> (APIClient.TranscriptionResult, Answerer) {
         let start = ProcessInfo.processInfo.systemUptime
         guard let backup else {
-            let result = try await attempt(client, options, chunk, report: report)
+            let result = try await attempt(client, options, chunk, report: report, once: once)
             latency.record(latency: ProcessInfo.processInfo.systemUptime - start, audioSeconds: chunk.duration)
             return (result, .primary)
         }
         let delay = hedgeDelay(for: chunk)
         return try await withThrowingTaskGroup(of: Attempt.self) { group in
             group.addTask {
-                do { return .primary(.success(try await self.attempt(self.client, self.options, chunk, report: report))) }
+                do { return .primary(.success(try await self.attempt(self.client, self.options, chunk, report: report,
+                                                                          once: once))) }
                 catch { return .primary(.failure(error)) }
             }
             group.addTask {
@@ -867,7 +881,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
                 if askBackup, !backupStarted {
                     backupStarted = true
                     group.addTask {
-                        do { return .backup(.success(try await self.attempt(backup.client, backup.options, chunk, report: report))) }
+                        do { return .backup(.success(try await self.attempt(backup.client, backup.options, chunk, report: report,
+                                                                                 once: once))) }
                         catch { return .backup(.failure(error)) }
                     }
                 }

@@ -35,7 +35,8 @@ public struct PartRequest: Sendable {
 
     /// `meter`: told what each request is billed at (see `RequestMeter`).
     public func send(meter: RequestMeter? = nil, onPartial: (@Sendable (String) -> Void)? = nil) async throws -> HedgedPolishResult {
-        let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false, stopsEarly: { $0.networkFailure == .noConnection })
+        let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false, longestWait: RetryPolicy.cleanUpLongestWait,
+                                 stopsEarly: { $0.networkFailure == .noConnection })
         let request = self
         return try await policy.run { _ in
             try await HedgedPolish.run(transcript: request.text, primary: request.primary, backup: request.backup, meter: meter,

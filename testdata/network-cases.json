@@ -1,0 +1,94 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read a provider's answers and wait for it in the same way: an event stream's lines, an error body cut at a whole character (`limit` in bytes), an answer whose error field is null, a 400 about a parameter only the full clean-up request carries, Retry-After (from `retryAfterNow`), the wait before the next attempt, how long other requests are held back, and how long a transcription may take. Seconds throughout; null is none (for `wait`: no more attempts).",
+  "lines": [
+    { "text": "a\nb\r\nc\rd", "lines": ["a", "b", "c", "d"] },
+    { "text": "a\n\nb\n", "lines": ["a", "", "b"] },
+    { "text": "a\r\n\r\nb\r\n", "lines": ["a", "", "b"] },
+    { "text": "a\r\rb", "lines": ["a", "", "b"] },
+    { "text": "one\u2028two\u2029three\u0085four\u000bfive\n", "lines": ["one\u2028two\u2029three\u0085four\u000bfive"] },
+    { "text": "你好，世界。🎉\n再见", "lines": ["你好，世界。🎉", "再见"] },
+    { "text": "", "lines": [] }
+  ],
+  "errorText": [
+    { "text": "你好", "limit": 6, "prefix": "你好" },
+    { "text": "你好", "limit": 5, "prefix": "你" },
+    { "text": "你好", "limit": 4, "prefix": "你" },
+    { "text": "你好", "limit": 3, "prefix": "你" },
+    { "text": "ab🎉cd", "limit": 6, "prefix": "ab🎉" },
+    { "text": "ab🎉cd", "limit": 5, "prefix": "ab" },
+    { "text": "ab🎉cd", "limit": 3, "prefix": "ab" },
+    { "text": "abc", "limit": 2, "prefix": "ab" },
+    { "text": "abc", "limit": 300, "prefix": "abc" }
+  ],
+  "carriesError": [
+    { "body": {"text": "hi"}, "error": false },
+    { "body": {"text": "hi", "error": null}, "error": false },
+    { "body": {"text": "hi", "error": null, "err_code": null}, "error": false },
+    { "body": {"error": {"message": "down"}}, "error": true },
+    { "body": {"error": "down"}, "error": true },
+    { "body": {"err_code": "TOO_MANY_REQUESTS"}, "error": true }
+  ],
+  "namesOptionalParameter": [
+    { "message": "Unsupported value: 'temperature' does not support 0.2 with this model.", "names": true },
+    { "message": "Unrecognized request argument supplied: stream_options", "names": true },
+    { "message": "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.", "names": true },
+    { "message": "Reasoning is mandatory for this endpoint and cannot be disabled.", "names": true },
+    { "message": "body.enable_thinking: Extra inputs are not permitted", "names": true },
+    { "message": "body.provider: Extra inputs are not permitted", "names": true },
+    { "message": "Unrecognized key(s) in object: 'provider'", "names": true },
+    { "message": "Unknown parameter: provider", "names": true },
+    { "message": "Provider returned error — {\"error\":{\"message\":\"Unknown parameter: 'reasoning_effort'.\"}}", "names": true },
+    { "message": "Provider returned error", "names": false },
+    { "message": "Provider returned error — {\"error\":\"context too long\",\"provider\":\"DeepInfra\"}", "names": false },
+    { "message": "unknown error", "names": false },
+    { "message": "The requested model is not supported by any provider you have enabled.", "names": false },
+    { "message": "Unknown model: foo-1", "names": false },
+    { "message": "This language is unsupported", "names": false },
+    { "message": "", "names": false }
+  ],
+  "retryAfterNow": "Wed, 21 Oct 2026 07:28:00 GMT",
+  "retryAfter": [
+    { "header": null, "seconds": null },
+    { "header": "", "seconds": null },
+    { "header": "7", "seconds": 7 },
+    { "header": " 7 ", "seconds": 7 },
+    { "header": "1.5", "seconds": 1.5 },
+    { "header": "0", "seconds": 0 },
+    { "header": "-3", "seconds": null },
+    { "header": "soon", "seconds": null },
+    { "header": "inf", "seconds": null },
+    { "header": "Wed, 21 Oct 2026 07:28:12 GMT", "seconds": 12 },
+    { "header": "Wed, 21 Oct 2026 08:28:00 GMT", "seconds": 3600 },
+    { "header": "Wed, 21 Oct 2026 07:27:00 GMT", "seconds": 0 }
+  ],
+  "retryWait": [
+    { "backoff": 1, "retryAfter": null, "waited": 0, "longest": 20, "wait": 1 },
+    { "backoff": 1, "retryAfter": null, "waited": 20, "longest": 20, "wait": 1 },
+    { "backoff": 1, "retryAfter": 0, "waited": 0, "longest": 20, "wait": 1 },
+    { "backoff": 4, "retryAfter": 2, "waited": 4, "longest": 20, "wait": 4 },
+    { "backoff": 1, "retryAfter": 7, "waited": 0, "longest": 20, "wait": 7 },
+    { "backoff": 1, "retryAfter": 20, "waited": 0, "longest": 20, "wait": 20 },
+    { "backoff": 1, "retryAfter": 21, "waited": 0, "longest": 20, "wait": null },
+    { "backoff": 4, "retryAfter": 8, "waited": 16, "longest": 20, "wait": null },
+    { "backoff": 1, "retryAfter": 6, "waited": 0, "longest": 5, "wait": null }
+  ],
+  "heldBack": [
+    { "status": 429, "retryAfter": 7, "backoff": 1, "seconds": 7 },
+    { "status": 429, "retryAfter": null, "backoff": 2, "seconds": 2 },
+    { "status": 429, "retryAfter": 0, "backoff": 2, "seconds": null },
+    { "status": 429, "retryAfter": 3600, "backoff": 1, "seconds": 60 },
+    { "status": 503, "retryAfter": 5, "backoff": 1, "seconds": 5 },
+    { "status": 503, "retryAfter": null, "backoff": 1, "seconds": null },
+    { "status": 401, "retryAfter": 5, "backoff": 1, "seconds": null }
+  ],
+  "transcriptionTimeout": [
+    { "audio": 2, "attempt": 1, "maxAttempts": 4, "local": false, "seconds": 15 },
+    { "audio": 10, "attempt": 1, "maxAttempts": 4, "local": false, "seconds": 15 },
+    { "audio": 2, "attempt": 2, "maxAttempts": 4, "local": false, "seconds": 30 },
+    { "audio": 2, "attempt": 1, "maxAttempts": 1, "local": false, "seconds": 30 },
+    { "audio": 2, "attempt": 1, "maxAttempts": 4, "local": true, "seconds": 30 },
+    { "audio": 11, "attempt": 1, "maxAttempts": 4, "local": false, "seconds": 37 },
+    { "audio": 28, "attempt": 1, "maxAttempts": 4, "local": false, "seconds": 71 },
+    { "audio": 60, "attempt": 3, "maxAttempts": 4, "local": false, "seconds": 90 }
+  ]
+}

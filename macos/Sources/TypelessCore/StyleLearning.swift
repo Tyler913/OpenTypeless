@@ -258,7 +258,7 @@ extension APIClient {
     public func learnStyle(sample: String, options: PolishOptions) async throws -> StyleAnswer {
         do {
             return try await styleRequest(sample: sample, options: options, includeOptional: true)
-        } catch let APIError.http(status, _) where status == 400 || status == 422 {
+        } catch let APIError.http(status, _, _) where status == 400 || status == 422 {
             return try await styleRequest(sample: sample, options: options, includeOptional: false)
         }
     }
@@ -285,13 +285,13 @@ extension APIClient {
         let (data, response) = try await withTimeout(90) { [request] in try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse else { throw APIError.badResponse("no HTTP response") }
         guard (200..<300).contains(http.statusCode) else {
-            throw APIError.http(status: Self.httpStatus(http.statusCode, body: data), message: Self.errorMessage(from: data))
+            throw Self.failure(http, body: data)
         }
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw APIError.badResponse(String(decoding: data.prefix(200), as: UTF8.self))
         }
         // Some upstream failures arrive as 200 with an error body.
-        if object["error"] != nil {
+        if Self.carriesError(object) {
             throw APIError.http(status: Self.errorStatus(from: data) ?? 502, message: Self.errorMessage(from: data))
         }
         let choice = (object["choices"] as? [[String: Any]])?.first

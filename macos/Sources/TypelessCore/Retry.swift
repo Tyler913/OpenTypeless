@@ -24,7 +24,8 @@ public enum NetworkFailure: String, Sendable, CaseIterable {
 
 public enum APIError: Error, LocalizedError, Equatable {
     case missingAPIKey(String)
-    case http(status: Int, message: String)
+    /// `retryAfter`: how many seconds the provider asked to be left alone for (see `RetryAfter`), when it said.
+    case http(status: Int, message: String, retryAfter: Double? = nil)
     case network(String)
     /// A network error the network itself is to blame for (see `NetworkFailure`); retried like any network error.
     case offline(NetworkFailure, String)
@@ -39,7 +40,7 @@ public enum APIError: Error, LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case let .missingAPIKey(provider): return L("还没有填写 \(provider) 的 API Key", "No API key set for \(provider)")
-        case let .http(status, message):
+        case let .http(status, message, _):
             switch status {
             case 401: return L("API Key 无效 (401)：", "Invalid API key (401): ") + message
             case 402: return L("余额不足 (402)：", "Out of credits (402): ") + message
@@ -60,7 +61,7 @@ public enum APIError: Error, LocalizedError, Equatable {
     public var refusesEveryRequest: Bool {
         switch self {
         case .missingAPIKey, .unavailable: return true
-        case let .http(status, _): return [401, 402, 403, 404].contains(status)
+        case let .http(status, _, _): return [401, 402, 403, 404].contains(status)
         default: return false
         }
     }
@@ -70,13 +71,25 @@ public enum APIError: Error, LocalizedError, Equatable {
         case .missingAPIKey, .cancelled, .unavailable: return false
         case .network, .offline, .timeout, .recognition: return true
         case .badResponse: return true
-        case let .http(status, _):
+        case let .http(status, _, _):
             return status == 408 || status == 409 || status == 425 || status == 429 || status >= 500
         }
     }
 
     public var isTimeout: Bool {
         if case .timeout = self { return true }
+        return false
+    }
+
+    /// How long the provider asked to be left alone for, when it said.
+    public var retryAfter: Double? {
+        if case let .http(_, _, seconds) = self { return seconds }
+        return nil
+    }
+
+    /// The provider's rate limit: asking again soon is turned down again.
+    public var isRateLimit: Bool {
+        if case .http(status: 429, _, _) = self { return true }
         return false
     }
 
@@ -108,19 +121,36 @@ public struct RetryPolicy: Sendable {
     /// True for an error after which trying again isn't worth it here: the network is known to be down and something
     /// else can take over (see `OfflineFallback`).
     public var stopsEarly: (@Sendable (APIError) -> Bool)?
+    /// The most, in all, that a provider's `Retry-After` is waited for. One that asks for more gets no more attempts:
+    /// the backup or the failure comes at once.
+    public var longestWait: Double
 
-    public init(maxAttempts: Int = 4, baseDelay: Double = 1.0, retriesTimeouts: Bool = true,
+    /// `longestWait` for the clean-up, whose transcript can go in as spoken instead.
+    public static let cleanUpLongestWait = 5.0
+
+    public init(maxAttempts: Int = 4, baseDelay: Double = 1.0, retriesTimeouts: Bool = true, longestWait: Double = 20,
                 stopsEarly: (@Sendable (APIError) -> Bool)? = nil) {
         self.maxAttempts = maxAttempts
         self.baseDelay = baseDelay
         self.retriesTimeouts = retriesTimeouts
+        self.longestWait = longestWait
         self.stopsEarly = stopsEarly
     }
 
-    /// 1s, 2s, 4s … with ±20% jitter so parallel chunks don't retry in lockstep.
+    /// 1s, 2s, 4s …
+    func backoff(afterAttempt attempt: Int) -> Double { baseDelay * pow(2, Double(attempt - 1)) }
+
+    /// `backoff` with ±20% jitter so parallel chunks don't retry in lockstep.
     public func delay(afterAttempt attempt: Int) -> Double {
-        let base = baseDelay * pow(2, Double(attempt - 1))
-        return base * Double.random(in: 0.8...1.2)
+        backoff(afterAttempt: attempt) * Double.random(in: 0.8...1.2)
+    }
+
+    /// How long to wait before the next attempt: `backoff`, or as long as the provider asked for (`retryAfter`) when
+    /// that's more. Nil when it asks for more than is waited in all (`longest`, of which `waited` is spent): don't ask
+    /// again.
+    public static func wait(backoff: Double, retryAfter: Double?, waited: Double, longest: Double) -> Double? {
+        guard let retryAfter else { return backoff }
+        return waited + retryAfter <= longest ? max(backoff, retryAfter) : nil
     }
 
     public func run<T>(
@@ -128,15 +158,20 @@ public struct RetryPolicy: Sendable {
         _ operation: (Int) async throws -> T
     ) async throws -> T {
         var attempt = 1
+        // What the provider's `Retry-After`s added up to so far.
+        var waited = 0.0
         while true {
             do {
                 return try await operation(attempt)
             } catch {
                 let apiError = APIError.from(error)
                 guard apiError.isRetryable, retriesTimeouts || !apiError.isTimeout, attempt < maxAttempts,
-                      stopsEarly?(apiError) != true, !Task.isCancelled else { throw apiError }
+                      stopsEarly?(apiError) != true, !Task.isCancelled,
+                      let wait = Self.wait(backoff: delay(afterAttempt: attempt), retryAfter: apiError.retryAfter,
+                                           waited: waited, longest: longestWait) else { throw apiError }
+                waited += apiError.retryAfter ?? 0
                 onRetry?(attempt, apiError)
-                try await Task.sleep(nanoseconds: UInt64(delay(afterAttempt: attempt) * 1_000_000_000))
+                try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
                 attempt += 1
             }
         }

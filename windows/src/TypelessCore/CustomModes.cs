@@ -287,8 +287,8 @@ public static class CustomModes
         var trimmed = TrimmedName(name);
         if (trimmed.Length == 0) return CustomModeProblem.NoName;
         if (TextMetrics.CharacterCount(trimmed) > NameLimit) return CustomModeProblem.NameTooLong;
-        var lowered = trimmed.ToLowerInvariant();
-        if (others.Any(mode => TrimmedName(mode.Name).ToLowerInvariant() == lowered)) return CustomModeProblem.Duplicate;
+        var lowered = KeyFold.Lower(trimmed);
+        if (others.Any(mode => KeyFold.Lower(TrimmedName(mode.Name)) == lowered)) return CustomModeProblem.Duplicate;
         return null;
     }
 

@@ -254,7 +254,7 @@ public class SegmentedPolishTests
     {
         var transcript = Chinese(30);
         var parts = SegmentedPolish.Parts(transcript);
-        var partials = new ConcurrentQueue<string>();
+        var received = new ConcurrentQueue<int>();
         var outcome = await SegmentedPolish.Run(transcript, async (part, onPartial, _) =>
         {
             // The second part comes back summarised; the others cleaned up (here: the filler-free text as is).
@@ -262,13 +262,16 @@ public class SegmentedPolishTests
             onPartial?.Invoke(text);
             await Task.Delay(50);
             return Answer(text);
-        }, partials.Enqueue);
+        }, received.Enqueue);
         Assert.Equal(new PolishFallback?[] { null, PolishFallback.Summarised, null }, outcome.Parts.Select(p => p.Fallback));
         // The summarised part goes in as spoken, between the parts that were cleaned up.
         Assert.Equal(SegmentedPolish.Join(parts), outcome.Text);
         // Every answer is billed, the rejected one too.
         Assert.Equal(3, outcome.Answers.Count);
-        Assert.Equal(outcome.Parts.Sum(p => p.Answer!.Result.Text.Length), partials.Last().Length);
+        // Told how much has come from all of them together, never less than before.
+        Assert.Equal(outcome.Parts.Sum(p => p.Answer!.Result.Text.Length), received.Last());
+        Assert.Equal(3, received.Count);
+        Assert.Equal(received.Order(), received);
     }
 
     [Fact]

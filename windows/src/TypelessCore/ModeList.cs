@@ -142,7 +142,7 @@ public static class ModeList
         return info.LengthInTextElements <= count ? text : info.SubstringByTextElements(0, count);
     }
 
-    private static string Key(string name) => CustomModes.TrimmedName(name).ToLowerInvariant();
+    private static string Key(string name) => KeyFold.Lower(CustomModes.TrimmedName(name));
 
     private static HashSet<string> Names(IEnumerable<CustomMode> modes) => modes.Select(mode => Key(mode.Name)).ToHashSet();
 }

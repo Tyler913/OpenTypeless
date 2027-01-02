@@ -522,7 +522,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private func restart(_ index: Int, lastRound: Bool = false) {
         lock.lock()
         guard let chunk = chunks[index] else { lock.unlock(); return }
-        if AudioLevel.isSilent(chunk.samples) || chunk.duration < 0.3 || isOnlyThePauseBeforeRelease(chunk) {
+        if AudioLevel.isSilent(chunk.samples) || chunk.duration < 0.3 || isOnlyThePauseBeforeRelease(chunk) || isOnlyNoise(chunk) {
             results[index] = .skippedSilence
             chunks[index] = nil
             lock.unlock()
@@ -619,6 +619,18 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         chunk.index > 0 && chunk.index == tailIndex
             && !VoiceActivity.containsSpeech(chunk.samples, ignoringLast: AudioFormat.sampleCount(forSeconds: Self.releaseSeconds),
                                              pressedAt: stopPressedAt.map { $0 - chunk.startSample })
+    }
+
+    /// A chunk of a long silence in the middle of a dictation, holding nothing but the room's even noise: nothing to send
+    /// either. Not while nothing before it was sent: then it may be all there is, and the model decides. Called under the
+    /// lock.
+    private func isOnlyNoise(_ chunk: AudioChunk) -> Bool {
+        let follows = results.contains { index, state in
+            guard index < chunk.index else { return false }
+            if case .skippedSilence = state { return false }
+            return true
+        }
+        return follows && VoiceActivity.isSteadyNoise(chunk.samples)
     }
 
     // MARK: - Speculative tail
@@ -730,14 +742,13 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private func run(_ chunk: AudioChunk, report: Bool = true, once: Bool = false) async -> Outcome {
         if Task.isCancelled { return (.failed(APIError.cancelled.localizedDescription), true, .primary) }
         if report { observer?(chunk.index, .transcribing(attempt: 1)) }
+        let whole = chunk
         let chunk = trimSilence ? chunk.trimmed() : chunk
         do {
             let (result, route) = try await transcribe(chunk, report: report, once: once)
-            // The recognizer on this computer bills nothing: its chunks cost nothing at the provider's price.
-            if let usage = result.usage, route != .offline {
-                lock.withLock { if route == .backup { backupUsages.append(usage) } else { usages.append(usage) } }
-            }
-            return (.done(result.text), false, route)
+            noteUsage(result, route)
+            let answer = try await checked(result.text, from: route, whole: whole, sent: chunk, report: report)
+            return (.done(answer.text), false, answer.route)
         } catch {
             let apiError = APIError.from(error)
             lock.withLock {
@@ -746,6 +757,66 @@ public final class TranscriptionPipeline: @unchecked Sendable {
             }
             return (.failed(apiError.localizedDescription), !apiError.isRetryable, .primary)
         }
+    }
+
+    /// The recognizer on this computer bills nothing: its chunks cost nothing at the provider's price.
+    private func noteUsage(_ result: APIClient.TranscriptionResult, _ route: Answerer) {
+        guard let usage = result.usage, route != .offline else { return }
+        lock.withLock { if route == .backup { backupUsages.append(usage) } else { usages.append(usage) } }
+    }
+
+    /// How long a second answer may take, besides half the audio's length: the first one is there, and the text waits.
+    private static let secondAnswerSeconds = 8.0
+    /// Blank answers a second request confirmed, after which the others are believed (a recording of music, say). Under the
+    /// lock.
+    private var confirmedBlanks = 0
+    private static let maxConfirmedBlanks = 2
+
+    /// A provider's answer to a chunk, if it's believable for its audio (see `AnswerCheck`). One that isn't is asked for once
+    /// more: a blank one on the other route where there is one, the vocabulary read back on the same one without it.
+    /// `whole`: the chunk as recorded, where `sent` is without the silence around it. What goes wrong with the second
+    /// request leaves the first answer.
+    private func checked(_ answer: String, from route: Answerer, whole: AudioChunk, sent chunk: AudioChunk,
+                         report: Bool) async throws -> (text: String, route: Answerer) {
+        guard route != .offline, !isOnDevice else { return (answer, route) }
+        let asked = requestRoute(route)
+        let hints = (asked.client as? APIClient)?.promptedTerms(asked.options) ?? []
+        guard AnswerCheck.isBlank(answer) || AnswerCheck.isKnownInvention(answer) || AnswerCheck.isHintEcho(answer, hints: hints) else {
+            return (answer, route)
+        }
+        let evidence = AnswerCheck.evidence(whole.samples)
+        let first = AnswerCheck.withoutInvention(answer, evidence: evidence)
+        guard let doubt = AnswerCheck.doubt(first, hints: hints, evidence: evidence) else { return (first, route) }
+        if doubt == .blank, lock.withLock({ confirmedBlanks >= Self.maxConfirmedBlanks }) { return (first, route) }
+        // Nothing waits on a speculative tail, and most are dropped as the speaker goes on: only once it's the last chunk.
+        if !report { await recordingEnded.wait() }
+        try Task.checkCancellation()
+
+        let again: Answerer = doubt == .hintEcho || backup == nil ? route : route == .backup ? .primary : .backup
+        var (client, options) = requestRoute(again)
+        // A prompt can be what silenced the model, too.
+        if let api = client as? APIClient, !api.promptedTerms(options).isEmpty { options.vocabulary = [] }
+        let result: APIClient.TranscriptionResult
+        do {
+            result = try await withTimeout(Self.secondAnswerSeconds + chunk.duration / 2) { [client, options] in
+                try await self.attempt(client, options, chunk, policy: RetryPolicy(maxAttempts: 1), report: false)
+            }
+        } catch {
+            try Task.checkCancellation()
+            return (first, route)
+        }
+        noteUsage(result, again)
+        let second = AnswerCheck.withoutInvention(result.text, evidence: evidence)
+        let takes = AnswerCheck.takesSecond(second, over: first, doubt: doubt, evidence: evidence)
+        NetLog.write("stt chunk \(chunk.index): asked again (\(doubt.rawValue)), " + (takes ? "second answer used" : "first answer kept"))
+        if takes { return (second, again) }
+        if doubt == .blank { lock.withLock { confirmedBlanks += 1 } }
+        return (first, route)
+    }
+
+    private func requestRoute(_ route: Answerer) -> (client: any SpeechToTextRoute, options: APIClient.TranscriptionOptions) {
+        if route == .backup, let backup { return (backup.client, backup.options) }
+        return (client, options)
     }
 
     private enum Attempt: Sendable {
@@ -901,7 +972,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
 
     /// How many chunks the backup route transcribed.
     public func backupChunkCount() -> Int {
-        lock.withLock { backupUsages.count }
+        lock.withLock { answeredByBackup.values.filter { $0 }.count }
     }
 
     private func waitForAll() async {

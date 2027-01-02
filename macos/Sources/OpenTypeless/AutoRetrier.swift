@@ -94,7 +94,9 @@ final class AutoRetrier {
     /// day's are looked at, and only theirs looked for on disk.
     private func entries(now: Date) -> [(id: String, date: Date, mark: AutoRetry.Mark)] {
         history.records.prefix { now.timeIntervalSince($0.date) < AutoRetry.maxAge }.compactMap { record in
-            guard record.status == .failed, let mark = record.failure, !record.isFile, !record.isRequest, record.hasAudio else { return nil }
+            guard record.status == .failed, let mark = record.failure, !record.isFile, !record.isRequest, record.hasAudio,
+                  // What it has so far may be more than such a recording holds: the user's to decide.
+                  record.finalText.isEmpty || !record.isRecordingCutShort else { return nil }
             return (id: record.id, date: record.date, mark: mark)
         }
     }

@@ -37,7 +37,9 @@ import Testing
             }
             let expected = (item["events"] as! [[Any]]).map { "\(($0[0] as! NSNumber).doubleValue) \($0[1])" }
             #expect(events == expected, "\(item["name"]!)")
-            #expect(watch.isIncomplete == expected.contains { $0.hasSuffix("incomplete") }, "\(item["name"]!)")
+            let incomplete = expected.contains { $0.hasSuffix("incomplete") }
+            #expect(watch.isIncomplete == incomplete, "\(item["name"]!)")
+            #expect(watch.missesSome(lastBlock: lastBlock) == item["misses"] as? Bool ?? incomplete, "\(item["name"]!)")
         }
         for item in file["summaries"] as! [[String: Any]] {
             #expect(CaptureWatch.summary(samples: item["samples"] as! Int, elapsed: (item["elapsed"] as! NSNumber).doubleValue)

@@ -466,6 +466,8 @@ public static class DeletedDictations
 internal static class HistoryFolders
 {
     private const string RecordName = "session.json", AudioName = "audio.wav", PartialName = "audio.partial.wav";
+    /// <summary>Left in a folder whose delete couldn't finish (see <see cref="Discard"/>).</summary>
+    private const string DeletedName = "deleted";
 
     /// <summary>A dictation as read at launch, with the size of its recording, measured there too so retention doesn't look at every file on the UI thread.</summary>
     /// <param name="IsRebuilt">Made from the recording, its own record missing or damaged: to be saved.</param>
@@ -530,6 +532,11 @@ internal static class HistoryFolders
         if (!Directory.Exists(folder)) return null;
         var children = Directory.EnumerateFileSystemEntries(folder).Select(path => Path.GetFileName(path)).ToList();
         bool Has(string child) => children.Contains(child, StringComparer.OrdinalIgnoreCase);
+        if (Has(DeletedName))
+        {
+            Discard(folder);
+            return null;
+        }
         // There after all: written since.
         if (state == HistoryLoading.RecordState.Missing && Has(RecordName)) return new Found(null, name);
         long? audioBytes = null;
@@ -549,8 +556,7 @@ internal static class HistoryFolders
             case HistoryLoading.FolderAction.Retry:
                 return new Found(null, name);
             case HistoryLoading.FolderAction.RemoveEmpty:
-                try { Directory.Delete(folder, recursive: true); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* at the next launch */ }
+                Discard(folder);
                 return null;
             case HistoryLoading.FolderAction.Rebuild:
                 // Kept beside the new one; while it can't be moved, nothing takes its place.
@@ -564,6 +570,24 @@ internal static class HistoryFolders
                 }, bytes, IsRebuilt: true));
             default:
                 return null;
+        }
+    }
+
+    /// <summary>
+    /// Deletes a dictation's folder. While another program has its recording open, only the rest of it goes; the recording
+    /// left behind is then marked as deleted, so that the next launch deletes it rather than taking it for one whose record
+    /// was lost.
+    /// </summary>
+    internal static void Discard(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            try { if (Directory.Exists(folder)) File.WriteAllBytes(Path.Combine(folder, DeletedName), []); }
+            catch (Exception mark) when (mark is IOException or UnauthorizedAccessException) { /* nothing in it can be written */ }
         }
     }
 
@@ -705,7 +729,7 @@ public sealed class HistoryStore
         Revision++;
         // A save still waiting would write the record back into a folder of its own.
         AppDataWrites.Queue.Cancel(record.Folder);
-        try { Directory.Delete(record.Folder, recursive: true); } catch { /* already gone */ }
+        HistoryFolders.Discard(record.Folder);
         _audioSizes.Remove(record.Id);
         Changed?.Invoke();
     }
@@ -751,7 +775,7 @@ public sealed class HistoryStore
         }
         else
         {
-            try { Directory.Delete(record.Folder, recursive: true); } catch { /* already gone */ }
+            HistoryFolders.Discard(record.Folder);
         }
         Changed?.Invoke();
     }
@@ -1028,7 +1052,7 @@ public sealed class HistoryStore
                 case HistoryPruning.Action.Remove:
                     RecordingPlayer.Shared.Stop(record.Id);
                     AppDataWrites.Queue.Cancel(record.Folder);
-                    try { Directory.Delete(record.Folder, recursive: true); } catch { }
+                    HistoryFolders.Discard(record.Folder);
                     _audioSizes.Remove(record.Id);
                     changed = true;
                     break;

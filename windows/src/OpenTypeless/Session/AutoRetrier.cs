@@ -119,6 +119,8 @@ public sealed class AutoRetrier(SessionController controller)
     /// </summary>
     private List<DictationRecord> Waiting(DateTimeOffset now) => _history.Records
         .TakeWhile(record => now - record.Date < AutoRetry.MaxAge)
-        .Where(record => record is { Status: DictationStatus.Failed, Failure: not null, IsFile: false, IsRequest: false } && record.HasAudio)
+        .Where(record => record is { Status: DictationStatus.Failed, Failure: not null, IsFile: false, IsRequest: false } && record.HasAudio
+                         // What it has so far may be more than such a recording holds: the user's to decide.
+                         && (record.FinalText.Length == 0 || !record.IsRecordingCutShort))
         .ToList();
 }

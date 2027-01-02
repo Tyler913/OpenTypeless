@@ -73,6 +73,12 @@ public sealed class CaptureWatch
         return samples - _marks[0].Samples < due * Share ? Bad(now) : Verdict.Fine;
     }
 
+    /// <summary>
+    /// Whether a recording that ends now lacks some of what was said: it was found incomplete, or the microphone was opened
+    /// again and nothing has come from it since.
+    /// </summary>
+    public bool MissesSome(double? lastBlock) => IsIncomplete || (Reopened && (lastBlock ?? double.NegativeInfinity) < _begun);
+
     private Verdict Bad(double now)
     {
         if (Reopened)

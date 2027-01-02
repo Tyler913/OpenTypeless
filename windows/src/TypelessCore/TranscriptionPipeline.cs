@@ -113,6 +113,8 @@ public sealed class TranscriptionPipeline
     private readonly HashSet<int> _rateLimited = new();
     /// <summary>What a chunk last failed with (one transcribed since may still be in here).</summary>
     private readonly Dictionary<int, ApiException> _lastErrors = new();
+    /// <summary>Chunks that waited for the provider's rate limit: how long they took says nothing about how fast it answers.</summary>
+    private readonly HashSet<int> _heldBack = new();
     private readonly Dictionary<int, Task> _tasks = new();
     /// <summary>Usage of every successful request, retries of the same chunk included (each one was billed).</summary>
     private readonly List<RequestUsage> _usages = new();
@@ -923,6 +925,7 @@ public sealed class TranscriptionPipeline
                 {
                     Console.Error.WriteLine($"  chunk {chunk.Index} attempt {attempt} failed: {error}");
                 }
+                if (error.IsRateLimit) NoteHeldBack(chunk);
                 if (report) _observer?.Invoke(chunk.Index, new ChunkState.Transcribing(attempt + 1));
             },
             cancellationToken: token);
@@ -988,10 +991,11 @@ public sealed class TranscriptionPipeline
                                                                                                  bool once)
     {
         var clock = Stopwatch.StartNew();
+        if (_client.IsHeldBack(_options)) NoteHeldBack(chunk);
         if (_backup is not { } backup)
         {
             var only = await Attempt(_client, _options, chunk, token, report, once: once).ConfigureAwait(false);
-            _latency.Record(clock.Elapsed.TotalSeconds, chunk.Duration);
+            RecordLatency(clock.Elapsed.TotalSeconds, chunk);
             return (only, Answerer.Primary);
         }
         using var race = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -1017,7 +1021,7 @@ public sealed class TranscriptionPipeline
                 {
                     if (primary.IsCompletedSuccessfully)
                     {
-                        _latency.Record(clock.Elapsed.TotalSeconds, chunk.Duration);
+                        RecordLatency(clock.Elapsed.TotalSeconds, chunk);
                         return (primary.Result, Answerer.Primary);
                     }
                     var error = primary.Exception?.InnerException ?? ApiException.Cancelled();
@@ -1060,10 +1064,24 @@ public sealed class TranscriptionPipeline
     /// <summary>
     /// How long the primary route has for a chunk before the backup is asked too: nothing for a short chunk sent once the
     /// recording has ended (see <see cref="RaceSeconds"/>), or while the key that ends it is down (the backup is asked at the
-    /// release then, see <see cref="Late"/>), else until it's late.
+    /// release then, see <see cref="Late"/>), or while its provider has asked to be left alone, else until it's late.
     /// </summary>
     private double HedgeDelay(AudioChunk chunk) =>
-        IsEnding && chunk.Duration <= RaceSeconds ? 0 : _latency.HedgeDelay(chunk.Duration);
+        (IsEnding && chunk.Duration <= RaceSeconds) || _client.IsHeldBack(_options) ? 0 : _latency.HedgeDelay(chunk.Duration);
+
+    private void NoteHeldBack(AudioChunk chunk)
+    {
+        lock (_lock) _heldBack.Add(chunk.Index);
+    }
+
+    private void RecordLatency(double seconds, AudioChunk chunk)
+    {
+        lock (_lock)
+        {
+            if (_heldBack.Contains(chunk.Index)) return;
+        }
+        _latency.Record(seconds, chunk.Duration);
+    }
 
     private async Task WaitForAll()
     {

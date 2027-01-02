@@ -63,6 +63,12 @@ public struct CaptureWatch {
         return Double(samples - marks[0].samples) < due * Self.share ? bad(at: now) : .fine
     }
 
+    /// Whether a recording that ends now lacks some of what was said: it was found incomplete, or the microphone was opened
+    /// again and nothing has come from it since.
+    public func missesSome(lastBlock: TimeInterval?) -> Bool {
+        isIncomplete || (reopened && (lastBlock ?? -.infinity) < begun)
+    }
+
     private mutating func bad(at now: TimeInterval) -> Verdict {
         if reopened {
             isIncomplete = true

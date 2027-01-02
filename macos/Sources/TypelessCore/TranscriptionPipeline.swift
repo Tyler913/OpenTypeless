@@ -156,6 +156,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private var rateLimited: Set<Int> = []
     /// What a chunk last failed with (one transcribed since may still be in here).
     private var lastErrors: [Int: APIError] = [:]
+    /// Chunks that waited for the provider's rate limit: how long they took says nothing about how fast it answers.
+    private var heldBack: Set<Int> = []
     private var tasks: [Int: Task<Void, Never>] = [:]
     /// Usage of every successful request, retries of the same chunk included (each one was billed).
     private var usages: [RequestUsage] = []
@@ -838,10 +840,11 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         if once { policy.maxAttempts = 1 }
         return try await route.transcribeDetailedWithRetry(
             samples: chunk.samples, options: options, policy: policy,
-            onRetry: { [observer] attempt, error in
+            onRetry: { [weak self, observer] attempt, error in
                 if ProcessInfo.processInfo.environment["OPENTYPELESS_DEBUG"] != nil {
                     FileHandle.standardError.write(Data("  chunk \(chunk.index) attempt \(attempt) failed: \(error)\n".utf8))
                 }
+                if error.isRateLimit { self?.noteHeldBack(chunk) }
                 if report { observer?(chunk.index, .transcribing(attempt: attempt + 1)) }
             }
         )
@@ -908,9 +911,10 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private func transcribeOnProvider(_ chunk: AudioChunk, report: Bool,
                                       once: Bool) async throws -> (APIClient.TranscriptionResult, Answerer) {
         let start = ProcessInfo.processInfo.systemUptime
+        if client.isHeldBack(options) { noteHeldBack(chunk) }
         guard let backup else {
             let result = try await attempt(client, options, chunk, report: report, once: once)
-            latency.record(latency: ProcessInfo.processInfo.systemUptime - start, audioSeconds: chunk.duration)
+            recordLatency(since: start, of: chunk)
             return (result, .primary)
         }
         let delay = hedgeDelay(for: chunk)
@@ -937,7 +941,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
                     askBackup = primaryError == nil
                 case let .primary(.success(result)):
                     group.cancelAll()
-                    latency.record(latency: ProcessInfo.processInfo.systemUptime - start, audioSeconds: chunk.duration)
+                    recordLatency(since: start, of: chunk)
                     return (result, .primary)
                 case let .primary(.failure(error)):
                     if APIError.from(error) == .cancelled || backupFailed {
@@ -971,10 +975,20 @@ public final class TranscriptionPipeline: @unchecked Sendable {
 
     /// How long the primary route has for a chunk before the backup is asked too: nothing for a short chunk sent once
     /// the recording has ended (see `raceSeconds`), or while the key that ends it is down (the backup is asked at the release
-    /// then, once `recordingEnded` opens), else until it's late.
+    /// then, once `recordingEnded` opens), or while its provider has asked to be left alone, else until it's late.
     private func hedgeDelay(for chunk: AudioChunk) -> Double {
         if isEnding, chunk.duration <= Self.raceSeconds { return 0 }
+        if client.isHeldBack(options) { return 0 }
         return latency.hedgeDelay(forAudioSeconds: chunk.duration)
+    }
+
+    private func noteHeldBack(_ chunk: AudioChunk) {
+        lock.withLock { _ = heldBack.insert(chunk.index) }
+    }
+
+    private func recordLatency(since start: TimeInterval, of chunk: AudioChunk) {
+        guard !lock.withLock({ heldBack.contains(chunk.index) }) else { return }
+        latency.record(latency: ProcessInfo.processInfo.systemUptime - start, audioSeconds: chunk.duration)
     }
 
     /// How many chunks the backup route transcribed.

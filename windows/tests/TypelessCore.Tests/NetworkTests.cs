@@ -198,6 +198,23 @@ public class NetworkTests
     }
 
     [Fact]
+    public async Task TheTimeARateLimitTookIsNotTheProvidersSpeed()
+    {
+        var latency = new TranscriptionLatency();
+        await Serving(n => n == 1 ? (429, Limited) : (200, MockOpenRouter.Utf8("""{"text":"ok"}""")), "0.2", async () =>
+        {
+            foreach (var timed in new[] { 0, 1 })
+            {
+                var pipeline = new TranscriptionPipeline(LimitedClient(), new TranscriptionOptions("m"), policy: new RetryPolicy(3, 0.01),
+                                                         latency: latency, speculate: false);
+                pipeline.Append(Tone(2));
+                Assert.Equal("ok", await pipeline.Finish());
+                Assert.Equal(timed, latency.Samples);
+            }
+        });
+    }
+
+    [Fact]
     public async Task NothingIsSentAheadWhileHeldBack()
     {
         var now = 100.0;

@@ -1596,6 +1596,20 @@ public sealed partial class SessionController
 
     private void FinishRecording()
     {
+        var record = _record;
+        try
+        {
+            EndRecording();
+        }
+        catch (Exception error) when (record != null)
+        {
+            // Nothing would end the session otherwise, and Esc would delete what was said.
+            FailRun(record, error, _session.Generation, CancellationToken.None);
+        }
+    }
+
+    private void EndRecording()
+    {
         var released = Stopwatch.GetTimestamp();
         if (State != SessionPhase.Recording || _record is not { } record || _pipeline is not { } pipeline
             || _dictationSettings is not { } dictation) return;
@@ -3681,13 +3695,16 @@ public sealed partial class SessionController
             Hud.Show(new HudPhase.Error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), 3);
             return;
         }
-        // Its text came from the audio in memory and has all of it. An entry without text gets what the file has.
-        if (saved.FinalText.Length > 0 && saved.IsRecordingCutShort)
+        var dictation = RetrySettings(saved);
+        // A finished entry's text came from the audio in memory and has all of it. A failed one's segments do too, so it may
+        // be run again while they're reused; one without text gets what the file has.
+        var losesText = saved.IsKeptThroughRetry
+                        || (saved.FinalText.Length > 0 && !dictation.ReusesTranscripts(saved.ChunkLayout, saved.ChunkLanguage));
+        if (losesText && saved.IsRecordingCutShort)
         {
             Hud.Show(new HudPhase.Error(L("录音没有存完整，无法重试", "The recording is incomplete, so it can't be retried")), 3);
             return;
         }
-        var dictation = RetrySettings(saved);
         _dictationSettings = dictation;
         _pasteTarget = target;
         // Its earlier runs were counted; this one is new. (Only its ID: a run of another record still winding down after

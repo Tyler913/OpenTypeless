@@ -1,0 +1,130 @@
+import AppKit
+import TypelessCore
+
+/// `OpenTypeless --mouse-probe [seconds]`: says what each mouse button pressed sends, as the app would record it, for a mouse
+/// whose button can't be recorded. `--simulate` posts presses itself, through the system to the app's own monitor, and checks
+/// what comes of them (CI runs it). Both need Accessibility for whatever runs them.
+enum MouseProbe {
+    static func listen(seconds: Double) -> Int32 {
+        let monitor = HotkeyMonitor.shared
+        LogitechMouse.shared.onStatus = { print("  Logitech: \($0)") }
+        monitor.mouseRecorder = { code, flags in
+            let button = Hotkey.mouse(code, modifiers: flags.intersection(Hotkey.comboModifiers).rawValue)
+            print("  \(button.displayName) (\(source(of: code)))")
+        }
+        monitor.start()
+        print("OpenTypeless mouse probe — macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        if !monitor.isRunning { print("No Accessibility for this terminal: only Logitech's own reports are heard.") }
+        // A mouse's software may make a button press a key instead.
+        let keys = Tap([.keyDown]) { _, event in
+            let code = event.getIntegerValueField(.keyboardEventKeycode)
+            print("  a key: \(Hotkey.functionKeys[code] ?? "code \(code)")")
+        }
+        print("Press the mouse's buttons, one at a time, for \(Int(seconds)) s…")
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+        keys?.stop()
+        for blocked in LogitechMouse.shared.blocked { print("Not allowed by macOS: \(blocked)") }
+        print("A button that printed nothing is kept by the mouse's own software: set it to “Do nothing” there, or to a key such as F13.")
+        return 0
+    }
+
+    private static func source(of code: Int64) -> String {
+        if let number = MouseButton.number(of: code) { return "button \(number)" }
+        return MouseButton.logitechControl(of: code).map { "Logitech control 0x" + String($0, radix: 16) } ?? "?"
+    }
+
+    /// 0 when everything came out as it should, 1 when not, 2 when the system doesn't let it listen.
+    static func simulate() -> Int32 {
+        let monitor = HotkeyMonitor.shared
+        var heard: [String] = []
+        // What the app in front would get.
+        var passed: [String] = []
+        monitor.onPress = { _ in heard.append("press") }
+        monitor.onRelease = { _ in heard.append("release") }
+        monitor.onAskPress = { _ in heard.append("ask press") }
+        monitor.onAskRelease = { _ in heard.append("ask release") }
+        monitor.onAction = { heard.append($0.rawValue) }
+        monitor.shortcuts = ShortcutMap([
+            .dictate: Hotkey.mouse(MouseButton.back).chord,
+            .ask: Hotkey.mouse(MouseButton.forward).chord,
+            .pasteLastDictation: Hotkey.mouse(MouseButton.middle, modifiers: CGEventFlags.maskControl.rawValue).chord,
+        ])
+        monitor.start()
+        guard monitor.isRunning, let front = Tap([.otherMouseDown, .otherMouseUp, .keyDown, .keyUp], onEvent: { type, event in
+            let isMouse = type == .otherMouseDown || type == .otherMouseUp
+            let what = isMouse ? "button \(event.getIntegerValueField(.mouseEventButtonNumber) + 1)"
+                : "key \(event.getIntegerValueField(.keyboardEventKeycode))"
+            passed.append(what + (type == .otherMouseDown || type == .keyDown ? " down" : " up"))
+        }) else {
+            print("mouse simulation: not allowed to listen (Accessibility)")
+            return 2
+        }
+        defer { front.stop() }
+
+        var failures = 0
+        func check(_ name: String, heard wantedHeard: [String], passed wantedPassed: [String] = [], _ steps: () -> Void) {
+            heard = []
+            passed = []
+            steps()
+            settle()
+            let good = heard == wantedHeard && passed == wantedPassed
+            if !good { failures += 1 }
+            print("\(good ? "ok  " : "FAIL") \(name): heard \(heard), the app in front got \(passed)")
+        }
+        check("the back button held", heard: ["press", "release"]) { button(4, true); button(4, false) }
+        check("the forward button, Ask's", heard: ["ask press", "ask release"]) { button(5, true); button(5, false) }
+        check("a button that's no shortcut", heard: [], passed: ["button 6 down", "button 6 up"]) { button(6, true); button(6, false) }
+        check("⌃ and the middle button", heard: ["pasteLastDictation"]) {
+            button(3, true, flags: .maskControl)
+            button(3, false, flags: .maskControl)
+        }
+        check("the middle button alone", heard: [], passed: ["button 3 down", "button 3 up"]) { button(3, true); button(3, false) }
+
+        // A button that the mouse's software makes press F13.
+        monitor.shortcuts = ShortcutMap([.dictate: Hotkey(keyCode: 105, modifiers: 0, isModifierOnly: false, keyLabel: "F13").chord])
+        check("F13 from the mouse's software", heard: ["press", "release"]) { key(105, true); key(105, false) }
+        check("the back button, no shortcut any more", heard: [], passed: ["button 4 down", "button 4 up"]) { button(4, true); button(4, false) }
+        print(failures == 0 ? "mouse simulation: all as it should be" : "mouse simulation: \(failures) wrong")
+        return failures == 0 ? 0 : 1
+    }
+
+    private static func settle() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3)) }
+
+    private static func button(_ number: Int, _ down: Bool, flags: CGEventFlags = []) {
+        let at = CGEvent(source: nil)?.location ?? .zero
+        let event = CGEvent(mouseEventSource: nil, mouseType: down ? .otherMouseDown : .otherMouseUp, mouseCursorPosition: at,
+                            mouseButton: CGMouseButton(rawValue: UInt32(number - 1)) ?? .center)
+        event?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(number - 1))
+        event?.flags = flags
+        event?.post(tap: .cghidEventTap)
+        settle()
+    }
+
+    private static func key(_ code: CGKeyCode, _ down: Bool) {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
+        event?.flags = []
+        event?.post(tap: .cghidEventTap)
+        settle()
+    }
+
+    /// Listens after every other tap, so it only hears what those let through.
+    private final class Tap {
+        private let onEvent: (CGEventType, CGEvent) -> Void
+        private var port: CFMachPort?
+
+        init?(_ types: [CGEventType], onEvent: @escaping (CGEventType, CGEvent) -> Void) {
+            self.onEvent = onEvent
+            let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+            port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
+                                     eventsOfInterest: mask, callback: { _, type, event, refcon in
+                if let refcon { Unmanaged<Tap>.fromOpaque(refcon).takeUnretainedValue().onEvent(type, event) }
+                return Unmanaged.passUnretained(event)
+            }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+            guard let port else { return nil }
+            CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0), .commonModes)
+            CGEvent.tapEnable(tap: port, enable: true)
+        }
+
+        func stop() { if let port { CFMachPortInvalidate(port) } }
+    }
+}

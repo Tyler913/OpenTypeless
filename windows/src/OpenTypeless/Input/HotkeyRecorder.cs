@@ -20,6 +20,8 @@ public sealed class HotkeyRecorder
     /// shortcut that uses it.
     /// </summary>
     public bool AllowsModifierOnly { get; set; } = true;
+    /// <summary>False for the dictation key: a mouse button has a row of its own, so that the key goes on working beside it.</summary>
+    public bool AllowsMouse { get; set; } = true;
 
     private readonly Func<bool> _isTargetInFront;
     private readonly DispatcherQueue _dispatcher;
@@ -61,6 +63,7 @@ public sealed class HotkeyRecorder
     {
         if (!_isTargetInFront()) return false;
         var code = e.VirtualKey;
+        if (MouseButtons.IsMouse(code)) return HandleMouse(code);
         if (Hotkey.ModifierKeys.ContainsKey(code))
         {
             if (e.IsDown)
@@ -118,6 +121,24 @@ public sealed class HotkeyRecorder
             return true;
         }
         Finish(new Hotkey(code, mods, false, Hotkey.Label(code)));
+        return true;
+    }
+
+    /// <summary>A mouse button went down, any but the left and the right one (see <see cref="MouseButtons"/>).</summary>
+    private bool HandleMouse(int code)
+    {
+        _sawKeyDown = true;
+        if (AllowsMouse)
+        {
+            Finish(Hotkey.Mouse(code, _heldModifiers.Aggregate(HotkeyModifiers.None, (mods, held) => mods | Hotkey.ModifierKeys[held])));
+            return true;
+        }
+        _dispatcher.TryEnqueue(() =>
+        {
+            Message = L("鼠标的按键请在下面的「鼠标按键」里录制，键盘快捷键会继续可用。",
+                        "Record a mouse button under “Mouse button” below; the keyboard shortcut then keeps working too.");
+            Changed?.Invoke();
+        });
         return true;
     }
 

@@ -291,11 +291,12 @@ class SnapshotChecks(unittest.TestCase):
         # The sidebar's search with no hits, and the Scratchpad without a note.
         batch_c |= {"search-none-en.png", "scratchpad-empty-en.png"}
         self.assertIn("popover-en-modes.png", expected_files("en"))
-        self.assertEqual(len(expected_files("en") - batch_c), 84)
+        # 85 with the keys' pane and its mouse button (`modes-keys-mouse-en.png`, 4.12).
+        self.assertEqual(len(expected_files("en") - batch_c), 85)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "modes-own-en.png",
                        "modes-mode-model-picker-en.png", "modes-custom-modes-full-en.png",
-                       "modes-try-en.png"}
+                       "modes-try-en.png", "modes-keys-mouse-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}

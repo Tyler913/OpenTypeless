@@ -5090,6 +5090,141 @@ extension Translations {
     "fr": "Raccourci de dictée",
     "de": "Diktat-Tastenkürzel"
   },
+  "Mouse button": {
+    "ja": "マウスボタン",
+    "ko": "마우스 버튼",
+    "es": "Botón del ratón",
+    "pt": "Botão do mouse",
+    "ru": "Кнопка мыши",
+    "fr": "Bouton de souris",
+    "de": "Maustaste"
+  },
+  "Middle button": {
+    "ja": "中ボタン",
+    "ko": "가운데 버튼",
+    "es": "Botón central",
+    "pt": "Botão do meio",
+    "ru": "Средняя кнопка",
+    "fr": "Bouton central",
+    "de": "Mittlere Taste"
+  },
+  "Mouse {0}": {
+    "ja": "マウス {0}",
+    "ko": "마우스 {0}",
+    "es": "Ratón {0}",
+    "pt": "Mouse {0}",
+    "ru": "Мышь {0}",
+    "fr": "Souris {0}",
+    "de": "Maus {0}"
+  },
+  "Thumb button": {
+    "ja": "親指ボタン",
+    "ko": "엄지 버튼",
+    "es": "Botón del pulgar",
+    "pt": "Botão do polegar",
+    "ru": "Кнопка под большим пальцем",
+    "fr": "Bouton de pouce",
+    "de": "Daumentaste"
+  },
+  "Wheel mode button": {
+    "ja": "ホイール切り替えボタン",
+    "ko": "휠 모드 버튼",
+    "es": "Botón de modo de la rueda",
+    "pt": "Botão de modo da roda",
+    "ru": "Кнопка режима колёсика",
+    "fr": "Bouton de mode de la molette",
+    "de": "Radmodus-Taste"
+  },
+  "Logitech button {0}": {
+    "ja": "Logicool ボタン {0}",
+    "ko": "로지텍 버튼 {0}",
+    "es": "Botón Logitech {0}",
+    "pt": "Botão Logitech {0}",
+    "ru": "Кнопка Logitech {0}",
+    "fr": "Bouton Logitech {0}",
+    "de": "Logitech-Taste {0}"
+  },
+  "Record a side, middle or thumb button of your mouse. It works as the dictation shortcut does: hold it to talk, or click once to go hands-free and again to finish. The keyboard shortcut keeps working. What the button did before (going back, say) stops. A key your mouse's software makes the button press, such as F13, can be recorded too.": {
+    "ja": "マウスのサイドボタン、中ボタン、親指ボタンを登録します。音声入力のショートカットと同じで、押している間だけ話すか、1 回クリックでハンズフリー、もう 1 回で終了です。キーボードのショートカットもそのまま使えます。ボタンの元の機能（「戻る」など）は動かなくなります。マウスのソフトがボタンに割り当てたキー（F13 など）も登録できます。",
+    "ko": "마우스의 옆 버튼, 가운데 버튼, 엄지 버튼을 등록하세요. 받아쓰기 단축키와 똑같이 누르고 있는 동안 말하거나, 한 번 클릭해 핸즈프리로 시작하고 다시 클릭해 끝냅니다. 키보드 단축키도 계속 쓸 수 있습니다. 버튼의 원래 기능(뒤로 가기 등)은 멈춥니다. 마우스 소프트웨어가 버튼에 지정한 키(F13 등)도 등록할 수 있습니다.",
+    "es": "Graba un botón lateral, central o del pulgar de tu ratón. Funciona como el atajo de dictado: mantenlo pulsado para hablar, o haz un clic para usar manos libres y otro para terminar. El atajo de teclado sigue funcionando. Lo que hacía antes el botón (volver atrás, por ejemplo) deja de funcionar. También puedes grabar una tecla que el software del ratón asigne al botón, como F13.",
+    "pt": "Grave um botão lateral, do meio ou do polegar do seu mouse. Ele funciona como o atalho de ditado: segure para falar, ou clique uma vez para usar sem as mãos e de novo para terminar. O atalho do teclado continua funcionando. O que o botão fazia antes (voltar, por exemplo) deixa de funcionar. Também é possível gravar uma tecla que o software do mouse atribui ao botão, como F13.",
+    "ru": "Запишите боковую, среднюю или кнопку под большим пальцем. Она работает как сочетание для диктовки: удерживайте её, пока говорите, или щёлкните один раз, чтобы говорить без рук, и ещё раз, чтобы закончить. Сочетание на клавиатуре продолжит работать. Прежнее действие кнопки (например, «Назад») отключится. Можно записать и клавишу, которую кнопке назначила программа мыши, например F13.",
+    "fr": "Enregistrez un bouton latéral, central ou de pouce de votre souris. Il fonctionne comme le raccourci de dictée : maintenez-le pour parler, ou cliquez une fois pour passer en mains libres et une autre pour terminer. Le raccourci clavier continue de fonctionner. Ce que le bouton faisait avant (revenir en arrière, par exemple) s’arrête. Une touche que le logiciel de la souris attribue au bouton, comme F13, peut aussi être enregistrée.",
+    "de": "Nimm eine Seiten-, mittlere oder Daumentaste deiner Maus auf. Sie funktioniert wie das Diktat-Kürzel: zum Sprechen gedrückt halten, oder einmal klicken für freihändig und noch einmal zum Beenden. Das Tastenkürzel funktioniert weiter. Was die Taste bisher tat (etwa Zurück), entfällt. Auch eine Taste, die die Maussoftware auf den Knopf legt, etwa F13, lässt sich aufnehmen."
+  },
+  "Press a side, middle or thumb button. If nothing happens, set that button to “Do nothing” in the mouse's own software first, or to a key such as F13.": {
+    "ja": "サイドボタン、中ボタン、親指ボタンのどれかを押してください。反応がないときは、先にマウスのソフトでそのボタンを「何もしない」か、F13 などのキーに設定してください。",
+    "ko": "옆 버튼, 가운데 버튼, 엄지 버튼 중 하나를 누르세요. 반응이 없으면 먼저 마우스 소프트웨어에서 그 버튼을 “아무 동작 안 함”이나 F13 같은 키로 설정하세요.",
+    "es": "Pulsa un botón lateral, central o del pulgar. Si no pasa nada, primero configura ese botón como «No hacer nada» en el software del ratón, o asígnale una tecla como F13.",
+    "pt": "Pressione um botão lateral, do meio ou do polegar. Se nada acontecer, primeiro defina esse botão como “Não fazer nada” no software do mouse, ou como uma tecla, por exemplo F13.",
+    "ru": "Нажмите боковую, среднюю или кнопку под большим пальцем. Если ничего не происходит, сначала выберите для неё «Ничего не делать» в программе мыши или назначьте клавишу, например F13.",
+    "fr": "Appuyez sur un bouton latéral, central ou de pouce. Si rien ne se passe, réglez d’abord ce bouton sur « Ne rien faire » dans le logiciel de la souris, ou sur une touche comme F13.",
+    "de": "Drück eine Seiten-, mittlere oder Daumentaste. Wenn nichts passiert, stell sie zuerst in der Maussoftware auf „Nichts tun“ oder auf eine Taste wie F13."
+  },
+  "Record a mouse button under “Mouse button” below; the keyboard shortcut then keeps working too.": {
+    "ja": "マウスのボタンは下の「マウスボタン」で登録してください。キーボードのショートカットもそのまま使えます。",
+    "ko": "마우스 버튼은 아래의 “마우스 버튼”에서 등록하세요. 키보드 단축키도 계속 쓸 수 있습니다.",
+    "es": "Graba los botones del ratón en «Botón del ratón», más abajo; así el atajo de teclado también sigue funcionando.",
+    "pt": "Grave os botões do mouse em “Botão do mouse”, abaixo; assim o atalho do teclado também continua funcionando.",
+    "ru": "Кнопку мыши запишите ниже, в строке «Кнопка мыши»: тогда и сочетание на клавиатуре продолжит работать.",
+    "fr": "Enregistrez un bouton de souris sous « Bouton de souris », plus bas ; le raccourci clavier continue alors de fonctionner aussi.",
+    "de": "Nimm eine Maustaste unten bei „Maustaste“ auf; dann funktioniert auch das Tastenkürzel weiter."
+  },
+  "Allow Bluetooth": {
+    "ja": "Bluetooth を許可",
+    "ko": "블루투스 허용",
+    "es": "Permitir Bluetooth",
+    "pt": "Permitir Bluetooth",
+    "ru": "Разрешить Bluetooth",
+    "fr": "Autoriser le Bluetooth",
+    "de": "Bluetooth erlauben"
+  },
+  "Bluetooth Settings": {
+    "ja": "Bluetooth の設定",
+    "ko": "블루투스 설정",
+    "es": "Ajustes de Bluetooth",
+    "pt": "Ajustes de Bluetooth",
+    "ru": "Настройки Bluetooth",
+    "fr": "Réglages Bluetooth",
+    "de": "Bluetooth-Einstellungen"
+  },
+  "Allow Input Monitoring": {
+    "ja": "入力監視を許可",
+    "ko": "입력 모니터링 허용",
+    "es": "Permitir monitorización de entrada",
+    "pt": "Permitir monitoramento de entrada",
+    "ru": "Разрешить мониторинг ввода",
+    "fr": "Autoriser la surveillance de l’entrée",
+    "de": "Eingabeüberwachung erlauben"
+  },
+  "Input Monitoring Settings": {
+    "ja": "入力監視の設定",
+    "ko": "입력 모니터링 설정",
+    "es": "Ajustes de monitorización",
+    "pt": "Ajustes de monitoramento",
+    "ru": "Настройки мониторинга ввода",
+    "fr": "Réglages de surveillance",
+    "de": "Eingabeüberwachung öffnen"
+  },
+  "With a Logitech mouse connected over Bluetooth, the buttons Logi Options+ has taken over can only be read there. OpenTypeless only reads them and never changes the mouse's settings.": {
+    "ja": "Logicool のマウスを Bluetooth で接続しているとき、Logi Options+ が制御しているボタンは Bluetooth からしか読み取れません。OpenTypeless はボタンを読み取るだけで、マウスの設定は変更しません。",
+    "ko": "로지텍 마우스를 블루투스로 연결하면 Logi Options+가 제어하는 버튼은 블루투스로만 읽을 수 있습니다. OpenTypeless는 버튼을 읽기만 하고 마우스 설정은 바꾸지 않습니다.",
+    "es": "Con un ratón Logitech conectado por Bluetooth, los botones que controla Logi Options+ solo se pueden leer por ahí. OpenTypeless solo los lee y nunca cambia los ajustes del ratón.",
+    "pt": "Com um mouse Logitech conectado por Bluetooth, os botões controlados pelo Logi Options+ só podem ser lidos por essa conexão. O OpenTypeless apenas os lê e nunca altera os ajustes do mouse.",
+    "ru": "Если мышь Logitech подключена по Bluetooth, кнопки, которыми управляет Logi Options+, можно прочитать только так. OpenTypeless только читает их и не меняет настройки мыши.",
+    "fr": "Avec une souris Logitech connectée en Bluetooth, les boutons pris en charge par Logi Options+ ne peuvent être lus que par ce biais. OpenTypeless se contente de les lire et ne modifie jamais les réglages de la souris.",
+    "de": "Bei einer per Bluetooth verbundenen Logitech-Maus lassen sich die von Logi Options+ übernommenen Tasten nur dort lesen. OpenTypeless liest sie nur und ändert nie die Einstellungen der Maus."
+  },
+  "With a Logitech receiver, reading the buttons Logi Options+ has taken over needs Input Monitoring. OpenTypeless only reads them and never changes the mouse's settings.": {
+    "ja": "Logicool のレシーバーを使っているとき、Logi Options+ が制御しているボタンの読み取りには「入力監視」の許可が必要です。OpenTypeless はボタンを読み取るだけで、マウスの設定は変更しません。",
+    "ko": "로지텍 수신기를 쓸 때 Logi Options+가 제어하는 버튼을 읽으려면 “입력 모니터링” 권한이 필요합니다. OpenTypeless는 버튼을 읽기만 하고 마우스 설정은 바꾸지 않습니다.",
+    "es": "Con un receptor Logitech, leer los botones que controla Logi Options+ requiere el permiso de monitorización de entrada. OpenTypeless solo los lee y nunca cambia los ajustes del ratón.",
+    "pt": "Com um receptor Logitech, ler os botões controlados pelo Logi Options+ exige a permissão de monitoramento de entrada. O OpenTypeless apenas os lê e nunca altera os ajustes do mouse.",
+    "ru": "С приёмником Logitech для чтения кнопок, которыми управляет Logi Options+, нужен доступ «Мониторинг ввода». OpenTypeless только читает их и не меняет настройки мыши.",
+    "fr": "Avec un récepteur Logitech, la lecture des boutons pris en charge par Logi Options+ nécessite l’autorisation de surveillance de l’entrée. OpenTypeless se contente de les lire et ne modifie jamais les réglages de la souris.",
+    "de": "Mit einem Logitech-Empfänger braucht das Lesen der von Logi Options+ übernommenen Tasten die Eingabeüberwachung. OpenTypeless liest sie nur und ändert nie die Einstellungen der Maus."
+  },
   "Fit to surrounding text": {
     "ja": "前後の文に合わせる",
     "ko": "주변 텍스트에 맞추기",

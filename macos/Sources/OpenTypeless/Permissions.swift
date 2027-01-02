@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import ApplicationServices
 import Combine
+import IOKit.hid
 
 enum Permissions {
     /// Set by `--snapshot-ui --demo` so README screenshots show a set-up app.
@@ -40,6 +41,17 @@ enum Permissions {
 
     static func openMicrophoneSettings() {
         open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+    }
+
+    /// For a Logitech mouse's own buttons (see `LogitechMouse`): through a receiver, and over Bluetooth. Asking for the
+    /// first puts the app in the list.
+    static func openInputMonitoringSettings() {
+        IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
+        open("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+    }
+
+    static func openBluetoothSettings() {
+        open("x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth")
     }
 
     static func openKeyboardSettings() {

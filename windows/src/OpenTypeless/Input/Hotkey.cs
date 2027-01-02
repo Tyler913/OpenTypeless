@@ -80,7 +80,7 @@ public sealed record Hotkey(
             if (Modifiers.HasFlag(HotkeyModifiers.Alt)) caps.Add("Alt");
             if (Modifiers.HasFlag(HotkeyModifiers.Shift)) caps.Add("Shift");
             if (Modifiers.HasFlag(HotkeyModifiers.Win)) caps.Add("Win");
-            caps.Add(KeyLabel);
+            caps.Add(MouseButtons.IsMouse(KeyCode) ? MouseName(KeyCode) : KeyLabel);
             return caps;
         }
     }
@@ -156,6 +156,22 @@ public sealed record Hotkey(
         _ => null,
     };
 
+    /// <summary>A mouse button as a shortcut (4.12, see <see cref="MouseButtons"/>), with the modifiers held with it.</summary>
+    public static Hotkey Mouse(int code, HotkeyModifiers modifiers = HotkeyModifiers.None) => new(code, modifiers, false);
+
+    /// <summary>A mouse button's name, in the app's language whatever it was when the button was recorded.</summary>
+    public static string MouseName(int code)
+    {
+        if (MouseButtons.Number(code) is { } number) return number == 3 ? L("鼠标中键", "Middle button") : L($"鼠标 {number}", $"Mouse {number}");
+        return MouseButtons.LogitechControl(code) switch
+        {
+            MouseButtons.GestureControl => L("拇指键", "Thumb button"),
+            MouseButtons.WheelModeControl => L("滚轮模式键", "Wheel mode button"),
+            { } control => L($"罗技按键 {control}", $"Logitech button {control}"),
+            null => "?",
+        };
+    }
+
     public static string Label(int keyCode)
     {
         if (IsFunctionKey(keyCode)) return "F" + (keyCode - 0x6F);
@@ -198,6 +214,7 @@ public static class ShortcutActionText
 {
     public static string Title(this ShortcutAction action) => action switch
     {
+        ShortcutAction.Dictate => L("鼠标按键", "Mouse button"),
         ShortcutAction.PasteLastDictation => L("粘贴上一次听写", "Paste last dictation"),
         ShortcutAction.OpenScratchpad => L("打开草稿本", "Open Scratchpad"),
         ShortcutAction.UndoLastInsertion => L("撤销上一次插入", "Undo last insertion"),
@@ -209,6 +226,8 @@ public static class ShortcutActionText
 
     public static string Subtitle(this ShortcutAction action) => action switch
     {
+        ShortcutAction.Dictate => L("在这里录制鼠标的侧键、中键或拇指键：和听写快捷键一样，按住说话，点一下免手持，再点一下结束。键盘快捷键照常可用。这个键原来的功能（比如后退）会停用。也可以录制鼠标软件让按键发出的组合键，比如 F13。",
+                                    "Record a side, middle or thumb button of your mouse. It works as the dictation shortcut does: hold it to talk, or click once to go hands-free and again to finish. The keyboard shortcut keeps working. What the button did before (going back, say) stops. A key your mouse's software makes the button press, such as F13, can be recorded too."),
         ShortcutAction.PasteLastDictation => L("把最近一次听写的文字再插入到光标处；如果它转写失败了，会先重新转写",
                                                "Inserts your latest dictation at the cursor again; if it failed, it's transcribed again first"),
         ShortcutAction.OpenScratchpad => L("打开一页新笔记，可以直接对着它听写；没有地方输入时的听写也存在这里",

@@ -25,6 +25,7 @@ The rule that follows: **every control you can see is ours, every behaviour you 
 8. **Silence when all is well.** The sidebar's foot says something only while the app records, works or needs setting up. "Ready", the shortcut and the version are not news there: the shortcut is on Home and the version on Settings › General.
 9. **Two things to press look alike.** Two actions in one row are two buttons of one style, not a button and a link.
 10. **One icon, one meaning,** and the same meaning on both platforms (Settings is a gear on both).
+11. **The app's mark is the icon, or its glyph.** In colour it is the icon's own drawing, beside the app's name and nowhere else (`AppMark`). In one colour it is the bars and the text cursor, and what stands round them says the state: the key at rest, a disc while recording, a ring while it works ([brand/README.md](brand/README.md)).
 
 ## Where the two differ
 

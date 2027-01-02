@@ -1622,7 +1622,7 @@ private struct InkSwitch: View {
             withAnimation(Motion.reduced ? nil : Motion.quick) { configuration.isOn.toggle() }
         } label: {
             ZStack(alignment: on ? .trailing : .leading) {
-                // On a sheet: a calm green track with a light knob when on, a neutral track and knob when off, flat.
+                // On a sheet: an ink track with a light knob when on, a neutral track and knob when off, flat.
                 Capsule().fill(onSheet ? (on ? Sheet.accent : Sheet.switchOff) : (on ? Brand.switchOn : Brand.switchOff))
                 Circle()
                     .fill(onSheet ? (on ? Sheet.onAccent : Sheet.switchOffKnob) : (on ? Brand.onInk : Brand.switchOffKnob))
@@ -1880,7 +1880,7 @@ struct SheetHairline: View {
     }
 }
 
-/// A button on a sheet (round 11 §2): 26 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
+/// A button on a sheet (round 11 §2): 28 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
 /// pointer), no border, 13 pt text. `popUp` is a menu's look: the value in a softer colour and a small chevron after it.
 /// `prominent` fills it with ink, for the one action that must stand out (Restart to update). `PageScaffold` sets
 /// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.

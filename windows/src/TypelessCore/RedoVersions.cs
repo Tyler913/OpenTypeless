@@ -220,6 +220,23 @@ public static class RedoVersions
         !string.IsNullOrWhiteSpace(current) && !Same(current, newTranscript);
 
     /// <summary>
+    /// Whether a retry of a dictation that comes to nothing (stopped with Esc, failed, nothing heard) leaves the entry as it
+    /// was: when it was finished and has its text, <paramref name="current"/>. Saved as cancelled it would go within a day,
+    /// and a failed run's half a transcript or an empty one would take the text's place.
+    /// </summary>
+    public static bool KeptThroughRetry(bool finished, string current) => finished && !string.IsNullOrWhiteSpace(current);
+
+    /// <summary>
+    /// <paramref name="versions"/> without the one that reads as <paramref name="current"/>, the text the entry has now; null
+    /// when none is left. A retry keeps the text it replaces before the new one is ready, which may then turn out the same.
+    /// </summary>
+    public static List<EarlierVersion>? Without(string current, IReadOnlyList<EarlierVersion>? versions)
+    {
+        var kept = versions?.Where(v => !Same(v.Text, current)).ToList();
+        return kept is { Count: > 0 } ? kept : null;
+    }
+
+    /// <summary>
     /// <paramref name="versions"/> with <paramref name="earlier"/> put first: a version with the same text (ordinal) goes,
     /// so it's kept once, as the newest; so does one whose text is <paramref name="current"/>, the text the entry has now.
     /// A blank <paramref name="earlier"/> isn't kept. At most <see cref="Limit"/>, the oldest dropped.

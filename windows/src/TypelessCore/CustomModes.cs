@@ -676,7 +676,7 @@ public static class CustomModes
                                                         IEnumerable<string>? starred = null)
     {
         var clock = Stopwatch.StartNew();
-        var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false);
+        var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false, LongestWait: RetryPolicy.CleanUpLongestWait);
         HedgedPolishResult answer;
         try
         {

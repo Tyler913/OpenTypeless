@@ -110,6 +110,7 @@ public partial class App : Application
         // No pings while the PC sleeps, so the wait across it isn't taken for a stall.
         _tray.Suspending += StallWatch.Shared.Pause;
         _tray.Resumed += StallWatch.Shared.Resume;
+        _tray.Resumed += _controller.ForgetConnections;
         _tray.Locked += _controller.SystemLocked;
         _tray.Unlocked += _controller.SystemUnlocked;
         // Windows may drop the keyboard hook across a sleep or a lock, with no notification: installed again then.

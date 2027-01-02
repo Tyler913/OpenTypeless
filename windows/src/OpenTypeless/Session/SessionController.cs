@@ -287,6 +287,7 @@ public sealed partial class SessionController
     {
         // Watched from now on, so the first dictation already knows whether the network is down.
         NetworkStatus.Start();
+        NetworkStatus.Changed += _preconnector.Forget;
         _session.PhaseChanged += () =>
         {
             // The capsule is the dictation's from now on, whatever redo it showed (WO-167).
@@ -1400,6 +1401,9 @@ public sealed partial class SessionController
         }
         _preconnector.Warm(endpoints.Select(endpoint => endpoint is null ? null : new ApiClient(endpoint)));
     }
+
+    /// <summary>The PC woke: the connections opened before may be gone, so the next dictation warms them again.</summary>
+    public void ForgetConnections() => _preconnector.Forget();
 
     /// <summary>How long each speech-to-text route takes, kept while the app runs, so the backup is asked when a chunk is late.</summary>
     private readonly Dictionary<string, TranscriptionLatency> _latencies = new();

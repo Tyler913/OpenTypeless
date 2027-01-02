@@ -12,6 +12,12 @@ public interface ISpeechTranscriber
     Task<TranscriptionResult> TranscribeDetailedWithRetry(short[] samples, TranscriptionOptions options, RetryPolicy? policy = null,
                                                           Action<int, ApiException>? onRetry = null,
                                                           CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether a request would only wait for now, the provider having asked for that (see <see cref="RateLimitCooldown"/>):
+    /// nothing is sent ahead of time then.
+    /// </summary>
+    bool IsHeldBack(TranscriptionOptions options) => false;
 }
 
 /// <summary>A provider/model to transcribe with.</summary>
@@ -100,6 +106,8 @@ public sealed class TranscriptionPipeline
     private int _failureStreak;
     /// <summary>Failed chunks the provider turned down as it would any request (see <see cref="TypelessCore.ChunkCounts.Refused"/>).</summary>
     private readonly HashSet<int> _refusals = new();
+    /// <summary>Chunks whose last failure was the provider's rate limit: Finish's last round sends each just once more.</summary>
+    private readonly HashSet<int> _rateLimited = new();
     private readonly Dictionary<int, Task> _tasks = new();
     /// <summary>Usage of every successful request, retries of the same chunk included (each one was billed).</summary>
     private readonly List<RequestUsage> _usages = new();
@@ -365,7 +373,8 @@ public sealed class TranscriptionPipeline
 
     /// <summary>
     /// Flushes the remaining audio (<see cref="EndRecording"/>) and waits for every chunk. Failed chunks get one more full
-    /// retry round before giving up, so a brief network blip during a long dictation doesn't lose it.
+    /// retry round before giving up, so a brief network blip during a long dictation doesn't lose it; one that
+    /// failed on the provider's rate limit gets one more attempt, once that has passed, rather than four more uploads into it.
     /// </summary>
     public async Task<string> Finish()
     {
@@ -376,7 +385,7 @@ public sealed class TranscriptionPipeline
         var failed = FailedIndices().Where(index => { lock (_lock) return !_permanentFailures.Contains(index); }).ToList();
         if (failed.Count > 0 && !IsCancelled)
         {
-            foreach (var index in failed) Restart(index);
+            foreach (var index in failed) Restart(index, lastRound: true);
             await WaitForAll().ConfigureAwait(false);
         }
         if (IsCancelled) throw ApiException.Cancelled();
@@ -538,7 +547,7 @@ public sealed class TranscriptionPipeline
         Restart(chunk.Index);
     }
 
-    private void Restart(int index)
+    private void Restart(int index, bool lastRound = false)
     {
         Monitor.Enter(_lock);
         if (!_chunks.TryGetValue(index, out var chunk))
@@ -556,6 +565,7 @@ public sealed class TranscriptionPipeline
         }
         _results[index] = new ChunkState.Queued();
         _asked = true;
+        var once = lastRound && _rateLimited.Contains(index);
         var token = _cancellation.Token;
         var task = Task.Run(async () =>
         {
@@ -571,7 +581,7 @@ public sealed class TranscriptionPipeline
             }
             try
             {
-                outcome = await Run(chunk, token).ConfigureAwait(false);
+                outcome = await Run(chunk, token, once: once).ConfigureAwait(false);
             }
             finally
             {
@@ -682,6 +692,8 @@ public sealed class TranscriptionPipeline
         }
         if (_pauses.LastSpeechEnd(_stopPressedAt) is not { } lastSpeech
             || _pauses.SampleCount - lastSpeech < AudioFormat.SampleCount(PauseSeconds)) return;
+        // It would only wait, and add to what the provider counts; once that has passed, the pause may still be on.
+        if (_client.IsHeldBack(_options)) return;
         if (_chunker.Peek() is not { } chunk || chunk.Duration < 0.3 || AudioLevel.IsSilent(chunk.Samples)) return;
         if (_results.TryGetValue(chunk.Index, out var existing) && existing is ChunkState.Done) return;
 
@@ -783,14 +795,15 @@ public sealed class TranscriptionPipeline
     // MARK: - Requests
 
     /// <param name="report">False for a speculative tail: nothing is waiting on it yet, so the observer isn't told.</param>
-    private async Task<Outcome> Run(AudioChunk chunk, CancellationToken token, bool report = true)
+    /// <param name="once">A single attempt, with no retries.</param>
+    private async Task<Outcome> Run(AudioChunk chunk, CancellationToken token, bool report = true, bool once = false)
     {
         if (token.IsCancellationRequested) return new Outcome(new ChunkState.Failed(ApiException.Cancelled().Message), Permanent: true);
         if (report) _observer?.Invoke(chunk.Index, new ChunkState.Transcribing(1));
         if (_trimSilence) chunk = chunk.Trimmed();
         try
         {
-            var (result, route) = await Transcribe(chunk, token, report).ConfigureAwait(false);
+            var (result, route) = await Transcribe(chunk, token, report, once).ConfigureAwait(false);
             // The model on this PC bills nothing: its chunks cost nothing at the provider's price.
             if (result.Usage is { } usage && route != Answerer.Offline)
             {
@@ -802,18 +815,21 @@ public sealed class TranscriptionPipeline
         catch (Exception error)
         {
             var apiError = ApiException.From(error);
-            if (apiError.RefusesEveryRequest)
+            lock (_lock)
             {
-                lock (_lock) _refusals.Add(chunk.Index);
+                if (apiError.RefusesEveryRequest) _refusals.Add(chunk.Index);
+                if (apiError.IsRateLimit) _rateLimited.Add(chunk.Index); else _rateLimited.Remove(chunk.Index);
             }
             return new Outcome(new ChunkState.Failed(apiError.Message), Permanent: !apiError.IsRetryable);
         }
     }
 
     private Task<TranscriptionResult> Attempt(ISpeechTranscriber client, TranscriptionOptions options, AudioChunk chunk, CancellationToken token,
-                                              bool report, RetryPolicy? policy = null) =>
-        client.TranscribeDetailedWithRetry(
-            chunk.Samples, options, policy ?? ProviderPolicy,
+                                              bool report, RetryPolicy? policy = null, bool once = false)
+    {
+        policy ??= ProviderPolicy;
+        return client.TranscribeDetailedWithRetry(
+            chunk.Samples, options, once ? policy with { MaxAttempts = 1 } : policy,
             onRetry: (attempt, error) =>
             {
                 if (Environment.GetEnvironmentVariable("OPENTYPELESS_DEBUG") != null)
@@ -823,6 +839,7 @@ public sealed class TranscriptionPipeline
                 if (report) _observer?.Invoke(chunk.Index, new ChunkState.Transcribing(attempt + 1));
             },
             cancellationToken: token);
+    }
 
     /// <summary>
     /// The policy, and with the model on this PC to take over, no more retries once they can't help (see
@@ -848,16 +865,16 @@ public sealed class TranscriptionPipeline
     /// down or once the dictation has gone over to it, and on it too when the provider can't be reached for it: the rest
     /// of the dictation then goes there too, without waiting on the network again.
     /// </summary>
-    private async Task<(TranscriptionResult Result, Answerer Route)> Transcribe(AudioChunk chunk, CancellationToken token, bool report)
+    private async Task<(TranscriptionResult Result, Answerer Route)> Transcribe(AudioChunk chunk, CancellationToken token, bool report, bool once)
     {
-        if (_offline is not { } offline) return await TranscribeOnProvider(chunk, token, report).ConfigureAwait(false);
+        if (_offline is not { } offline) return await TranscribeOnProvider(chunk, token, report, once).ConfigureAwait(false);
         bool switched;
         lock (_lock) switched = _switchedOffline;
         if (!OfflineFallback.SkipsProvider(switched, offline.NetworkDown(), _offlineReady))
         {
             try
             {
-                return await TranscribeOnProvider(chunk, token, report).ConfigureAwait(false);
+                return await TranscribeOnProvider(chunk, token, report, once).ConfigureAwait(false);
             }
             catch (Exception failure) when (!token.IsCancellationRequested
                                             && OfflineFallback.TakesOver(ApiException.From(failure), retriesLeft: false,
@@ -880,18 +897,19 @@ public sealed class TranscriptionPipeline
     /// late (see <see cref="TranscriptionLatency"/>, and <see cref="RaceSeconds"/> for a chunk sent after the recording
     /// ended) and the recording has ended, and whichever answers first is used; the other is cancelled.
     /// </summary>
-    private async Task<(TranscriptionResult Result, Answerer Route)> TranscribeOnProvider(AudioChunk chunk, CancellationToken token, bool report)
+    private async Task<(TranscriptionResult Result, Answerer Route)> TranscribeOnProvider(AudioChunk chunk, CancellationToken token, bool report,
+                                                                                                 bool once)
     {
         var clock = Stopwatch.StartNew();
         if (_backup is not { } backup)
         {
-            var only = await Attempt(_client, _options, chunk, token, report).ConfigureAwait(false);
+            var only = await Attempt(_client, _options, chunk, token, report, once: once).ConfigureAwait(false);
             _latency.Record(clock.Elapsed.TotalSeconds, chunk.Duration);
             return (only, Answerer.Primary);
         }
         using var race = CancellationTokenSource.CreateLinkedTokenSource(token);
         // Each on the thread pool, so neither can hold up the other (or the timer) before its first await.
-        var primary = Task.Run(() => Attempt(_client, _options, chunk, race.Token, report), CancellationToken.None);
+        var primary = Task.Run(() => Attempt(_client, _options, chunk, race.Token, report, once: once), CancellationToken.None);
         var late = Late(HedgeDelay(chunk), race.Token);
         Task<TranscriptionResult>? second = null;
         Exception? primaryError = null;
@@ -928,7 +946,7 @@ public sealed class TranscriptionPipeline
                 }
                 if (askBackup && second == null)
                 {
-                    second = Task.Run(() => Attempt(backup.Client, backup.Options, chunk, race.Token, report), CancellationToken.None);
+                    second = Task.Run(() => Attempt(backup.Client, backup.Options, chunk, race.Token, report, once: once), CancellationToken.None);
                     pending.Add(second);
                 }
             }

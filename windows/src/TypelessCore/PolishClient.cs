@@ -142,6 +142,12 @@ public static class ReasoningConfig
         static JsonObject NoThinking() => new() { ["thinking"] = new JsonObject { ["type"] = "disabled" } };
         switch (provider)
         {
+            case ProviderId.OpenAI:
+                // GPT-5.6 thinks ("medium") unless told not to. Models that don't think turn the field down.
+                return model.StartsWith("gpt-5.6", StringComparison.Ordinal) ? Effort("none") : new JsonObject();
+            case ProviderId.Groq:
+                // GPT-OSS always thinks: "low" is its least.
+                return model.StartsWith("openai/gpt-oss", StringComparison.Ordinal) ? Effort("low") : new JsonObject();
             case ProviderId.Gemini:
                 // Gemini 3 can't stop thinking: the lowest level each takes ("minimal" only on Flash-Lite; 2.5 Flash stops).
                 if (model.StartsWith("gemini-2.5-flash", StringComparison.Ordinal)) return Effort("none");

@@ -117,6 +117,12 @@ public enum ReasoningConfig {
     public static func direct(provider: ProviderID, model: String) -> [String: Any] {
         let model = model.trimmingCharacters(in: .whitespaces).lowercased()
         switch provider {
+        case .openai:
+            // GPT-5.6 thinks ("medium") unless told not to. Models that don't think turn the field down.
+            return model.hasPrefix("gpt-5.6") ? ["reasoning_effort": "none"] : [:]
+        case .groq:
+            // GPT-OSS always thinks: "low" is its least.
+            return model.hasPrefix("openai/gpt-oss") ? ["reasoning_effort": "low"] : [:]
         case .gemini:
             // Gemini 3 can't stop thinking: the lowest level each takes ("minimal" only on Flash-Lite; 2.5 Flash stops).
             if model.hasPrefix("gemini-2.5-flash") { return ["reasoning_effort": "none"] }
@@ -141,7 +147,7 @@ public enum ReasoningConfig {
             return model.hasPrefix("kimi-k2") && !model.contains("code") ? ["thinking": ["type": "disabled"]] : [:]
         case .ollama:
             return ["reasoning_effort": "none"]
-        case .openrouter, .openai, .groq, .siliconflow, .deepgram, .elevenlabs, .lmstudio, .custom:
+        case .openrouter, .siliconflow, .deepgram, .elevenlabs, .lmstudio, .custom:
             return [:]
         }
     }

@@ -499,7 +499,12 @@ public sealed class MultipartForm
         var form = new MultipartForm();
         form.AddFile("file", "audio.wav", "audio/wav", wav);
         form.AddField("model", options.Model);
-        if (!string.IsNullOrEmpty(options.Language)) form.AddField("language", options.Language);
+        if (!string.IsNullOrEmpty(options.Language))
+        {
+            // OpenAI's gpt-transcribe takes a list instead, and not the two together.
+            var isList = options.Model.StartsWith("gpt-transcribe", StringComparison.OrdinalIgnoreCase);
+            form.AddField(isList ? "languages[]" : "language", options.Language);
+        }
         if (hints is { Style: VocabularyHints.Style.Prompt, Prompt: { Length: > 0 } prompt })
         {
             form.AddField("prompt", prompt);

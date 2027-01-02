@@ -109,6 +109,17 @@ public class VocabularyHintsTests
     }
 
     [Fact]
+    public void GptTranscribeTakesItsLanguageAsAList()
+    {
+        static string Text(string model) =>
+            Encoding.UTF8.GetString(MultipartForm.Transcription([0], new TranscriptionOptions(model, "de"), prompt: null).Body);
+        Assert.Contains("name=\"languages[]\"\r\n\r\nde\r\n", Text("gpt-transcribe"));
+        Assert.DoesNotContain("name=\"language\"", Text("gpt-transcribe"));
+        Assert.Contains("name=\"language\"\r\n\r\nde\r\n", Text("gpt-4o-transcribe"));
+        Assert.DoesNotContain("languages", Text("gpt-4o-transcribe"));
+    }
+
+    [Fact]
     public async Task ARejectedHintIsSentAgainWithoutIt()
     {
         var bodies = new List<string>();

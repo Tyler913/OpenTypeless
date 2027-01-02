@@ -147,9 +147,9 @@ public enum ProviderID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .anthropic: return "claude-haiku-5-5"
         case .mistral: return "mistral-small-latest"
         case .xai: return "grok-4.20-0309-non-reasoning"
-        case .dashscope: return "qwen-flash"
+        case .dashscope: return "qwen3.8-flash"
         case .zhipu: return "glm-4.7-flash"
-        case .moonshot: return "kimi-k2.6"
+        case .moonshot: return "kimi-k3.2-flash"
         case .volcengine: return "doubao-seed-2-1-lite-260915"
         case .deepgram, .elevenlabs, .ollama, .lmstudio, .custom: return ""
         }
@@ -266,8 +266,9 @@ public enum ProviderID: String, CaseIterable, Identifiable, Codable, Sendable {
     /// Whether the clean-up switches the model's reasoning off or to its minimum (see `ReasoningConfig.direct`).
     public var minimisesReasoning: Bool {
         switch self {
-        case .openrouter, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot, .volcengine, .ollama: return true
-        case .openai, .groq, .siliconflow, .deepgram, .elevenlabs, .lmstudio, .custom: return false
+        case .openrouter, .openai, .groq, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot, .volcengine,
+             .ollama: return true
+        case .siliconflow, .deepgram, .elevenlabs, .lmstudio, .custom: return false
         }
     }
 }

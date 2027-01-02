@@ -417,7 +417,10 @@ public struct MultipartForm {
         var form = MultipartForm()
         form.addFile("file", filename: "audio.wav", mimeType: "audio/wav", data: wav)
         form.addField("model", options.model)
-        if let language = options.language, !language.isEmpty { form.addField("language", language) }
+        if let language = options.language, !language.isEmpty {
+            // OpenAI's gpt-transcribe takes a list instead, and not the two together.
+            form.addField(options.model.lowercased().hasPrefix("gpt-transcribe") ? "languages[]" : "language", language)
+        }
         switch hints {
         case let .prompt(prompt)?: form.addField("prompt", prompt)
         // Mistral: the field once per term.

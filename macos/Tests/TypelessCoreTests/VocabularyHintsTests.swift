@@ -119,6 +119,14 @@ final class MockTranscriber: URLProtocol {
         #expect(String(decoding: form.body, as: UTF8.self).contains("name=\"prompt\"\r\n\r\nOpenTypeless\r\n"))
     }
 
+    @Test func gptTranscribeTakesItsLanguageAsAList() {
+        func text(_ model: String) -> String {
+            String(decoding: MultipartForm.transcription(wav: Data([0]), options: .init(model: model, language: "de"), prompt: nil).body, as: UTF8.self)
+        }
+        #expect(text("gpt-transcribe").contains("name=\"languages[]\"\r\n\r\nde\r\n") && !text("gpt-transcribe").contains("name=\"language\""))
+        #expect(text("gpt-4o-transcribe").contains("name=\"language\"\r\n\r\nde\r\n") && !text("gpt-4o-transcribe").contains("languages"))
+    }
+
     @Test func aRejectedHintIsSentAgainWithoutIt() async throws {
         MockTranscriber.lock.withLock { MockTranscriber.bodies = []; MockTranscriber.rejectHints = true }
         defer { MockTranscriber.lock.withLock { MockTranscriber.rejectHints = false } }

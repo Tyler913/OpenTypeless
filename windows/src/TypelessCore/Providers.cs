@@ -181,9 +181,9 @@ public static class ProviderIdExtensions
         ProviderId.Anthropic => "claude-haiku-5-5",
         ProviderId.Mistral => "mistral-small-latest",
         ProviderId.XAI => "grok-4.20-0309-non-reasoning",
-        ProviderId.DashScope => "qwen-flash",
+        ProviderId.DashScope => "qwen3.8-flash",
         ProviderId.Zhipu => "glm-4.7-flash",
-        ProviderId.Moonshot => "kimi-k2.6",
+        ProviderId.Moonshot => "kimi-k3.2-flash",
         ProviderId.Volcengine => "doubao-seed-2-1-lite-260915",
         _ => "",
     };
@@ -300,7 +300,8 @@ public static class ProviderIdExtensions
     public static bool ChatNeedsMaxTokens(this ProviderId id) => id == ProviderId.Anthropic;
 
     /// <summary>Whether the clean-up switches the model's reasoning off or to its minimum (see <see cref="ReasoningConfig.Direct"/>).</summary>
-    public static bool MinimisesReasoning(this ProviderId id) => id is ProviderId.OpenRouter or ProviderId.DeepSeek or ProviderId.Gemini
+    public static bool MinimisesReasoning(this ProviderId id) => id is ProviderId.OpenRouter or ProviderId.OpenAI
+        or ProviderId.Groq or ProviderId.DeepSeek or ProviderId.Gemini
         or ProviderId.Anthropic or ProviderId.Mistral or ProviderId.XAI or ProviderId.DashScope or ProviderId.Zhipu
         or ProviderId.Moonshot or ProviderId.Volcengine or ProviderId.Ollama;
 }

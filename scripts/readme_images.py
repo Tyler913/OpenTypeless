@@ -41,12 +41,13 @@ CAPTURES = {
     "windows-home": "windows/en-light-used/wide-en-home.png",
     "windows-providers": "windows/en-dark/default-en-settings-ai.png",
 }
-# The wall of pages, column by column: the Mac's dark, Windows' light. At the size the window opens at, which just has room
-# for the two columns: any wider, and a page this small is mostly empty.
+# The wall of pages, column by column: the Mac's dark, Windows' light, and each page once. At the size the window opens at,
+# which just has room for the two columns: any wider, and a page this small is mostly empty.
 WALL = [
-    ["macos/en-dark/default-en-modes.png", "windows/en-light-used/default-en-apps.png", "macos/en-dark/default-en-history.png"],
-    ["windows/en-light-used/default-en-home.png", "macos/en-dark/default-en-home.png", "windows/en-light-used/default-en-words.png"],
-    ["macos/en-dark/default-en-words.png", "windows/en-light-used/default-en-history.png", "macos/en-dark/default-en-settings-ai.png"],
+    ["macos/en-dark/default-en-history.png", "windows/en-light-used/default-en-modes.png"],
+    ["windows/en-light-used/default-en-home.png", "macos/en-dark/default-en-settings-ai.png",
+     "windows/en-light-used/default-en-apps.png"],
+    ["macos/en-dark/default-en-words.png", "windows/en-light-used/default-en-settings-recording.png"],
 ]
 
 

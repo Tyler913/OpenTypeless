@@ -169,7 +169,7 @@ public struct SSEParser {
         if payload == "[DONE]" { return [.done] }
         guard let data = payload.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
-        if object["error"] != nil {
+        if APIClient.carriesError(object) {
             return [.error(APIClient.errorMessage(from: data), status: APIClient.errorStatus(from: data))]
         }
         var events: [Event] = []
@@ -194,6 +194,8 @@ extension APIClient {
         public let truncated: Bool
         /// What the request used: as reported, or estimated from the text when the server said nothing.
         public var usage: RequestUsage? = nil
+        /// The stream ended without saying it had finished (see `isTruncated`).
+        var brokeOff = false
     }
 
     /// Clean-up output is short, so the wait is mostly time to first token: prefer the lowest-latency
@@ -336,29 +338,65 @@ extension APIClient {
         let limits = StreamLimits(idle: idle,
                                   total: totalTimeout ?? Self.polishTimeout(for: (options.selection ?? "") + transcript),
                                   firstToken: firstTokenTimeout)
-        let bareKey = Self.bareKey(endpoint.baseURL, options.model)
-        if Self.bareOnly.contains(bareKey) {
+        let key = Self.bareKey(endpoint.baseURL, options.model)
+        let first = try await polishOnce(transcript: transcript, options: options, key: key, limits: limits, onPartial: onPartial)
+        guard first.brokeOff else {
+            Self.endsUnsaid.remove(key)
+            return first
+        }
+        // The connection broke off cleanly, as a proxy's does: asked once more, since the transcript would go in as spoken
+        // otherwise. A server whose streams never say they have finished looks the same: after two in a row its model isn't
+        // asked twice again, until one does.
+        guard !Self.endsUnsaid.contains(key), !Task.isCancelled else { return first }
+        do {
+            let second = try await polishOnce(transcript: transcript, options: options, key: key, limits: limits, onPartial: onPartial)
+            if second.brokeOff { Self.endsUnsaid.insert(key) }
+            return second
+        } catch {
+            if Task.isCancelled || APIError.from(error) == .cancelled { throw error }
+            return first
+        }
+    }
+
+    /// One clean-up, sent again without its optional parameters when the server turns one of them down.
+    private func polishOnce(transcript: String, options: PolishOptions, key: String, limits: StreamLimits,
+                            onPartial: (@Sendable (String) -> Void)?) async throws -> PolishResult {
+        if Self.bareOnly.contains(key) {
             return try await streamPolish(transcript: transcript, options: options, includeOptional: false,
                                           limits: limits, onPartial: onPartial)
         }
         do {
             return try await streamPolish(transcript: transcript, options: options, includeOptional: true,
                                           limits: limits, onPartial: onPartial)
-        } catch let APIError.http(status, message) where status == 400 || status == 422 {
-            // A server rejecting an optional parameter: retry with the bare minimum request, and send that from now on.
-            let lower = message.lowercased()
-            guard ["temperature", "max_tokens", "reasoning", "thinking", "provider", "stream_options", "include_usage",
-                   "unsupported", "unrecognized", "unknown"]
-                .contains(where: lower.contains) else { throw APIError.http(status: status, message: message) }
-            Self.bareOnly.insert(bareKey)
-            return try await streamPolish(transcript: transcript, options: options, includeOptional: false,
-                                          limits: limits, onPartial: onPartial)
+        } catch let error as APIError {
+            guard case let .http(status, message, _) = error, status == 400 || status == 422,
+                  Self.namesOptionalParameter(message) else { throw error }
+            let result = try await streamPolish(transcript: transcript, options: options, includeOptional: false,
+                                                limits: limits, onPartial: onPartial)
+            // Only now is it known that the parameter was the trouble.
+            Self.bareOnly.insert(key)
+            return result
         }
+    }
+
+    /// Whether a 400's message (with the upstream provider's own, see `errorMessage`) is about a parameter only the full
+    /// request carries. By the parameter's name alone: "unknown" and "unsupported" are said of a model or a language too,
+    /// and OpenRouter starts whatever its hosts turn down with "Provider returned error". The cases are in
+    /// `testdata/network-cases.json`, read by both test suites.
+    static func namesOptionalParameter(_ message: String) -> Bool {
+        let lower = message.lowercased()
+        if ["temperature", "max_tokens", "reasoning", "thinking", "stream_options", "include_usage"]
+            .contains(where: lower.contains) { return true }
+        // An everyday word in these messages, and a key in the JSON some of them quote: only where it's named as a field.
+        return lower.range(of: #"(parameter|argument|field|key|property|input)s?:? ["'`]?provider\b|["'`]provider["'`](?!\s*:)|\bbody\.provider\b"#,
+                           options: .regularExpression) != nil
     }
 
     /// Endpoints and models that turned an optional parameter down (a reasoning switch the model doesn't take, say): their
     /// later clean-ups go out bare at once, instead of each one paying for the refusal first. Kept until the app quits.
     static let bareOnly = BareRequests()
+    /// Endpoints and models whose last two streams in a row ended without saying they had finished (see `polish`).
+    static let endsUnsaid = BareRequests()
 
     static func bareKey(_ baseURL: URL, _ model: String) -> String {
         var base = baseURL.absoluteString
@@ -366,12 +404,13 @@ extension APIClient {
         return base + "\n" + model
     }
 
-    /// The set behind `bareOnly`, safe to use from any task.
+    /// The set behind `bareOnly` and `endsUnsaid`, safe to use from any task.
     final class BareRequests: @unchecked Sendable {
         private let lock = NSLock()
         private var keys: Set<String> = []
         func contains(_ key: String) -> Bool { lock.withLock { keys.contains(key) } }
         func insert(_ key: String) { lock.withLock { _ = keys.insert(key) } }
+        func remove(_ key: String) { lock.withLock { _ = keys.remove(key) } }
     }
 
     private struct StreamLimits: Sendable {
@@ -451,14 +490,14 @@ extension APIClient {
         guard (200..<300).contains(http.statusCode) else {
             var data = Data()
             for try await byte in bytes { data.append(byte); if data.count > 4096 { break } }
-            throw APIError.http(status: http.statusCode, message: APIClient.errorMessage(from: data))
+            throw APIClient.failure(http, body: data)
         }
         let parser = SSEParser()
         var text = ""
         var finishReason: String?
         var receivedDone = false
         var usage: RequestUsage?
-        loop: for try await line in bytes.lines {
+        loop: for try await line in ByteLines(bytes) {
             for event in parser.parse(line: line) {
                 switch event {
                 case let .content(piece):
@@ -494,7 +533,7 @@ extension APIClient {
             usage = APIClient.estimatedUsage(messages: messages, output: text)
         }
         return PolishResult(text: cleaned, truncated: isTruncated(finishReason: finishReason, receivedDone: receivedDone),
-                            usage: usage)
+                            usage: usage, brokeOff: finishReason == nil && !receivedDone)
     }
 
     /// An answer stopped by the output limit or a content filter is incomplete, and so is a stream that ended without

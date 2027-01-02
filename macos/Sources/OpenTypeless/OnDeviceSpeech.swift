@@ -14,17 +14,25 @@ final class NetworkStatus: @unchecked Sendable {
     private let monitor = NWPathMonitor()
     private let lock = NSLock()
     private var down = false
+    private var changed: (@Sendable () -> Void)?
 
     private init() {
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self else { return }
             // `.requiresConnection` (a VPN on demand, say) may come up as the request goes out: not down.
-            self.lock.withLock { self.down = path.status == .unsatisfied }
+            let changed = self.lock.withLock { () -> (@Sendable () -> Void)? in
+                self.down = path.status == .unsatisfied
+                return self.changed
+            }
+            changed?()
         }
         monitor.start(queue: DispatchQueue(label: "local.opentypeless.network-status"))
     }
 
     var isDown: Bool { lock.withLock { down } }
+
+    /// Called, on a background thread, whenever the network changes: up or down, another Wi-Fi, a VPN.
+    func onChange(_ handler: @escaping @Sendable () -> Void) { lock.withLock { changed = handler } }
 }
 
 /// The speech models of the recognizer on this Mac: which language each dictation is recognised in, and downloading a

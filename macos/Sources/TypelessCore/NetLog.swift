@@ -54,7 +54,7 @@ extension APIError {
     /// What went wrong, without the error's message, for the log: `http 429`, `timeout`, `offline (noConnection)`.
     public var logKind: String {
         switch self {
-        case let .http(status, _): return "http \(status)"
+        case let .http(status, _, _): return "http \(status)"
         case .network: return "network"
         case let .offline(failure, _): return "offline (\(failure.rawValue))"
         case .timeout: return "timeout"

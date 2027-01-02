@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace TypelessCore;
 
@@ -203,7 +204,7 @@ public sealed class SseParser
         JsonObject? obj;
         try { obj = JsonNode.Parse(payload) as JsonObject; } catch (JsonException) { return events; }
         if (obj is null) return events;
-        if (obj.ContainsKey("error"))
+        if (ApiClient.CarriesError(obj))
         {
             var bytes = Encoding.UTF8.GetBytes(payload);
             events.Add(new SseEvent.Error(ApiClient.ErrorMessage(bytes), ApiClient.ErrorStatus(bytes)));
@@ -226,7 +227,8 @@ public sealed class SseParser
 }
 
 /// <param name="Usage">What the request used: as reported, or estimated from the text when the server said nothing.</param>
-public sealed record PolishResult(string Text, bool Truncated, RequestUsage? Usage = null);
+/// <param name="BrokeOff">The stream ended without saying it had finished (see <see cref="ApiClient.IsTruncated"/>).</param>
+public sealed record PolishResult(string Text, bool Truncated, RequestUsage? Usage = null, bool BrokeOff = false);
 
 public sealed partial class ApiClient
 {
@@ -400,22 +402,61 @@ public sealed partial class ApiClient
         // never cuts a first-token deadline longer than the clean-up's short (WO-165): a mode's can be longer than it.
         var idle = firstTokenTimeout > PolishFirstTokenTimeout ? Math.Max(idleTimeout, firstTokenTimeout) : idleTimeout;
         var limits = new StreamLimits(idle, totalTimeout ?? PolishTimeout((options.Selection ?? "") + transcript), firstTokenTimeout);
-        var bareKey = BareKey(options.Model);
-        if (BareOnly.ContainsKey(bareKey))
+        var key = BareKey(options.Model);
+        var first = await PolishOnce(transcript, options, key, limits, onPartial, cancellationToken).ConfigureAwait(false);
+        if (!first.BrokeOff)
+        {
+            EndsUnsaid.TryRemove(key, out _);
+            return first;
+        }
+        // The connection broke off cleanly, as a proxy's does: asked once more, since the transcript would go in as spoken
+        // otherwise. A server whose streams never say they have finished looks the same: after two in a row its model isn't
+        // asked twice again, until one does.
+        if (EndsUnsaid.ContainsKey(key) || cancellationToken.IsCancellationRequested) return first;
+        try
+        {
+            var second = await PolishOnce(transcript, options, key, limits, onPartial, cancellationToken).ConfigureAwait(false);
+            if (second.BrokeOff) EndsUnsaid.TryAdd(key, 0);
+            return second;
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested && !ApiException.From(error).IsCancelled)
+        {
+            return first;
+        }
+    }
+
+    /// <summary>One clean-up, sent again without its optional parameters when the server turns one of them down.</summary>
+    private async Task<PolishResult> PolishOnce(string transcript, PolishOptions options, string key, StreamLimits limits,
+                                                Action<string>? onPartial, CancellationToken cancellationToken)
+    {
+        if (BareOnly.ContainsKey(key))
             return await StreamPolish(transcript, options, false, limits, onPartial, cancellationToken).ConfigureAwait(false);
         try
         {
             return await StreamPolish(transcript, options, true, limits, onPartial, cancellationToken).ConfigureAwait(false);
         }
-        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422)
+        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422 && NamesOptionalParameter(error.Detail))
         {
-            // A server rejecting an optional parameter: retry with the bare minimum request, and send that from now on.
-            var lower = error.Detail.ToLowerInvariant();
-            if (!new[] { "temperature", "max_tokens", "reasoning", "thinking", "provider", "stream_options", "include_usage", "unsupported", "unrecognized", "unknown" }
-                    .Any(lower.Contains)) throw;
-            BareOnly.TryAdd(bareKey, 0);
-            return await StreamPolish(transcript, options, false, limits, onPartial, cancellationToken).ConfigureAwait(false);
+            var result = await StreamPolish(transcript, options, false, limits, onPartial, cancellationToken).ConfigureAwait(false);
+            // Only now is it known that the parameter was the trouble.
+            BareOnly.TryAdd(key, 0);
+            return result;
         }
+    }
+
+    /// <summary>
+    /// Whether a 400's message (with the upstream provider's own, see <see cref="ErrorMessage"/>) is about a parameter only
+    /// the full request carries. By the parameter's name alone: "unknown" and "unsupported" are said of a model or a
+    /// language too, and OpenRouter starts whatever its hosts turn down with "Provider returned error". The cases are in
+    /// <c>testdata/network-cases.json</c>, read by both test suites.
+    /// </summary>
+    internal static bool NamesOptionalParameter(string message)
+    {
+        var lower = message.ToLowerInvariant();
+        if (new[] { "temperature", "max_tokens", "reasoning", "thinking", "stream_options", "include_usage" }.Any(lower.Contains)) return true;
+        // An everyday word in these messages, and a key in the JSON some of them quote: only where it's named as a field.
+        return Regex.IsMatch(lower, @"(parameter|argument|field|key|property|input)s?:? [""'`]?provider\b|[""'`]provider[""'`](?!\s*:)|\bbody\.provider\b",
+                             RegexOptions.CultureInvariant);
     }
 
     /// <summary>
@@ -423,6 +464,9 @@ public sealed partial class ApiClient
     /// later clean-ups go out bare at once, instead of each one paying for the refusal first. Kept until the app quits.
     /// </summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> BareOnly = new();
+
+    /// <summary>Endpoints and models whose last two streams in a row ended without saying they had finished (see <see cref="Polish"/>).</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> EndsUnsaid = new();
 
     private string BareKey(string model) => Endpoint.BaseUrl.AbsoluteUri.TrimEnd('/') + "\n" + model;
 
@@ -463,7 +507,7 @@ public sealed partial class ApiClient
                             if (n == 0) break;
                             read += n;
                         }
-                        throw ApiException.Http((int)response.StatusCode, ErrorMessage(buffer.AsSpan(0, read)));
+                        throw Failure(response.StatusCode, buffer.AsSpan(0, read), RetryAfterHeader.Seconds(response));
                     }
                     using var reader = new StreamReader(stream, Encoding.UTF8);
                     var parser = new SseParser();
@@ -522,7 +566,8 @@ public sealed partial class ApiClient
                     {
                         usage = EstimatedUsage(body, text.ToString());
                     }
-                    return new PolishResult(cleaned, IsTruncated(finishReason, receivedDone), usage);
+                    return new PolishResult(cleaned, IsTruncated(finishReason, receivedDone), usage,
+                                            BrokeOff: finishReason is null && !receivedDone);
                 }
             }
             catch (Exception error) when ((error is OperationCanceledException or IOException)
@@ -568,6 +613,7 @@ public sealed partial class ApiClient
 /// <summary>
 /// An inactivity timeout: each awaited step must make progress within <c>seconds</c>, like URLSession's
 /// <c>timeoutInterval</c>. A stall surfaces as a timeout (<see cref="ApiErrorKind.Timeout"/>), which the clean-up doesn't retry.
+/// A connection that couldn't be made in time isn't one (see <see cref="ApiException.From"/>).
 /// </summary>
 internal sealed class IdleTimer : IDisposable
 {
@@ -589,7 +635,7 @@ internal sealed class IdleTimer : IDisposable
         {
             return await step(_cts.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!_outer.IsCancellationRequested)
+        catch (OperationCanceledException stopped) when (!_outer.IsCancellationRequested && stopped.InnerException is not TimeoutException)
         {
             throw ApiException.TimedOut(_seconds);
         }

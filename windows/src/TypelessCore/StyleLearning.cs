@@ -315,20 +315,20 @@ public sealed partial class ApiClient
     {
         var body = StyleBody(sample, options, includeOptional);
         var request = Request("chat/completions", JsonContent(body));
-        var (status, data) = await Timeouts.WithTimeout(90, async ct =>
+        var (status, data, retryAfter) = await Timeouts.WithTimeout(90, async ct =>
         {
             using (request)
             using (var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false))
             {
-                return (response.StatusCode, await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false));
+                return (response.StatusCode, await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false), RetryAfterHeader.Seconds(response));
             }
         }, cancellationToken).ConfigureAwait(false);
-        if (!IsSuccess(status)) throw ApiException.Http(HttpStatus((int)status, data), ErrorMessage(data));
+        if (!IsSuccess(status)) throw Failure(status, data, retryAfter);
         JsonObject? obj = null;
         try { obj = JsonNode.Parse(data) as JsonObject; } catch (JsonException) { }
         if (obj is null) throw ApiException.BadResponse(Utf8Prefix(data, 200) ?? "");
         // Some upstream failures arrive as 200 with an error body.
-        if (obj.ContainsKey("error")) throw ApiException.Http(ErrorStatus(data) ?? 502, ErrorMessage(data));
+        if (CarriesError(obj)) throw ApiException.Http(ErrorStatus(data) ?? 502, ErrorMessage(data));
         var choice = (obj["choices"] as JsonArray)?.FirstOrDefault() as JsonObject;
         var text = TryString((choice?["message"] as JsonObject)?["content"], out var content) ? content : "";
         var finishReason = TryString(choice?["finish_reason"], out var reason) ? reason : null;

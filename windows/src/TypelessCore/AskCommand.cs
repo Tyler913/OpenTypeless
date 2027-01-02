@@ -195,7 +195,7 @@ public static class AskCommand
                                                   Action<string>? onPartial = null, CancellationToken cancellationToken = default,
                                                   RequestMeter? meter = null)
     {
-        var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false);
+        var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false, LongestWait: RetryPolicy.CleanUpLongestWait);
         return Run(question, (partial, token) => policy.Run(
                        (_, ct) => HedgedPolish.Run(question, primary, backup, cancellationToken: ct, onPartial: partial, meter: meter),
                        cancellationToken: token),

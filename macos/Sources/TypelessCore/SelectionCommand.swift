@@ -131,7 +131,7 @@ public enum SelectionCommand {
         meter: RequestMeter? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> SegmentedPolishResult {
-        let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false)
+        let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false, longestWait: RetryPolicy.cleanUpLongestWait)
         return try await run(instruction: instruction, selection: primary.options.selection ?? "", polish: { partial in
             try await policy.run { _ in
                 try await HedgedPolish.run(transcript: instruction, primary: primary, backup: backup, meter: meter,

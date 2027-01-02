@@ -14,6 +14,8 @@ public sealed class MockOpenRouter : HttpMessageHandler
     public static Func<HttpRequestMessage, byte[], (int Status, byte[] Body)>? Handler;
     /// <summary>Seconds to hold a response back, without blocking a thread, so other requests aren't held up.</summary>
     public static Func<byte[], double>? Delay;
+    /// <summary>A <c>Retry-After</c> for a response with this status; none when unset or null.</summary>
+    public static Func<int, string?>? RetryAfter;
     public static readonly object Lock = new();
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -22,7 +24,9 @@ public sealed class MockOpenRouter : HttpMessageHandler
         var (status, data) = Handler!(request, body);
         var wait = Delay?.Invoke(body) ?? 0;
         if (wait > 0) await Task.Delay(TimeSpan.FromSeconds(wait), cancellationToken);
-        return new HttpResponseMessage((HttpStatusCode)status) { Content = new ByteArrayContent(data), RequestMessage = request };
+        var response = new HttpResponseMessage((HttpStatusCode)status) { Content = new ByteArrayContent(data), RequestMessage = request };
+        if (RetryAfter?.Invoke(status) is { } seconds) response.Headers.TryAddWithoutValidation("Retry-After", seconds);
+        return response;
     }
 
     public static HttpClient Client() => new(new MockOpenRouter()) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };

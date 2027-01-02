@@ -150,4 +150,10 @@ public sealed class ScratchpadStore
         }
         AppDataWrites.Queue.Enqueue(_path, System.Text.Encoding.UTF8.GetBytes(Notes.ToJson()));
     }
+
+    /// <summary>Writes an edit still waiting for its save, if there is one: Windows is ending the session.</summary>
+    public static void SavePending()
+    {
+        if (_shared is { _saveTimer.IsRunning: true } store) store.Save();
+    }
 }

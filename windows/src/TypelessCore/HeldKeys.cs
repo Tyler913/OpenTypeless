@@ -17,6 +17,9 @@ public sealed class HeldKeys
     /// <summary>Keys that were still repeating when another one went down: only the last key pressed repeats, so their silence says nothing.</summary>
     private readonly HashSet<int> _silenced = new();
 
+    /// <summary>Keys seen repeating since they were pressed: only their silence means anything.</summary>
+    private readonly HashSet<int> _repeating = new();
+
     /// <summary>
     /// Notes <paramref name="key"/> going down or up at <paramref name="time"/> (the hook's 32-bit millisecond tick
     /// count, which wraps every 49.7 days); returns whether a key-down is an auto-repeat.
@@ -29,11 +32,17 @@ public sealed class HeldKeys
             if (!down)
             {
                 _down.Remove(key);
+                _repeating.Remove(key);
                 return false;
             }
             var repeat = _down.TryGetValue(key, out var last) && unchecked(time - last) < TimeoutMs;
-            if (!repeat)
+            if (repeat)
             {
+                _repeating.Add(key);
+            }
+            else
+            {
+                _repeating.Remove(key);
                 foreach (var (other, at) in _down)
                 {
                     if (other != key && unchecked(time - at) < TimeoutMs) _silenced.Add(other);
@@ -57,5 +66,20 @@ public sealed class HeldKeys
     public bool MayBeHeld(int key, uint now)
     {
         lock (_down) return _down.TryGetValue(key, out var last) && (unchecked(now - last) < TimeoutMs || _silenced.Contains(key));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="key"/> was repeating and has gone silent, with no other key pressed meanwhile to silence it:
+    /// its key-up went by unseen (a UAC prompt or an administrator's window had the keyboard). Surer than
+    /// <see cref="IsHeld"/> saying no: a key sent by a mouse's own software never repeats, nor does any with repeats
+    /// turned off in Windows, and is held all the same. Sure enough to end a recording by, seconds into it.
+    /// </summary>
+    public bool StoppedRepeating(int key, uint now)
+    {
+        lock (_down)
+        {
+            return _repeating.Contains(key) && !_silenced.Contains(key)
+                   && _down.TryGetValue(key, out var last) && unchecked(now - last) >= TimeoutMs;
+        }
     }
 }

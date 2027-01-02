@@ -146,7 +146,8 @@ public partial class App : Application
             UpdateSendKey();
             _tray.SetState(_controller.State);
             if (_controller.State != TypelessCore.SessionPhase.Idle) return;
-            Updater.Shared.SessionBecameIdle();
+            // Once the dictation that just ended is in History: a pending "Restart to update" quits the app there and then.
+            _dispatcher?.TryEnqueue(DispatcherQueuePriority.Low, Updater.Shared.SessionBecameIdle);
             _dispatcher?.TryEnqueue(ScheduleIdleTrim);
             // A warm microphone that failed during the dictation is opened again.
             _dispatcher?.TryEnqueue(_controller.UpdateWarmMicrophone);

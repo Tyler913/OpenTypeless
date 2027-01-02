@@ -25,12 +25,12 @@ public sealed class TrayIcon : IDisposable
     public event Action? Suspending;
     /// <summary>The PC woke from sleep (for <see cref="Services.StallWatch"/>, which resumes).</summary>
     public event Action? Resumed;
-    /// <summary>The screen was locked or the PC is going to sleep (which of them, for the log).</summary>
+    /// <summary>The screen was locked, the session disconnected, or the PC is going to sleep (which of them, for the log).</summary>
     public event Action<string>? Locked;
-    /// <summary>This session was unlocked again, or woke from sleep without being locked.</summary>
+    /// <summary>This session was unlocked again, or connected again or woke from sleep without being locked.</summary>
     public event Action? Unlocked;
-    /// <summary>Between this session locking and unlocking (Windows locks it as it sleeps when sign-in is required).</summary>
-    private bool _sessionLocked;
+    /// <summary>Whether someone is at this session (Windows locks it as it sleeps when sign-in is required).</summary>
+    private readonly TypelessCore.SessionAway _away = new();
 
     public nint Hwnd { get; }
 
@@ -44,6 +44,12 @@ public sealed class TrayIcon : IDisposable
     private TypelessCore.SessionPhase _state = TypelessCore.SessionPhase.Idle;
     private nint _icon;
     private bool _added;
+
+    /// <summary>The timer on <see cref="Hwnd"/> that adds the icon again, and how often it still will.</summary>
+    private const nuint AddTimer = 1;
+    private const uint AddIntervalMs = 3000;
+    private const int AddAttempts = 100;
+    private int _addAttemptsLeft;
 
     public TrayIcon()
     {
@@ -72,7 +78,7 @@ public sealed class TrayIcon : IDisposable
     public void SetState(TypelessCore.SessionPhase state)
     {
         _state = state;
-        Update(Win32.NIM_MODIFY);
+        Refresh();
     }
 
     /// <summary>Screen rectangle of the icon (physical pixels), or null if the shell can't tell.</summary>
@@ -82,15 +88,54 @@ public sealed class TrayIcon : IDisposable
         return Win32.Shell_NotifyIconGetRect(ref id, out var rect) == 0 ? rect : null;
     }
 
+    /// <summary>
+    /// Adds the icon. Explorer, busy at sign-in, may be too slow to answer, which fails as if it had said no: then it's tried
+    /// again every three seconds, for five minutes. After that "TaskbarCreated" brings it, or the next change of state.
+    /// </summary>
     private void Add()
     {
-        _added = Update(Win32.NIM_ADD);
-        if (_added)
-        {
-            var data = Data();
-            data.uVersion = Win32.NOTIFYICON_VERSION_4;
-            Win32.Shell_NotifyIcon(Win32.NIM_SETVERSION, ref data);
-        }
+        if (TryAdd()) StopAdding(); else AddSoon();
+    }
+
+    private bool TryAdd()
+    {
+        // An icon a slow Explorer did add after all can't be added twice, only changed.
+        _added = Update(Win32.NIM_ADD) || Update(Win32.NIM_MODIFY);
+        if (!_added) return false;
+        var data = Data();
+        data.uVersion = Win32.NOTIFYICON_VERSION_4;
+        Win32.Shell_NotifyIcon(Win32.NIM_SETVERSION, ref data);
+        return true;
+    }
+
+    /// <summary>The icon as it is now; one Explorer no longer knows is added again.</summary>
+    private void Refresh()
+    {
+        if (!_added || !Update(Win32.NIM_MODIFY)) AddSoon();
+    }
+
+    private void AddSoon()
+    {
+        if (_addAttemptsLeft > 0) return; // already trying
+        Services.AppLog.Info("tray", "icon not there, trying again");
+        _addAttemptsLeft = AddAttempts;
+        Win32.SetTimer(Hwnd, AddTimer, AddIntervalMs, 0);
+    }
+
+    private void StopAdding()
+    {
+        _addAttemptsLeft = 0;
+        Win32.KillTimer(Hwnd, AddTimer);
+    }
+
+    private void AddAgain()
+    {
+        _addAttemptsLeft--;
+        // Not asked while there's no taskbar or it doesn't answer: the UI thread would wait for it, seconds each time.
+        var taskbar = Win32.FindWindow("Shell_TrayWnd", null);
+        var added = taskbar != 0 && !Win32.IsHungAppWindow(taskbar) && TryAdd();
+        if (added) Services.AppLog.Info("tray", "icon added");
+        if (added || _addAttemptsLeft <= 0) StopAdding();
     }
 
     private bool Update(uint message)
@@ -153,20 +198,31 @@ public sealed class TrayIcon : IDisposable
             Add(); // Explorer restarted
             return 0;
         }
-        if (msg == Win32.WM_WTSSESSION_CHANGE && (int)wParam == Win32.WTS_SESSION_LOCK)
+        if (msg == Win32.WM_TIMER && (nuint)wParam == AddTimer)
         {
-            _sessionLocked = true;
-            Services.AppLog.Info("system", "session locked");
-            Locked?.Invoke("screen locked");
+            AddAgain();
+            return 0;
         }
-        if (msg == Win32.WM_WTSSESSION_CHANGE && (int)wParam == Win32.WTS_SESSION_UNLOCK)
+        if (msg == Win32.WM_WTSSESSION_CHANGE)
         {
-            _sessionLocked = false;
-            Services.AppLog.Info("system", "session unlocked");
-            Unlocked?.Invoke();
+            switch ((int)wParam)
+            {
+                case Win32.WTS_SESSION_LOCK:
+                    SessionChanged(TypelessCore.SessionAway.Event.Locked, "session locked", "screen locked");
+                    break;
+                case Win32.WTS_SESSION_UNLOCK:
+                    SessionChanged(TypelessCore.SessionAway.Event.Unlocked, "session unlocked");
+                    break;
+                // Another user switched to, or the remote desktop closed: it may bring no lock, and a recording would go on.
+                case Win32.WTS_CONSOLE_DISCONNECT or Win32.WTS_REMOTE_DISCONNECT:
+                    SessionChanged(TypelessCore.SessionAway.Event.Disconnected, "session disconnected", "session disconnected");
+                    break;
+                case Win32.WTS_CONSOLE_CONNECT or Win32.WTS_REMOTE_CONNECT:
+                    SessionChanged(TypelessCore.SessionAway.Event.Connected, "session connected");
+                    break;
+            }
         }
-        // Waking without the sign-in screen (it isn't required after sleep) brings no unlock: the resume is the unlock.
-        if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMRESUMEAUTOMATIC && !_sessionLocked) Unlocked?.Invoke();
+        if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMRESUMEAUTOMATIC) SessionChanged(TypelessCore.SessionAway.Event.Woke);
         if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMRESUMEAUTOMATIC)
         {
             Services.AppLog.Info("system", "wake");
@@ -178,15 +234,40 @@ public sealed class TrayIcon : IDisposable
             Locked?.Invoke("going to sleep");
             Suspending?.Invoke();
         }
-        // WM_ENDSESSION: Windows is signing out or shutting down and ends the app; that's a normal quit, not a crash. History,
-        // the usage ledger and the settings still waiting are written first (two seconds at most for each file's queue).
-        if (msg == 0x0016 && wParam != 0) { Services.StallWatch.Shared.Stop(); Services.AppDataWrites.Queue.Flush(); Services.AppSettings.Shared.Flush(); Services.AppLog.Quit("session ended"); }
+        // WM_ENDSESSION: Windows is signing out or shutting down and ends the app; that's a normal quit, not a crash. What's
+        // still waiting is written first, as at a quit: the Scratchpad's last keystrokes, the settings, History and the usage
+        // ledger (two seconds at most for each of the two queues).
+        if (msg == 0x0016 && wParam != 0)
+        {
+            Services.StallWatch.Shared.Stop();
+            Services.GuardedDispatch.Run("session-end.scratchpad", Services.ScratchpadStore.SavePending);
+            Services.GuardedDispatch.Run("session-end.settings", Services.AppSettings.Shared.Flush);
+            Services.AppDataWrites.Queue.Flush();
+            Services.AppLog.Quit("session ended");
+        }
         if (Input.TextInserter.HandleClipboardMessage(hwnd, msg, wParam)) return 0;
         if (msg is WM_SETTINGCHANGE or WM_DPICHANGED or WM_DISPLAYCHANGE)
         {
-            Update(Win32.NIM_MODIFY); // light/dark taskbar or scale changed
+            Refresh(); // light/dark taskbar or scale changed
         }
         return Win32.DefWindowProc(hwnd, msg, wParam, lParam);
+    }
+
+    /// <summary>Someone left this session or came back to it: the recording, the microphone and the hotkey go by that.</summary>
+    /// <param name="log">The line in the log, if it has one of its own here.</param>
+    /// <param name="reason">Why a recording is stopped, for the log.</param>
+    private void SessionChanged(TypelessCore.SessionAway.Event what, string? log = null, string reason = "")
+    {
+        if (log != null) Services.AppLog.Info("system", log);
+        switch (_away.Note(what))
+        {
+            case TypelessCore.SessionAway.Change.Away:
+                Locked?.Invoke(reason);
+                break;
+            case TypelessCore.SessionAway.Change.Back:
+                Unlocked?.Invoke();
+                break;
+        }
     }
 
     private static Win32.RECT CursorRect()

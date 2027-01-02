@@ -25,6 +25,8 @@ public static class TextInserter
         Pasted,
         /// <summary>Ctrl+V was sent but nothing read the text; it's on the clipboard.</summary>
         NotPasted,
+        /// <summary>Nothing was pasted, and the text isn't on the clipboard either: another app holds it, or put its own content there.</summary>
+        NotCopied,
         /// <summary>
         /// The paste was no longer wanted when Ctrl+V was due, so it wasn't sent; the clipboard is as it was (or holds
         /// the text, when it wasn't to be restored).
@@ -53,6 +55,64 @@ public static class TextInserter
 
     /// <summary>Whether the clipboard still holds what <paramref name="promise"/> put there.</summary>
     private static bool IsOurs(Promise promise) => _promise == promise && Win32.GetClipboardSequenceNumber() == promise.Sequence;
+
+    private const string LeftAlone = "changed by another app, left alone";
+
+    /// <summary>
+    /// Tries <paramref name="attempt"/>, which fails while another app has the clipboard open, until it works or about two
+    /// seconds have gone, with the UI thread free in between. Stops once <paramref name="wanted"/>, asked before each try,
+    /// says no. Returns whether it worked. The first try is made at once: nothing else runs before it.
+    /// </summary>
+    private static async Task<bool> Persist(string step, Func<bool> attempt, Func<bool>? wanted = null)
+    {
+        var clock = Stopwatch.StartNew();
+        while (wanted == null || wanted())
+        {
+            bool done;
+            using (Services.AppLog.During(step)) done = attempt();
+            if (done) return true;
+            if (!ClipboardKeep.TriesAgain(ClipboardKeep.Gap.Busy, clock.Elapsed)) return false;
+            await Task.Delay(ClipboardKeep.RetryDelay);
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The user's clipboard, to put back later. Tried again while another app has it open, or its owner is still making
+    /// what it holds (what it made for the last try is there at once for the next). Ask <see cref="ClipboardSnapshot.Gap"/>
+    /// before counting on it.
+    /// </summary>
+    private static async Task<ClipboardSnapshot> TakeSnapshot()
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            ClipboardSnapshot snapshot;
+            using (Services.AppLog.During("clipboard.snapshot")) snapshot = ClipboardSnapshot.Take();
+            if (!ClipboardKeep.TriesAgain(snapshot.Gap, clock.Elapsed)) return snapshot;
+            await Task.Delay(ClipboardKeep.RetryDelay);
+        }
+    }
+
+    /// <summary>
+    /// Puts back what the user had (<paramref name="saved"/>), or else leaves <paramref name="plain"/> there, in place of
+    /// the text on offer. The offer stands until that has worked, so a clipboard another app holds open loses nothing:
+    /// still held after two seconds, the text stays on offer. Returns what became of it, for the log:
+    /// <paramref name="done"/> when it worked.
+    /// </summary>
+    private static async Task<string> TakeBack(Promise promise, ClipboardSnapshot? saved, string plain, string done)
+    {
+        // Emptying the clipboard takes the offer off it (WM_DESTROYCLIPBOARD); until then it's ours.
+        if (await Persist("clipboard.restore", () => saved?.Restore() ?? ClipboardSnapshot.SetText(plain, transient: false, attempts: 1),
+                          () => IsOurs(promise)))
+        {
+            if (_promise == promise) _promise = null;
+            return done;
+        }
+        if (!IsOurs(promise)) return LeftAlone;
+        promise.Text = plain;
+        return "still offers the text: another app holds it open";
+    }
 
     /// <param name="shouldPaste">
     /// Asked before the clipboard is touched, and again right before Ctrl+V goes out (the dictation may have been
@@ -89,24 +149,29 @@ public static class TextInserter
         if (ClipboardOwner == 0)
         {
             // No owner window (never in the app itself): paste eagerly and assume it landed.
-            ClipboardSnapshot.SetText(plain != text && stillFits != null && !await stillFits() ? plain : text, transient: false);
+            if (!await Copy(plain != text && stillFits != null && !await stillFits() ? plain : text)) return (Outcome.NotCopied, "held by another app");
             await Task.Delay(60);
             if (shouldPaste?.Invoke() == false) return (Outcome.Skipped, "holds the text");
             PostControlV();
             return (Outcome.Pasted, "holds the text (no owner window)");
         }
 
-        ClipboardSnapshot? saved;
-        using (Services.AppLog.During("clipboard.snapshot")) saved = restoreClipboard ? ClipboardSnapshot.Take() : null;
-        // Set only after offering: emptying the clipboard tells its previous owner (often this app) it's gone.
-        _promise = null;
-        bool offered;
-        using (Services.AppLog.During("clipboard.write")) offered = ClipboardSnapshot.OfferText(ClipboardOwner);
-        if (!offered)
+        // What can't be kept whole isn't put back: the text stays there instead, as with "Restore clipboard" off.
+        ClipboardSnapshot? saved = null;
+        var afterwards = "holds the text (restore is off)";
+        if (restoreClipboard)
         {
-            using (Services.AppLog.During("clipboard.write")) CopyToClipboard(plain);
-            return (Outcome.NotPasted, "holds the text (couldn't offer it)");
+            var snapshot = await TakeSnapshot();
+            if (shouldPaste?.Invoke() == false) return (Outcome.Skipped, "untouched");
+            if (snapshot.Gap == ClipboardKeep.Gap.None) saved = snapshot;
+            afterwards = saved != null ? "restored" : $"holds the text (what was there couldn't be kept: {snapshot.Gap})";
         }
+        if (!await Persist("clipboard.write", () => ClipboardSnapshot.OfferText(ClipboardOwner), () => shouldPaste?.Invoke() != false))
+        {
+            if (shouldPaste?.Invoke() == false) return (Outcome.Skipped, "held by another app");
+            return CopyToClipboard(plain) ? (Outcome.NotPasted, "holds the text (couldn't offer it)") : (Outcome.NotCopied, "held by another app");
+        }
+        // Set only after offering: emptying the clipboard tells its previous owner (often this app) it's gone.
         var promise = new Promise(text, reads) { Sequence = Win32.GetClipboardSequenceNumber() };
         _promise = promise;
 
@@ -114,16 +179,7 @@ public static class TextInserter
         if (plain != text && stillFits != null && !await stillFits()) promise.Text = plain;
         if (shouldPaste?.Invoke() == false)
         {
-            if (IsOurs(promise))
-            {
-                _promise = null;
-                using (Services.AppLog.During("clipboard.restore"))
-                {
-                    if (saved != null) saved.Restore(); else CopyToClipboard(plain);
-                }
-                return (Outcome.Skipped, saved != null ? "restored" : "holds the text (restore is off)");
-            }
-            return (Outcome.Skipped, "changed by another app, left alone");
+            return (Outcome.Skipped, IsOurs(promise) ? await TakeBack(promise, saved, plain, afterwards) : LeftAlone);
         }
         // Another app may have put its own entry there by now. With the same text (a clipboard tool that writes back what it
         // read), Ctrl+V still pastes it, only unseen.
@@ -140,28 +196,40 @@ public static class TextInserter
         }
         var pasted = reads.Landed || holdsText && (reads.Unseen || replaced);
         // Someone else changed the clipboard meanwhile: leave their content alone.
-        if (!IsOurs(promise)) return (pasted ? Outcome.Pasted : Outcome.NotPasted, "changed by another app, left alone");
+        if (!IsOurs(promise)) return (pasted ? Outcome.Pasted : Unpasted(), LeftAlone);
 
         if (pasted)
         {
             // Let the app finish reading any other formats before swapping the clipboard.
             await Task.Delay(150);
-            if (!IsOurs(promise)) return (Outcome.Pasted, "changed by another app, left alone");
-            _promise = null;
-            using (Services.AppLog.During("clipboard.restore"))
-            {
-                if (saved != null) saved.Restore(); else CopyToClipboard(plain);
-            }
-            return (Outcome.Pasted, saved != null ? "restored" : "holds the text (restore is off)");
+            return (Outcome.Pasted, IsOurs(promise) ? await TakeBack(promise, saved, plain, afterwards) : LeftAlone);
         }
         // Nothing pasted: replace the promise with a plain copy so the text stays available (and
         // clipboard history may record it) after this app stops serving it.
-        _promise = null;
-        using (Services.AppLog.During("clipboard.write")) CopyToClipboard(plain);
-        return (Outcome.NotPasted, "holds the text");
+        var left = await TakeBack(promise, null, plain, "holds the text");
+        return (left == LeftAlone ? Unpasted() : Outcome.NotPasted, left);
+
+        // With another app's entry in place of ours, the text is there only if that entry is the same text.
+        Outcome Unpasted() => ClipboardSnapshot.ReadText() is { } now && (now == promise.Text || now == plain) ? Outcome.NotPasted : Outcome.NotCopied;
     }
 
-    public static void CopyToClipboard(string text) => ClipboardSnapshot.SetText(text, transient: false);
+    /// <summary>
+    /// Puts <paramref name="text"/> on the clipboard now, for a button that copies. Returns whether it's there: another app
+    /// holding the clipboard open is waited for only briefly (the UI thread waits); <see cref="Copy"/> tries for longer.
+    /// </summary>
+    public static bool CopyToClipboard(string text) => ClipboardSnapshot.SetText(text, transient: false);
+
+    /// <summary>
+    /// Puts <paramref name="text"/> on the clipboard, trying for about two seconds while another app holds it open, or until
+    /// <paramref name="wanted"/> says no. Returns whether it's there: only then may the capsule say "Copied". Done by the
+    /// time it returns when nothing holds the clipboard.
+    /// </summary>
+    public static async Task<bool> Copy(string text, Func<bool>? wanted = null)
+    {
+        var copied = await Persist("clipboard.write", () => ClipboardSnapshot.SetText(text, transient: false, attempts: 1), wanted);
+        if (!copied) Services.AppLog.Info("insert", "copy failed: another app holds the clipboard, or it's no longer wanted");
+        return copied;
+    }
 
     /// <summary>
     /// Presses Enter in the foreground app, with <paramref name="modifiers"/> held (Shift + Enter, Ctrl + Enter; only those
@@ -316,21 +384,23 @@ public static class TextInserter
 
     /// <summary>
     /// The text selected in the foreground app, read by pressing Ctrl+C; the clipboard is put back as it was. Null when
-    /// nothing was copied within 400 ms (no selection, or the app didn't answer).
+    /// nothing was copied within 400 ms (no selection, or the app didn't answer), when the clipboard can't be kept whole
+    /// (nothing is pressed then), or when <paramref name="stillWanted"/>, asked right before Ctrl+C, says no.
     /// </summary>
-    public static async Task<string?> CopySelection()
+    public static async Task<string?> CopySelection(Func<bool>? stillWanted = null)
     {
         var clock = Stopwatch.StartNew();
-        var (text, what) = await CopyingSelection();
+        var (text, what) = await CopyingSelection(stillWanted);
         Services.AppLog.Info("insert", $"selection read: {what} in {(long)clock.Elapsed.TotalMilliseconds} ms");
         return text;
     }
 
     /// <summary><see cref="CopySelection"/>'s work: the text, and how it went, for the log (never the text).</summary>
-    private static async Task<(string?, string)> CopyingSelection()
+    private static async Task<(string?, string)> CopyingSelection(Func<bool>? stillWanted)
     {
-        ClipboardSnapshot saved;
-        using (Services.AppLog.During("clipboard.snapshot")) saved = ClipboardSnapshot.Take();
+        var saved = await TakeSnapshot();
+        if (saved.Gap != ClipboardKeep.Gap.None) return (null, $"Ctrl+C not pressed, the clipboard couldn't be kept ({saved.Gap})");
+        if (stillWanted?.Invoke() == false) return (null, "Ctrl+C not pressed, no longer wanted");
         var before = Win32.GetClipboardSequenceNumber();
         var inputs = new[]
         {
@@ -348,13 +418,20 @@ public static class TextInserter
             // never left there to be taken for the user's own clipboard.
             await Task.Delay(250);
             if (Win32.GetClipboardSequenceNumber() == before) return (null, "nothing copied");
-            using (Services.AppLog.During("clipboard.restore")) saved.Restore();
-            return (null, "copied too late, clipboard restored");
+            return (null, "copied too late, " + await PutBack());
         }
         await Task.Delay(30); // let the app finish writing its formats
         var text = ClipboardSnapshot.ReadText();
-        using (Services.AppLog.During("clipboard.restore")) saved.Restore();
-        return (text, text == null ? "no text copied, clipboard restored" : "copied, clipboard restored");
+        return (text, (text == null ? "no text copied, " : "copied, ") + await PutBack());
+
+        // Tried again while a clipboard monitor is reading the copy, as long as it's still that app's: not over what
+        // another one puts there meanwhile.
+        async Task<string> PutBack()
+        {
+            var owner = Win32.GetClipboardOwner();
+            return await Persist("clipboard.restore", saved.Restore, () => Win32.GetClipboardOwner() == owner)
+                ? "clipboard restored" : "clipboard not restored: another app holds it";
+        }
     }
 
     private static void PostControlV()
@@ -375,44 +452,29 @@ public sealed class ClipboardSnapshot
 {
     private readonly List<(uint Format, byte[] Data)> _items = new();
 
-    // GDI-handle formats can't be copied as bytes; their memory-backed siblings (CF_DIB…) carry the same data.
-    private static readonly HashSet<uint> HandleFormats = [2 /* BITMAP */, 3 /* METAFILEPICT */, 9 /* PALETTE */, 14 /* ENHMETAFILE */,
-                                                          0x80 /* OWNERDISPLAY */, 0x82, 0x83, 0x8E /* DSP* */];
-    private const long MaxBytes = 64L * 1024 * 1024;
+    /// <summary>What's missing from it. Only a whole one (<see cref="ClipboardKeep.Gap.None"/>) may be put back.</summary>
+    public ClipboardKeep.Gap Gap { get; private set; }
 
     private static readonly uint ExcludeFromMonitors = Win32.RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
     private static readonly uint CanIncludeInHistory = Win32.RegisterClipboardFormat("CanIncludeInClipboardHistory");
     private static readonly uint CanUploadToCloud = Win32.RegisterClipboardFormat("CanUploadToCloudClipboard");
 
+    /// <summary>
+    /// Copies what's on the clipboard now, in one try (see <c>TextInserter.TakeSnapshot</c> for more). An app may make
+    /// its data only when asked (Excel, a remote desktop), with this thread waiting: one that doesn't answer isn't asked,
+    /// and no more is asked for once <see cref="ClipboardKeep.ReadBudget"/> has gone. A single answer can still take longer.
+    /// </summary>
     public static ClipboardSnapshot Take()
     {
         var snapshot = new ClipboardSnapshot();
-        if (!Open()) return snapshot;
+        if (!Open(attempts: 1))
+        {
+            snapshot.Gap = ClipboardKeep.Gap.Busy;
+            return snapshot;
+        }
         try
         {
-            long total = 0;
-            uint format = 0;
-            while ((format = Win32.EnumClipboardFormats(format)) != 0)
-            {
-                if (HandleFormats.Contains(format)) continue;
-                var handle = Win32.GetClipboardData(format);
-                if (handle == 0) continue;
-                var size = (long)Win32.GlobalSize(handle);
-                if (size <= 0 || total + size > MaxBytes) continue;
-                var pointer = Win32.GlobalLock(handle);
-                if (pointer == 0) continue;
-                try
-                {
-                    var bytes = new byte[size];
-                    Marshal.Copy(pointer, bytes, 0, (int)size);
-                    snapshot._items.Add((format, bytes));
-                    total += size;
-                }
-                finally
-                {
-                    Win32.GlobalUnlock(handle);
-                }
-            }
+            snapshot.Gap = snapshot.Read();
         }
         finally
         {
@@ -421,13 +483,59 @@ public sealed class ClipboardSnapshot
         return snapshot;
     }
 
-    public void Restore()
+    /// <summary>Reads the clipboard, which is open. Returns what couldn't be read of it.</summary>
+    private ClipboardKeep.Gap Read()
     {
-        if (!Open()) return;
+        var clock = Stopwatch.StartNew();
+        var listed = new List<uint>();
+        uint next = 0;
+        while ((next = Win32.EnumClipboardFormats(next)) != 0) listed.Add(next);
+        if (listed.Count == 0) return ClipboardKeep.Gap.None; // empty, and empty it is again afterwards
+        var owner = Win32.GetClipboardOwner();
+        if (owner != 0 && owner != TextInserter.ClipboardOwner && Win32.IsHungAppWindow(owner)) return ClipboardKeep.Gap.OwnerHung;
+        long total = 0;
+        foreach (var format in ClipboardKeep.FormatsToRead(listed))
+        {
+            if (clock.Elapsed > ClipboardKeep.ReadBudget) return ClipboardKeep.Gap.OutOfTime;
+            var handle = Win32.GetClipboardData(format);
+            if (handle == 0)
+            {
+                if (ClipboardKeep.IsContent(format)) return ClipboardKeep.Gap.Unreadable;
+                continue;
+            }
+            var size = (long)Win32.GlobalSize(handle);
+            if (size <= 0) continue;
+            if (total + size > ClipboardKeep.MaxBytes) return ClipboardKeep.Gap.TooLarge;
+            var pointer = Win32.GlobalLock(handle);
+            if (pointer == 0) continue;
+            try
+            {
+                var bytes = new byte[size];
+                Marshal.Copy(pointer, bytes, 0, (int)size);
+                _items.Add((format, bytes));
+                total += size;
+            }
+            finally
+            {
+                Win32.GlobalUnlock(handle);
+            }
+        }
+        // Something was there, and none of it could be had: put back, it would be an empty clipboard.
+        return _items.Count == 0 ? ClipboardKeep.Gap.Unreadable : ClipboardKeep.Gap.None;
+    }
+
+    /// <summary>
+    /// Puts it back, in one try. Returns false when another app has the clipboard open: nothing has changed then, and it
+    /// can be tried again.
+    /// </summary>
+    public bool Restore()
+    {
+        if (!Open(attempts: 1)) return false;
         try
         {
             Win32.EmptyClipboard();
             foreach (var (format, data) in _items) Put(format, data);
+            return true;
         }
         finally
         {
@@ -461,9 +569,11 @@ public sealed class ClipboardSnapshot
     }
 
     /// <param name="transient">Tells clipboard history and clipboard managers not to record this temporary entry.</param>
-    public static bool SetText(string text, bool transient)
+    /// <param name="attempts">How often to try a clipboard another app has open, with this thread waiting in between.</param>
+    /// <returns>Whether the text is there.</returns>
+    public static bool SetText(string text, bool transient, int attempts = BriefAttempts)
     {
-        if (!Open()) return false;
+        if (!Open(attempts: attempts)) return false;
         try
         {
             Win32.EmptyClipboard();
@@ -480,11 +590,11 @@ public sealed class ClipboardSnapshot
     /// <summary>
     /// Puts a delayed-rendering text entry on the clipboard: <paramref name="owner"/> gets WM_RENDERFORMAT when an app
     /// reads it. Marked transient, so clipboard history and clipboard managers skip it rather than reading it
-    /// eagerly (which would look like a paste).
+    /// eagerly (which would look like a paste). One try: false when another app has the clipboard open.
     /// </summary>
     public static bool OfferText(nint owner)
     {
-        if (!Open(owner)) return false;
+        if (!Open(owner, attempts: 1)) return false;
         try
         {
             Win32.EmptyClipboard();
@@ -535,14 +645,17 @@ public sealed class ClipboardSnapshot
         return true; // the system owns the memory now
     }
 
+    /// <summary>Some 150 ms of tries.</summary>
+    private const int BriefAttempts = 10;
+
     /// <summary>Another app may hold the clipboard for a moment; retry briefly.</summary>
-    private static bool Open(nint? owner = null)
+    private static bool Open(nint? owner = null, int attempts = BriefAttempts)
     {
-        for (var attempt = 0; attempt < 10; attempt++)
+        for (var attempt = 1; ; attempt++)
         {
             if (Win32.OpenClipboard(owner ?? TextInserter.ClipboardOwner)) return true;
+            if (attempt >= attempts) return false;
             Thread.Sleep(15);
         }
-        return false;
     }
 }

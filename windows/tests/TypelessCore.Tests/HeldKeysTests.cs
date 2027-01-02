@@ -55,6 +55,35 @@ public class HeldKeysTests
         Assert.False(keys.MayBeHeld(F9, 40_000 + HeldKeys.TimeoutMs));
     }
 
+    /// <summary>Only a key that was repeating says anything by stopping.</summary>
+    [Fact]
+    public void AKeyThatStopsRepeatingWasLetGoOf()
+    {
+        var keys = new HeldKeys();
+        keys.Note(F9, down: true, 1_000);
+        // Never seen to repeat: a mouse's software may hold it so for minutes.
+        Assert.False(keys.StoppedRepeating(F9, 60_000));
+        keys.Note(F9, down: false, 60_000);
+
+        keys.Note(F9, down: true, 70_000);
+        keys.Note(F9, down: true, 70_500);
+        keys.Note(F9, down: true, 70_533);
+        Assert.False(keys.StoppedRepeating(F9, 70_600));
+        Assert.True(keys.StoppedRepeating(F9, 70_533 + HeldKeys.TimeoutMs));
+        // Its key-up, seen after all, and a new press start over.
+        keys.Note(F9, down: false, 73_000);
+        Assert.False(keys.StoppedRepeating(F9, 90_000));
+        keys.Note(F9, down: true, 91_000);
+        Assert.False(keys.StoppedRepeating(F9, 99_000));
+
+        // Silenced by another key, it may still be held.
+        keys.Note(F9, down: false, 100_000);
+        keys.Note(F9, down: true, 101_000);
+        keys.Note(F9, down: true, 101_500);
+        keys.Note(Z, down: true, 101_600);
+        Assert.False(keys.StoppedRepeating(F9, 110_000));
+    }
+
     [Fact]
     public void TimesAreReadAcrossTheTickCountWrap()
     {

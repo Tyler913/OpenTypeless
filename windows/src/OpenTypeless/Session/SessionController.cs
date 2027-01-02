@@ -324,7 +324,7 @@ public sealed partial class SessionController
         StyleLearner.Shared.OnSpendReminder = reminder => Hud.ShowWhenFree(new HudPhase.Spending(reminder), 4);
         AppDataWrites.CantSave += TellCantSave;
         AppSettings.CantSave += TellCantSave;
-        _recorder.OnFailure = error => _dispatcher.TryEnqueue(() =>
+        _recorder.OnFailure = error => _dispatcher.TryRun("session", () =>
         {
             // The recorder has stopped: a warm microphone is opened again once idle (or by the next dictation).
             _openDeviceId = null;
@@ -335,7 +335,7 @@ public sealed partial class SessionController
         var hudModel = Hud.Model;
         _recorder.OnLevel = level =>
         {
-            if (_sink.IsRecording) _dispatcher.TryEnqueue(() => hudModel.Push(level));
+            if (_sink.IsRecording) _dispatcher.TryRun("session", () => hudModel.Push(level));
         };
         // The capsule's buttons: ✕ (and ■ while processing) is Esc for what the capsule shows, ↑ is letting go of the key.
         hudModel.CancelRequested += CapsuleCancelled;
@@ -497,7 +497,7 @@ public sealed partial class SessionController
     private async Task StopOnceHeld(int press)
     {
         await Task.Delay(TimeSpan.FromSeconds(DictationSession.StopHoldLimit));
-        _dispatcher.TryEnqueue(() =>
+        _dispatcher.TryRun("session", () =>
         {
             var effects = _session.StopHeld(press);
             if (effects.Count > 0) Note("stop (hands-free, the key held on)");
@@ -726,7 +726,7 @@ public sealed partial class SessionController
         var generation = _session.Generation;
         var host = await reading.ConfigureAwait(false);
         if (host is null) return;
-        _dispatcher.TryEnqueue(() =>
+        _dispatcher.TryRun("session", () =>
         {
             if (_session.Generation != generation || State != SessionPhase.Recording) return;
             if (_settings.DictationSettingsForSite(host, browser) is { } found) UseSite(OnTrial(found), host);
@@ -1189,7 +1189,8 @@ public sealed partial class SessionController
         // Whatever the user did to the previous dictation is final now.
         _editWatcher.Finish(quiet: true, "next dictation");
 
-        var record = _history.Create();
+        // Without its folder too (a full disk, Controlled folder access): what it holds is tried again, and the text still comes.
+        var record = _history.Create(needsFolder: false);
         record.Status = DictationStatus.Recording;
         record.ProfileId = dictation.ProfileId;
         record.ProfileName = dictation.ProfileName;
@@ -1209,11 +1210,11 @@ public sealed partial class SessionController
         }
 
         TranscriptionPipeline? pipeline = null;
-        pipeline = MakePipeline(new Dictionary<int, string>(), dictation.Language, onSpeculation: raw => _dispatcher.TryEnqueue(() =>
+        pipeline = MakePipeline(new Dictionary<int, string>(), dictation.Language, onSpeculation: raw => _dispatcher.TryRun("session", () =>
         {
             if (_pipeline == pipeline) SpeculationChanged(raw);
         }));
-        pipeline.OnSettled = settled => _dispatcher.TryEnqueue(() =>
+        pipeline.OnSettled = settled => _dispatcher.TryRun("session", () =>
         {
             if (_pipeline == pipeline) SettledChanged(settled);
         });
@@ -1244,7 +1245,7 @@ public sealed partial class SessionController
             if (silence == null) return;
             var before = silence.CurrentStatus;
             var status = silence.Append(samples);
-            if (status != before) _dispatcher.TryEnqueue(() => SilenceChanged(status, silence));
+            if (status != before) _dispatcher.TryRun("session", () => SilenceChanged(status, silence));
         });
         _preRollSeconds = AudioFormat.Seconds(preRoll);
         _interruption = null;
@@ -1345,7 +1346,7 @@ public sealed partial class SessionController
         _maxDurationTimer = _dispatcher.CreateTimer();
         _maxDurationTimer.Interval = TimeSpan.FromMinutes(Math.Max(1, _settings.MaxRecordingMinutes));
         _maxDurationTimer.IsRepeating = false;
-        _maxDurationTimer.Tick += (_, _) => CarryOut(_session.FinishRequested());
+        _maxDurationTimer.Tick += (_, _) => GuardedDispatch.Run("session.max-duration", () => CarryOut(_session.FinishRequested()));
         _maxDurationTimer.Start();
 
         // A long dictation keeps the clean-up's connection (idle while speech-to-text works) from timing out.
@@ -1372,7 +1373,7 @@ public sealed partial class SessionController
         preview = new LivePreview(text =>
         {
             var line = LivePreviewText.Tail(text);
-            _dispatcher.TryEnqueue(() =>
+            _dispatcher.TryRun("session", () =>
             {
                 if (_preview == null || _preview != preview) return;
                 hudModel.Preview = line;
@@ -1399,7 +1400,7 @@ public sealed partial class SessionController
         async Task Take()
         {
             var context = await CursorContextReader.Read(read).ConfigureAwait(false);
-            _dispatcher.TryEnqueue(() =>
+            _dispatcher.TryRun("session", () =>
             {
                 if (_cursorRead != read || _session.Generation != generation || _session.IsLocked || read.IsCancelled) return;
                 _cursorRead = null;
@@ -2296,9 +2297,11 @@ public sealed partial class SessionController
                 switch (SelectionCommand.ReplyOf(polished.Text, original))
                 {
                     case SelectionCommand.Reply.Answer answer:
-                        TextInserter.CopyToClipboard(answer.Text);
+                        var answerCopied = await TextInserter.Copy(answer.Text, () => IsCurrent(generation, token));
                         if (record.Timing != null) record.Timing.Delivery = "answered";
-                        Finish(new HudPhase.Answer(answer.Text), 4);
+                        // The capsule says it was copied, so only when it was.
+                        if (answerCopied) Finish(new HudPhase.Answer(answer.Text), 4);
+                        else if (IsCurrent(generation, token)) Finish(CopiedOrNot(false, inHistory: false), 4);
                         break;
                     case SelectionCommand.Reply.Rewrite rewrite:
                         if (SelectionCommand.IsUnchanged(original, rewrite.Text))
@@ -2390,7 +2393,7 @@ public sealed partial class SessionController
         {
             var shown = Prompts.SanitizeAskOutput(text, selection);
             var received = text.Length;
-            _dispatcher.TryEnqueue(() =>
+            _dispatcher.TryRun("session", () =>
             {
                 progress.Reach(new ProcessingProgress.Milestone.Polishing(received, 400));
                 card.Stream(shown);
@@ -2462,9 +2465,7 @@ public sealed partial class SessionController
         AskCard.OnCopy = () =>
         {
             AskCard.Close();
-            TextInserter.CopyToClipboard(answer);
-            NoteAnswerDelivery("copied", recordId);
-            Hud.Show(new HudPhase.Copied(), 1.6);
+            _ = CopyAnswer(answer, recordId);
         };
         AskCard.OnScratchpad = () =>
         {
@@ -2476,6 +2477,24 @@ public sealed partial class SessionController
         AskCard.AskKey = () => _settings.Shortcut(ShortcutAction.Ask) is { IsModifierOnly: false } keys ? keys.KeyCode : null;
         AskCard.Finish(answer);
     }
+
+    /// <summary>Puts a question's answer on the clipboard, and says so, or that it couldn't be (History has it).</summary>
+    private async Task CopyAnswer(string answer, string recordId)
+    {
+        var copied = await TextInserter.Copy(answer);
+        if (copied) NoteAnswerDelivery("copied", recordId);
+        // A dictation started while another app held the clipboard keeps the capsule.
+        if (State == SessionPhase.Idle) Hud.Show(CopiedOrNot(copied), copied ? 1.6 : 4);
+    }
+
+    /// <summary>
+    /// The capsule once a text was to go to the clipboard: "Copied", or that another app kept it from there.
+    /// <paramref name="inHistory"/>: false for what History doesn't keep (an edit of a selection, and an answer about one).
+    /// </summary>
+    private static HudPhase CopiedOrNot(bool copied, bool saved = false, bool inHistory = true) => copied ? new HudPhase.Copied(saved)
+        : new HudPhase.Error(inHistory
+            ? L("没能复制：剪贴板被其他应用占用。文字在历史记录里", "Couldn't copy: another app is using the clipboard. The text is in History")
+            : L("没能复制：剪贴板被其他应用占用", "Couldn't copy: another app is using the clipboard"));
 
     /// <summary>
     /// Insert: the answer goes in at the cursor as a dictation's text would, pasted with the clipboard put back; where it
@@ -2493,14 +2512,8 @@ public sealed partial class SessionController
             case TextInserter.Outcome.Pasted:
                 NoteAnswerDelivery("pasted", recordId);
                 break;
-            case TextInserter.Outcome.NotPasted:
-            case TextInserter.Outcome.Skipped:
-                TextInserter.CopyToClipboard(answer);
-                NoteAnswerDelivery("copied", recordId);
-                Hud.Show(new HudPhase.Copied(), 1.6);
-                break;
             default:
-                Hud.Show(new HudPhase.Copied(), 1.6);
+                await CopyAnswer(answer, recordId);
                 break;
         }
     }
@@ -2582,7 +2595,8 @@ public sealed partial class SessionController
     private async Task<string> DeliverEdit(string text, SelectedText.Place place, string original, SelectionSource source,
                                            long mark, int generation, CancellationToken token)
     {
-        if (_session.DeliversByPaste) await TextInserter.LeaveMenuMode();
+        var released = !_session.DeliversByPaste || await HotkeyMonitor.Shared.WaitForModifiers(PasteReleaseWait, token);
+        if (released && _session.DeliversByPaste) await TextInserter.LeaveMenuMode();
         var canPaste = _session.DeliversByPaste && !_session.IsLocked;
         var sameWindow = canPaste && await place.IsInFront();
         var now = sameWindow && source == SelectionSource.Accessibility ? await SelectedText.SelectionNow() : null;
@@ -2597,9 +2611,12 @@ public sealed partial class SessionController
         if (delivery is SelectionCommand.Delivery.Clipboard clipboard)
         {
             Note($"edit → clipboard ({clipboard.Reason})");
-            TextInserter.CopyToClipboard(text);
-            Finish(new HudPhase.Error(clipboard.Reason.Message()), 3);
-            return "copied";
+            return await Copied(new HudPhase.Error(clipboard.Reason.Message()), 3, "copied");
+        }
+        if (!released)
+        {
+            Note("edit → clipboard (the shortcut's keys are still held)");
+            return await Copied(new HudPhase.Copied(), 1.6, "copied");
         }
         var outcome = await TextInserter.Insert(text, _settings.RestoreClipboard,
                                                 () => IsCurrent(generation, token) && _session.DeliversByPaste && !_session.IsLocked
@@ -2620,15 +2637,25 @@ public sealed partial class SessionController
                 return "pasted";
             case TextInserter.Outcome.Skipped:
                 // The window, a click or key, or the lock changed just as Ctrl+V was due.
-                TextInserter.CopyToClipboard(text);
                 var reason = !_session.DeliversByPaste || _session.IsLocked ? SelectionCommand.ClipboardReason.Locked
                     : HotkeyMonitor.Shared.InputCount != mark ? SelectionCommand.ClipboardReason.SelectionChanged
                     : SelectionCommand.ClipboardReason.MovedAway;
-                Finish(new HudPhase.Error(reason.Message()), 3);
-                return "copied";
+                return await Copied(new HudPhase.Error(reason.Message()), 3, "copied");
+            case TextInserter.Outcome.NotCopied:
+                Finish(CopiedOrNot(false, inHistory: false), 4);
+                return "failed";
             default:
                 Finish(new HudPhase.Copied(), 1.6);
                 return "failed";
+        }
+
+        // The edit on the clipboard, and the capsule saying so as `phase` does; or that it couldn't be put there.
+        async Task<string> Copied(HudPhase phase, double hideAfter, string delivery)
+        {
+            var copied = await TextInserter.Copy(text, () => IsCurrent(generation, token));
+            if (!IsCurrent(generation, token)) return "cancelled";
+            Finish(copied ? phase : CopiedOrNot(false, inHistory: false), copied ? hideAfter : 4);
+            return copied ? delivery : "failed";
         }
     }
 
@@ -2836,7 +2863,7 @@ public sealed partial class SessionController
         {
             _ = t.Exception;
             if (t.IsCanceled || (t.IsFaulted && ApiException.From(t.Exception!.GetBaseException()).IsCancelled)) return;
-            if (t.IsFaulted || t.Result.Fallbacks.Count > 0) _dispatcher.TryEnqueue(() => ModeSpeculationFailed(number));
+            if (t.IsFaulted || t.Result.Fallbacks.Count > 0) _dispatcher.TryRun("session", () => ModeSpeculationFailed(number));
         }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         _speculativeMode = new SpeculativeMode(transcript, upcoming, key, number, Stopwatch.StartNew(), task, cancel, partials);
         Note("mode request started ahead of time (speaker paused)");
@@ -3061,7 +3088,7 @@ public sealed partial class SessionController
     {
         var progress = Hud.Model.Progress;
         return received =>
-            _dispatcher.TryEnqueue(() => progress.Reach(new ProcessingProgress.Milestone.Polishing(received, transcript.Length)));
+            _dispatcher.TryRun("session", () => progress.Reach(new ProcessingProgress.Milestone.Polishing(received, transcript.Length)));
     }
 
     /// <summary><paramref name="onReceived"/> for a request that hands its text over: told how long that is.</summary>
@@ -3106,27 +3133,29 @@ public sealed partial class SessionController
             }
             return "scratchpad";
         }
-        if (_session.DeliversByPaste) await TextInserter.LeaveMenuMode();
+        // A recording can end with its key still down (the send key, the longest recording, the microphone gone): Ctrl+V sent
+        // then would be read together with it, as another shortcut. Everything below is asked once it's up.
+        var released = !_session.DeliversByPaste || await HotkeyMonitor.Shared.WaitForModifiers(PasteReleaseWait, token);
+        if (released && _session.DeliversByPaste) await TextInserter.LeaveMenuMode();
         var target = _session.DeliversByPaste ? await FocusProbe.FocusedTarget() : FocusProbe.Target.NotEditable;
         // Read before the checks below, so a cancel or a switch of window while it's read still counts.
-        var fit = _session.DeliversByPaste && target != FocusProbe.Target.NotEditable && !FocusMoved ? await FitToCursor(text) : null;
+        var fit = released && _session.DeliversByPaste && target != FocusProbe.Target.NotEditable && !FocusMoved ? await FitToCursor(text) : null;
         if (!IsCurrent(generation, token))
         {
             Note("deliver → nothing, the dictation was cancelled meanwhile");
             return "cancelled";
         }
         var otherSettings = _session.DeliversByPaste && !Suits(dictation);
-        if (target == FocusProbe.Target.NotEditable || _session.DeliversByPaste && FocusMoved || otherSettings)
+        var movedAway = _session.DeliversByPaste && FocusMoved || otherSettings;
+        if (target == FocusProbe.Target.NotEditable || movedAway || !released)
         {
             var reason = target == FocusProbe.Target.NotEditable ? "focus not editable"
-                : otherSettings ? "an app with other settings in front" : "another window in front";
+                : otherSettings ? "an app with other settings in front"
+                : movedAway ? "another window in front" : "a key of the shortcut still held";
             Note($"deliver → clipboard ({reason})");
-            AppLog.Info("session", $"deliver: copied ({reason})");
-            TextInserter.CopyToClipboard(text);
-            var saved = SaveToScratchpad(text, !_session.DeliversByPaste ? _session.NoPasteReason
-                : target == FocusProbe.Target.NotEditable ? ScratchpadCapture.Outcome.NotEditable : ScratchpadCapture.Outcome.MovedAway);
-            Finish(notice is { } n ? new HudPhase.Error(n) : new HudPhase.Copied(saved), saved ? 2.2 : 1.6);
-            return "copied";
+            return await ToClipboard(reason, !_session.DeliversByPaste ? _session.NoPasteReason
+                : target == FocusProbe.Target.NotEditable ? ScratchpadCapture.Outcome.NotEditable
+                : movedAway ? ScratchpadCapture.Outcome.MovedAway : ScratchpadCapture.Outcome.NotPasted);
         }
         // The fitted text goes in only while the cursor is still where it was read; otherwise the text as cleaned up does.
         var fits = fit != null;
@@ -3194,19 +3223,39 @@ public sealed partial class SessionController
                 return "pasted";
             case TextInserter.Outcome.Skipped:
                 // The screen locked or another window came to the front just as Ctrl+V was due.
-                TextInserter.CopyToClipboard(text);
-                var savedSkipped = SaveToScratchpad(text, _session.IsLocked ? ScratchpadCapture.Outcome.Locked : ScratchpadCapture.Outcome.MovedAway);
-                Finish(notice is { } skippedNotice ? new HudPhase.Error(skippedNotice) : new HudPhase.Copied(savedSkipped), savedSkipped ? 2.2 : 1.6);
-                return "copied";
+                return await ToClipboard("no longer where it was spoken for", _session.IsLocked ? ScratchpadCapture.Outcome.Locked : ScratchpadCapture.Outcome.MovedAway);
             default:
-                // Ctrl+V was sent but nothing took the text: it's on the clipboard.
+                // Ctrl+V was sent but nothing took the text: it's on the clipboard, unless another app kept it from there.
                 var savedFailed = SaveToScratchpad(text, ScratchpadCapture.Outcome.NotPasted);
-                Finish(new HudPhase.Copied(savedFailed), savedFailed ? 2.2 : 1.6);
+                var onClipboard = outcome != TextInserter.Outcome.NotCopied;
+                Finish(CopiedOrNot(onClipboard, savedFailed), !onClipboard ? 4 : savedFailed ? 2.2 : 1.6);
                 // Where the text is comes first here, then what's to know about it.
-                if (notice is { } failedNotice) Hud.ShowWhenFree(new HudPhase.Error(failedNotice), 3);
+                if (onClipboard && notice is { } failedNotice) Hud.ShowWhenFree(new HudPhase.Error(failedNotice), 3);
                 return "failed";
         }
+
+        // The text on the clipboard instead, for the reason the log is told, and in the Scratchpad when `nowhere` says so.
+        // The capsule says "Copied" only once it is there. Esc may come while another app holds the clipboard.
+        async Task<string> ToClipboard(string why, ScratchpadCapture.Outcome nowhere)
+        {
+            var copied = await TextInserter.Copy(text, () => IsCurrent(generation, token));
+            if (!IsCurrent(generation, token))
+            {
+                Note("deliver → nothing, the dictation was cancelled meanwhile");
+                return "cancelled";
+            }
+            AppLog.Info("session", $"deliver: {(copied ? "copied" : "not copied")} ({why})");
+            var saved = SaveToScratchpad(text, nowhere);
+            Finish(copied && notice is { } told ? new HudPhase.Error(told) : CopiedOrNot(copied, saved), !copied ? 4 : saved ? 2.2 : 1.6);
+            return copied ? "copied" : "failed";
+        }
     }
+
+    /// <summary>
+    /// How long a paste waits for Ctrl, Alt, Shift and Win to be let go of. Longer than a slow finger; held on purpose, the
+    /// text is on the clipboard by then.
+    /// </summary>
+    private static readonly TimeSpan PasteReleaseWait = TimeSpan.FromSeconds(1.5);
 
     /// <summary>
     /// What a snippet's variables write now (WO-94): the time here, the app's language, and the clipboard's text, read only
@@ -3522,8 +3571,7 @@ public sealed partial class SessionController
                 if (!editable)
                 {
                     Note("paste last dictation → clipboard");
-                    TextInserter.CopyToClipboard(text);
-                    Hud.Show(new HudPhase.Copied(), 1.6);
+                    await CopyLast();
                     return;
                 }
                 var outcome = await TextInserter.Insert(text, _settings.RestoreClipboard, () => PasteLastIsCurrent(id) && IsInFront(target));
@@ -3538,13 +3586,21 @@ public sealed partial class SessionController
                     case TextInserter.Outcome.NotPasted:
                         Hud.Show(new HudPhase.Copied(), 1.6);
                         break;
+                    case TextInserter.Outcome.NotCopied:
+                        Hud.Show(CopiedOrNot(false), 4);
+                        break;
                     case TextInserter.Outcome.Skipped:
                         // Another window came to the front just as Ctrl+V was due.
-                        TextInserter.CopyToClipboard(text);
-                        Hud.Show(new HudPhase.Copied(), 1.6);
+                        await CopyLast();
                         break;
                 }
                 return;
+
+                async Task CopyLast()
+                {
+                    var copied = await TextInserter.Copy(text, () => PasteLastIsCurrent(id));
+                    if (PasteLastIsCurrent(id)) Hud.Show(CopiedOrNot(copied), copied ? 1.6 : 4);
+                }
             default:
                 Note("paste last dictation → nothing to paste");
                 Hud.Show(new HudPhase.Error(L("还没有可以粘贴的听写", "No dictation to paste yet")), 2);

@@ -83,7 +83,8 @@ internal static class SelectedText
                 {
                     return new SelectionProbe.Unavailable();
                 }
-                var copied = await TextInserter.CopySelection();
+                var copied = await TextInserter.CopySelection(
+                    () => !cancellationToken.IsCancellationRequested && Win32.GetForegroundWindow() == place.Window);
                 return copied == null ? new SelectionProbe.Unavailable() : (SelectionProbe)new SelectionProbe.Text(copied);
             });
     }

@@ -636,12 +636,23 @@ public sealed class HistoryStore
         }
     }
 
-    public DictationRecord Create()
+    /// <param name="needsFolder">
+    /// Whether to throw when the record's folder can't be made. A dictation goes on without it, from the audio in memory:
+    /// the folder is made with the record's next write that works (<see cref="WriteQueue"/>).
+    /// </param>
+    public DictationRecord Create(bool needsFolder = true)
     {
         var now = DateTimeOffset.Now;
         var id = now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
         var record = new DictationRecord { Id = id, Date = now, ChunkLayout = TypelessCore.Chunker.Layout };
-        Directory.CreateDirectory(record.Folder);
+        try
+        {
+            Directory.CreateDirectory(record.Folder);
+        }
+        catch (Exception e) when (!needsFolder && e is (IOException or UnauthorizedAccessException))
+        {
+            AppLog.Info("storage", $"couldn't make a dictation's folder ({e.GetType().Name} 0x{e.HResult:X8})");
+        }
         _records.Insert(0, record);
         Revision++;
         Save(record);

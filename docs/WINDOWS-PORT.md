@@ -115,6 +115,13 @@ failure handling. Only the system-integration layer and the look differ.
   card already used for clicks, on the same thread; it's removed only once a swallowed button is up. Windows gives no
   button past the fifth. `LogitechMouse` reads the HID++ interfaces with shared handles and posts to the hook thread. That
   part has only been tried with the shared cases on Windows, not with a real mouse (MasterKey was, on a Mac).
+- A missed release (a UAC prompt or an administrator's window had the keyboard, or Windows dropped the hook): every 1.5 s
+  while a key is held to dictate, ask or run a mode, and only then, the hook thread checks it's still down, and lets go of
+  it otherwise. A modifier is asked of `GetAsyncKeyState`, and its repeats count too (a virtual machine's hook keeps it from
+  the system); any other key only by having repeated and stopped (`HeldKeys.StoppedRepeating`), since one sent by a
+  mouse's software never repeats. A swallowed mouse button can't be asked about at all: its next click ends what it holds.
+- An exception in a `DispatcherQueue` callback ends a WinUI process without `Application.UnhandledException`: the hotkey's
+  and the session's go through `GuardedDispatch.TryRun`, which logs it as a crash and goes on. Use it for new ones.
 - Translation mode's switch key (Shift by default, or Ctrl / Alt; either side, see DESIGN.md) is a mode chord: Right Alt
   + Shift with the default hotkey, as in Typeless. A chord is checked before modifiers are set aside as making no combo,
   needs a fresh key-down (not the repeat of a key held since before the hotkey) and never counts AltGr's made-up Left

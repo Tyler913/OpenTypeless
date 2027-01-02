@@ -131,4 +131,39 @@ import Testing
         #expect(results[999] == "#999")
         #expect((0..<1000).filter { $0 != 7 }.allSatisfy { results[$0] == "#\($0)" })
     }
+
+    /// testdata/history-loading-cases.json, shared with the Windows tests.
+    private static func loadingCases(_ name: String) throws -> [[String: Any]] {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/history-loading-cases.json"))
+        return try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?[name] as? [[String: Any]])
+    }
+
+    @Test func undecodableRecordsMatchSharedCases() throws {
+        for item in try Self.loadingCases("records") {
+            let state = HistoryLoading.state(ofUndecodable: Data((item["text"] as! String).utf8))
+            #expect(state.rawValue == item["state"] as? String, "\(item["name"] ?? "")")
+        }
+    }
+
+    @Test func folderActionsMatchSharedCases() throws {
+        for item in try Self.loadingCases("folders") {
+            let record = try #require(HistoryLoading.RecordState(rawValue: item["record"] as! String))
+            let action = HistoryLoading.action(record: record, audioBytes: (item["audioBytes"] as? NSNumber)?.int64Value,
+                                               inUse: item["inUse"] as! Bool, hasOthers: item["hasOthers"] as! Bool)
+            #expect(action.rawValue == item["action"] as? String, "\(item["name"] ?? "")")
+        }
+    }
+
+    @Test func folderDatesAndDurationsMatchSharedCases() throws {
+        for item in try Self.loadingCases("dates") {
+            let zone = try #require(TimeZone(secondsFromGMT: (item["utcOffsetMinutes"] as! Int) * 60))
+            let date = HistoryLoading.date(ofFolder: item["folder"] as! String, in: zone)
+            #expect(date?.timeIntervalSince1970 == (item["epoch"] as? NSNumber)?.doubleValue, "\(item["folder"] ?? "")")
+        }
+        for item in try Self.loadingCases("durations") {
+            #expect(HistoryLoading.seconds(ofRecording: (item["bytes"] as! NSNumber).int64Value) == (item["seconds"] as! NSNumber).doubleValue)
+        }
+    }
 }

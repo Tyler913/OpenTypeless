@@ -275,4 +275,88 @@ public enum HistoryLoading {
         }
         return results
     }
+
+    // MARK: A folder whose record can't be taken as it is
+
+    /// What a folder's `session.json` turned out to be.
+    public enum RecordState: String, Sendable {
+        case readable
+        /// There isn't one.
+        case missing
+        /// Read, and not a record: half written, or emptied by a power cut.
+        case damaged
+        /// A record, in a form this version can't read (a newer one wrote it).
+        case foreign
+        /// The system wouldn't give it: in use, or no permission. It may be fine.
+        case unavailable
+    }
+
+    public enum FolderAction: String, Sendable {
+        case load
+        /// Make a record from the recording (failed, so it can be transcribed again), a damaged one kept beside it.
+        case rebuild
+        /// Look again a little later (`retryDelays`), then leave it for this run.
+        case retry
+        /// Nothing in it is anyone's: what a delete that couldn't finish left behind.
+        case removeEmpty
+        /// Stays as it is, and isn't shown.
+        case leave
+    }
+
+    /// When a folder that couldn't be read at launch is looked at again, each wait after the one before.
+    public static let retryDelays: [TimeInterval] = [1, 5, 30]
+    /// A recording written to this lately may still be growing: another copy of the app, on its way out, has it.
+    public static let inUseSeconds: TimeInterval = 10
+
+    /// What to do with a dictation's folder. `audioBytes` is its `audio.wav`'s size, nil without one; `inUse`, whether its
+    /// sound (a file's, still being read, included) is being written; `hasOthers`, whether anything else is in it.
+    public static func action(record: RecordState, audioBytes: Int64?, inUse: Bool, hasOthers: Bool) -> FolderAction {
+        switch record {
+        case .readable: return .load
+        case .foreign: return .leave
+        case .unavailable: return .retry
+        case .missing, .damaged: break
+        }
+        if inUse { return .retry }
+        if let audioBytes { return audioBytes > wavHeaderBytes ? .rebuild : .leave }
+        return record == .missing && !hasOthers ? .removeEmpty : .leave
+    }
+
+    /// What a `session.json` is that was read but didn't decode: a record has an ID, whatever else a newer version
+    /// put in it.
+    public static func state(ofUndecodable data: Data) -> RecordState {
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let id = object["id"] as? String, !id.isEmpty else { return .damaged }
+        return .foreign
+    }
+
+    /// When the dictation in the folder `name` (`yyyyMMdd-HHmmss-XXXX`) was made; nil for a name that isn't a time.
+    public static func date(ofFolder name: String, in zone: TimeZone) -> Date? {
+        let bytes = Array(name.utf8)
+        guard bytes.count >= 15, bytes[8] == UInt8(ascii: "-"), bytes.count == 15 || bytes[15] == UInt8(ascii: "-") else { return nil }
+        func number(_ range: Range<Int>) -> Int? {
+            var value = 0
+            for byte in bytes[range] {
+                guard (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte) else { return nil }
+                value = value * 10 + Int(byte - UInt8(ascii: "0"))
+            }
+            return value
+        }
+        guard let year = number(0..<4), let month = number(4..<6), let day = number(6..<8), let hour = number(9..<11),
+              let minute = number(11..<13), let second = number(13..<15),
+              year >= 1, hour < 24, minute < 60, second < 60 else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let date = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute, second: second))
+        // The calendar takes 30 February for 2 March.
+        guard let date, calendar.component(.month, from: date) == month, calendar.component(.day, from: date) == day else { return nil }
+        return date
+    }
+
+    private static let wavHeaderBytes: Int64 = 44
+
+    /// How long a recording of `bytes` is: the header aside, 16 kHz mono PCM16.
+    public static func seconds(ofRecording bytes: Int64) -> Double {
+        Double(max(0, bytes - wavHeaderBytes)) / Double(AudioFormat.sampleRate * AudioFormat.bytesPerSample)
+    }
 }

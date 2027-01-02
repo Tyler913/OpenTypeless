@@ -185,4 +185,94 @@ public static class HistoryLoading
         });
         return results;
     }
+
+    // MARK: A folder whose record can't be taken as it is
+
+    /// <summary>What a folder's <c>session.json</c> turned out to be.</summary>
+    public enum RecordState
+    {
+        Readable,
+        /// <summary>There isn't one.</summary>
+        Missing,
+        /// <summary>Read, and not a record: half written, or emptied by a power cut.</summary>
+        Damaged,
+        /// <summary>A record, in a form this version can't read (a newer one wrote it).</summary>
+        Foreign,
+        /// <summary>The system wouldn't give it: in use, or no permission. It may be fine.</summary>
+        Unavailable,
+    }
+
+    public enum FolderAction
+    {
+        Load,
+        /// <summary>Make a record from the recording (failed, so it can be transcribed again), a damaged one kept beside it.</summary>
+        Rebuild,
+        /// <summary>Look again a little later (<see cref="RetryDelays"/>), then leave it for this run.</summary>
+        Retry,
+        /// <summary>Nothing in it is anyone's: what a delete that couldn't finish left behind.</summary>
+        RemoveEmpty,
+        /// <summary>Stays as it is, and isn't shown.</summary>
+        Leave,
+    }
+
+    /// <summary>When a folder that couldn't be read at launch is looked at again, each wait after the one before.</summary>
+    public static readonly IReadOnlyList<TimeSpan> RetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30)];
+    /// <summary>A recording written to this lately may still be growing: another copy of the app, on its way out, has it.</summary>
+    public static readonly TimeSpan InUseTime = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// What to do with a dictation's folder. <paramref name="audioBytes"/> is its <c>audio.wav</c>'s size, null without one;
+    /// <paramref name="inUse"/>, whether its sound (a file's, still being read, included) is being written;
+    /// <paramref name="hasOthers"/>, whether anything else is in it.
+    /// </summary>
+    public static FolderAction Action(RecordState record, long? audioBytes, bool inUse, bool hasOthers)
+    {
+        switch (record)
+        {
+            case RecordState.Readable: return FolderAction.Load;
+            case RecordState.Foreign: return FolderAction.Leave;
+            case RecordState.Unavailable: return FolderAction.Retry;
+        }
+        if (inUse) return FolderAction.Retry;
+        if (audioBytes is { } bytes) return bytes > WavHeaderBytes ? FolderAction.Rebuild : FolderAction.Leave;
+        return record == RecordState.Missing && !hasOthers ? FolderAction.RemoveEmpty : FolderAction.Leave;
+    }
+
+    /// <summary>
+    /// What a <c>session.json</c> is that was read but didn't decode: a record has an ID, whatever else a newer version put
+    /// in it.
+    /// </summary>
+    public static RecordState StateOfUndecodable(byte[] data)
+    {
+        try
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(data);
+            return json.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                   && json.RootElement.TryGetProperty("id", out var id)
+                   && id.ValueKind == System.Text.Json.JsonValueKind.String && !string.IsNullOrEmpty(id.GetString())
+                ? RecordState.Foreign
+                : RecordState.Damaged;
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return RecordState.Damaged;
+        }
+    }
+
+    /// <summary>When the dictation in the folder <paramref name="name"/> (<c>yyyyMMdd-HHmmss-XXXX</c>) was made; null for a name that isn't a time.</summary>
+    public static DateTimeOffset? DateOfFolder(string name, TimeZoneInfo zone)
+    {
+        if (name.Length < 15 || (name.Length > 15 && name[15] != '-')) return null;
+        if (!DateTime.TryParseExact(name[..15], "yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture,
+                                    System.Globalization.DateTimeStyles.None, out var local)) return null;
+        // A day from either end, so the offset can't take it past what a date holds.
+        if (local < DateTime.MinValue.AddDays(1) || local > DateTime.MaxValue.AddDays(-1)) return null;
+        return new DateTimeOffset(local, zone.GetUtcOffset(local));
+    }
+
+    private const long WavHeaderBytes = 44;
+
+    /// <summary>How long a recording of <paramref name="bytes"/> is: the header aside, 16 kHz mono PCM16.</summary>
+    public static double SecondsOfRecording(long bytes) =>
+        Math.Max(0, bytes - WavHeaderBytes) / (double)(AudioFormat.SampleRate * AudioFormat.BytesPerSample);
 }

@@ -78,7 +78,7 @@
                     <SolidColorBrush x:Key="SheetRuleBrush" Color="#2F2F34" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#EDEDEF" />
                     <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#A9A9AE" />
-                    <SolidColorBrush x:Key="SheetPromptBrush" Color="#96969C" />
+                    <SolidColorBrush x:Key="SheetPromptBrush" Color="#9A9AA0" />
                     <SolidColorBrush x:Key="SheetControlFillBrush" Color="#2D2D31" />
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#38383D" />
                     <SolidColorBrush x:Key="SheetAccentBrush" Color="#E6E6EA" />
@@ -88,7 +88,7 @@
                     <SolidColorBrush x:Key="SheetPanelBrush" Color="#1F1F22" />
                     <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#28282B" />
                     <SolidColorBrush x:Key="SidebarBrush" Color="#0F0F11" />
-                    <SolidColorBrush x:Key="SheetSearchBrush" Color="#FFFFFF" Opacity="0.07" />
+                    <SolidColorBrush x:Key="SheetSearchBrush" Color="#FFFFFF" Opacity="0.06" />
                     <SolidColorBrush x:Key="SheetFieldBrush" Color="#19191B" />
                     <SolidColorBrush x:Key="SheetFieldBorderBrush" Color="#3A3A3F" />
                     <SolidColorBrush x:Key="SheetTrackBrush" Color="#2A2A2E" />

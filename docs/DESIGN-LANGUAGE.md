@@ -27,6 +27,7 @@ The rule that follows: **every control you can see is ours, every behaviour you 
 10. **One icon, one meaning,** and the same meaning on both platforms (Settings is a gear on both).
 11. **The app's mark is the icon, or its glyph.** In colour it is the icon's own drawing, beside the app's name and nowhere else (`AppMark`). In one colour it is the bars and the text cursor, and what stands round them says the state: the key at rest, a disc while recording, a ring while it works ([brand/README.md](brand/README.md)).
 12. **One layout, not two.** What a page opens on keeps its shape at every window size: what's beside something in it stays beside it, and the part that can show more (weeks, lines, text) takes or gives the room. A part that goes out of sight in a narrow window, or a line that then joins nothing, is a layout for wide windows only. (Sections, each a whole of its own, may still go from two columns to one.) And what takes the best place on a page has to be read, not only looked at.
+13. **A measure serves the look.** The checks in `scripts/ci` (contrast, sizes) catch what is hard to read. When one fails, draw both versions and look: if what passes looks as good, take it; if it makes the app uglier, change the limit, and write why beside it.
 
 ## Where the two differ
 

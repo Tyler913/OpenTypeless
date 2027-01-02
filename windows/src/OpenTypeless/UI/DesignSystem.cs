@@ -246,7 +246,7 @@ public static class Sheet
     /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
     public static readonly (uint Light, uint Dark) Secondary = (0x626267, 0xA9A9AE); // token: sheet.secondary
     /// <summary>What an empty field says: as <see cref="Secondary"/>, a step quieter on the fields' deep grey in Dark, so it doesn't read as typed.</summary>
-    public static readonly (uint Light, uint Dark) Prompt = (0x626267, 0x96969C); // token: sheet.prompt
+    public static readonly (uint Light, uint Dark) Prompt = (0x626267, 0x9A9AA0); // token: sheet.prompt
     /// <summary>The fill of a pop-up and a button: what's pressed is filled and has no edge, what's typed in
     /// (<see cref="Field"/>) has an edge, so a form doesn't read as a stack of grey blocks (4.10).</summary>
     public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0F3, 0x2D2D31); // token: sheet.controlFill
@@ -256,7 +256,7 @@ public static class Sheet
     public static readonly (uint Light, uint Dark) FieldBorder = (0xDADADF, 0x3A3A3F); // token: sheet.fieldBorder
     /// <summary>A search field's ground, and no edge: a tint of whatever it stands on, so the sidebar's, a list's and a panel's are
     /// one field.</summary>
-    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Search = (0x000000, 0.05, 0xFFFFFF, 0.07); // token: sheet.search
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Search = (0x000000, 0.05, 0xFFFFFF, 0.06); // token: sheet.search
     /// <summary>A row of segments or tabs (4.10): the track they stand in, and the chosen one on it, white and lifted by a faint edge.</summary>
     public static readonly (uint Light, uint Dark) Track = (0xEAEAEE, 0x2A2A2E); // token: sheet.track
     public static readonly (uint Light, uint Dark) Thumb = (0xFFFFFF, 0x48484E); // token: sheet.thumb

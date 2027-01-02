@@ -822,6 +822,21 @@ class RepositoryTokens(unittest.TestCase):
                 problems.append(f"hud.textSecondary on hud.fill on {name}")
         self.assertFalse(problems, "\n".join(problems))
 
+    def test_prompts_read_in_every_field(self):
+        # A search field is a tint of what it stands on: on a Dark panel #96969C was 4.54:1 by these numbers and 4.2:1 as
+        # an Intel Mac draws it (check_snapshots.py's PROMPT_MIN is 4.5), so Dark has a tenth to spare.
+        problems = []
+        prompts, (tints, opacities) = self.swift["sheet.prompt"][0], self.swift["sheet.search"]
+        for index, (mode, least) in enumerate((("Light", 4.5), ("Dark", 4.95))):
+            grounds = {"a field": self.swift["sheet.field"][0][index]}
+            for name in ("sheet.page", "sheet.panel"):
+                grounds[f"a search field on {name}"] = blend(tints[index], opacities[index], self.swift[name][0][index])
+            for where, under in grounds.items():
+                if not least <= contrast(prompts[index], under) <= 6.5:
+                    problems.append(f"sheet.prompt #{prompts[index]:06X} is {contrast(prompts[index], under):.2f}:1 in {where} "
+                                    f"in {mode}, not {least} to 6.5")
+        self.assertFalse(problems, "\n".join(problems))
+
     def test_tertiary_is_for_decoration_and_placeholders(self):
         problems = []
         for folder, extension, swift in ((SWIFT_SOURCES, ".swift", True), (CS_SOURCES, ".cs", False)):

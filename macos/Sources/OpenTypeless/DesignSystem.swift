@@ -188,7 +188,7 @@ enum Sheet {
     /// `.tertiary` is for glyphs, separators and placeholders only.
     static let secondary = Color.dynamic(light: 0x626267, dark: 0xA9A9AE) // token: sheet.secondary
     /// What an empty field says: as `secondary`, a step quieter on the fields' deep grey in Dark, so it doesn't read as typed.
-    static let prompt = Color.dynamic(light: 0x626267, dark: 0x96969C) // token: sheet.prompt
+    static let prompt = Color.dynamic(light: 0x626267, dark: 0x9A9AA0) // token: sheet.prompt
     /// The fill of what is pressed: a pop-up and a button (no border). What is typed in has an edge instead (`field`).
     static let controlFill = Color.dynamic(light: 0xF0F0F3, dark: 0x2D2D31) // token: sheet.controlFill
     static let controlFillHover = Color.dynamic(light: 0xE6E6EA, dark: 0x38383D) // token: sheet.controlFillHover
@@ -198,7 +198,7 @@ enum Sheet {
     static let fieldBorder = Color.dynamic(light: 0xDADADF, dark: 0x3A3A3F) // token: sheet.fieldBorder
     /// A search field's ground, and no edge: a tint of whatever it stands on, so the sidebar's, a list's and a panel's are one
     /// field.
-    static let search = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.07) // token: sheet.search
+    static let search = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.06) // token: sheet.search
     /// A row of segments: the track, and the chosen one raised on it (`SegmentThumb`). The track is also the
     /// ground of a list's chosen row, History's and Modes'.
     static let track = Color.dynamic(light: 0xEAEAEE, dark: 0x2A2A2E) // token: sheet.track

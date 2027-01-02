@@ -33,8 +33,50 @@ public static class VoiceActivity
     public static float Threshold(IReadOnlyList<float> levels)
     {
         if (levels.Count == 0) return MinimumThreshold;
+        return Math.Clamp(2 * Floor(levels), MinimumThreshold, MaximumThreshold);
+    }
+
+    /// <summary>The level of the quietest tenth of the frames: the room's noise. 0 without any.</summary>
+    internal static float Floor(IReadOnlyList<float> levels)
+    {
+        if (levels.Count == 0) return 0;
         var copy = levels.ToArray();
-        return Math.Clamp(2 * NthSmallest(copy, copy.Length / 10), MinimumThreshold, MaximumThreshold);
+        return NthSmallest(copy, copy.Length / 10);
+    }
+
+    /// <summary>How long a noise has to go on evenly to be taken for one: no word is held so level for a second.</summary>
+    private const int SteadyFrames = 34;
+    /// <summary>What a sound as loud as the room adds to the room's level (√2): nothing in a steady noise stands out even that much.</summary>
+    private const float SteadyRatio = 1.414f;
+
+    /// <summary>
+    /// Whether <paramref name="samples"/> are an even noise and nothing else (a fan, hiss), which models make text up from.
+    /// Stricter than not being speech by <see cref="Threshold"/>, which somebody speaking softly in a noisy room can stay
+    /// under all along: here every frame is about as loud as the quietest ones, in the sound as it is and in its treble (the
+    /// difference from sample to sample), where a voice stands out over a rumble. What can't be told apart isn't steady.
+    /// </summary>
+    public static bool IsSteadyNoise(ReadOnlySpan<short> samples)
+    {
+        var frames = samples.Length / FrameSamples;
+        if (frames < SteadyFrames) return false;
+        var levels = new float[frames];
+        for (var frame = 0; frame < frames; frame++)
+        {
+            levels[frame] = AudioLevel.Rms(samples.Slice(frame * FrameSamples, FrameSamples));
+            // Nearly every chunk leaves here, at its first word.
+            if (levels[frame] > MaximumThreshold) return false;
+        }
+        var threshold = Threshold(levels);
+        if (levels.Any(level => level > threshold) || !IsSteady(levels)) return false;
+        var treble = new short[frames * FrameSamples];
+        for (var i = 1; i < treble.Length; i++) treble[i] = (short)Math.Clamp(samples[i] - samples[i - 1], short.MinValue, short.MaxValue);
+        return IsSteady(FrameLevels(treble));
+    }
+
+    private static bool IsSteady(float[] levels)
+    {
+        var floor = Floor(levels);
+        return floor > 0 && levels.All(level => level <= SteadyRatio * floor);
     }
 
     /// <summary>

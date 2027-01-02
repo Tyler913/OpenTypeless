@@ -546,7 +546,7 @@ public sealed class TranscriptionPipeline
             Monitor.Exit(_lock);
             return;
         }
-        if (AudioLevel.IsSilent(chunk.Samples) || chunk.Duration < 0.3 || IsOnlyThePauseBeforeRelease(chunk))
+        if (AudioLevel.IsSilent(chunk.Samples) || chunk.Duration < 0.3 || IsOnlyThePauseBeforeRelease(chunk) || IsOnlyNoise(chunk))
         {
             _results[index] = new ChunkState.SkippedSilence();
             _chunks.Remove(index);
@@ -661,6 +661,14 @@ public sealed class TranscriptionPipeline
     private bool IsOnlyThePauseBeforeRelease(AudioChunk chunk) =>
         chunk.Index > 0 && chunk.Index == _tailIndex
         && !VoiceActivity.ContainsSpeech(chunk.Samples, AudioFormat.SampleCount(ReleaseSeconds), _stopPressedAt - chunk.StartSample);
+
+    /// <summary>
+    /// A chunk of a long silence in the middle of a dictation, holding nothing but the room's even noise: nothing to send
+    /// either. Not while nothing before it was sent: then it may be all there is, and the model decides. Called under the lock.
+    /// </summary>
+    private bool IsOnlyNoise(AudioChunk chunk) =>
+        _results.Any(result => result.Key < chunk.Index && result.Value is not ChunkState.SkippedSilence)
+        && VoiceActivity.IsSteadyNoise(chunk.Samples);
 
     // MARK: - Speculative tail
 

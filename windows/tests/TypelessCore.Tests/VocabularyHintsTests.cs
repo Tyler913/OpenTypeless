@@ -158,7 +158,7 @@ public class VocabularyHintsTests
     {
         foreach (var item in SharedCases()["refusals"]!.AsArray())
         {
-            var provider = Assert.NotNull(ProviderIds.Parse(item!["provider"]!.GetValue<string>()));
+            var provider = Assert.NotNull(ProviderIdExtensions.Parse(item!["provider"]!.GetValue<string>()));
             string model = item["model"]!.GetValue<string>(), message = item["message"]!.GetValue<string>();
             var style = Assert.NotNull(VocabularyHints.StyleFor(provider, model));
             Assert.True(item["named"]!.GetValue<bool>() == VocabularyHints.IsNamed(message, style), $"{model}: {message}");

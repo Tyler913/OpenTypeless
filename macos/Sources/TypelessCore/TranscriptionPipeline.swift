@@ -519,7 +519,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private func restart(_ index: Int) {
         lock.lock()
         guard let chunk = chunks[index] else { lock.unlock(); return }
-        if AudioLevel.isSilent(chunk.samples) || chunk.duration < 0.3 || isOnlyThePauseBeforeRelease(chunk) {
+        if AudioLevel.isSilent(chunk.samples) || chunk.duration < 0.3 || isOnlyThePauseBeforeRelease(chunk) || isOnlyNoise(chunk) {
             results[index] = .skippedSilence
             chunks[index] = nil
             lock.unlock()
@@ -615,6 +615,18 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         chunk.index > 0 && chunk.index == tailIndex
             && !VoiceActivity.containsSpeech(chunk.samples, ignoringLast: AudioFormat.sampleCount(forSeconds: Self.releaseSeconds),
                                              pressedAt: stopPressedAt.map { $0 - chunk.startSample })
+    }
+
+    /// A chunk of a long silence in the middle of a dictation, holding nothing but the room's even noise: nothing to send
+    /// either. Not while nothing before it was sent: then it may be all there is, and the model decides. Called under the
+    /// lock.
+    private func isOnlyNoise(_ chunk: AudioChunk) -> Bool {
+        let follows = results.contains { index, state in
+            guard index < chunk.index else { return false }
+            if case .skippedSilence = state { return false }
+            return true
+        }
+        return follows && VoiceActivity.isSteadyNoise(chunk.samples)
     }
 
     // MARK: - Speculative tail

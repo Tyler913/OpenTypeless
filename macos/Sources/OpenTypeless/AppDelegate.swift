@@ -157,7 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updater.canInstallNow = { [weak self] in self?.controller.state == .idle }
         updater.isBusy = { [weak self] in
             guard let self else { return true }
-            return self.controller.state != .idle || self.controller.keepsEscape || !self.controller.files.progress.isEmpty
+            return self.controller.state != .idle || self.controller.keepsEscape || self.controller.isRecovering
+                || !self.controller.files.progress.isEmpty
         }
         updater.hasOpenWindow = { [weak self] in
             guard let self else { return true }
@@ -198,6 +199,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SoakMeasure.run(to: file, controller: controller)
             return
         }
+
+        // Dictations that failed for want of a network or a provider are sent again by themselves, those of the last day too.
+        controller.autoRetry.start()
 
         // The very first launch shows the guide, which asks for the microphone and Accessibility on its "Try it" step.
         if Onboarding.shouldShow(settings) {

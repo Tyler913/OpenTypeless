@@ -44,7 +44,7 @@ public static class WordList
         private string EntryText { get; } = new VocabularyEntry(Replaces, Term).Text;
 
         /// <summary>The entry as the vocabulary holds it, ignoring case: one row each.</summary>
-        public string Id => EntryText.ToLowerInvariant();
+        public string Id => KeyFold.Lower(EntryText);
 
         /// <summary>What the search finds the row by, the entry as it's typed and how it was misheard: folded once, as the row is made (WO-190).</summary>
         internal ListFilter.Folded Folded { get; } =
@@ -82,12 +82,12 @@ public static class WordList
         var written = new HashSet<string>();
         foreach (var entry in entries)
         {
-            var key = entry.Term.ToLowerInvariant();
+            var key = KeyFold.Lower(entry.Term);
             written.Add(key);
             if (entry.Heard == null) plain.Add(key);
         }
         var learnedByKey = new Dictionary<string, LearnedTerm>();
-        foreach (var term in learned) learnedByKey[term.Term.ToLowerInvariant()] = term;
+        foreach (var term in learned) learnedByKey[KeyFold.Lower(term.Term)] = term;
 
         var rows = new List<Row>();
         var seen = new HashSet<string>();
@@ -96,8 +96,8 @@ public static class WordList
         for (var i = entries.Count - 1; i >= 0; i--)
         {
             var entry = entries[i];
-            var key = entry.Term.ToLowerInvariant();
-            var id = entry.Text.ToLowerInvariant();
+            var key = KeyFold.Lower(entry.Term);
+            var id = KeyFold.Lower(entry.Text);
             if (!seen.Add(id)) continue;
             LearnedTerm? match = null;
             if (entry.Heard == null || (!plain.Contains(key) && !shownOn.ContainsKey(key))) learnedByKey.TryGetValue(key, out match);
@@ -113,7 +113,7 @@ public static class WordList
         var placed = new HashSet<string>();
         foreach (var term in learned)
         {
-            var key = term.Term.ToLowerInvariant();
+            var key = KeyFold.Lower(term.Term);
             if (shownOn.TryGetValue(key, out var shown))
             {
                 older = shown;
@@ -146,7 +146,7 @@ public static class WordList
     // MARK: Always right (WO-196)
 
     /// <summary>An entry as the starred words name it: as the vocabulary holds it, in lower case, the same as <see cref="Row.Id"/>.</summary>
-    internal static string StarKey(string entry) => VocabularyEntry.Normalized(entry).ToLowerInvariant();
+    internal static string StarKey(string entry) => KeyFold.Lower(VocabularyEntry.Normalized(entry));
 
     /// <summary><paramref name="stored"/> as the starred words are kept: each once, nothing blank, at most <see cref="StarLimit"/>.</summary>
     public static List<string> Stars(IEnumerable<string> stored) =>
@@ -198,14 +198,14 @@ public static class WordList
     /// </summary>
     public static List<string> Learn(IEnumerable<Correction> corrections, Words words, DateTimeOffset now)
     {
-        var held = VocabularyEntry.Terms(words.Vocabulary).Select(term => term.ToLowerInvariant()).ToHashSet();
+        var held = VocabularyEntry.Terms(words.Vocabulary).Select(term => KeyFold.Lower(term)).ToHashSet();
         var added = new List<string>();
         foreach (var correction in corrections)
         {
             var term = correction.Corrected.Trim();
-            var key = term.ToLowerInvariant();
+            var key = KeyFold.Lower(term);
             if (key.Length == 0 || words.Forgotten.Contains(key)) continue;
-            if (words.Learned.FirstOrDefault(t => t.Term.ToLowerInvariant() == key) is { } known)
+            if (words.Learned.FirstOrDefault(t => KeyFold.Lower(t.Term) == key) is { } known)
             {
                 if (!known.HeardAs.Contains(correction.Heard)) known.HeardAs.Add(correction.Heard);
             }
@@ -245,7 +245,7 @@ public static class WordList
     public static Removal? Remove(Row row, Words words, DateTimeOffset now)
     {
         var id = row.Id;
-        bool IsEntry(string text) => VocabularyEntry.Normalized(text).ToLowerInvariant() == id;
+        bool IsEntry(string text) => KeyFold.Lower(VocabularyEntry.Normalized(text)) == id;
         UndoableRemoval<string>? entry = null;
         if (words.Vocabulary.FindLastIndex(IsEntry) is >= 0 and var index)
         {
@@ -258,11 +258,11 @@ public static class WordList
         var forgot = false;
         if (row.Learned != null)
         {
-            var key = row.Term.ToLowerInvariant();
-            if (words.Learned.FindLastIndex(term => term.Term.ToLowerInvariant() == key) is >= 0 and var at)
+            var key = KeyFold.Lower(row.Term);
+            if (words.Learned.FindLastIndex(term => KeyFold.Lower(term.Term) == key) is >= 0 and var at)
             {
                 learned = UndoableRemoval<LearnedTerm>.Remove(words.Learned, at, now);
-                words.Learned.RemoveAll(term => term.Term.ToLowerInvariant() == key);
+                words.Learned.RemoveAll(term => KeyFold.Lower(term.Term) == key);
             }
             if (!words.Forgotten.Contains(key))
             {
@@ -281,10 +281,10 @@ public static class WordList
     {
         if (now - removal.RemovedAt >= UndoableRemovals.Lifetime) return false;
         var changed = removal.Entry?.Restore(words.Vocabulary, now, (a, b) =>
-            VocabularyEntry.Normalized(a).ToLowerInvariant() == VocabularyEntry.Normalized(b).ToLowerInvariant()) != null;
-        changed |= removal.Learned?.Restore(words.Learned, now, (a, b) => a.Term.ToLowerInvariant() == b.Term.ToLowerInvariant()) != null;
+            KeyFold.Lower(VocabularyEntry.Normalized(a)) == KeyFold.Lower(VocabularyEntry.Normalized(b))) != null;
+        changed |= removal.Learned?.Restore(words.Learned, now, (a, b) => KeyFold.Lower(a.Term) == KeyFold.Lower(b.Term)) != null;
         if (words.Starred.Count < StarLimit) changed |= removal.Star?.Restore(words.Starred, now, (a, b) => a == b) != null;
-        if (removal.Forgot) changed |= words.Forgotten.RemoveAll(key => key == removal.Term.ToLowerInvariant()) > 0;
+        if (removal.Forgot) changed |= words.Forgotten.RemoveAll(key => key == KeyFold.Lower(removal.Term)) > 0;
         return changed;
     }
 }

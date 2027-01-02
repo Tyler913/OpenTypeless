@@ -503,7 +503,7 @@ public sealed class TranscriptionPipeline
     /// <summary>How many chunks the backup route transcribed.</summary>
     public int BackupChunkCount()
     {
-        lock (_lock) return _backupUsages.Count;
+        lock (_lock) return _answeredByBackup.Values.Count(usedBackup => usedBackup);
     }
 
     /// <summary>
@@ -555,7 +555,7 @@ public sealed class TranscriptionPipeline
             Monitor.Exit(_lock);
             return;
         }
-        if (AudioLevel.IsSilent(chunk.Samples) || chunk.Duration < 0.3 || IsOnlyThePauseBeforeRelease(chunk))
+        if (AudioLevel.IsSilent(chunk.Samples) || chunk.Duration < 0.3 || IsOnlyThePauseBeforeRelease(chunk) || IsOnlyNoise(chunk))
         {
             _results[index] = new ChunkState.SkippedSilence();
             _chunks.Remove(index);
@@ -671,6 +671,14 @@ public sealed class TranscriptionPipeline
     private bool IsOnlyThePauseBeforeRelease(AudioChunk chunk) =>
         chunk.Index > 0 && chunk.Index == _tailIndex
         && !VoiceActivity.ContainsSpeech(chunk.Samples, AudioFormat.SampleCount(ReleaseSeconds), _stopPressedAt - chunk.StartSample);
+
+    /// <summary>
+    /// A chunk of a long silence in the middle of a dictation, holding nothing but the room's even noise: nothing to send
+    /// either. Not while nothing before it was sent: then it may be all there is, and the model decides. Called under the lock.
+    /// </summary>
+    private bool IsOnlyNoise(AudioChunk chunk) =>
+        _results.Any(result => result.Key < chunk.Index && result.Value is not ChunkState.SkippedSilence)
+        && VoiceActivity.IsSteadyNoise(chunk.Samples);
 
     // MARK: - Speculative tail
 
@@ -800,16 +808,14 @@ public sealed class TranscriptionPipeline
     {
         if (token.IsCancellationRequested) return new Outcome(new ChunkState.Failed(ApiException.Cancelled().Message), Permanent: true);
         if (report) _observer?.Invoke(chunk.Index, new ChunkState.Transcribing(1));
+        var whole = chunk;
         if (_trimSilence) chunk = chunk.Trimmed();
         try
         {
             var (result, route) = await Transcribe(chunk, token, report, once).ConfigureAwait(false);
-            // The model on this PC bills nothing: its chunks cost nothing at the provider's price.
-            if (result.Usage is { } usage && route != Answerer.Offline)
-            {
-                lock (_lock) (route == Answerer.Backup ? _backupUsages : _usages).Add(usage);
-            }
-            return new Outcome(new ChunkState.Done(result.Text), Permanent: false, Backup: route == Answerer.Backup,
+            NoteUsage(result, route);
+            (var text, route) = await Checked(result.Text, route, whole, chunk, token, report).ConfigureAwait(false);
+            return new Outcome(new ChunkState.Done(text), Permanent: false, Backup: route == Answerer.Backup,
                                Offline: route == Answerer.Offline);
         }
         catch (Exception error)
@@ -823,6 +829,81 @@ public sealed class TranscriptionPipeline
             return new Outcome(new ChunkState.Failed(apiError.Message), Permanent: !apiError.IsRetryable);
         }
     }
+
+    /// <summary>The model on this PC bills nothing: its chunks cost nothing at the provider's price.</summary>
+    private void NoteUsage(TranscriptionResult result, Answerer route)
+    {
+        if (result.Usage is not { } usage || route == Answerer.Offline) return;
+        lock (_lock) (route == Answerer.Backup ? _backupUsages : _usages).Add(usage);
+    }
+
+    /// <summary>How long a second answer may take, besides half the audio's length: the first one is there, and the text waits.</summary>
+    private const double SecondAnswerSeconds = 8;
+    /// <summary>
+    /// Blank answers a second request confirmed, after which the others are believed (a recording of music, say). Under the
+    /// lock.
+    /// </summary>
+    private int _confirmedBlanks;
+    private const int MaxConfirmedBlanks = 2;
+
+    /// <summary>
+    /// A provider's answer to a chunk, if it's believable for its audio (see <see cref="AnswerCheck"/>). One that isn't is
+    /// asked for once more: a blank one on the other route where there is one, the vocabulary read back on the same one
+    /// without it. What goes wrong with the second request leaves the first answer.
+    /// </summary>
+    /// <param name="whole">The chunk as recorded, where <paramref name="chunk"/>, what was sent, is without the silence around it.</param>
+    private async Task<(string Text, Answerer Route)> Checked(string answer, Answerer route, AudioChunk whole, AudioChunk chunk,
+                                                              CancellationToken token, bool report)
+    {
+        if (route == Answerer.Offline || _client is OnDeviceTranscriber) return (answer, route);
+        var asked = RequestRoute(route);
+        var hints = (asked.Client as ApiClient)?.PromptedTerms(asked.Options) ?? [];
+        if (!AnswerCheck.IsBlank(answer) && !AnswerCheck.IsKnownInvention(answer) && !AnswerCheck.IsHintEcho(answer, hints)) return (answer, route);
+        var evidence = AnswerCheck.EvidenceIn(whole.Samples);
+        var first = AnswerCheck.WithoutInvention(answer, evidence);
+        if (AnswerCheck.DoubtOf(first, hints, evidence) is not { } doubt) return (first, route);
+        if (doubt == AnswerCheck.Doubt.Blank)
+        {
+            lock (_lock)
+            {
+                if (_confirmedBlanks >= MaxConfirmedBlanks) return (first, route);
+            }
+        }
+        // Nothing waits on a speculative tail, and most are dropped as the speaker goes on: only once it's the last chunk.
+        if (!report) await _recordingEnded.Task.WaitAsync(token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+
+        var again = doubt == AnswerCheck.Doubt.HintEcho || _backup is null ? route
+            : route == Answerer.Backup ? Answerer.Primary : Answerer.Backup;
+        var (client, options) = RequestRoute(again);
+        // A prompt can be what silenced the model, too.
+        if (client is ApiClient api && api.PromptedTerms(options).Count > 0) options = options with { Vocabulary = null };
+        TranscriptionResult result;
+        try
+        {
+            result = await Timeouts.WithTimeout(SecondAnswerSeconds + chunk.Duration / 2,
+                                                ct => Attempt(client, options, chunk, ct, report: false, new RetryPolicy(MaxAttempts: 1)),
+                                                token).ConfigureAwait(false);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            return (first, route);
+        }
+        NoteUsage(result, again);
+        var second = AnswerCheck.WithoutInvention(result.Text, evidence);
+        var takes = AnswerCheck.TakesSecond(second, first, doubt, evidence);
+        NetLog.Write($"stt chunk {chunk.Index}: asked again ({(doubt == AnswerCheck.Doubt.Blank ? "blank" : "hintEcho")}), "
+                     + (takes ? "second answer used" : "first answer kept"));
+        if (takes) return (second, again);
+        if (doubt == AnswerCheck.Doubt.Blank)
+        {
+            lock (_lock) _confirmedBlanks++;
+        }
+        return (first, route);
+    }
+
+    private TranscriptionRoute RequestRoute(Answerer route) =>
+        route == Answerer.Backup && _backup is { } backup ? backup : new TranscriptionRoute(_client, _options);
 
     private Task<TranscriptionResult> Attempt(ISpeechTranscriber client, TranscriptionOptions options, AudioChunk chunk, CancellationToken token,
                                               bool report, RetryPolicy? policy = null, bool once = false)

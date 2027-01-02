@@ -126,8 +126,7 @@ public static class VocabularyTransfer
 
     /// <summary>
     /// What importing <paramref name="imported"/> into a vocabulary holding <paramref name="existing"/> does. Terms are
-    /// compared without case (<c>ToLowerInvariant()</c> here, <c>lowercased()</c> on macOS: they differ only for a few
-    /// letters such as Turkish İ, the same as everywhere else the vocabulary is compared).
+    /// compared without case (<see cref="KeyFold"/>, the same as everywhere else the vocabulary is compared).
     /// </summary>
     /// <remarks>
     /// An entry is compared and added as it's stored (<see cref="VocabularyEntry.Normalized"/>: "a -> b" is "a → b"), and
@@ -136,7 +135,7 @@ public static class VocabularyTransfer
     /// </remarks>
     public static ImportPlan Plan(IEnumerable<string> imported, IReadOnlyCollection<string> existing, int limit = MaxTerms)
     {
-        var known = existing.Select(item => VocabularyEntry.Normalized(item).ToLowerInvariant()).ToHashSet();
+        var known = existing.Select(item => KeyFold.Lower(VocabularyEntry.Normalized(item))).ToHashSet();
         var heardKeys = existing.Select(item => HeardKey(VocabularyEntry.Parse(item))).OfType<string>().ToHashSet();
         var seen = new HashSet<string>();
         var added = new List<string>();
@@ -145,7 +144,7 @@ public static class VocabularyTransfer
         {
             var entry = VocabularyEntry.Parse(item);
             var term = entry.Text;
-            var key = term.ToLowerInvariant();
+            var key = KeyFold.Lower(term);
             if (!seen.Add(key)) continue;
             var heardKey = HeardKey(entry);
             if (known.Contains(key)) knownCount++;

@@ -93,11 +93,11 @@ public static class VocabularyHints
         foreach (var item in vocabulary)
         {
             var entry = VocabularyEntry.Parse(item);
-            written[entry.Text.ToLowerInvariant()] = entry.Term;
+            written[KeyFold.Lower(entry.Text)] = entry.Term;
         }
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var first = stars.Select(key => written.GetValueOrDefault(key, "")).Where(term => term.Length > 0 && seen.Add(term.ToLowerInvariant())).ToList();
-        return [.. first, .. terms.Where(term => !seen.Contains(term.ToLowerInvariant()))];
+        var first = stars.Select(key => written.GetValueOrDefault(key, "")).Where(term => term.Length > 0 && seen.Add(KeyFold.Lower(term))).ToList();
+        return [.. first, .. terms.Where(term => !seen.Contains(KeyFold.Lower(term)))];
     }
 
     /// <summary>The terms to send: trimmed, without duplicates, at most <see cref="MaxTerms"/>.</summary>
@@ -112,16 +112,48 @@ public static class VocabularyHints
     }
 
     /// <summary>The terms as a prompt: just the words, comma-separated, cut at a whole term.</summary>
-    public static string Prompt(IReadOnlyList<string> terms)
+    public static string Prompt(IReadOnlyList<string> terms) => string.Join(", ", PromptTerms(terms));
+
+    /// <summary>The terms that fit in a prompt.</summary>
+    internal static List<string> PromptTerms(IReadOnlyList<string> terms)
     {
         var prompt = "";
+        var kept = new List<string>();
         foreach (var term in terms)
         {
             var next = prompt.Length == 0 ? term : prompt + ", " + term;
             if (TokenEstimate.Count(next) > MaxPromptTokens) break;
             prompt = next;
+            kept.Add(term);
         }
-        return prompt;
+        return kept;
+    }
+
+    /// <summary>
+    /// The terms this model is sent as a <c>prompt</c>, in order: none when it takes them in a field of their own, or not at
+    /// all. A model can take a prompt for what was said before, and answer with it (see <see cref="AnswerCheck.IsHintEcho"/>).
+    /// </summary>
+    internal static List<string> PromptedTerms(ProviderId provider, string model, IEnumerable<string>? vocabulary) =>
+        StyleFor(provider, model) == Style.Prompt ? PromptTerms(Terms(vocabulary)) : [];
+
+    /// <summary>
+    /// Whether a refusal (the message of a 400 or 422) names the field the hints went in, so it's the hints the provider
+    /// turned down and not the audio or the model.
+    /// </summary>
+    internal static bool IsNamed(string message, Style style)
+    {
+        message = message.ToLowerInvariant();
+        string[] names = style switch
+        {
+            Style.PhraseList => ["phraselist", "phrase_list", "phrases"],
+            Style.Prompt => ["prompt"],
+            Style.KeytermsPrompt => ["keyterms_prompt", "keyterms"],
+            Style.ContextBias => ["context_bias"],
+            Style.Keyterm => ["keyterm"],
+            Style.Keyterms => ["keyterms"],
+            _ => [],
+        };
+        return names.Any(name => message.Contains(name, StringComparison.Ordinal));
     }
 
     /// <summary>Deepgram's keyterms: as many of the terms, in order, as fit its token limit.</summary>

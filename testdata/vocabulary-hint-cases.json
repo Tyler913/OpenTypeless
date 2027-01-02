@@ -1,0 +1,65 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites. refusals: whether the message of a provider's 400 or 422 names the field the vocabulary hints went in (VocabularyHints.isNamed), so the next chunks go without them at once.",
+  "refusals": [
+    {
+      "provider": "openrouter",
+      "model": "openai/whisper-1",
+      "message": "Provider returned error — {\"error\":{\"message\":\"Unknown parameter: 'prompt'.\"}}",
+      "named": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "microsoft/mai-transcribe-2",
+      "message": "Provider returned error — The phraseList property is not supported.",
+      "named": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "assemblyai/universal-3",
+      "message": "keyterms_prompt is not available for this model",
+      "named": true
+    },
+    {
+      "provider": "groq",
+      "model": "whisper-large-v3",
+      "message": "property 'prompt' is unsupported",
+      "named": true
+    },
+    {
+      "provider": "mistral",
+      "model": "voxtral-mini-latest",
+      "message": "body.context_bias.0: String should match pattern",
+      "named": true
+    },
+    {
+      "provider": "deepgram",
+      "model": "nova-3",
+      "message": "Keyterm Prompting is not supported for this language",
+      "named": true
+    },
+    {
+      "provider": "elevenlabs",
+      "model": "scribe_v2",
+      "message": "body.keyterms: Input should be a valid list",
+      "named": true
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-4o-transcribe",
+      "message": "Audio file might be corrupted or unsupported",
+      "named": false
+    },
+    {
+      "provider": "openrouter",
+      "model": "microsoft/mai-transcribe-2",
+      "message": "Provider returned 400",
+      "named": false
+    },
+    {
+      "provider": "mistral",
+      "model": "voxtral-mini-latest",
+      "message": "body.language: unknown language",
+      "named": false
+    }
+  ]
+}

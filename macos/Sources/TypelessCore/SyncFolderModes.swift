@@ -122,7 +122,7 @@ extension SyncFolder {
         // By name, then by instruction: the first with both.
         var firsts: [String: [String: String]] = [:]
         for (key, mode) in liveModes(modes) {
-            let name = mode.name.lowercased()
+            let name = KeyFold.lower(mode.name)
             if let keeps = firsts[name]?[mode.instruction] {
                 join(key, into: keeps, in: &modes)
             } else {
@@ -134,12 +134,12 @@ extension SyncFolder {
         var beside = named.map(\.mode)
         var taken = Set<String>()
         for (key, mode) in named {
-            if taken.insert(mode.name.lowercased()).inserted { continue }
+            if taken.insert(KeyFold.lower(mode.name)).inserted { continue }
             // Beside all of them, itself too: so it's a name none has, and never its own again.
             var renamed = mode
             renamed.name = ModeList.freeName(mode.name, beside: beside)
             beside.append(renamed)
-            taken.insert(renamed.name.lowercased())
+            taken.insert(KeyFold.lower(renamed.name))
             guard var entry = modes[key], var value = entry.value?.object else { continue }
             value["name"] = .string(renamed.name)
             entry.value = .object(value)

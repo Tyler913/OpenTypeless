@@ -163,7 +163,7 @@ public static class WebSite
         string host;
         try
         {
-            host = text.Normalize(NormalizationForm.FormKC).ToLowerInvariant().Normalize(NormalizationForm.FormC).Replace('\u3002', '.');
+            host = KeyFold.Lower(text.Normalize(NormalizationForm.FormKC)).Normalize(NormalizationForm.FormC).Replace('\u3002', '.');
         }
         catch (ArgumentException)
         {

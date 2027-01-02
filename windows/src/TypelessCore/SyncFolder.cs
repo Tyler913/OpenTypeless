@@ -115,11 +115,11 @@ public static partial class SyncFolder
             {
                 if (Text("text") is not { } entry) return null;
                 var normalized = VocabularyEntry.Normalized(entry);
-                return normalized.Length == 0 ? null : normalized.ToLowerInvariant();
+                return normalized.Length == 0 ? null : KeyFold.Lower(normalized);
             }
             case "learned":
             case "forgotten":
-                return Text("term")?.ToLowerInvariant();
+                return Text("term") is { } term ? KeyFold.Lower(term) : null;
             case "snippets":
             {
                 if (Text("trigger") is not { } trigger) return null;
@@ -128,7 +128,7 @@ public static partial class SyncFolder
             }
             case "profiles":
             {
-                if (Text("name") is { } name) return name.ToLowerInvariant();
+                if (Text("name") is { } name) return KeyFold.Lower(name);
                 foreach (var field in AppFields)
                     if (Text(field) is { } app) return AppProfile.MatchKey(app);
                 return null;
@@ -359,6 +359,33 @@ public static partial class SyncFolder
         collection is "settings" or "aboutMe" && (StringOf(value["value"]) ?? "").Trim().Length == 0;
 
     // MARK: Stamping and merging
+
+    /// <summary>The collections whose keys are text in lower case (<see cref="KeyFold"/>). A snippet's is made its own way.</summary>
+    private static readonly string[] FoldedCollections = ["vocabulary", "starred", "learned", "forgotten", "profiles"];
+
+    /// <summary>
+    /// <paramref name="entries"/> with the keys an older version here wrote with İ in them under the key they have now. Only
+    /// what such an entry holds comes along: a removal under the old key was mostly an app that didn't find its own word
+    /// under it, and would take the word off every computer. Once every app that syncs is this version, none is left in the
+    /// file.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, Dictionary<string, Entry>> Refolded(IReadOnlyDictionary<string, Dictionary<string, Entry>> entries)
+    {
+        if (!FoldedCollections.Any(c => entries.TryGetValue(c, out var keys) && keys.Keys.Any(k => k.Contains(KeyFold.DottedI)))) return entries;
+        var result = entries.ToDictionary(c => c.Key, c => new Dictionary<string, Entry>(c.Value));
+        foreach (var collection in FoldedCollections)
+        {
+            if (!result.TryGetValue(collection, out var keys)) continue;
+            foreach (var (key, entry) in keys.Where(e => e.Key.Contains(KeyFold.DottedI)).ToList())
+            {
+                keys.Remove(key);
+                if (entry.IsDeleted) continue;
+                var folded = KeyFold.Lower(key);
+                if (!keys.TryGetValue(folded, out var other) || IsNewer(entry, other)) keys[folded] = entry;
+            }
+        }
+        return result;
+    }
 
     /// <summary>
     /// The state with this computer's changes since: an entry new or changed here is stamped <paramref name="now"/> (or
@@ -601,7 +628,8 @@ public static partial class SyncFolder
                                 int vocabularyLimit = VocabularyTransfer.MaxTerms, IReadOnlyDictionary<string, long>? dismissals = null,
                                 int modeLimit = CustomModes.Limit)
     {
-        var remoteList = remotes.ToList();
+        state = Refolded(state);
+        var remoteList = remotes.Select(Refolded).ToList();
         var held = new HashSet<string>();
         foreach (var remote in remoteList)
             foreach (var (collection, entries) in remote)
@@ -719,6 +747,7 @@ public static partial class SyncFolder
                                               IReadOnlyDictionary<string, Dictionary<string, Entry>> state, string platform)
     {
         var deletions = new List<string>();
+        state = Refolded(state);
         foreach (var collection in Collections)
         {
             if (!snapshot.TryGetValue(collection, out var items)) continue;

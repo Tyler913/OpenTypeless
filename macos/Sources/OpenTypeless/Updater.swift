@@ -414,6 +414,7 @@ final class Updater: ObservableObject {
     private func install(silently: Bool) {
         guard let stagedApp, let update else { return }
         installPending = false
+        let copied = SettingsBackups.copyBeforeUpdate()
         do {
             let script = updatesDirectory.appendingPathComponent("install.sh")
             try Self.installScript.write(to: script, atomically: true, encoding: .utf8)
@@ -436,6 +437,8 @@ final class Updater: ObservableObject {
             UserDefaults.standard.removeObject(forKey: Keys.silentSince)
         }
         phase = .installing
+        // A few milliseconds; a disk that hangs doesn't hold up the update.
+        _ = copied.wait(timeout: .now() + 2)
         NSApp.terminate(nil)
     }
 

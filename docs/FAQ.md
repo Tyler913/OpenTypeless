@@ -63,6 +63,8 @@ Recordings, history, settings and logs are in one folder (on Windows, keys are n
 
 Recordings are kept for a month by default; change it on the History page. Keys are in `credentials.json` (readable only by you) on macOS, and in Windows Credential Manager on Windows. The log is a file a day in the `logs` folder, kept for 7 days and at most 5 MB a day: timings, error codes and settings by name, never what you said.
 
+The `backups` folder there has the last seven copies of your settings, words, snippets and modes, made by the app on days when something changed and before an update, without your keys. To go back to one, choose it with **Import** under **Settings file** on the General page.
+
 ### How do I report a problem?
 
 Open Settings → General → About & diagnostics and click **Copy diagnostics**. It copies your settings, recent timings and the end of the log, with no dictated text and no keys. Paste it into a [new issue](https://github.com/Tyler913/OpenTypeless/issues/new).

@@ -1968,6 +1968,15 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     }
 
     /// <summary>
+    /// <see cref="StoredValues"/> for a copy the app makes by itself (see <see cref="SettingsBackup"/>); null while what runs
+    /// isn't what's saved: stand-ins for a file that's in use, or the defaults beside a damaged one.
+    /// </summary>
+    public IReadOnlyDictionary<string, JsonNode?>? SavedValues()
+    {
+        lock (_lock) return _standIn == null && _writable ? StoredValues() : null;
+    }
+
+    /// <summary>
     /// Takes the settings a file holds (see <see cref="SettingsTransfer.Read"/>), saved at once, and tells everything that
     /// watches the settings: each changed one by its property, then all of them.
     /// </summary>

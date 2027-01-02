@@ -1,0 +1,50 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites (SettingsBackup): the copies of the settings the app keeps by itself. Times are local, as in the names. stamps: the time in a copy's name, null for a file that isn't one. due: whether it's time for another copy, and the one the settings are compared with (`last`). entries: how much of the user's own a file's settings hold. worth: whether settings with that many are copied beside others (null: one that can't be read just now). dropped: what goes, given each copy as [time, entries].",
+  "stamps": [
+    { "name": "settings-2027-01-02-143005.json", "stamp": "2027-01-02-143005" },
+    { "name": "settings-2027-01-02-143005.json.tmp", "stamp": null },
+    { "name": ".settings-2027-01-02-143005.json.1a2b3c4d.tmp", "stamp": null },
+    { "name": "settings-2027-01-02-143005 copy.json", "stamp": null },
+    { "name": "settings-2027-1-2-143005.json", "stamp": null },
+    { "name": "settings-2027-13-02-143005.json", "stamp": null },
+    { "name": "settings-２０２７-01-02-143005.json", "stamp": null },
+    { "name": "settings-.json", "stamp": null },
+    { "name": "settings.json", "stamp": null },
+    { "name": "OpenTypeless settings.json", "stamp": null }
+  ],
+  "due": [
+    { "name": "the first", "copies": [], "now": "2027-01-02-090000", "due": true, "last": null },
+    { "name": "one from today", "copies": ["2027-01-01-090000", "2027-01-02-000001"], "now": "2027-01-02-235959", "due": false, "last": "2027-01-02-000001" },
+    { "name": "one from yesterday evening", "copies": ["2027-01-01-235900", "2026-12-31-090000"], "now": "2027-01-02-000100", "due": true, "last": "2027-01-01-235900" },
+    { "name": "one from today, before an update", "copies": ["2027-01-02-090000"], "now": "2027-01-02-100000", "beforeUpdate": true, "due": true, "last": "2027-01-02-090000" },
+    { "name": "tomorrow's, made in a time zone ahead", "copies": ["2027-01-03-010000"], "now": "2027-01-02-200000", "due": false, "last": "2027-01-03-010000" },
+    { "name": "made while the clock was years ahead", "copies": ["2030-05-01-010000", "2027-01-01-090000"], "now": "2027-01-02-200000", "due": true, "last": "2027-01-01-090000" },
+    { "name": "that one alone", "copies": ["2030-05-01-010000"], "now": "2027-01-02-200000", "due": true, "last": null }
+  ],
+  "entries": [
+    { "name": "nothing", "settings": {}, "entries": 0 },
+    { "name": "switches, models and keys only", "settings": { "playSounds": false, "polishModel": "a/b", "hotkey": { "key": 1 }, "shortcuts": { "paste": {} }, "modelPrices": { "a": {} } }, "entries": 0 },
+    { "name": "words, commas of both kinds, lines and blanks", "settings": { "vocabulary": "Ada, Siobhan， 北京\nteh → the, ,  \n" }, "entries": 4 },
+    { "name": "lists", "settings": { "learnedVocabulary": [{}, {}], "snippets": [{}], "customModes": [{}, {}, {}], "appProfiles": [{}], "forgottenVocabulary": ["a"] }, "entries": 7 },
+    { "name": "texts, blank ones not", "settings": { "extraInstructions": "No emoji.", "styleNote": "  \n", "aboutMeName": "Sam", "aboutMeWork": "" }, "entries": 2 },
+    { "name": "of another kind than they should be", "settings": { "vocabulary": ["a"], "snippets": "x", "styleNote": 3 }, "entries": 0 }
+  ],
+  "worth": [
+    { "name": "the first, with only switches", "entries": 0, "others": [], "worth": true },
+    { "name": "switches beside switches", "entries": 0, "others": [0, 0], "worth": true },
+    { "name": "nothing, beside a good one", "entries": 0, "others": [0, 12], "worth": false },
+    { "name": "nothing, beside one that may be good", "entries": 0, "others": [0, null], "worth": false },
+    { "name": "something", "entries": 1, "others": [300, null], "worth": true }
+  ],
+  "dropped": [
+    { "name": "seven", "now": "2027-01-07-120000", "copies": [["2027-01-01-120000", 5], ["2027-01-02-120000", 5], ["2027-01-03-120000", 5], ["2027-01-04-120000", 5], ["2027-01-05-120000", 5], ["2027-01-06-120000", 5], ["2027-01-07-120000", 5]], "dropped": [] },
+    { "name": "nine, in any order: the two oldest", "now": "2027-01-09-120000", "copies": [["2027-01-09-120000", 5], ["2027-01-02-120000", 5], ["2027-01-03-120000", 5], ["2027-01-01-120000", 5], ["2027-01-04-120000", 5], ["2027-01-05-120000", 5], ["2027-01-06-120000", 5], ["2027-01-07-120000", 5], ["2027-01-08-120000", 5]], "dropped": ["2027-01-02-120000", "2027-01-01-120000"] },
+    { "name": "started over: the full one keeps the last place", "now": "2027-01-08-120000", "copies": [["2027-01-01-120000", 40], ["2027-01-02-120000", 1], ["2027-01-03-120000", 2], ["2027-01-04-120000", 3], ["2027-01-05-120000", 4], ["2027-01-06-120000", 5], ["2027-01-07-120000", 6], ["2027-01-08-120000", 7]], "dropped": ["2027-01-02-120000"] },
+    { "name": "and keeps it the next day", "now": "2027-01-09-120000", "copies": [["2027-01-01-120000", 40], ["2027-01-03-120000", 2], ["2027-01-04-120000", 3], ["2027-01-05-120000", 4], ["2027-01-06-120000", 5], ["2027-01-07-120000", 6], ["2027-01-08-120000", 7], ["2027-01-09-120000", 8]], "dropped": ["2027-01-03-120000"] },
+    { "name": "until the newest holds half as much", "now": "2027-01-09-120000", "copies": [["2027-01-01-120000", 40], ["2027-01-03-120000", 2], ["2027-01-04-120000", 3], ["2027-01-05-120000", 4], ["2027-01-06-120000", 5], ["2027-01-07-120000", 6], ["2027-01-08-120000", 7], ["2027-01-09-120000", 20]], "dropped": ["2027-01-01-120000"] },
+    { "name": "the newest of two as full", "now": "2027-01-09-120000", "copies": [["2027-01-01-120000", 40], ["2027-01-02-120000", 40], ["2027-01-03-120000", 2], ["2027-01-04-120000", 3], ["2027-01-05-120000", 4], ["2027-01-06-120000", 5], ["2027-01-07-120000", 6], ["2027-01-08-120000", 7], ["2027-01-09-120000", 8]], "dropped": ["2027-01-03-120000", "2027-01-01-120000"] },
+    { "name": "one as full is among the seven already", "now": "2027-01-08-120000", "copies": [["2027-01-01-120000", 40], ["2027-01-02-120000", 40], ["2027-01-03-120000", 2], ["2027-01-04-120000", 3], ["2027-01-05-120000", 4], ["2027-01-06-120000", 5], ["2027-01-07-120000", 6], ["2027-01-08-120000", 7]], "dropped": ["2027-01-01-120000"] },
+    { "name": "one can't be read: none go", "now": "2027-01-08-120000", "copies": [["2027-01-01-120000", null], ["2027-01-02-120000", 5], ["2027-01-03-120000", 5], ["2027-01-04-120000", 5], ["2027-01-05-120000", 5], ["2027-01-06-120000", 5], ["2027-01-07-120000", 5], ["2027-01-08-120000", 5]], "dropped": [] },
+    { "name": "one from while the clock was ahead goes first", "now": "2027-01-08-120000", "copies": [["2031-01-01-120000", 5], ["2027-01-02-120000", 5], ["2027-01-03-120000", 5], ["2027-01-04-120000", 5], ["2027-01-05-120000", 5], ["2027-01-06-120000", 5], ["2027-01-07-120000", 5], ["2027-01-08-120000", 5]], "dropped": ["2031-01-01-120000"] }
+  ]
+}

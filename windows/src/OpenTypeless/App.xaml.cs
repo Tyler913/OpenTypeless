@@ -182,6 +182,8 @@ public partial class App : Application
         _dispatcher = dispatcher;
         // The sync folder, if one is picked (WO-76): synced now, then on every change.
         FolderSync.Shared.Start(dispatcher);
+        // Copies of the settings on this PC, one a day at most.
+        if (!Program.MeasuresLaunch) SettingsBackups.Start();
         // Settings or keys that were in use just now.
         _settings.KeepReading(action => dispatcher.TryEnqueue(() => action()));
         // Launching the app again (Start menu, Explorer) shows Home, like reopening it on macOS.

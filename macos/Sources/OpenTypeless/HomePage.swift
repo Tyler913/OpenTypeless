@@ -4,9 +4,9 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
-/// The first page. In use it's four parts: the band (`InUseStage`), the one card, with how to dictate, the time dictating
-/// saved, the last 30 days drawn as the voice they were, and four figures; Recent, the log of the last dictations, open on the
-/// page (`RecentLog`); beside it Activity, a square a day (`ActivityPart`); and Modes, each with the key that starts it (`ModeStrip`). At the size the window opens at all of it is
+/// The first page. In use it's three parts: the card (`InUseStage`), with how to dictate, the time dictating
+/// saved, four figures, and the last weeks, a square a day (`ActivityPart`); Recent, the log of the last dictations, open on the
+/// page (`RecentLog`); and Modes, each with the key that starts it (`ModeStrip`). At the size the window opens at all of it is
 /// in sight. Before the first dictation it's the same page, waiting (`FirstDayStage`): the card has somewhere to try the key and
 /// the setup checklist, and Recent says what will stand there.
 struct HomePage: View {

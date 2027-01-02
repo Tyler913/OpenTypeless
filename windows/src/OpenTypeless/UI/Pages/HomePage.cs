@@ -18,9 +18,9 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// The first page. In use it's four parts: the band (<see cref="Band"/>), the one card, with how to dictate, the time
-/// dictating saved, the last 30 days drawn as the voice they were, and four figures; <b>Recent</b>, the log of the last
-/// dictations, open on the page; beside it <b>Activity</b>, a square a day; and <b>Modes</b>, each with the key that starts it. At the size the window opens at all of it
+/// The first page. In use it's three parts: the card (<see cref="Band"/>), with how to dictate, the time
+/// dictating saved, four figures, and the last weeks a square a day; <b>Recent</b>, the log of the last
+/// dictations, open on the page; and <b>Modes</b>, each with the key that starts it. At the size the window opens at all of it
 /// is in sight. Before the first dictation it's the same page, waiting (<see cref="FirstDayCard"/>): the card has somewhere to
 /// try the key and the setup checklist, and Recent says what will stand there.
 /// </summary>

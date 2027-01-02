@@ -56,7 +56,22 @@ public sealed class FileTranscriber
     {
         foreach (var path in paths)
         {
-            var record = _history.Create();
+            DictationRecord record;
+            try
+            {
+                // Makes the record's folder: a full disk, or Controlled folder access, refuses it.
+                record = _history.Create();
+            }
+            catch (Exception error)
+            {
+                AppLog.Info("files", $"not queued: can't create the recording ({error.GetType().Name} 0x{error.HResult:X8})");
+                // Not over a dictation's own capsule. The files left would only fail the same way.
+                if (_controller.State == SessionPhase.Idle)
+                {
+                    _controller.Hud.Show(new HudPhase.Error(L("无法创建录音文件：", "Can't create the recording file: ") + error.Message), 4);
+                }
+                break;
+            }
             record.Status = DictationStatus.Processing;
             record.Source = RecordSource.File;
             record.SourceName = Path.GetFileName(path);
@@ -190,7 +205,7 @@ public sealed class FileTranscriber
                     throw new FileTranscriptionException(FileTranscriptionException.Kind.DiskFull);
                 }
                 // The transcoder says how far it has got whether or not the length is known.
-                var progress = new Throttled(fraction => _dispatcher.TryEnqueue(() => Report(id, new FileTranscription.Progress.Reading(fraction))));
+                var progress = new Throttled(fraction => _dispatcher.TryRun("files", () => Report(id, new FileTranscription.Progress.Reading(fraction))));
                 var (samples, chunks) = await Read(file, record.AudioPath, record.PartialAudioPath, progress, token);
                 record.Duration = AudioFormat.Seconds(samples);
                 total = chunks;

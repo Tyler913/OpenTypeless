@@ -2771,6 +2771,24 @@
     "fr": " (virtuel)",
     "de": " (virtuell)"
   },
+  "Couldn't copy: another app is using the clipboard. The text is in History": {
+    "ja": "コピーできませんでした：ほかのアプリがクリップボードを使用中です。テキストは履歴にあります",
+    "ko": "복사하지 못했습니다: 다른 앱이 클립보드를 사용 중입니다. 텍스트는 기록에 있습니다",
+    "es": "No se pudo copiar: otra app está usando el portapapeles. El texto está en el historial",
+    "pt": "Não foi possível copiar: outro app está usando a área de transferência. O texto está no histórico",
+    "ru": "Не удалось скопировать: буфер обмена занят другим приложением. Текст есть в истории",
+    "fr": "Impossible de copier : une autre app utilise le presse-papiers. Le texte est dans l’historique",
+    "de": "Kopieren nicht möglich: Eine andere App verwendet die Zwischenablage. Der Text ist im Verlauf"
+  },
+  "Couldn't copy: another app is using the clipboard": {
+    "ja": "コピーできませんでした：ほかのアプリがクリップボードを使用中です",
+    "ko": "복사하지 못했습니다: 다른 앱이 클립보드를 사용 중입니다",
+    "es": "No se pudo copiar: otra app está usando el portapapeles",
+    "pt": "Não foi possível copiar: outro app está usando a área de transferência",
+    "ru": "Не удалось скопировать: буфер обмена занят другим приложением",
+    "fr": "Impossible de copier : une autre app utilise le presse-papiers",
+    "de": "Kopieren nicht möglich: Eine andere App verwendet die Zwischenablage"
+  },
   "Cancelled — kept in History for 24 hours": {
     "ja": "キャンセル済み — 履歴に 24 時間保持されます",
     "ko": "취소됨 — 기록에 24시간 보관됩니다",

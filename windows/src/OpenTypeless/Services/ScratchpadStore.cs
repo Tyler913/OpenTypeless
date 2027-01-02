@@ -5,7 +5,8 @@ namespace OpenTypeless.Services;
 
 /// <summary>
 /// The Scratchpad's notes on disk (<c>scratchpad.json</c> next to the settings, see <see cref="Scratchpad"/>). Typing is
-/// saved a second after it stops, everything else at once. UI-thread only, like the history store.
+/// saved a second after it stops, everything else at once; the file is written off the UI thread, in order
+/// (<see cref="AppDataWrites"/>). UI-thread only, like the history store.
 /// </summary>
 public sealed class ScratchpadStore
 {
@@ -136,10 +137,17 @@ public sealed class ScratchpadStore
         _saveTimer.Start();
     }
 
-    /// <summary>Writes what's there now (see <see cref="SafeFile"/>); also on quit, for the last keystrokes.</summary>
+    /// <summary>Writes what's there now, in the background; also on quit (which then waits for it), for the last keystrokes.</summary>
     public void Save()
     {
         _saveTimer?.Stop();
-        if (_path != null) Notes.Save(_path);
+        if (_path == null) return;
+        if (Notes.IsUnreadable)
+        {
+            // Not readable at launch: read now, or what was added since would be gone when the app quits.
+            if (!Notes.JoinSaved(_path)) return;
+            Changed?.Invoke();
+        }
+        AppDataWrites.Queue.Enqueue(_path, System.Text.Encoding.UTF8.GetBytes(Notes.ToJson()));
     }
 }

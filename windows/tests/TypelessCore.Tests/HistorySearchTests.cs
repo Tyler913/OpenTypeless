@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+
 namespace TypelessCore.Tests;
 
 /// <summary>History's search index and its loading order at launch (WO-56). The same cases on macOS (HistorySearchTests.swift).</summary>
@@ -78,5 +81,48 @@ public class HistorySearchTests
         Assert.Null(results[7]);
         Assert.Equal("#999", results[999]);
         Assert.All(Enumerable.Range(0, 1000).Where(i => i != 7), i => Assert.Equal("#" + i, results[i]));
+    }
+
+    /// <summary>testdata/history-loading-cases.json, shared with the macOS tests.</summary>
+    private static JsonArray LoadingCases(string name, [CallerFilePath] string source = "") =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "history-loading-cases.json")))![name]!.AsArray();
+
+    /// <summary>"removeEmpty" → <c>RemoveEmpty</c>.</summary>
+    private static T Named<T>(JsonNode? value) where T : struct, Enum => Enum.Parse<T>((string)value!, ignoreCase: true);
+
+    [Fact]
+    public void UndecodableRecordsMatchSharedCases()
+    {
+        foreach (var item in LoadingCases("records"))
+        {
+            var state = HistoryLoading.StateOfUndecodable(System.Text.Encoding.UTF8.GetBytes((string)item!["text"]!));
+            Assert.True(state == Named<HistoryLoading.RecordState>(item["state"]), $"{item["name"]}: {state}");
+        }
+    }
+
+    [Fact]
+    public void FolderActionsMatchSharedCases()
+    {
+        foreach (var item in LoadingCases("folders"))
+        {
+            var action = HistoryLoading.Action(Named<HistoryLoading.RecordState>(item!["record"]), (long?)item["audioBytes"],
+                                               (bool)item["inUse"]!, (bool)item["hasOthers"]!);
+            Assert.True(action == Named<HistoryLoading.FolderAction>(item["action"]), $"{item["name"]}: {action}");
+        }
+    }
+
+    [Fact]
+    public void FolderDatesAndDurationsMatchSharedCases()
+    {
+        foreach (var item in LoadingCases("dates"))
+        {
+            var zone = TimeZoneInfo.CreateCustomTimeZone("test", TimeSpan.FromMinutes((double)item!["utcOffsetMinutes"]!), "test", "test");
+            var date = HistoryLoading.DateOfFolder((string)item["folder"]!, zone);
+            Assert.True(date?.ToUnixTimeSeconds() == (long?)item["epoch"], $"{item["folder"]}: {date}");
+        }
+        foreach (var item in LoadingCases("durations"))
+            Assert.Equal((double)item!["seconds"]!, HistoryLoading.SecondsOfRecording((long)item["bytes"]!));
+        foreach (var item in LoadingCases("cut"))
+            Assert.Equal((bool)item!["cut"]!, HistoryLoading.IsCutShort((long)item["bytes"]!, (double)item["duration"]!));
     }
 }

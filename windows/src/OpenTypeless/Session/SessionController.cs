@@ -322,6 +322,8 @@ public sealed partial class SessionController
         _editWatcher.OnEdit = (inserted, edited) => StyleLearner.Shared.RecordEdit(inserted, edited);
         StyleLearner.Shared.ModelInfoFor = model => _modelInfo.GetValueOrDefault(model);
         StyleLearner.Shared.OnSpendReminder = reminder => Hud.ShowWhenFree(new HudPhase.Spending(reminder), 4);
+        AppDataWrites.CantSave += TellCantSave;
+        AppSettings.CantSave += TellCantSave;
         _recorder.OnFailure = error => _dispatcher.TryEnqueue(() =>
         {
             // The recorder has stopped: a warm microphone is opened again once idle (or by the next dictation).
@@ -344,6 +346,16 @@ public sealed partial class SessionController
         // conversation ends with it (WO-96).
         AskCard.Closed += () => _askConversation = AskConversation.After(AskConversation.Outcome.CardClosed, _askConversation);
     }
+
+    private bool _toldCantSave;
+
+    /// <summary>What's said and set stays only until the app quits, as long as the disk is full: said once, not for every file. Any thread.</summary>
+    private void TellCantSave() => _dispatcher.TryEnqueue(() =>
+    {
+        if (_toldCantSave) return;
+        _toldCantSave = true;
+        Hud.ShowWhenFree(new HudPhase.Error(L("无法保存到磁盘，请检查剩余空间。", "Can't save to the disk. Check its free space.")), 4);
+    });
 
     private string? ChosenDeviceId => _settings.MicrophoneId.Length == 0 ? null : _settings.MicrophoneId;
 
@@ -1192,10 +1204,8 @@ public sealed partial class SessionController
         }
         catch (Exception error)
         {
-            // Otherwise the record stays "recording" and turns into a failed entry with no audio at the next launch.
-            _history.Delete(record);
-            Hud.Show(new HudPhase.Error(L("无法创建录音文件：", "Can't create the recording file: ") + error.Message), 4);
-            return;
+            // The text comes from the audio in memory: the dictation goes on, and has no recording in History.
+            writer = new WavFileWriter(record.AudioPath, error);
         }
 
         TranscriptionPipeline? pipeline = null;
@@ -1538,7 +1548,16 @@ public sealed partial class SessionController
         if (goesOn) _ = _writer?.CloseLater();
         else _writer?.Close();
         // The dictation went on from the audio in memory; only a retry from History would miss what didn't reach the file.
-        if (_writer?.Failure is { } failure) Note("recording file incomplete: " + failure.Message);
+        if (_writer is { Failure: { } failure } cut)
+        {
+            Note("recording file incomplete: " + failure.Message);
+            if (cut.IsEmptyHanded)
+            {
+                try { File.Delete(cut.Path); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+            TellCantSave();
+        }
         _writer = null;
         SilenceWarmMicrophoneIfLocked();
     }
@@ -3580,6 +3599,12 @@ public sealed partial class SessionController
         if (!saved.HasAudio)
         {
             Hud.Show(new HudPhase.Error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), 3);
+            return;
+        }
+        // Its text came from the audio in memory and has all of it. An entry without text gets what the file has.
+        if (saved.FinalText.Length > 0 && saved.IsRecordingCutShort)
+        {
+            Hud.Show(new HudPhase.Error(L("录音没有存完整，无法重试", "The recording is incomplete, so it can't be retried")), 3);
             return;
         }
         // The app profile it was made with, while that still exists; the global settings otherwise. A website's only right

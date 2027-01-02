@@ -292,6 +292,15 @@ public sealed class DictationRecord
     /// <summary>Where a file's sound is written while it's read; renamed to <see cref="AudioPath"/> once all of it is there.</summary>
     [JsonIgnore] public string PartialAudioPath => Path.Combine(Folder, "audio.partial.wav");
     [JsonIgnore] public bool HasAudio => File.Exists(AudioPath);
+    /// <summary>Its recording lacks some of what was said (see <see cref="HistoryLoading.IsCutShort"/>).</summary>
+    [JsonIgnore] public bool IsRecordingCutShort
+    {
+        get
+        {
+            try { return HistoryLoading.IsCutShort(new FileInfo(AudioPath).Length, Duration); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
+    }
     /// <summary>History can play its recording (see <see cref="RecordingPlayback"/>).</summary>
     [JsonIgnore] public bool IsPlayable => RecordingPlayback.IsPlayable(Status.RawValue(), HasAudio);
 
@@ -420,8 +429,18 @@ public sealed class DictationTiming
 /// </summary>
 public static class AppDataWrites
 {
-    public static WriteQueue Queue { get; } = new(onFailure: (path, error) =>
-        AppLog.Info("storage", $"couldn't write {Path.GetFileName(path)} ({error.GetType().Name} 0x{error.HResult:X8})"));
+    public static WriteQueue Queue { get; } = new(
+        onFailure: (path, error) =>
+        {
+            AppLog.Info("storage", $"couldn't write {Describe(path, error)}");
+            CantSave?.Invoke();
+        },
+        onRetry: (path, error) => AppLog.Debug("storage", $"trying again to write {Describe(path, error)}"));
+
+    /// <summary>A write was given up, the disk full most likely. Raised on any thread.</summary>
+    public static event Action? CantSave;
+
+    private static string Describe(string path, Exception error) => $"{Path.GetFileName(path)} ({error.GetType().Name} 0x{error.HResult:X8})";
 }
 
 /// <summary>
@@ -431,6 +450,133 @@ public static class AppDataWrites
 public static class DeletedDictations
 {
     public static HistoryTrash Trash => new(Path.Combine(AppPaths.Support, "Trash"));
+}
+
+/// <summary>
+/// Reading the dictations' folders, on any thread. Apart from <see cref="HistoryStore"/>: at launch this runs inside that
+/// type's initializer (<c>Shared</c>), and a worker thread touching a static of it would wait for the initializer, which is
+/// waiting for the workers.
+/// </summary>
+internal static class HistoryFolders
+{
+    private const string RecordName = "session.json", AudioName = "audio.wav", PartialName = "audio.partial.wav";
+
+    /// <summary>A dictation as read at launch, with the size of its recording, measured there too so retention doesn't look at every file on the UI thread.</summary>
+    /// <param name="IsRebuilt">Made from the recording, its own record missing or damaged: to be saved.</param>
+    internal sealed record Loaded(DictationRecord Record, long AudioBytes, bool IsRebuilt = false);
+
+    /// <param name="Record">The dictation, or null for a folder to be looked at again.</param>
+    /// <param name="Unavailable">That folder's name.</param>
+    private sealed record Found(Loaded? Record, string? Unavailable = null);
+
+    /// <summary>
+    /// Reads and decodes the named folders' records, spread over the cores, and names those to be looked at again. What's
+    /// done with a folder without a readable record is <see cref="HistoryLoading.Action"/>'s to say; only such a folder costs
+    /// more than reading its record.
+    /// </summary>
+    internal static (List<Loaded> Loaded, List<string> Unavailable) Read(List<string> names, string sessions)
+    {
+        var found = HistoryLoading.ConcurrentMap<Found>(names, name => ReadOne(name, Path.Combine(sessions, name))).OfType<Found>().ToList();
+        return (found.Select(item => item.Record).OfType<Loaded>().ToList(), found.Select(item => item.Unavailable).OfType<string>().ToList());
+    }
+
+    private static Found? ReadOne(string name, string folder)
+    {
+        HistoryLoading.RecordState state;
+        try
+        {
+            var data = File.ReadAllBytes(Path.Combine(folder, RecordName));
+            try
+            {
+                if (JsonSerializer.Deserialize<DictationRecord>(data) is { Id.Length: > 0 } record)
+                {
+                    var audio = new FileInfo(Path.Combine(folder, AudioName));
+                    return new Found(new Loaded(record, audio.Exists ? audio.Length : 0));
+                }
+            }
+            catch (Exception e) when (e is JsonException or FormatException or ArgumentException or InvalidOperationException or NotSupportedException)
+            {
+                // What it is instead is looked at below.
+            }
+            state = HistoryLoading.StateOfUndecodable(data);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            state = HistoryLoading.RecordState.Missing;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            state = HistoryLoading.RecordState.Unavailable;
+        }
+        try
+        {
+            return Recover(name, folder, state);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new Found(null, name);
+        }
+    }
+
+    /// <summary>A folder whose record is missing, damaged or can't be read now: null when it's left as it is. Throws what the file system throws.</summary>
+    private static Found? Recover(string name, string folder, HistoryLoading.RecordState state)
+    {
+        if (!Directory.Exists(folder)) return null;
+        var children = Directory.EnumerateFileSystemEntries(folder).Select(path => Path.GetFileName(path)).ToList();
+        bool Has(string child) => children.Contains(child, StringComparer.OrdinalIgnoreCase);
+        // There after all: written since.
+        if (state == HistoryLoading.RecordState.Missing && Has(RecordName)) return new Found(null, name);
+        long? audioBytes = null;
+        DateTime? writtenAt = null;
+        var inUse = false;
+        foreach (var sound in new[] { AudioName, PartialName })
+        {
+            if (!Has(sound)) continue;
+            var file = new FileInfo(Path.Combine(folder, sound));
+            if (sound == AudioName) audioBytes = file.Length;
+            if (writtenAt == null || file.LastWriteTimeUtc > writtenAt) writtenAt = file.LastWriteTimeUtc;
+            inUse |= (DateTime.UtcNow - file.LastWriteTimeUtc).Duration() < HistoryLoading.InUseTime || IsBeingWritten(file.FullName);
+        }
+        var hasOthers = children.Any(child => !new[] { RecordName, AudioName, PartialName }.Contains(child, StringComparer.OrdinalIgnoreCase));
+        switch (HistoryLoading.Action(state, audioBytes, inUse, hasOthers))
+        {
+            case HistoryLoading.FolderAction.Retry:
+                return new Found(null, name);
+            case HistoryLoading.FolderAction.RemoveEmpty:
+                try { Directory.Delete(folder, recursive: true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* at the next launch */ }
+                return null;
+            case HistoryLoading.FolderAction.Rebuild:
+                // Kept beside the new one; while it can't be moved, nothing takes its place.
+                if (state == HistoryLoading.RecordState.Damaged && SafeFile.MoveAside(Path.Combine(folder, RecordName)) == null) return new Found(null, name);
+                var bytes = audioBytes ?? 0;
+                var date = HistoryLoading.DateOfFolder(name, TimeZoneInfo.Local)
+                           ?? (writtenAt is { } written ? new DateTimeOffset(written) : DateTimeOffset.Now);
+                return new Found(new Loaded(new DictationRecord
+                {
+                    Id = name, Date = date, Duration = HistoryLoading.SecondsOfRecording(bytes), Status = DictationStatus.Failed,
+                }, bytes, IsRebuilt: true));
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether another program has the file open to write to it: the file's own time says so only once it's closed. One that
+    /// only reads it (an antivirus) doesn't count.
+    /// </summary>
+    private static bool IsBeingWritten(string path)
+    {
+        try
+        {
+            using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
 }
 
 /// <summary>
@@ -674,9 +820,6 @@ public sealed class HistoryStore
         if (IsLoaded) body(); else _waitingForLoad.Add(body);
     }
 
-    /// <summary>A dictation as read at launch, with the size of its recording, measured there too so retention doesn't look at every file on the UI thread.</summary>
-    private sealed record Loaded(DictationRecord Record, long AudioBytes);
-
     /// <summary>
     /// Reads the dictations' <c>session.json</c> files at launch (WO-56). Text is kept forever, so there can be thousands:
     /// the UI thread (its step, <see cref="AppLog.Step"/>) reads only the newest <see cref="HistoryLoading.FirstPage"/>,
@@ -689,6 +832,7 @@ public sealed class HistoryStore
         var sessions = AppPaths.Sessions;
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         List<string> others;
+        List<string> unread;
         using (AppLog.During("history.load"))
         {
             var (first, rest) = HistoryLoading.Split(Directory.EnumerateDirectories(sessions).Select(Path.GetFileName).OfType<string>());
@@ -697,7 +841,8 @@ public sealed class HistoryStore
                 first.AddRange(rest);
                 rest = [];
             }
-            var records = Adopt(Read(first, sessions));
+            (var read, unread) = HistoryFolders.Read(first, sessions);
+            var records = Adopt(read);
             records.Sort((a, b) => b.Date.CompareTo(a.Date));
             _records.AddRange(records);
             Revision++;
@@ -707,14 +852,62 @@ public sealed class HistoryStore
         if (others.Count == 0 || dispatcher == null)
         {
             FinishLoading([], started, firstPage);
+            if (dispatcher != null) ReadAgain(unread, 0, dispatcher);
             return;
         }
         _ = Task.Run(() =>
         {
-            List<Loaded> rest;
-            try { rest = Read(others, sessions); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { rest = []; }
-            dispatcher.TryEnqueue(() => FinishLoading(rest, started, firstPage));
+            List<HistoryFolders.Loaded> rest;
+            List<string> more;
+            try
+            {
+                (rest, more) = HistoryFolders.Read(others, sessions);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                rest = [];
+                more = [];
+            }
+            dispatcher.TryEnqueue(() =>
+            {
+                FinishLoading(rest, started, firstPage);
+                ReadAgain([.. unread, .. more], 0, dispatcher);
+            });
+        });
+    }
+
+    /// <summary>
+    /// The folders that couldn't be read at launch, something else (an antivirus, OneDrive) holding their files, a few times
+    /// more while the app runs (<see cref="HistoryLoading.RetryDelays"/>); one that still can't be is left alone until the
+    /// next launch, never written over.
+    /// </summary>
+    private void ReadAgain(List<string> names, int attempt, DispatcherQueue dispatcher)
+    {
+        if (names.Count == 0) return;
+        if (attempt >= HistoryLoading.RetryDelays.Count)
+        {
+            AppLog.Info("storage", $"history: {names.Count} folders couldn't be read, left as they are");
+            return;
+        }
+        var sessions = AppPaths.Sessions;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(HistoryLoading.RetryDelays[attempt]).ConfigureAwait(false);
+            var (loaded, unavailable) = HistoryFolders.Read(names, sessions);
+            dispatcher.TryEnqueue(() =>
+            {
+                if (loaded.Count > 0)
+                {
+                    var known = _records.Select(r => r.Id).ToHashSet();
+                    _records.AddRange(Adopt(loaded.Where(item => !known.Contains(item.Record.Id)).ToList()));
+                    var sorted = _records.OrderByDescending(r => r.Date).ToList();
+                    _records.Clear();
+                    _records.AddRange(sorted);
+                    Revision++;
+                    Changed?.Invoke();
+                }
+                ReadAgain(unavailable, attempt + 1, dispatcher);
+            });
         });
     }
 
@@ -722,7 +915,7 @@ public sealed class HistoryStore
     /// The dictations read off the UI thread, merged in by date with those already shown (one made meanwhile is already
     /// there); then retention runs, and what waited for them.
     /// </summary>
-    private void FinishLoading(List<Loaded> rest, long started, long firstPage)
+    private void FinishLoading(List<HistoryFolders.Loaded> rest, long started, long firstPage)
     {
         if (rest.Count > 0)
         {
@@ -755,46 +948,16 @@ public sealed class HistoryStore
     }
 
     /// <summary>
-    /// Reads and decodes the named folders' records, spread over the cores (any thread). A folder without a readable
-    /// record is left out, as before; one with neither a record nor a recording is what a delete that couldn't finish
-    /// left behind (a cancelled file's transcoder still had its output open), nothing in it anyone's, and is removed.
-    /// </summary>
-    private static List<Loaded> Read(List<string> names, string sessions)
-    {
-        // Read here, not in the lambda: at launch this runs inside HistoryStore's type initializer (Shared), and a worker
-        // thread touching a static of this type would wait for that initializer, which is waiting for the workers.
-        var options = Json;
-        return HistoryLoading.ConcurrentMap(names, name =>
-        {
-            var folder = Path.Combine(sessions, name);
-            var json = Path.Combine(folder, "session.json");
-            var audio = new FileInfo(Path.Combine(folder, "audio.wav"));
-            try
-            {
-                if (!File.Exists(json))
-                {
-                    if (!audio.Exists) Directory.Delete(folder, recursive: true);
-                    return null;
-                }
-                var record = JsonSerializer.Deserialize<DictationRecord>(File.ReadAllBytes(json), options);
-                if (record == null || record.Id.Length == 0) return null;
-                return new Loaded(record, audio.Exists ? audio.Length : 0);
-            }
-            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or FormatException)
-            {
-                return null;
-            }
-        }).OfType<Loaded>().ToList();
-    }
-
-    /// <summary>
     /// Takes in records just read: their recordings' sizes, and a record still "recording"/"processing", which means the
-    /// app quit mid-way; the audio is on disk, so it's surfaced as failed and retryable.
+    /// app quit mid-way; the audio is on disk, so it's surfaced as failed and retryable. So is one made from its recording,
+    /// which is saved now.
     /// </summary>
-    private List<DictationRecord> Adopt(List<Loaded> loaded)
+    private List<DictationRecord> Adopt(List<HistoryFolders.Loaded> loaded)
     {
+        var rebuilt = loaded.Count(item => item.IsRebuilt);
+        if (rebuilt > 0) AppLog.Info("storage", $"history: {rebuilt} records made again from their recordings");
         var records = new List<DictationRecord>(loaded.Count);
-        foreach (var (record, audioBytes) in loaded)
+        foreach (var (record, audioBytes, isRebuilt) in loaded)
         {
             if (record.Status.PruningKind() != HistoryPruning.Kind.InProgress) _audioSizes[record.Id] = audioBytes;
             if (record.Status is DictationStatus.Recording or DictationStatus.Processing)
@@ -806,6 +969,11 @@ public sealed class HistoryStore
                     try { File.Delete(record.PartialAudioPath); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 }
                 record.Error = FileTranscription.InterruptedMessage(record.IsFile, record.HasAudio);
+                Save(record);
+            }
+            else if (isRebuilt)
+            {
+                record.Error = FileTranscription.InterruptedMessage(isFile: false, hasAudio: true);
                 Save(record);
             }
             records.Add(record);
@@ -822,7 +990,8 @@ public sealed class HistoryStore
     public void ApplyRetention()
     {
         // Until every dictation is read, the oldest aren't in Records to be weighed (see Load).
-        if (!IsLoaded) return;
+        // Nor by settings that stand in for the saved ones, which may say to keep for ever what these would delete.
+        if (!IsLoaded || AppSettings.Shared.AreStandIns) return;
         var entries = _records.Select(r => new HistoryPruning.Entry(r.Status.PruningKind(), r.Date, AudioBytes(r))).ToList();
         var actions = HistoryPruning.Plan(entries, AppSettings.Shared.HistoryRetention.MaxAge(), DateTimeOffset.Now);
         var kept = new List<DictationRecord>();

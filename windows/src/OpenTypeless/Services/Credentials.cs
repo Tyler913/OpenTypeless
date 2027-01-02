@@ -5,7 +5,8 @@ using TypelessCore;
 namespace OpenTypeless.Services;
 
 /// <summary>
-/// All provider keys in Windows Credential Manager, read once at launch (and again only to merge before saving a change).
+/// All provider keys in Windows Credential Manager, read once at launch (and again only to merge before saving a change, or
+/// when they couldn't be read: see <c>AppSettings.ReadAgain</c>).
 /// The counterpart of the macOS <c>credentials.json</c>. They go in one entry ("OpenTypeless/credentials") as long as
 /// they fit its 2,560 bytes; with more providers set up the rest go in "OpenTypeless/credentials/2", "/3"… (see
 /// <see cref="CredentialBlobs"/>), and a version that knows only the first entry still finds the original providers'
@@ -19,21 +20,46 @@ public static class Credentials
 
     private static string EntryName(int index) => index == 0 ? Target : $"{Target}/{index + 1}";
 
-    public static Dictionary<string, string> Load()
+    /// <summary>
+    /// The saved keys; null when Credential Manager wouldn't say, which isn't the same as having none, after
+    /// <paramref name="attempts"/> tries a moment apart.
+    /// </summary>
+    public static Dictionary<string, string>? Load(int attempts = 1)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            if (LoadOnce() is { } keys) return keys;
+            if (attempt >= attempts) return null;
+            Thread.Sleep(100 * attempt);
+        }
+    }
+
+    private static Dictionary<string, string>? LoadOnce()
     {
         var blobs = new List<byte[]>();
         for (var i = 0; i < MaxEntries; i++)
         {
+            var blob = Read(EntryName(i), out var error);
+            if (error != 0) return null;
             // Entries are written in order, so the first one missing ends the list.
-            if (Read(EntryName(i)) is not { } blob) break;
+            if (blob == null) break;
             blobs.Add(blob);
         }
         return CredentialBlobs.Merge(blobs);
     }
 
-    private static byte[]? Read(string target)
+    /// <summary>An entry's bytes, or null without one; <paramref name="error"/> is why it couldn't be read, 0 when it could or isn't there.</summary>
+    private static byte[]? Read(string target, out int error)
     {
-        if (!Win32.CredRead(target, Win32.CRED_TYPE_GENERIC, 0, out var pointer)) return null;
+        error = 0;
+        if (!Win32.CredRead(target, Win32.CRED_TYPE_GENERIC, 0, out var pointer))
+        {
+            var readError = Marshal.GetLastWin32Error();
+            if (readError == ErrorNotFound) return null;
+            AppLog.Debug("credentials", $"CredRead failed: error {readError}");
+            error = readError == 0 ? -1 : readError;
+            return null;
+        }
         try
         {
             var credential = Marshal.PtrToStructure<Win32.CREDENTIAL>(pointer);

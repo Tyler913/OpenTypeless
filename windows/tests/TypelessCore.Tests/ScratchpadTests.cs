@@ -282,6 +282,10 @@ public class ScratchpadTests
             Assert.False(notes.Save(file));
             Assert.Equal(original, File.ReadAllText(file));
             Assert.Equal(["scratchpad.json"], Directory.GetFiles(folder).Select(Path.GetFileName));
+            // Readable by now: read, and the new note joins the saved one.
+            Assert.True(notes.JoinSaved(file));
+            Assert.True(notes.Save(file));
+            Assert.Equal(["Mine", "Would replace it."], Scratchpad.Load(file).Entries.Select(note => note.Text));
         }
         finally { Directory.Delete(folder, recursive: true); }
     }

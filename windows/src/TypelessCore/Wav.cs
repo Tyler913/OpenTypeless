@@ -189,7 +189,8 @@ public sealed class WavFileReader : IDisposable
 /// <summary>Streams samples to disk as they arrive so a crash mid-recording never loses audio.</summary>
 public sealed class WavFileWriter : IDisposable
 {
-    private readonly FileStream _stream;
+    /// <summary>Null when the file couldn't be made (see the second constructor): then it's closed from the start.</summary>
+    private readonly FileStream? _stream;
     private readonly object _lock = new();
     private int _dataBytes;
     private bool _closed;
@@ -210,6 +211,24 @@ public sealed class WavFileWriter : IDisposable
         get { lock (_lock) return _failure; }
     }
 
+    /// <summary>Nothing that was said reached the file, for want of room or permission: what there is of it is no recording.</summary>
+    public bool IsEmptyHanded
+    {
+        get
+        {
+            WaitForQueued();
+            lock (_lock) return _failure != null && _dataBytes == 0;
+        }
+    }
+
+    /// <summary>Stands in for a file that couldn't be made, so a dictation goes on without one: everything given to it is dropped.</summary>
+    public WavFileWriter(string path, Exception failure)
+    {
+        Path = path;
+        _failure = failure;
+        _closed = true;
+    }
+
     /// <param name="appendsLater">
     /// For a recording, whose samples come on the capture thread: a disk that stalls (one waking up, antivirus software, a
     /// network folder) would hold that thread up, and the microphone's 200 ms buffer would run over meanwhile. Each block
@@ -221,9 +240,19 @@ public sealed class WavFileWriter : IDisposable
         _appendsLater = appendsLater;
         // Unbuffered (a buffer size of 1 turns it off), like the macOS FileHandle: each block is in the file as soon as
         // it's appended, so a recording the app never got to close (it quit or crashed) still has all its audio.
-        _stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete, bufferSize: 1);
-        _stream.Write(Wav.Header(0));
-        _stream.Flush();
+        var stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete, bufferSize: 1);
+        try
+        {
+            stream.Write(Wav.Header(0));
+            stream.Flush();
+        }
+        catch
+        {
+            // A full disk: let go of it, so it can be deleted.
+            stream.Dispose();
+            throw;
+        }
+        _stream = stream;
     }
 
     /// <summary>Runs on the capture thread, where an exception would end the app: a failed write is only noted.</summary>
@@ -255,7 +284,7 @@ public sealed class WavFileWriter : IDisposable
     {
         lock (_lock)
         {
-            if (_closed || _failure != null) return;
+            if (_closed || _failure != null || _stream == null) return;
             try
             {
                 _stream.Write(MemoryMarshal.AsBytes(samples));
@@ -283,6 +312,7 @@ public sealed class WavFileWriter : IDisposable
     /// <summary>The sizes in the header, as far as the file has got. Under the lock.</summary>
     private void WriteSizes()
     {
+        if (_stream == null) return;
         Span<byte> buffer = stackalloc byte[4];
         try
         {
@@ -306,7 +336,7 @@ public sealed class WavFileWriter : IDisposable
     {
         try
         {
-            _stream.Flush(flushToDisk: true);
+            _stream?.Flush(flushToDisk: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -324,7 +354,7 @@ public sealed class WavFileWriter : IDisposable
         lock (_lock)
         {
             _closed = true;
-            try { _stream.Dispose(); } catch (IOException) { }
+            try { _stream?.Dispose(); } catch (IOException) { }
         }
     }
 
@@ -346,7 +376,7 @@ public sealed class WavFileWriter : IDisposable
         return Task.Run(() =>
         {
             FlushToDisk();
-            try { _stream.Dispose(); } catch (IOException) { }
+            try { _stream?.Dispose(); } catch (IOException) { }
         });
     }
 

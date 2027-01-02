@@ -31,7 +31,8 @@ final class StyleLearner: ObservableObject {
     /// A correction the user made to a pasted text (see EditWatcher): kept while the switch is on.
     func recordEdit(inserted: String, edited: String) {
         guard settings.learnStyle, let edit = StyleLearning.Edit(before: inserted, after: edited) else { return }
-        saveEdits(StyleLearning.adding(edit, to: loadEdits()))
+        // While those kept can't be read, they aren't replaced by this one.
+        if let edits = loadEdits() { saveEdits(StyleLearning.adding(edit, to: edits)) }
     }
 
     /// A dictation was counted once it finished: one more toward the next automatic run, if it's one to learn from.
@@ -75,7 +76,7 @@ final class StyleLearner: ObservableObject {
             return
         }
         let texts = HistoryStore.shared.records.filter(Self.isEligible).map(\.finalText)
-        guard let sample = StyleLearning.sample(texts: texts, edits: loadEdits()) else {
+        guard let sample = StyleLearning.sample(texts: texts, edits: loadEdits() ?? []) else {
             problem = L("可以学习的文字还不够，多听写一些再试", "Not enough texts to learn from yet. Dictate a little more first")
             return
         }
@@ -123,8 +124,10 @@ final class StyleLearner: ObservableObject {
 
     // MARK: The corrections kept
 
-    private func loadEdits() -> [StyleLearning.Edit] {
-        (try? Data(contentsOf: Self.editsURL)).map(StyleLearning.Edit.list(from:)) ?? []
+    /// The corrections kept; nil when the file is there but can't be read.
+    private func loadEdits() -> [StyleLearning.Edit]? {
+        guard FileManager.default.fileExists(atPath: Self.editsURL.path) else { return [] }
+        return (try? Data(contentsOf: Self.editsURL)).map(StyleLearning.Edit.list(from:))
     }
 
     private func saveEdits(_ edits: [StyleLearning.Edit]) {

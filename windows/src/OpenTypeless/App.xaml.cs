@@ -181,6 +181,8 @@ public partial class App : Application
         _dispatcher = dispatcher;
         // The sync folder, if one is picked (WO-76): synced now, then on every change.
         FolderSync.Shared.Start(dispatcher);
+        // Settings or keys that were in use just now.
+        _settings.KeepReading(action => dispatcher.TryEnqueue(() => action()));
         // Launching the app again (Start menu, Explorer) shows Home, like reopening it on macOS.
         Program.ActivationRequested += () => dispatcher.TryEnqueue(() =>
         {
@@ -194,7 +196,8 @@ public partial class App : Application
         if (!LaunchAtLogin.IsDevelopmentBuild) InstallerRegistration.SyncVersion(Updater.Shared.CurrentVersion.ToString());
         LinkProtocol.Register();
         // Measuring on CI's runner (IdleMeasure): no login entry there.
-        if (!Program.MeasuresLaunch) LaunchAtLogin.EnableByDefaultOnce(_settings);
+        // Nor by stand-ins for settings that couldn't be read: the saved ones may say it's been done, and it since turned off.
+        if (!Program.MeasuresLaunch && !_settings.AreStandIns) LaunchAtLogin.EnableByDefaultOnce(_settings);
         _ = UsageStore.Shared; // counts the dictations History already has, the first time
         // History's records and the usage ledger still waiting to be written when the process ends some other way than
         // Quit (Quit and Windows ending the session flush them first).
@@ -239,7 +242,7 @@ public partial class App : Application
         }
 
         // The very first launch shows the guide; it marks itself as seen as soon as it appears.
-        if (Onboarding.ShouldShow(_settings))
+        if (!_settings.AreStandIns && Onboarding.ShouldShow(_settings))
         {
             _settings.DidShowOnboarding = true;
             _onboarding = new OnboardingWindow(_controller, () =>
@@ -254,7 +257,7 @@ public partial class App : Application
         else if (Updater.Shared.IsUnderTest) { }
         // Otherwise ask for what we need up front, so the first dictation just works.
         else if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.Recording, SettingsOpenSource.Launch);
-        else if (SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page), SettingsOpenSource.Launch);
+        else if (!_settings.AreStandIns && !_settings.KeysAreUnread && SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page), SettingsOpenSource.Launch);
         // Started by a link: the link is what was asked for, not Home.
         else if (Program.LaunchLink is { } link) FollowLink(link);
         // A manual launch opens Home (new tray icons start hidden in the overflow area, so it also shows the app is

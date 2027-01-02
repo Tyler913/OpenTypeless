@@ -1050,6 +1050,49 @@ public static partial class SyncFolder
         Newer,
     }
 
+    /// <summary>How a sync found the folder's file.</summary>
+    public enum FileState
+    {
+        Missing,
+        Readable,
+        /// <summary>
+        /// Its name is there but what it holds is only in the cloud (OneDrive or iCloud Drive freed the space), and couldn't
+        /// be fetched now.
+        /// </summary>
+        Away,
+        /// <summary>The system wouldn't give it: in use, no permission, a network folder that went away. It may be fine.</summary>
+        Unavailable,
+        /// <summary>Read, and not a sync file: half downloaded, or damaged.</summary>
+        Unreadable,
+        Newer,
+    }
+
+    public enum Step
+    {
+        /// <summary>Merge what there is, and write the file.</summary>
+        Merge,
+        WaitForDownload,
+        WaitToRead,
+        /// <summary>Keep the file under another name and write it again from what this computer has.</summary>
+        MoveAside,
+        /// <summary>It's for a newer version of the app.</summary>
+        Update,
+    }
+
+    /// <summary>
+    /// What a sync does about the folder's file, <paramref name="unreadableFor"/> after it was first read and bad (null when
+    /// it wasn't before). Only one that was read is ever moved aside: one that can't be got at is waited for, however long
+    /// that takes, and never written over.
+    /// </summary>
+    public static Step StepFor(FileState state, TimeSpan? unreadableFor) => state switch
+    {
+        FileState.Away => Step.WaitForDownload,
+        FileState.Unavailable => Step.WaitToRead,
+        FileState.Unreadable => (unreadableFor ?? TimeSpan.Zero) >= UnreadableGrace ? Step.MoveAside : Step.WaitToRead,
+        FileState.Newer => Step.Update,
+        _ => Step.Merge,
+    };
+
     /// <summary>
     /// The file <paramref name="text"/>, or why it can't be merged. An entry that isn't one (no time stamp, a value that
     /// isn't an object) is left out; anything else wrong makes the whole file unreadable, so it's never written over with
@@ -1181,8 +1224,16 @@ public static partial class SyncFolder
         Conflict,
         /// <summary>iCloud Drive's stand-in for a file it hasn't downloaded: ".OpenTypeless-sync.json.icloud".</summary>
         Placeholder,
+        /// <summary>
+        /// A file moved aside because it couldn't be read: "OpenTypeless-sync.json.unreadable-20261220-101500". One that was
+        /// only half downloaded then reads once the rest is there, and is merged in like a copy.
+        /// </summary>
+        Aside,
         Other,
     }
+
+    /// <summary>What a file moved aside is called after its own name, before the time.</summary>
+    public const string AsideSuffix = ".unreadable-";
 
     public static NameKind KindOfFileNamed(string name)
     {
@@ -1192,8 +1243,9 @@ public static partial class SyncFolder
         if (lower.StartsWith('.') && lower.EndsWith(".icloud", StringComparison.Ordinal))
         {
             var inner = lower[1..^".icloud".Length];
-            return inner == main || IsCopy(inner) ? NameKind.Placeholder : NameKind.Other;
+            return inner == main || IsCopy(inner) || inner.StartsWith(main + AsideSuffix, StringComparison.Ordinal) ? NameKind.Placeholder : NameKind.Other;
         }
+        if (lower.StartsWith(main + AsideSuffix, StringComparison.Ordinal)) return NameKind.Aside;
         return IsCopy(lower) ? NameKind.Conflict : NameKind.Other;
     }
 

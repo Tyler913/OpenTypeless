@@ -9,8 +9,9 @@ import TypelessCore
 /// `SyncFolder` does the merge; this reads and writes the folder. It syncs at launch, 2 s after a change here, when the
 /// folder changes (a file event on it) and every 5 minutes. A removal waits for its Undo to run out first (WO-78). The
 /// file is read and written with file coordination (iCloud Drive), written whole to a temporary file and moved into
-/// place, and never written over while it can't be read (it may still be downloading); after `SyncFolder.unreadableGrace`
-/// it's moved aside, kept, and written again. What the folder held merged with this Mac's own entries (kept in
+/// place, and never written over while it can't be got at (only in the cloud while offline, in use, no permission), however
+/// long that lasts. One that was read and is no sync file (it may still be downloading) is left for
+/// `SyncFolder.unreadableGrace`, then moved aside, kept, and written again; should it read after all later, it's merged in. What the folder held merged with this Mac's own entries (kept in
 /// `sync-state.json`) is the new state, so a file that went missing or was damaged is rebuilt from any computer.
 final class FolderSync: ObservableObject {
     static let shared = FolderSync()
@@ -336,24 +337,20 @@ final class FolderSync: ObservableObject {
         }
         let mainURL = folder.appendingPathComponent(SyncFolder.fileName)
         var main: SyncFolder.File?
-        var mainProblem: SyncFolder.ReadError?
-        var mainIsPlaceholder = false
+        var mainState = SyncFolder.FileState.missing
         var copies: [(url: URL, file: SyncFolder.File)] = []
         for name in names {
             let url = folder.appendingPathComponent(name)
             switch SyncFolder.kind(ofFileNamed: name) {
             case .main:
-                switch read(url) {
-                case let .success(file): main = file
-                case let .failure(problem): mainProblem = problem
-                }
-            case .conflict:
-                if case let .success(file) = read(url) { copies.append((url, file)) }
+                (main, mainState) = read(url)
+            case .conflict, .aside:
+                if let file = read(url).file { copies.append((url, file)) }
             case .placeholder:
                 // ".OpenTypeless-sync.json.icloud" stands for "OpenTypeless-sync.json": ask iCloud Drive for it.
                 let real = folder.appendingPathComponent(String(name.dropFirst().dropLast(".icloud".count)))
                 try? manager.startDownloadingUbiquitousItem(at: real)
-                if real.lastPathComponent.lowercased() == SyncFolder.fileName.lowercased() { mainIsPlaceholder = true }
+                if mainState == .missing, real.lastPathComponent.lowercased() == SyncFolder.fileName.lowercased() { mainState = .away }
             case .other:
                 break
             }
@@ -362,40 +359,39 @@ final class FolderSync: ObservableObject {
         let versions = NSFileVersion.unresolvedConflictVersionsOfItem(at: mainURL) ?? []
         var versionEntries: [SyncFolder.Entries] = []
         for version in versions {
-            if case let .success(file) = read(version.url) { versionEntries.append(file.entries) }
+            if let file = read(version.url).file { versionEntries.append(file.entries) }
         }
-        if main == nil, mainProblem == nil, mainIsPlaceholder {
+        switch SyncFolder.step(mainState, unreadableFor: unreadableSince.map { now.timeIntervalSince($0) }) {
+        case .merge:
+            break
+        case .waitForDownload:
             return Outcome(status: .waitingForDownload, unreadableSince: nil)
-        }
-        var since = unreadableSince
-        switch mainProblem {
-        case .newer?:
+        case .update:
             return Outcome(status: .newer, error: "newer file", unreadableSince: nil)
-        case .unreadable?:
-            // Left alone for a while: it may be half downloaded. Then kept aside and written again.
-            let first = since ?? now
-            guard now.timeIntervalSince(first) >= SyncFolder.unreadableGrace else {
-                return Outcome(status: .unreadable, error: "unreadable file", unreadableSince: first)
-            }
-            let aside = folder.appendingPathComponent(SyncFolder.fileName + ".unreadable-" + stamp(now))
+        case .waitToRead:
+            // The grace runs from when it was first read and bad.
+            return Outcome(status: .unreadable, error: "\(mainState.rawValue) file",
+                           unreadableSince: mainState == .unreadable ? unreadableSince ?? now : nil)
+        case .moveAside:
+            let aside = folder.appendingPathComponent(SyncFolder.fileName + SyncFolder.asideSuffix + stamp(now))
             do {
                 try manager.moveItem(at: mainURL, to: aside)
             } catch {
-                return Outcome(status: .unreadable, error: error.localizedDescription, unreadableSince: first)
+                return Outcome(status: .unreadable, error: error.localizedDescription, unreadableSince: unreadableSince)
             }
-            since = nil
-        case nil:
-            since = nil
         }
         let remotes = (main.map { [$0.entries] } ?? []) + copies.map { $0.file.entries } + versionEntries
         let milliseconds = Int64((now.timeIntervalSince1970 * 1000).rounded())
         let plan = SyncFolder.plan(snapshot: snapshot, state: state, remotes: remotes, device: device,
                                    platform: AppSettings.syncPlatform, now: milliseconds, dismissals: dismissals, modeLimit: modeLimit)
         // This Mac's name beside its ID (WO-86), written once, or when it's renamed.
-        let extra = SyncFolder.namingDevice(main?.extra ?? [:], device: device, name: computerName)
+        // A newer version's own collections that only a copy has are kept too.
+        let known = copies.reduce(into: main?.extra ?? [:]) { $0.merge($1.file.extra) { mine, _ in mine } }
+        let extra = SyncFolder.namingDevice(known, device: device, name: computerName)
         let deviceNames = SyncFolder.deviceNames(extra)
         let renamed = deviceNames != SyncFolder.deviceNames(main?.extra ?? [:])
         let needsWrite = (main.map { !SyncFolder.sameEntries($0.entries, plan.entries) } ?? true) || renamed
+            || known.count != main?.extra.count
         if needsWrite || !copies.isEmpty || !versions.isEmpty {
             let data = SyncFolder.encode(SyncFolder.File(entries: plan.entries, extra: extra))
             do {
@@ -403,24 +399,43 @@ final class FolderSync: ObservableObject {
             } catch {
                 // Merged here all the same: the next sync writes it.
                 return Outcome(plan: plan, status: .failed(error.localizedDescription), error: error.localizedDescription,
-                               unreadableSince: since, deviceNames: SyncFolder.deviceNames(main?.extra ?? [:]))
+                               unreadableSince: nil, deviceNames: SyncFolder.deviceNames(main?.extra ?? [:]))
             }
             // What the copies held is in the file now.
             for copy in copies { try? manager.removeItem(at: copy.url) }
             for version in versions { version.isResolved = true }
             if !versions.isEmpty { try? NSFileVersion.removeOtherVersionsOfItem(at: mainURL) }
         }
-        return Outcome(plan: plan, status: .syncing, unreadableSince: since, deviceNames: deviceNames)
+        return Outcome(plan: plan, status: .syncing, unreadableSince: nil, deviceNames: deviceNames)
     }
 
-    private static func read(_ url: URL) -> Result<SyncFolder.File, SyncFolder.ReadError> {
+    /// What a file in the folder holds, or why it can't be merged. Off the main thread, as all of this: reading one that's only
+    /// in the cloud has it downloaded, and waits for that.
+    private static func read(_ url: URL) -> (file: SyncFolder.File?, state: SyncFolder.FileState) {
         var coordination: NSError?
         var data: Data?
         NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordination) { readable in
             data = try? Data(contentsOf: readable)
         }
-        guard let data else { return .failure(.unreadable) }
-        return SyncFolder.read(data)
+        guard let data else {
+            guard isAway(url) else { return (nil, .unavailable) }
+            // Offline, most likely: asked for, so it's here by the time a later sync looks.
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+            return (nil, .away)
+        }
+        switch SyncFolder.read(data) {
+        case let .success(file): return (file, .readable)
+        case .failure(.newer): return (nil, .newer)
+        case .failure(.unreadable): return (nil, .unreadable)
+        }
+    }
+
+    /// Whether what a file holds is only in the cloud: its name and size are here, its contents aren't (iCloud Drive or
+    /// another file provider made room). Asking doesn't download it.
+    private static func isAway(_ url: URL) -> Bool {
+        var info = stat()
+        if lstat(url.path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) != 0 { return true }
+        return (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus == .notDownloaded
     }
 
     /// Written whole to a temporary file next to it, then swapped in, under file coordination.

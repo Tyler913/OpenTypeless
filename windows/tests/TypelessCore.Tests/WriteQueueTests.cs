@@ -3,7 +3,7 @@ namespace TypelessCore.Tests;
 /// <summary>
 /// History and the usage ledger are written off the UI thread by one queue: the newest bytes win, a deleted folder gets
 /// no write after it, everything is written at quit, and one failing write doesn't stop the others. The macOS suite has
-/// the same four cases.
+/// the same cases.
 /// <para>
 /// Every <see cref="WriteQueue.Flush"/> here has the app's own two seconds (<see cref="WriteQueue.DefaultWait"/>): Flush
 /// writes what the worker hasn't taken itself (WO-129), so it doesn't wait on the thread pool. A wall-clock limit, so the
@@ -53,7 +53,7 @@ public class WriteQueueTests
             if (Path.GetFileName(path) == "gate") gate.Wait(TimeSpan.FromSeconds(10));
             if (Path.GetFileName(path).StartsWith("bad", StringComparison.Ordinal)) throw new IOException("refused");
             recorder.Wrote(path, bytes);
-        }, (path, _) => recorder.Failed(path));
+        }, (path, _) => recorder.Failed(path), retryDelays: []);
 
     private static byte[] Bytes(string text) => System.Text.Encoding.UTF8.GetBytes(text);
 
@@ -153,6 +153,168 @@ public class WriteQueueTests
             Assert.Equal(ledger.ToJson(), File.ReadAllText(file));
         }
         finally { Directory.Delete(folder, recursive: true); }
+    }
+}
+
+/// <summary>
+/// A write that fails (an antivirus holds the file, the disk is full) is tried again. The macOS suite has the same cases.
+/// </summary>
+[Trait("Category", "Timing")]
+public class WriteQueueRetryTests
+{
+    /// <summary>A disk that refuses the first writes, and what it was asked to write.</summary>
+    private sealed class Disk(int refusals)
+    {
+        private readonly object _lock = new();
+        private readonly List<string> _tries = new();
+        private readonly List<string> _written = new();
+        private int _refusals = refusals;
+        private int _givenUp;
+        /// <summary>Released at each refusal the queue goes on from.</summary>
+        public SemaphoreSlim Retried { get; } = new(0);
+
+        public void Write(byte[] bytes)
+        {
+            lock (_lock)
+            {
+                var text = System.Text.Encoding.UTF8.GetString(bytes);
+                _tries.Add(text);
+                if (_refusals > 0)
+                {
+                    _refusals--;
+                    throw new IOException("in use");
+                }
+                _written.Add(text);
+            }
+        }
+
+        public void NoteGivenUp()
+        {
+            lock (_lock) _givenUp++;
+        }
+
+        public List<string> Tries
+        {
+            get { lock (_lock) return _tries.ToList(); }
+        }
+
+        public List<string> Written
+        {
+            get { lock (_lock) return _written.ToList(); }
+        }
+
+        public int GivenUp
+        {
+            get { lock (_lock) return _givenUp; }
+        }
+    }
+
+    private static WriteQueue Queue(Disk disk, params double[] delays) =>
+        new((_, bytes) => disk.Write(bytes), (_, _) => disk.NoteGivenUp(), delays.Select(seconds => TimeSpan.FromSeconds(seconds)).ToList(), (_, _) => disk.Retried.Release());
+
+    private static byte[] Bytes(string text) => System.Text.Encoding.UTF8.GetBytes(text);
+
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "writequeue-" + Guid.NewGuid().ToString("N"));
+    private string FilePath => Path.Combine(_folder, "session.json");
+
+    /// <summary>Waits for <paramref name="condition"/>, ten seconds at most.</summary>
+    private static void WaitFor(Func<bool> condition) => SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10));
+
+    [Fact]
+    public void AWriteThatFailsTwiceGoesInOnTheThirdTry()
+    {
+        var disk = new Disk(2);
+        var queue = Queue(disk, 0.02, 0.02, 0.02);
+        queue.Enqueue(FilePath, Bytes("done"));
+        WaitFor(() => disk.Written.Count > 0);
+        Assert.Equal(new[] { "done", "done", "done" }, disk.Tries);
+        Assert.Equal(new[] { "done" }, disk.Written);
+        Assert.Equal(0, disk.GivenUp);
+        Assert.True(queue.Flush());
+    }
+
+    [Fact]
+    public void FlushTriesAgainWithinItsTime()
+    {
+        var disk = new Disk(2);
+        // Longer than Flush has: its last try is as its time ends.
+        var queue = Queue(disk, 0.05, 30);
+        queue.Enqueue(FilePath, Bytes("done"));
+        Assert.True(queue.Flush(TimeSpan.FromSeconds(0.5)));
+        Assert.Equal(new[] { "done" }, disk.Written);
+    }
+
+    [Fact]
+    public void FlushEndsInTimeWhenNothingHelps()
+    {
+        var disk = new Disk(int.MaxValue);
+        var queue = Queue(disk, 0.05, 30, 30, 30);
+        queue.Enqueue(FilePath, Bytes("done"));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.False(queue.Flush(TimeSpan.FromSeconds(0.3)));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10));
+        Assert.Equal(1, queue.PendingCount);
+    }
+
+    [Fact]
+    public void OneThatNeverGoesInIsGivenUpOnce()
+    {
+        var disk = new Disk(int.MaxValue);
+        var queue = Queue(disk, 0.01, 0.01);
+        queue.Enqueue(FilePath, Bytes("done"));
+        WaitFor(() => disk.GivenUp > 0);
+        Assert.Equal(3, disk.Tries.Count);
+        Assert.Equal(1, disk.GivenUp);
+        Assert.Equal(0, queue.PendingCount);
+        Assert.True(queue.Flush());
+    }
+
+    [Fact]
+    public void CancelDropsAFailedWriteToo()
+    {
+        var disk = new Disk(1);
+        var queue = Queue(disk, 30);
+        queue.Enqueue(FilePath, Bytes("deleted"));
+        Assert.True(disk.Retried.Wait(TimeSpan.FromSeconds(10)));
+        queue.Cancel(_folder);
+        Assert.Equal(0, queue.PendingCount);
+        // Flush would try at once what's still there.
+        Assert.True(queue.Flush());
+        Assert.Equal(new[] { "deleted" }, disk.Tries);
+    }
+
+    [Fact]
+    public void OneCancelledWhileBeingWrittenIsNotTriedAgain()
+    {
+        var disk = new Disk(1);
+        using var started = new ManualResetEventSlim(false);
+        using var gate = new ManualResetEventSlim(false);
+        var queue = new WriteQueue((_, bytes) =>
+        {
+            started.Set();
+            gate.Wait(TimeSpan.FromSeconds(10));
+            disk.Write(bytes);
+        }, (_, _) => disk.NoteGivenUp(), [TimeSpan.Zero]);
+        queue.Enqueue(FilePath, Bytes("deleted"));
+        Assert.True(started.Wait(TimeSpan.FromSeconds(10)));
+        queue.Cancel(_folder, TimeSpan.Zero);
+        gate.Set();
+        Assert.True(queue.Flush());
+        Assert.Equal(new[] { "deleted" }, disk.Tries);
+        Assert.Equal(0, disk.GivenUp);
+    }
+
+    [Fact]
+    public void NewerBytesTakeAFailedWritesPlace()
+    {
+        var disk = new Disk(1);
+        var queue = Queue(disk, 30);
+        queue.Enqueue(FilePath, Bytes("recording"));
+        Assert.True(disk.Retried.Wait(TimeSpan.FromSeconds(10)));
+        queue.Enqueue(FilePath, Bytes("done"));
+        Assert.True(queue.Flush());
+        Assert.Equal(new[] { "recording", "done" }, disk.Tries);
+        Assert.Equal(new[] { "done" }, disk.Written);
     }
 }
 

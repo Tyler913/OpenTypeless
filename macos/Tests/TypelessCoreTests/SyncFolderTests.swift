@@ -130,6 +130,15 @@ import Testing
         }
     }
 
+    @Test func stepsMatchSharedCases() throws {
+        for item in try #require(try Self.cases()["steps"]?.array) {
+            let name = item["name"]?.string ?? ""
+            let state = try #require(SyncFolder.FileState(rawValue: item["state"]?.string ?? ""), "\(name)")
+            let step = SyncFolder.step(state, unreadableFor: item["unreadableFor"]?.int.map(Double.init))
+            #expect(step.rawValue == item["step"]?.string, "\(name)")
+        }
+    }
+
     @Test func readsMatchSharedCases() throws {
         for item in try #require(try Self.cases()["reads"]?.array) {
             let name = item["name"]?.string ?? ""

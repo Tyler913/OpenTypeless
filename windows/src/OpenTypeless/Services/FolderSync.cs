@@ -9,10 +9,11 @@ namespace OpenTypeless.Services;
 /// <see cref="SyncFolder"/> does the merge; this reads and writes the folder. It syncs at launch, 2 s after a change here,
 /// when the file in the folder changes (<see cref="FileSystemWatcher"/>) and every 5 minutes. A removal waits for its Undo
 /// to run out first (WO-78). The file is written whole to a temporary file, flushed and moved into place
-/// (<see cref="SafeFile"/>), and never written over while it can't be read (OneDrive or Dropbox may still be bringing it
-/// down); after <see cref="SyncFolder.UnreadableGrace"/> it's moved aside, kept, and written again. What the folder held
-/// merged with this PC's own entries (kept in <c>sync-state.json</c>) is the new state, so a file that went missing or was
-/// damaged is rebuilt from any computer.
+/// (<see cref="SafeFile"/>), and never written over while it can't be got at (only in the cloud while offline, in use, no
+/// permission), however long that lasts. One that was read and is no sync file (OneDrive or Dropbox may still be bringing it
+/// down) is left for <see cref="SyncFolder.UnreadableGrace"/>, then moved aside, kept, and written again; should it read
+/// after all later, it's merged in. What the folder held merged with this PC's own entries (kept in
+/// <c>sync-state.json</c>) is the new state, so a file that went missing or was damaged is rebuilt from any computer.
 /// </summary>
 public sealed class FolderSync
 {
@@ -63,7 +64,8 @@ public sealed class FolderSync
 
     private FolderSync() { }
 
-    public string? Folder => _settings.SyncFolderPath is { Length: > 0 } path ? path : null;
+    /// <remarks>None while stand-ins run for settings that couldn't be read yet: their empty lists would sync as removals.</remarks>
+    public string? Folder => _settings.AreStandIns ? null : _settings.SyncFolderPath is { Length: > 0 } path ? path : null;
 
     private static string StatePath => Path.Combine(AppPaths.Support, "sync-state.json");
 
@@ -79,6 +81,8 @@ public sealed class FolderSync
         _poll.Interval = SyncFolder.PollInterval;
         _poll.Tick += (_, _) => SyncNow();
         _settings.PropertyChanged += (_, _) => dispatcher.TryEnqueue(() => Schedule(SyncFolder.Debounce, forced: false));
+        // The saved settings say which folder; until they could be read there was none.
+        _settings.ReadLate += Restart;
         Restart();
     }
 
@@ -226,7 +230,7 @@ public sealed class FolderSync
             };
             void Changed(string? name)
             {
-                if (SyncFolder.KindOfFileNamed(name ?? "") is SyncFolder.NameKind.Main or SyncFolder.NameKind.Conflict)
+                if (SyncFolder.KindOfFileNamed(name ?? "") is SyncFolder.NameKind.Main or SyncFolder.NameKind.Conflict or SyncFolder.NameKind.Aside)
                     _dispatcher?.TryEnqueue(() => Schedule(SyncFolder.Debounce, forced: true));
             }
             watcher.Changed += (_, e) => Changed(e.Name);
@@ -408,7 +412,7 @@ public sealed class FolderSync
         }
         var mainPath = Path.Combine(folder, SyncFolder.FileName);
         SyncFolder.SyncFile? main = null;
-        SyncFolder.ReadError? mainProblem = null;
+        var mainState = SyncFolder.FileState.Missing;
         string? mainName = null;
         var copies = new List<(string Path, SyncFolder.SyncFile File)>();
         foreach (var name in names)
@@ -418,44 +422,52 @@ public sealed class FolderSync
             {
                 case SyncFolder.NameKind.Main:
                     mainName = name;
-                    (main, mainProblem) = Read(path);
+                    (main, mainState) = Read(path);
                     break;
                 case SyncFolder.NameKind.Conflict:
+                case SyncFolder.NameKind.Aside:
                     if (Read(path).File is { } copy) copies.Add((path, copy));
                     break;
             }
         }
         if (mainName is not null) mainPath = Path.Combine(folder, mainName);
-        var since = unreadableSince;
-        if (mainProblem == SyncFolder.ReadError.Newer) return new Outcome(null, StatusKind.Newer, null, null, null);
-        if (mainProblem == SyncFolder.ReadError.Unreadable)
+        switch (SyncFolder.StepFor(mainState, now - unreadableSince))
         {
-            // Left alone for a while: it may still be coming down. Then kept aside and written again.
-            var first = since ?? now;
-            if (now - first < SyncFolder.UnreadableGrace) return new Outcome(null, StatusKind.Unreadable, null, first, null);
-            try
-            {
-                File.Move(mainPath, mainPath + ".unreadable-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                return new Outcome(null, StatusKind.Unreadable, e.Message, first, null);
-            }
-            mainPath = Path.Combine(folder, SyncFolder.FileName);
+            case SyncFolder.Step.Update:
+                return new Outcome(null, StatusKind.Newer, null, null, null);
+            case SyncFolder.Step.WaitForDownload:
+                return new Outcome(null, StatusKind.Unreadable, null, null, null);
+            case SyncFolder.Step.WaitToRead:
+                // The grace runs from when it was first read and bad.
+                return new Outcome(null, StatusKind.Unreadable, null, mainState == SyncFolder.FileState.Unreadable ? unreadableSince ?? now : (DateTimeOffset?)null, null);
+            case SyncFolder.Step.MoveAside:
+                try
+                {
+                    File.Move(mainPath, mainPath + SyncFolder.AsideSuffix + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    return new Outcome(null, StatusKind.Unreadable, e.Message, unreadableSince, null);
+                }
+                mainPath = Path.Combine(folder, SyncFolder.FileName);
+                break;
         }
-        since = null;
         var remotes = new List<IReadOnlyDictionary<string, Dictionary<string, SyncFolder.Entry>>>();
         if (main is not null) remotes.Add(main.Entries);
         remotes.AddRange(copies.Select(c => c.File.Entries));
         var plan = SyncFolder.MakePlan(snapshot, state, remotes, device, AppSettings.SyncPlatform, now.ToUnixTimeMilliseconds(),
                                        dismissals: dismissals, modeLimit: modeLimit);
         // This PC's name beside its ID (WO-86), written once, or when it's renamed.
-        var known = main?.Extra ?? new System.Text.Json.Nodes.JsonObject();
+        // A newer version's own collections that only a copy has are kept too.
+        var mine = main?.Extra ?? new System.Text.Json.Nodes.JsonObject();
+        var known = (System.Text.Json.Nodes.JsonObject)mine.DeepClone();
+        foreach (var (field, value) in copies.SelectMany(c => c.File.Extra))
+            if (!known.ContainsKey(field)) known[field] = value?.DeepClone();
         var extra = SyncFolder.NamingDevice(known, device, ComputerName());
         var deviceNames = SyncFolder.DeviceNames(extra);
-        var knownNames = SyncFolder.DeviceNames(known);
+        var knownNames = SyncFolder.DeviceNames(mine);
         var renamed = deviceNames.Count != knownNames.Count || deviceNames.Any(n => !knownNames.TryGetValue(n.Key, out var was) || was != n.Value);
-        var needsWrite = main is null || !SyncFolder.SameEntries(main.Entries, plan.Entries) || renamed;
+        var needsWrite = main is null || !SyncFolder.SameEntries(main.Entries, plan.Entries) || renamed || known.Count != mine.Count;
         if (needsWrite)
         {
             var text = SyncFolder.Encode(new SyncFolder.SyncFile(plan.Entries, extra));
@@ -466,7 +478,7 @@ public sealed class FolderSync
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Merged here all the same: the next sync writes it.
-                return new Outcome(plan, StatusKind.Failed, e.Message, since, knownNames);
+                return new Outcome(plan, StatusKind.Failed, e.Message, null, knownNames);
             }
         }
         // What the copies held is in the file now.
@@ -481,19 +493,45 @@ public sealed class FolderSync
                 AppLog.Debug("sync", "can't remove a conflicted copy: " + e.Message);
             }
         }
-        return new Outcome(plan, StatusKind.Synced, null, since, deviceNames);
+        return new Outcome(plan, StatusKind.Synced, null, null, deviceNames);
     }
 
-    private static (SyncFolder.SyncFile? File, SyncFolder.ReadError? Error) Read(string path)
+    /// <summary>
+    /// What a file in the folder holds, or why it can't be merged. Off the UI thread, as all of this: reading one that's only
+    /// in the cloud has it downloaded, and waits for that.
+    /// </summary>
+    private static (SyncFolder.SyncFile? File, SyncFolder.FileState State) Read(string path)
     {
         try
         {
-            return SyncFolder.Read(SafeFile.ReadAllText(path));
+            var (file, error) = SyncFolder.Read(SafeFile.ReadAllText(path));
+            return (file, error switch
+            {
+                null => SyncFolder.FileState.Readable,
+                SyncFolder.ReadError.Newer => SyncFolder.FileState.Newer,
+                _ => SyncFolder.FileState.Unreadable,
+            });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             AppLog.Debug("sync", $"can't read {Path.GetFileName(path)}: {e.Message}");
-            return (null, SyncFolder.ReadError.Unreadable);
+            return (null, IsAway(path) ? SyncFolder.FileState.Away : SyncFolder.FileState.Unavailable);
+        }
+    }
+
+    /// <summary>FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS: OneDrive has what the file holds, and fetches it when it's read.</summary>
+    private const FileAttributes RecallOnDataAccess = (FileAttributes)0x0040_0000;
+
+    /// <summary>Whether what a file holds is only in the cloud (Files On-Demand made room). Asking doesn't download it.</summary>
+    private static bool IsAway(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & (RecallOnDataAccess | FileAttributes.Offline)) != 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

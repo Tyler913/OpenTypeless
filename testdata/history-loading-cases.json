@@ -1,0 +1,58 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) suites: what History does at launch with a dictation's folder (HistoryLoading). records: how a session.json that didn't decode is taken (damaged: not a record of ours; foreign: a record this version can't read). folders: what the folder holds and what's done with it; audioBytes null means no audio.wav. dates: when a folder's dictation was made, from its name, in a zone utcOffsetMinutes from UTC; null for a name that isn't a time. durations: a recording's length from its file's size. cut: whether a recording lacks some of what was said (duration, in seconds), as one the full disk stopped does.",
+  "records": [
+    {"name": "an empty file, as a power cut leaves", "text": "", "state": "damaged"},
+    {"name": "half written", "text": "{\"id\": \"20261201-090000-AAAA\", \"rawText\": \"Hel", "state": "damaged"},
+    {"name": "zeros", "text": "\u0000\u0000\u0000\u0000", "state": "damaged"},
+    {"name": "JSON, but a list", "text": "[1, 2]", "state": "damaged"},
+    {"name": "JSON without an ID", "text": "{\"rawText\": \"Hello\"}", "state": "damaged"},
+    {"name": "an empty ID", "text": "{\"id\": \"\", \"rawText\": \"Hello\"}", "state": "damaged"},
+    {"name": "a record whose fields have another form", "text": "{\"id\": \"20261201-090000-AAAA\", \"rawText\": {\"parts\": []}}", "state": "foreign"}
+  ],
+  "folders": [
+    {"name": "a readable record", "record": "readable", "audioBytes": 64044, "inUse": false, "hasOthers": false, "action": "load"},
+    {"name": "a readable record whose recording expired", "record": "readable", "audioBytes": null, "inUse": false, "hasOthers": false, "action": "load"},
+    {"name": "a record that's in use", "record": "unavailable", "audioBytes": 64044, "inUse": false, "hasOthers": false, "action": "retry"},
+    {"name": "a record that's in use, without a recording", "record": "unavailable", "audioBytes": null, "inUse": false, "hasOthers": false, "action": "retry"},
+    {"name": "a newer version's record", "record": "foreign", "audioBytes": 64044, "inUse": false, "hasOthers": false, "action": "leave"},
+    {"name": "no record, a recording", "record": "missing", "audioBytes": 64044, "inUse": false, "hasOthers": false, "action": "rebuild"},
+    {"name": "a damaged record, a recording", "record": "damaged", "audioBytes": 64044, "inUse": false, "hasOthers": false, "action": "rebuild"},
+    {"name": "no record, a recording, and a record moved aside", "record": "missing", "audioBytes": 64044, "inUse": false, "hasOthers": true, "action": "rebuild"},
+    {"name": "no record yet, still being recorded", "record": "missing", "audioBytes": 64044, "inUse": true, "hasOthers": false, "action": "retry"},
+    {"name": "a damaged record, its recording in use", "record": "damaged", "audioBytes": 64044, "inUse": true, "hasOthers": false, "action": "retry"},
+    {"name": "a recording with nothing in it", "record": "missing", "audioBytes": 44, "inUse": false, "hasOthers": false, "action": "leave"},
+    {"name": "a recording cut to nothing", "record": "damaged", "audioBytes": 0, "inUse": false, "hasOthers": false, "action": "leave"},
+    {"name": "nothing, or a file's sound half read", "record": "missing", "audioBytes": null, "inUse": false, "hasOthers": false, "action": "removeEmpty"},
+    {"name": "a file's sound being read", "record": "missing", "audioBytes": null, "inUse": true, "hasOthers": false, "action": "retry"},
+    {"name": "no record, no recording, something else", "record": "missing", "audioBytes": null, "inUse": false, "hasOthers": true, "action": "leave"},
+    {"name": "a damaged record, no recording", "record": "damaged", "audioBytes": null, "inUse": false, "hasOthers": false, "action": "leave"}
+  ],
+  "dates": [
+    {"folder": "20261219-101500-AB12", "utcOffsetMinutes": 0, "epoch": 1797675300},
+    {"folder": "20261219-101500-AB12", "utcOffsetMinutes": 480, "epoch": 1797646500},
+    {"folder": "20240229-235959-0000", "utcOffsetMinutes": -210, "epoch": 1709263799},
+    {"folder": "20261219-101500", "utcOffsetMinutes": 0, "epoch": 1797675300},
+    {"folder": "20250229-101500-AB12", "utcOffsetMinutes": 0, "epoch": null},
+    {"folder": "20261319-101500-AB12", "utcOffsetMinutes": 0, "epoch": null},
+    {"folder": "20261219-246000-AB12", "utcOffsetMinutes": 0, "epoch": null},
+    {"folder": "20261219-1015000-AB12", "utcOffsetMinutes": 0, "epoch": null},
+    {"folder": "00000101-000000-AB12", "utcOffsetMinutes": 0, "epoch": null},
+    {"folder": "2026121x-101500-AB12", "utcOffsetMinutes": 0, "epoch": null},
+    {"folder": "notes", "utcOffsetMinutes": 0, "epoch": null},
+    {"folder": "", "utcOffsetMinutes": 0, "epoch": null}
+  ],
+  "durations": [
+    {"bytes": 0, "seconds": 0},
+    {"bytes": 44, "seconds": 0},
+    {"bytes": 32044, "seconds": 1},
+    {"bytes": 48044, "seconds": 1.5}
+  ],
+  "cut": [
+    {"bytes": 320044, "duration": 10, "cut": false},
+    {"bytes": 320044, "duration": 9.9, "cut": false},
+    {"bytes": 320044, "duration": 0, "cut": false},
+    {"bytes": 320044, "duration": 10.9, "cut": false},
+    {"bytes": 320044, "duration": 12, "cut": true},
+    {"bytes": 44, "duration": 3, "cut": true}
+  ]
+}

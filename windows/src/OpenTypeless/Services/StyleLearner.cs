@@ -36,7 +36,8 @@ public sealed class StyleLearner
     public void RecordEdit(string inserted, string edited)
     {
         if (!_settings.LearnStyle || StyleLearning.Edit.Make(inserted, edited) is not { } edit) return;
-        SaveEdits(StyleLearning.Adding(edit, LoadEdits()));
+        // While those kept can't be read, they aren't replaced by this one.
+        if (LoadEdits() is { } edits) SaveEdits(StyleLearning.Adding(edit, edits));
     }
 
     /// <summary>A dictation was counted once it finished: one more toward the next automatic run, if it's one to learn from.</summary>
@@ -83,7 +84,7 @@ public sealed class StyleLearner
             return;
         }
         var texts = HistoryStore.Shared.Records.Where(IsEligible).Select(r => r.FinalText).ToList();
-        if (StyleLearning.Sample(texts, LoadEdits()) is not { } sample)
+        if (StyleLearning.Sample(texts, LoadEdits() ?? []) is not { } sample)
         {
             SetProblem(L("可以学习的文字还不够，多听写一些再试", "Not enough texts to learn from yet. Dictate a little more first"));
             return;
@@ -147,7 +148,8 @@ public sealed class StyleLearner
 
     // MARK: The corrections kept
 
-    private static List<StyleLearning.Edit> LoadEdits()
+    /// <summary>The corrections kept; null when the file is there but can't be read.</summary>
+    private static List<StyleLearning.Edit>? LoadEdits()
     {
         try
         {
@@ -155,7 +157,7 @@ public sealed class StyleLearner
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return [];
+            return null;
         }
     }
 

@@ -283,6 +283,11 @@ final class SessionController: ObservableObject {
         StyleLearner.shared.onSpendReminder = { [weak self] reminder in
             self?.hud.showWhenFree(.spending(reminder), autoHideAfter: 4)
         }
+        // What's said and set stays only until the app quits, as long as the disk is full: said once, not for every file.
+        AppDataWrites.onCantSave = { [weak self] in
+            AppDataWrites.onCantSave = nil
+            self?.hud.showWhenFree(.error(L("无法保存到磁盘，请检查剩余空间。", "Can't save to the disk. Check its free space.")), autoHideAfter: 4)
+        }
         // The capsule's buttons: ✕ (and ■ while processing) is Esc for what the capsule shows, ↑ is letting go of the key.
         hud.model.onCancel = { [weak self] in self?.capsuleCancelled() }
         hud.model.onFinish = { [weak self] in self?.finishPressed() }
@@ -1035,11 +1040,8 @@ final class SessionController: ObservableObject {
         do {
             writer = try WAVFileWriter(url: record.audioURL, appendsLater: true)
         } catch {
-            // Otherwise the record stays "recording" and turns into a failed entry with no audio at the next launch.
-            history.delete(record)
-            hud.show(.error(L("无法创建录音文件：", "Can't create the recording file: ") + error.localizedDescription),
-                     autoHideAfter: 4)
-            return
+            // The text comes from the audio in memory: the dictation goes on, and has no recording in History.
+            writer = WAVFileWriter(url: record.audioURL, failure: error)
         }
 
         let recordID = record.id
@@ -1411,7 +1413,11 @@ final class SessionController: ObservableObject {
         hud.model.preview = ""
         if goesOn { writer?.closeLater() } else { writer?.close() }
         // The dictation went on from the audio in memory; only a retry from History would miss what didn't reach the file.
-        if let failure = writer?.failure { note("recording file incomplete: \(failure.localizedDescription)") }
+        if let writer, let failure = writer.failure {
+            note("recording file incomplete: \(failure.localizedDescription)")
+            if writer.isEmptyHanded { try? FileManager.default.removeItem(at: writer.url) }
+            AppDataWrites.onCantSave?()
+        }
         writer = nil
         silenceWarmMicrophoneIfLocked()
     }
@@ -3717,6 +3723,11 @@ final class SessionController: ObservableObject {
         }
         guard saved.hasAudio else {
             hud.show(.error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), autoHideAfter: 3)
+            return
+        }
+        // Its text came from the audio in memory and has all of it. An entry without text gets what the file has.
+        guard saved.finalText.isEmpty || !saved.isRecordingCutShort else {
+            hud.show(.error(L("录音没有存完整，无法重试", "The recording is incomplete, so it can't be retried")), autoHideAfter: 3)
             return
         }
         // The app profile it was made with, while that still exists; the global settings otherwise. A website's only right after

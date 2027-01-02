@@ -78,6 +78,18 @@ public class SyncFolderTests : EnglishUi
     }
 
     [Fact]
+    public void StepsMatchSharedCases()
+    {
+        foreach (var item in Cases()["steps"]!.AsArray())
+        {
+            var state = Enum.Parse<SyncFolder.FileState>(item!["state"]!.GetValue<string>(), ignoreCase: true);
+            var since = item["unreadableFor"] is { } seconds ? TimeSpan.FromSeconds(seconds.GetValue<double>()) : (TimeSpan?)null;
+            var step = SyncFolder.StepFor(state, since).ToString();
+            Assert.True(string.Equals(step, item["step"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase), $"{item["name"]}: {step}");
+        }
+    }
+
+    [Fact]
     public void KeysFoldAsInTheSharedCases()
     {
         foreach (var item in Cases()["folds"]!.AsArray())

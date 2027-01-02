@@ -39,6 +39,20 @@ public class RecordingPlaybackTests
         }
     }
 
+    /// <summary>A recording's file that can't be made (the disk is full, no permission): the dictation goes on with a writer that has none.</summary>
+    [Fact]
+    public async Task AWriterWithoutAFileTakesWhatItsGiven()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "audio.wav");
+        Assert.ThrowsAny<IOException>(() => new WavFileWriter(path));
+        var writer = new WavFileWriter(path, new IOException("full"));
+        writer.Append([1, 2, 3]);
+        writer.Close();
+        await writer.CloseLater();
+        Assert.True(writer.IsEmptyHanded);
+        Assert.False(File.Exists(path));
+    }
+
     /// <summary>The file WavFileWriter leaves, finalized or not (the app quit while recording), and what a player is then given.</summary>
     [Fact]
     public void RecordingsAsTheWriterLeavesThem()

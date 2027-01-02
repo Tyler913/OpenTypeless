@@ -93,11 +93,11 @@ public static class VocabularyHints
         foreach (var item in vocabulary)
         {
             var entry = VocabularyEntry.Parse(item);
-            written[entry.Text.ToLowerInvariant()] = entry.Term;
+            written[KeyFold.Lower(entry.Text)] = entry.Term;
         }
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var first = stars.Select(key => written.GetValueOrDefault(key, "")).Where(term => term.Length > 0 && seen.Add(term.ToLowerInvariant())).ToList();
-        return [.. first, .. terms.Where(term => !seen.Contains(term.ToLowerInvariant()))];
+        var first = stars.Select(key => written.GetValueOrDefault(key, "")).Where(term => term.Length > 0 && seen.Add(KeyFold.Lower(term))).ToList();
+        return [.. first, .. terms.Where(term => !seen.Contains(KeyFold.Lower(term)))];
     }
 
     /// <summary>The terms to send: trimmed, without duplicates, at most <see cref="MaxTerms"/>.</summary>

@@ -1578,7 +1578,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             lock (_lock)
             {
                 return _store["forgottenVocabulary"] is JsonArray array
-                    ? array.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>().ToList()
+                    ? array.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? KeyFold.Lower(s) : null).OfType<string>().ToList()
                     : [];
             }
         }
@@ -1671,8 +1671,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     {
         var plan = VocabularyTransfer.Plan(terms, VocabularyList);
         if (plan.Added.Count > 0) Vocabulary = VocabularyTransfer.Merged(Vocabulary, plan.Added);
-        var kept = VocabularyList.Select(t => t.ToLowerInvariant()).ToHashSet();
-        kept.IntersectWith(terms.Select(t => VocabularyEntry.Normalized(t).ToLowerInvariant()));
+        var kept = VocabularyList.Select(t => KeyFold.Lower(t)).ToHashSet();
+        kept.IntersectWith(terms.Select(t => KeyFold.Lower(VocabularyEntry.Normalized(t))));
         var forgotten = ForgottenTerms;
         if (forgotten.Any(kept.Contains)) ForgottenTerms = forgotten.Where(t => !kept.Contains(t)).ToList();
         return plan;
@@ -1690,11 +1690,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         get
         {
             var learned = new Dictionary<string, List<string>>();
-            foreach (var term in LearnedTerms) learned.TryAdd(term.Term.ToLowerInvariant(), term.HeardAs);
+            foreach (var term in LearnedTerms) learned.TryAdd(KeyFold.Lower(term.Term), term.HeardAs);
             return VocabularyList
                 .Select(item => VocabularyEntry.Parse(item) is { Heard: { } replaces } pair
                     ? new VocabularyTransfer.Term(pair.Term, [], replaces)
-                    : new VocabularyTransfer.Term(item, learned.TryGetValue(item.ToLowerInvariant(), out var heard) ? heard : new List<string>()))
+                    : new VocabularyTransfer.Term(item, learned.TryGetValue(KeyFold.Lower(item), out var heard) ? heard : new List<string>()))
                 .ToList();
         }
     }
@@ -1704,9 +1704,9 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     {
         get
         {
-            var terms = VocabularyTerms.Select(t => t.ToLowerInvariant()).ToHashSet();
+            var terms = VocabularyTerms.Select(t => KeyFold.Lower(t)).ToHashSet();
             var learned = Enumerable.Reverse(LearnedTerms)
-                .Where(t => terms.Contains(t.Term.ToLowerInvariant()))
+                .Where(t => terms.Contains(KeyFold.Lower(t.Term)))
                 .SelectMany(t => t.HeardAs.Select(heard => new Correction(heard, t.Term)));
             return VocabularyReplacements.Concat(learned).Distinct().Take(40).ToList();
         }
@@ -1912,7 +1912,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             LearnedTerms = terms;
         }
         if (Changed("forgotten") is { } forgottenItems)
-            ForgottenTerms = forgottenItems.Select(i => SyncFolder.StringOf(i.Value["term"])?.ToLowerInvariant()).OfType<string>().Distinct().ToList();
+            ForgottenTerms = forgottenItems.Select(i => SyncFolder.StringOf(i.Value["term"])).OfType<string>().Select(KeyFold.Lower).Distinct().ToList();
         if (Changed("starred") is { } starredItems) StoredStars = WordList.Stars(starredItems.Select(i => i.Key));
         if (Changed("snippets") is { } snippetItems)
         {

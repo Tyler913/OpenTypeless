@@ -125,7 +125,7 @@ public static partial class SyncFolder
             modes.OrderBy(e => e.Key, ByBytes).Select(e => (e.Key, Mode: Mode(e.Value.Value))).Where(e => e.Mode is not null)
                  .Select(e => (e.Key, e.Mode!)).ToList();
 
-        foreach (var twins in Live().GroupBy(e => (Name: e.Mode.Name.ToLowerInvariant(), e.Mode.Instruction)).Where(g => g.Count() > 1).ToList())
+        foreach (var twins in Live().GroupBy(e => (Name: KeyFold.Lower(e.Mode.Name), e.Mode.Instruction)).Where(g => g.Count() > 1).ToList())
         {
             var keeps = twins.First().Key;
             foreach (var (goes, _) in twins.Skip(1)) JoinMode(modes, keeps, goes);
@@ -135,11 +135,11 @@ public static partial class SyncFolder
         var taken = new HashSet<string>();
         foreach (var (key, mode) in named.ToList())
         {
-            if (taken.Add(mode.Name.ToLowerInvariant())) continue;
+            if (taken.Add(KeyFold.Lower(mode.Name))) continue;
             // Beside all of them, itself too: so it's a name none has, and never its own again.
             var name = ModeList.FreeName(mode.Name, named.Select(e => e.Mode));
             named.Add((key, mode with { Name = name }));
-            taken.Add(name.ToLowerInvariant());
+            taken.Add(KeyFold.Lower(name));
             var entry = modes[key];
             var value = (JsonObject)entry.Value!.DeepClone();
             value["name"] = name;

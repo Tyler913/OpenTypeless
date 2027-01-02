@@ -216,15 +216,15 @@ public enum SyncFolder {
         case "vocabulary", "starred":
             guard let entry = text("text") else { return nil }
             let normalized = VocabularyEntry.normalized(entry)
-            return normalized.isEmpty ? nil : normalized.lowercased()
+            return normalized.isEmpty ? nil : KeyFold.lower(normalized)
         case "learned", "forgotten":
-            return text("term")?.lowercased()
+            return text("term").map(KeyFold.lower)
         case "snippets":
             guard let trigger = text("trigger") else { return nil }
             let key = SnippetExpander.key(trigger)
             return key.isEmpty ? nil : key
         case "profiles":
-            if let name = text("name") { return name.lowercased() }
+            if let name = text("name") { return KeyFold.lower(name) }
             for field in appFields { if let app = text(field) { return AppProfile.matchKey(app) } }
             return nil
         case "settings":
@@ -422,6 +422,26 @@ public enum SyncFolder {
     }
 
     // MARK: Stamping and merging
+
+    /// The collections whose keys are text in lower case (`KeyFold`). A snippet's is made its own way.
+    private static let foldedCollections = ["vocabulary", "starred", "learned", "forgotten", "profiles"]
+
+    /// `entries` with the keys an older Windows version wrote with İ in them under the key they have now. Only what such an
+    /// entry holds comes along: a removal under the old key was mostly an app that didn't find its own word under it, and
+    /// would take the word off every computer. Once every app that syncs is this version, none is left in the file.
+    static func refolded(_ entries: Entries) -> Entries {
+        var result = entries
+        for collection in foldedCollections {
+            for (key, entry) in entries[collection] ?? [:] where key.unicodeScalars.contains(KeyFold.dottedI) {
+                result[collection]?[key] = nil
+                let folded = KeyFold.lower(key)
+                if entry.isDeleted { continue }
+                if let other = result[collection]?[folded], !isNewer(entry, than: other) { continue }
+                result[collection]?[folded] = entry
+            }
+        }
+        return result
+    }
 
     /// The state with this computer's changes since: an entry new or changed here is stamped `now` (or just after the
     /// version it replaces, if that one is later), and one gone from here becomes a tombstone. An entry seen here for the
@@ -625,6 +645,8 @@ public enum SyncFolder {
     public static func plan(snapshot: Snapshot, state: Entries, remotes: [Entries], device: String, platform: String,
                             now: Int64, vocabularyLimit: Int = VocabularyTransfer.maxTerms,
                             dismissals: [String: Int64] = [:], modeLimit: Int = CustomModes.limit) -> Plan {
+        let state = refolded(state)
+        let remotes = remotes.map(refolded)
         var held = Set<String>()
         for remote in remotes {
             for (collection, entries) in remote {
@@ -722,6 +744,7 @@ public enum SyncFolder {
     /// run out (`DeletionHold`), so a removal that's undone never reaches the other computers.
     public static func localDeletions(_ snapshot: Snapshot, state: Entries, platform: String) -> [String] {
         var deletions: [String] = []
+        let state = refolded(state)
         for collection in collections {
             guard let items = snapshot[collection] else { continue }
             let present = Set(items.map(\.key))

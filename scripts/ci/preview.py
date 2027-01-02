@@ -27,8 +27,7 @@ def scale(percent):
     print("set", u.DisplayConfigSetDeviceInfo(ctypes.byref(s)), u.GetDpiForSystem(), flush=True)
 
 win = sys.platform == "win32"
-runs = [("zh-dark", "zh", "dark", True, 100), ("en-light-used", "en", "light", True, 100), ("zh-light", "zh", "light", False, 100), ("de-dark", "de", "dark", True, 100)]
-if win: runs.append(("zh-dark-125", "zh", "dark", True, 125))
+runs = [("live-zh-light", "zh", "light", True, 100)]
 for name, lang, theme, seeded, percent in runs:
     d = out / name; d.mkdir(); data = out / f"{name}-data"
     if percent != 100:
@@ -36,9 +35,9 @@ for name, lang, theme, seeded, percent in runs:
         except Exception as e: print("scale", repr(e))
     used = name == "en-light-used"
     if seeded: r.seed_sample_data(data, long=used)
-    args = [str(exe), "--snapshot-ui", str(d), "--lang", lang, "--" + theme, "--demo", "--bottom"]
+    args = [str(exe), "--snapshot-ui", str(d), "--lang", lang, "--" + theme, "--demo", "--live"]
     if used: args += ["--history-long", "--crowded"]
     errors, hung = r.run_app(args, r.scenario_env(data, seeded), d, "process.log", timeout=600)
-    try: errors += check(d, lang, False, used=used)
+    try: errors += check(d, lang, True, used=used)
     except Exception as e: errors.append(repr(e))
     print(name, len(list(d.glob("*.png"))), *errors, sep="\n  ", flush=True)

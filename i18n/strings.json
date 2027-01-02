@@ -152,6 +152,24 @@
     "fr": "Ajouté au vocabulaire : ",
     "de": "Zum Vokabular hinzugefügt: "
   },
+  "1 earlier dictation transcribed — in History": {
+    "ja": "以前の音声入力 1 件を文字起こししました — 履歴にあります",
+    "ko": "이전 받아쓰기 1개를 변환함 — 기록에 있습니다",
+    "es": "1 dictado anterior transcrito: está en el historial",
+    "pt": "1 ditado anterior transcrito — no histórico",
+    "ru": "Расшифрована 1 прошлая диктовка — она в истории",
+    "fr": "1 dictée précédente transcrite — dans l’historique",
+    "de": "1 früheres Diktat transkribiert – im Verlauf"
+  },
+  "{0} earlier dictations transcribed — in History": {
+    "ja": "以前の音声入力 {0} 件を文字起こししました — 履歴にあります",
+    "ko": "이전 받아쓰기 {0}개를 변환함 — 기록에 있습니다",
+    "es": "{0} dictados anteriores transcritos: están en el historial",
+    "pt": "{0} ditados anteriores transcritos — no histórico",
+    "ru": "Расшифровано прошлых диктовок: {0} — они в истории",
+    "fr": "{0} dictées précédentes transcrites — dans l’historique",
+    "de": "{0} frühere Diktate transkribiert – im Verlauf"
+  },
   " s": {
     "ja": " 秒",
     "ko": "초",

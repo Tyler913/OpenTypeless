@@ -26,6 +26,9 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     /// What went in when snippets changed the final text (see SnippetExpander); nil when the final text went in as it was.
     var insertedText: String?
     var error: String?
+    /// Why it failed, while that's something time can mend, and how often it was sent again by itself (see `AutoRetry`).
+    /// Nil for anything else, and for an entry from before this was kept: those wait for Re-transcribe.
+    var failure: AutoRetry.Mark?
     /// Per-chunk transcripts, so a retry only re-sends the chunks that failed.
     var chunkTexts: [Int: String] = [:]
     /// How the recording was cut into those chunks (`Chunker.layout`; nil before it was saved): a retry that cuts it

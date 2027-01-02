@@ -291,6 +291,7 @@ enum UISnapshots {
             ("hud-working", .working, "", false),
             ("hud-copied", .copied, "", false),
             ("hud-learned", .learned("Typeless、罗技"), "", false),
+            ("hud-recovered", .recovered(2), "", false),
             ("hud-spending", .spending(SpendReminder(level: .warning, spent: 8.12, limit: 10)), "", false),
             // A long, real error, to check that it wraps instead of losing its end.
             ("hud-error", .error(L("需要麦克风权限：系统设置 → 隐私与安全性 → 麦克风",

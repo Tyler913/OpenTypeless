@@ -20,6 +20,8 @@ final class HUDModel: ObservableObject {
         case answer(String)
         /// This month's spend has reached a share of the monthly limit, or the limit (see `SpendLimit`).
         case spending(SpendReminder)
+        /// How many dictations that had failed were transcribed by themselves (see `AutoRetry`): their text is in History.
+        case recovered(Int)
         /// What may be wrong with a mode's answer that went in (WO-205, `ModeFault.note`). A click opens History on
         /// `record`, its comparison open (WO-219).
         case check(String, record: DictationRecord.ID)
@@ -31,6 +33,7 @@ final class HUDModel: ObservableObject {
             case let .learned(terms): return L("已加入词汇表：", "Added to vocabulary: ") + terms
             case let .answer(answer): return L("答案已复制：", "Answer copied: ") + answer
             case let .spending(reminder): return reminder.message
+            case let .recovered(count): return AutoRetry.message(count: count)
             case let .check(note, _): return note
             case let .error(message): return message
             default: return nil
@@ -658,6 +661,9 @@ struct HUDView: View {
         case let .spending(reminder):
             NoticeRow(symbol: "dollarsign.circle.fill", tint: reminder.level == .reached ? Color.red : Color.orange,
                       text: reminder.message)
+                .noticeStyle()
+        case .recovered:
+            NoticeRow(symbol: "clock.arrow.circlepath", tint: Brand.ink, text: model.phase.message ?? "")
                 .noticeStyle()
         case let .check(note, record):
             CheckNotice(note: note) { model.onShowCheck(record) }

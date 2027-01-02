@@ -98,6 +98,8 @@ public struct PipelineFailure: Error, LocalizedError, Sendable {
     public let partialText: String
     public let failedChunks: [Int]
     public let underlying: String
+    /// What each of them failed with, for whether time can mend it (see `AutoRetry`).
+    public var errors: [APIError] = []
 
     public var errorDescription: String? {
         L("有 \(failedChunks.count) 段转写失败：\(underlying)", "\(failedChunks.count) segment(s) failed: \(underlying)")
@@ -152,6 +154,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private var refusals: Set<Int> = []
     /// Chunks whose last failure was the provider's rate limit: `finish`'s last round sends each just once more.
     private var rateLimited: Set<Int> = []
+    /// What a chunk last failed with (one transcribed since may still be in here).
+    private var lastErrors: [Int: APIError] = [:]
     private var tasks: [Int: Task<Void, Never>] = [:]
     /// Usage of every successful request, retries of the same chunk included (each one was billed).
     private var usages: [RequestUsage] = []
@@ -402,7 +406,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
 
         let (text, stillFailed, lastError) = snapshot()
         if !stillFailed.isEmpty {
-            throw PipelineFailure(partialText: text, failedChunks: stillFailed, underlying: lastError ?? "unknown")
+            throw PipelineFailure(partialText: text, failedChunks: stillFailed, underlying: lastError ?? "unknown",
+                                  errors: errors(of: stillFailed))
         }
         return text
     }
@@ -469,7 +474,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     public func giveUp() -> PipelineFailure {
         cancel()
         let (text, failed, lastError) = snapshot()
-        return PipelineFailure(partialText: text, failedChunks: failed, underlying: lastError ?? "unknown")
+        return PipelineFailure(partialText: text, failedChunks: failed, underlying: lastError ?? "unknown",
+                               errors: errors(of: failed))
     }
 
     /// How many chunks' audio is still held (to be sent, or sent again in `finish`'s last round).
@@ -743,6 +749,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
             lock.withLock {
                 if apiError.refusesEveryRequest { refusals.insert(chunk.index) }
                 if apiError.isRateLimit { rateLimited.insert(chunk.index) } else { rateLimited.remove(chunk.index) }
+                if apiError != .cancelled { lastErrors[chunk.index] = apiError }
             }
             return (.failed(apiError.localizedDescription), !apiError.isRetryable, .primary)
         }
@@ -917,6 +924,11 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private func failedIndices() -> [Int] {
         lock.lock(); defer { lock.unlock() }
         return results.compactMap { if case .failed = $0.value { return $0.key } else { return nil } }.sorted()
+    }
+
+    private func errors(of failed: [Int]) -> [APIError] {
+        // One that isn't known is as good as one that can't be mended.
+        lock.withLock { failed.map { lastErrors[$0] ?? .badResponse("unknown") } }
     }
 
     private func snapshot() -> (String, [Int], String?) {

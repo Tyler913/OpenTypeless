@@ -74,6 +74,8 @@ final class AppSettings: ObservableObject {
     @AppStorage("historyRetention") var historyRetention: HistoryRetention = .month
     /// Look for a new release once a day and download it in the background (see Updater).
     @AppStorage("autoCheckUpdates") var autoCheckUpdates: Bool = true
+    /// Installs a downloaded update by itself, without a window (see `SilentUpdate`). Only while the checks are on.
+    @AppStorage("autoInstallUpdates") var autoInstallUpdates: Bool = false
     /// The microphone to record from, by CoreAudio UID; "" follows the system default input.
     @AppStorage("microphone") var microphoneUID: String = ""
     /// Keep the microphone running between dictations, so recording starts at once with the moment before the key.

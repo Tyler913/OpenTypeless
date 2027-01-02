@@ -332,6 +332,15 @@ The Home page (`OpenTypeless/HomePage.swift`, the first sidebar page) shows the 
 
 `OpenTypeless/Updater.swift` checks 10 s after launch and then whenever 24 h have passed, if **Check automatically** is on (the default); **Check now** is always available. A newer version is downloaded in the background and installed only when the user clicks **Restart to update**, never during a dictation (the click is then held until the dictation finishes). A skipped version isn't offered by automatic checks.
 
+**Install automatically** (4.13, off by default, shown while **Check automatically** is on) lets an update install without a click or a window. With it off, nothing below happens. `TypelessCore/SilentUpdate.swift` holds the rules, `testdata/silent-update-cases.json` their cases for both apps:
+- *When.* The release has been out for 24 h (`published_at`), no dictation, question, redo or file is under way, and none of the app's windows is open; then within 3 minutes of a launch at login, or once the keyboard and mouse have been left alone for 30 minutes (looked at every 5). Not in the first look after the computer slept: whoever woke it is about to use it. Never as the computer shuts down, which could stop the swap halfway.
+- *Which.* The newest release that is a day old, so a project that releases every day doesn't put it off for ever; with none, the newest, which waits for its day. The daily check goes on while one waits, and a later pick takes its place once it's downloaded and verified.
+- *Just before*, the release list is read again: a release withdrawn meanwhile is dropped. Offline, nothing is installed.
+- *After*, the app opens in the background with no window, and Home says "Updated to 4.13.0" once, with its release notes.
+- *Failing.* A version that didn't install by itself twice is left to **Restart to update**, and General says so. There's no going back to an earlier version by itself: it may not read what the later one saved.
+
+Downloads an earlier launch left are kept while the switch is on (each with the SHA-256 of its zip; the signature is checked again). `scripts/ci/run_update_check.py` has the packaged app take a whole update on CI, from a release list on the runner itself (`OPENTYPELESS_UPDATE_FEED`, 127.0.0.1 only): installed by itself, left alone with the switch off, and failing twice.
+
 While it downloads, General › Updates shows the percentage, on Windows with a bar at the row's end (macOS: a spinner). Each percent moves that line and that bar and nothing else: a WinUI `ProgressBar` slides in from nothing to its value when it's made, so a card rebuilt for every percent, as until 4.9.2, flickered and ran back and forth. History's row of a file being transcribed keeps its line and bar the same way, and the list keeps its place in the page: put back where it already was, it grew every bar out from nothing again. The Windows UI snapshots check that the download's bar is one and the same from 0 to 100.
 
 Before anything is replaced:

@@ -208,9 +208,12 @@ public partial class App : Application
         _ = MicrophoneList.ReadAsync();
         PriceStore.Shared.RefreshIfStale();
         Updater.Shared.CanInstallNow = () => _controller.State == TypelessCore.SessionPhase.Idle;
+        Updater.Shared.IsBusy = () => _controller.IsBusy || SpeechModel.Shared.Store.IsDownloading;
+        Updater.Shared.HasOpenWindow = () =>
+            _settingsWindow is { IsVisible: true } || _onboarding != null || _popover is { IsOpen: true } || ScratchpadWindow.IsShown;
         Updater.Shared.Quit = Quit;
         // Nor an update check, which could install one.
-        if (!Program.MeasuresLaunch) Updater.Shared.Start();
+        if (!Program.MeasuresLaunch) Updater.Shared.Start(Program.LaunchedAtLogin);
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.Shared.Start(dispatcher);
         // Launching touches far more than waiting for the hotkey needs (the history read, the first window): given back
@@ -243,6 +246,9 @@ public partial class App : Application
             });
             _onboarding.Show();
         }
+        // Updated by itself (4.13): nobody asked, so nothing opens. The panel says what's missing, if anything is.
+        else if (Updater.Shared.RelaunchedSilently) AppLog.Info("launch", "after an update that installed by itself: no window");
+        else if (Updater.Shared.IsUnderTest) { }
         // Otherwise ask for what we need up front, so the first dictation just works.
         else if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.Recording, SettingsOpenSource.Launch);
         else if (SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page), SettingsOpenSource.Launch);

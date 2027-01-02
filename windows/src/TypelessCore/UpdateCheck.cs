@@ -82,14 +82,18 @@ public sealed class GitHubRelease
     [JsonPropertyName("html_url")] public string HtmlUrl { get; set; } = "";
     [JsonPropertyName("draft")] public bool Draft { get; set; }
     [JsonPropertyName("prerelease")] public bool Prerelease { get; set; }
+    /// <summary>Null for a draft.</summary>
+    [JsonPropertyName("published_at")] public DateTimeOffset? PublishedAt { get; set; }
     [JsonPropertyName("assets")] public List<Asset> Assets { get; set; } = [];
 }
 
 /// <summary>A newer release this copy of the app can install.</summary>
 /// <param name="PageUrl">The release page, for reading the notes or downloading by hand.</param>
 /// <param name="Sha256">Lowercase hex SHA-256 of the zip, or null if GitHub didn't publish one (then it can't be installed automatically).</param>
+/// <param name="PublishedAt">When the release was published, if GitHub said.</param>
 public sealed record AvailableUpdate(
-    AppVersion Version, string Title, string Notes, Uri PageUrl, string AssetName, Uri DownloadUrl, long Size, string? Sha256);
+    AppVersion Version, string Title, string Notes, Uri PageUrl, string AssetName, Uri DownloadUrl, long Size, string? Sha256,
+    DateTimeOffset? PublishedAt = null);
 
 /// <summary>
 /// Finds newer versions among the GitHub releases of this repository.
@@ -101,6 +105,16 @@ public static class UpdateCheck
 {
     public const string Repository = "Tyler913/OpenTypeless";
     public static readonly Uri ReleasesUrl = new($"https://api.github.com/repos/{Repository}/releases?per_page=30");
+
+    /// <summary>The release page of a version this app was released as.</summary>
+    public static Uri PageUrl(AppVersion version) => new($"https://github.com/{Repository}/releases/tag/{version}");
+
+    /// <summary>
+    /// Another release list to read, for a test of a whole update (scripts/ci/run_update_check.py): only one this computer
+    /// serves itself, given in OPENTYPELESS_UPDATE_FEED.
+    /// </summary>
+    public static Uri? TestFeed(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var url) && url.Scheme == "http" && url.Host == "127.0.0.1" ? url : null;
 
     /// <summary>The file-name suffix of this platform's zip: <c>windows-x64</c> or <c>windows-arm64</c>.</summary>
     public static string WindowsPlatform(bool arm64) => arm64 ? "windows-arm64" : "windows-x64";
@@ -140,7 +154,8 @@ public static class UpdateCheck
                     asset.Name,
                     download,
                     asset.Size,
-                    Sha256FromDigest(asset.Digest));
+                    Sha256FromDigest(asset.Digest),
+                    release.PublishedAt);
             }
         }
         return best;
@@ -155,9 +170,9 @@ public static class UpdateCheck
     }
 
     /// <summary>Asks GitHub for the release list. No sign-in needed; unauthenticated requests are limited to 60 an hour.</summary>
-    public static async Task<List<GitHubRelease>> FetchReleases(HttpClient http, CancellationToken token = default)
+    public static async Task<List<GitHubRelease>> FetchReleases(HttpClient http, Uri? from = null, CancellationToken token = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, ReleasesUrl);
+        using var request = new HttpRequestMessage(HttpMethod.Get, from ?? ReleasesUrl);
         request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
         request.Headers.TryAddWithoutValidation("User-Agent", "OpenTypeless");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);

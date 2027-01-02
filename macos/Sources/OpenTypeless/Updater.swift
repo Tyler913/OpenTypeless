@@ -10,6 +10,10 @@ import TypelessCore
 /// small helper swaps it into place once the app has quit, then opens it again. Nothing is installed while a
 /// dictation is being recorded or processed.
 ///
+/// With **Install automatically** on (4.13, off by default) it also installs by itself, without a window, at the moments
+/// `SilentUpdate` allows: right after login, or once the Mac has been left alone. The release list is read again just
+/// before, so a release withdrawn meanwhile isn't installed.
+///
 /// Safety checks before anything is replaced: the zip's SHA-256 must match the digest GitHub publishes, the unpacked
 /// app must carry the same bundle ID and the expected version with a valid signature, and, when this copy is signed
 /// with a certificate rather than ad hoc, the new one must be signed with that same certificate.
@@ -40,6 +44,15 @@ final class Updater: ObservableObject {
 
     /// Set by the app delegate: true while no dictation is being recorded or processed.
     var canInstallNow: @MainActor () -> Bool = { true }
+    /// Set by the app delegate: a dictation, a question or a file being transcribed, which a silent install waits out.
+    var isBusy: @MainActor () -> Bool = { false }
+    /// Set by the app delegate: one of the app's windows, or its panel, is open.
+    var hasOpenWindow: @MainActor () -> Bool = { false }
+
+    /// The app was opened again by an install nobody asked for, so it opens no window.
+    private(set) var relaunchedSilently = false
+    /// The version such an install brought, until Home has said so once.
+    @Published private(set) var updatedTo: AppVersion?
 
     let currentVersion: AppVersion? = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init)
 
@@ -48,13 +61,40 @@ final class Updater: ObservableObject {
         static let skipped = "skippedUpdateVersion"
         /// The version being installed when the app quit, to tell after the restart whether it worked.
         static let installing = "installingUpdateVersion"
+        /// When that install began, if nobody clicked for it.
+        static let silentSince = "silentUpdateSince"
+        /// How often a version failed to install by itself (`SilentUpdate.failures`).
+        static let failures = "silentUpdateFailures"
+        static let updatedTo = "silentlyUpdatedTo"
     }
 
     private var stagedApp: URL?
     private var timer: Timer?
     private var work: Task<Void, Never>?
+    private var silentTimer: Timer?
+    /// When the app opened at login; nil when it was opened some other way.
+    private var loginLaunch: Date?
+    private var lastSilentTick = Date()
+    private var lastSilentTry: Date?
+    /// A release list of this Mac's own, in the test of a whole update.
+    private let testFeed = UpdateCheck.testFeed(ProcessInfo.processInfo.environment["OPENTYPELESS_UPDATE_FEED"])
+
+    /// Under test, the launch opens no window either: one would hold the install off.
+    var isUnderTest: Bool { testFeed != nil }
 
     private init() {}
+
+    private var installsByItself: Bool { AppSettings.shared.autoCheckUpdates && AppSettings.shared.autoInstallUpdates }
+
+    /// The update that's ready failed to install by itself as often as it's tried: it takes a click now.
+    var gaveUpInstalling: Bool {
+        guard let update else { return false }
+        return silentFailures(of: update.version) >= SilentUpdate.maxFailures
+    }
+
+    private func silentFailures(of version: AppVersion) -> Int {
+        SilentUpdate.failures(stored: UserDefaults.standard.string(forKey: Keys.failures) ?? "", of: version)
+    }
 
     /// A copy built from source and run straight out of `.build` has nothing to update.
     var isDevelopmentBuild: Bool {
@@ -71,14 +111,24 @@ final class Updater: ObservableObject {
 
     // MARK: Schedule
 
-    func start() {
+    func start(atLogin: Bool) {
         guard !isDevelopmentBuild else { return }
-        try? FileManager.default.removeItem(at: updatesDirectory)
+        cleanUp(keepingNewer: installsByItself)
         reportPreviousInstall()
+        if atLogin || testFeed != nil { loginLaunch = Date() }
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(10))
             self?.checkIfDue(launch: true)
+            // The network may not be up yet at login, or a dictation under way: tried again while it's still "at login".
+            while let self, self.installsByItself, let since = self.sinceLogin, since < SilentUpdate.loginWindow {
+                try? await Task.sleep(for: .seconds(20))
+                if case .failed = self.phase { self.checkIfDue(launch: true) } else { self.considerSilentInstall() }
+            }
         }
+        silentTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.silentTick() }
+        }
+        silentTimer?.tolerance = 60
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkIfDue(launch: false) }
         }
@@ -88,18 +138,98 @@ final class Updater: ObservableObject {
         guard AppSettings.shared.autoCheckUpdates, work == nil else { return }
         switch phase {
         case .idle, .upToDate, .failed: break
+        // With Install automatically on, a newer version takes the place of one that's still waiting.
+        case .ready where installsByItself: break
         default: return
         }
         let due = launch || lastChecked.map { Date().timeIntervalSince($0) >= 24 * 3600 } ?? true
         if due { check(userInitiated: false) }
     }
 
+    /// Downloads an earlier launch left: all of them, or, `keepingNewer`, those no newer than this copy.
+    private func cleanUp(keepingNewer: Bool) {
+        let fm = FileManager.default
+        guard keepingNewer, let currentVersion else {
+            try? fm.removeItem(at: updatesDirectory)
+            return
+        }
+        for item in (try? fm.contentsOfDirectory(at: updatesDirectory, includingPropertiesForKeys: nil)) ?? [] {
+            if let version = AppVersion(item.lastPathComponent), version > currentVersion { continue }
+            try? fm.removeItem(at: item)
+        }
+    }
+
     /// After an install restart: if the version didn't change, the helper couldn't swap the app.
     private func reportPreviousInstall() {
-        guard let raw = UserDefaults.standard.string(forKey: Keys.installing) else { return }
-        UserDefaults.standard.removeObject(forKey: Keys.installing)
+        let defaults = UserDefaults.standard
+        updatedTo = defaults.string(forKey: Keys.updatedTo).flatMap(AppVersion.init).flatMap { $0 == currentVersion ? $0 : nil }
+        let silentSince = defaults.object(forKey: Keys.silentSince) as? Date
+        defaults.removeObject(forKey: Keys.silentSince)
+        guard let raw = defaults.string(forKey: Keys.installing) else { return }
+        defaults.removeObject(forKey: Keys.installing)
+        if let silentSince, let target = AppVersion(raw), let currentVersion {
+            relaunchedSilently = Date().timeIntervalSince(silentSince) < SilentUpdate.quietRelaunch
+            if currentVersion < target {
+                let stored = defaults.string(forKey: Keys.failures) ?? ""
+                defaults.set(SilentUpdate.addingFailure(stored: stored, of: target), forKey: Keys.failures)
+                AppLog.info("update", "\(target) didn't install by itself, \(silentFailures(of: target)) time(s)")
+            } else {
+                defaults.removeObject(forKey: Keys.failures)
+                defaults.set(currentVersion.description, forKey: Keys.updatedTo)
+                updatedTo = currentVersion
+                AppLog.info("update", "updated to \(currentVersion) by itself")
+            }
+            return
+        }
         if let target = AppVersion(raw), let currentVersion, currentVersion < target {
             phase = .failed(L("没能安装 \(target)，已继续使用 \(currentVersion)", "Couldn't install \(target); still on \(currentVersion)"))
+        }
+    }
+
+    /// A phase, an update and a notice for the UI snapshots to draw.
+    func showSample(_ phase: Phase, update: AvailableUpdate? = nil, updatedTo: AppVersion? = nil) {
+        self.phase = phase
+        self.update = update
+        self.updatedTo = updatedTo
+    }
+
+    /// Home has said which version came by itself: it isn't said again.
+    func updatedNoticeSeen() {
+        UserDefaults.standard.removeObject(forKey: Keys.updatedTo)
+        updatedTo = nil
+    }
+
+    // MARK: Installing by itself
+
+    private var sinceLogin: TimeInterval? { loginLaunch.map { Date().timeIntervalSince($0) } }
+
+    private func silentTick() {
+        let gap = Date().timeIntervalSince(lastSilentTick)
+        lastSilentTick = Date()
+        // The Mac slept: whoever woke it is about to use it, though no key has been pressed yet.
+        guard gap < 660 else { return }
+        considerSilentInstall()
+    }
+
+    private func silentDecision(for update: AvailableUpdate) -> SilentUpdate.Decision {
+        // Any event at all: kCGAnyInputEventType, which Swift has no name for.
+        let idle = CGEventType(rawValue: ~0).map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) } ?? 0
+        return SilentUpdate.decide(enabled: installsByItself, publishedAt: update.publishedAt, now: Date(),
+                                   failures: silentFailures(of: update.version), busy: isBusy(), windowOpen: hasOpenWindow(),
+                                   idle: idle, sinceLogin: sinceLogin)
+    }
+
+    /// Installs the update that's ready if this is a moment for it. `listed`: the release list, read just now, still has it;
+    /// otherwise it's read first.
+    private func considerSilentInstall(listed: Bool = false) {
+        guard phase == .ready, work == nil, let update, silentDecision(for: update) == .install else { return }
+        if listed {
+            AppLog.info("update", "installing \(update.version) by itself")
+            install(silently: true)
+        } else if sinceLogin.map({ $0 < SilentUpdate.loginWindow }) ?? false
+                    || lastSilentTry.map({ Date().timeIntervalSince($0) >= 1800 }) ?? true {
+            lastSilentTry = Date()
+            check(userInitiated: false)
         }
     }
 
@@ -109,33 +239,67 @@ final class Updater: ObservableObject {
 
     private func check(userInitiated: Bool) {
         guard work == nil, let currentVersion else { return }
-        phase = .checking
+        // An update that's ready stays so while a later one is looked for and fetched, and when that fails.
+        let quiet = phase == .ready
+        if !quiet { phase = .checking }
         work = Task {
-            defer { work = nil }
-            do {
-                let releases = try await UpdateCheck.fetchReleases()
-                lastChecked = Date()
-                UserDefaults.standard.set(lastChecked, forKey: Keys.lastCheck)
-                let skipped = UserDefaults.standard.string(forKey: Keys.skipped).flatMap(AppVersion.init)
-                guard let found = UpdateCheck.newest(in: releases, platform: UpdateCheck.macOSPlatform, current: currentVersion),
-                      userInitiated || found.version != skipped else {
-                    update = nil
-                    phase = .upToDate
-                    AppLog.info("update", "check: up to date")
-                    return
-                }
-                update = found
-                AppLog.info("update", "check: \(found.version) available")
-                manualReason = installBlocker(for: found)
-                if manualReason != nil {
-                    phase = .available
-                    return
-                }
-                try await download(found)
-            } catch {
-                AppLog.info("update", "check failed: \(AppLog.kind(of: error))")
-                phase = .failed(APIError.from(error).localizedDescription)
+            let listed = await lookForUpdate(userInitiated: userInitiated, quiet: quiet, currentVersion: currentVersion)
+            work = nil
+            if listed, !userInitiated { considerSilentInstall(listed: true) }
+        }
+    }
+
+    /// Whether the release list was read and what it asks for done.
+    private func lookForUpdate(userInitiated: Bool, quiet: Bool, currentVersion: AppVersion) async -> Bool {
+        do {
+            let releases = try await UpdateCheck.fetchReleases(from: testFeed ?? UpdateCheck.releasesURL)
+            lastChecked = Date()
+            UserDefaults.standard.set(lastChecked, forKey: Keys.lastCheck)
+            let skipped = UserDefaults.standard.string(forKey: Keys.skipped).flatMap(AppVersion.init)
+            let found: AvailableUpdate?
+            if installsByItself, !userInitiated {
+                found = SilentUpdate.pick(in: releases, platform: UpdateCheck.macOSPlatform, current: currentVersion,
+                                          skipped: skipped, now: Date())
+            } else {
+                let newest = UpdateCheck.newest(in: releases, platform: UpdateCheck.macOSPlatform, current: currentVersion)
+                found = userInitiated || newest?.version != skipped ? newest : nil
             }
+            // Installed or skipped with a click meanwhile.
+            if quiet, phase != .ready { return false }
+            guard let found else {
+                update = nil
+                stagedApp = nil
+                installPending = false
+                phase = .upToDate
+                AppLog.info("update", "check: up to date")
+                return true
+            }
+            if quiet, found.version == update?.version, found.sha256 == update?.sha256 {
+                update = found
+                return true
+            }
+            // The same version uploaded again takes the place of the one that's ready, so that one is let go first.
+            if quiet, found.version != update?.version, installBlocker(for: found) == nil {
+                AppLog.info("update", "check: \(found.version) instead of \(update?.version.description ?? "")")
+                try await download(found, quiet: true)
+                return phase == .ready
+            }
+            stagedApp = nil
+            update = found
+            AppLog.info("update", "check: \(found.version) available")
+            manualReason = installBlocker(for: found)
+            if manualReason != nil {
+                phase = .available
+                return true
+            }
+            try await download(found, quiet: false)
+            return true
+        } catch {
+            AppLog.info("update", "check failed: \(AppLog.kind(of: error))")
+            var shown = !quiet
+            if case .downloading = phase { shown = true }
+            if shown { phase = .failed(APIError.from(error).localizedDescription) }
+            return false
         }
     }
 
@@ -155,12 +319,22 @@ final class Updater: ObservableObject {
         return nil
     }
 
-    private func download(_ update: AvailableUpdate) async throws {
+    /// `quiet`: an earlier version is ready and stays so until this one is, so no progress is shown.
+    private func download(_ update: AvailableUpdate, quiet: Bool) async throws {
         let fm = FileManager.default
         let folder = updatesDirectory.appendingPathComponent(update.version.description, isDirectory: true)
+        let unpacked = folder.appendingPathComponent("unpacked", isDirectory: true)
+        let app = unpacked.appendingPathComponent("OpenTypeless.app", isDirectory: true)
+        // Which zip the unpacked app came from: one an earlier launch unpacked is used again, its signature checked anew.
+        let origin = folder.appendingPathComponent("sha256")
+        if installsByItself, let sha256 = update.sha256, (try? String(contentsOf: origin, encoding: .utf8)) == sha256,
+           (try? Self.verify(app, version: update.version)) != nil {
+            stage(app, of: update)
+            return
+        }
         try? fm.removeItem(at: folder)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        phase = .downloading(0)
+        if !quiet { phase = .downloading(0) }
 
         let zip = folder.appendingPathComponent(update.assetName)
         try await fetch(update.downloadURL, to: zip)
@@ -169,14 +343,23 @@ final class Updater: ObservableObject {
             throw APIError.badResponse(L("下载的文件校验失败", "the download doesn't match its published checksum"))
         }
 
-        let unpacked = folder.appendingPathComponent("unpacked", isDirectory: true)
         try await Self.run("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path])
-        let app = unpacked.appendingPathComponent("OpenTypeless.app", isDirectory: true)
         try Self.verify(app, version: update.version)
         try? fm.removeItem(at: zip)
+        try? hash.write(to: origin, atomically: true, encoding: .utf8)
+        // Installing the earlier version, or skipping it, was clicked meanwhile.
+        if quiet, phase != .ready { return }
+        stage(app, of: update)
+    }
 
+    private func stage(_ app: URL, of update: AvailableUpdate) {
+        let before = self.update?.version
+        self.update = update
         stagedApp = app
         phase = .ready
+        if let before, before != update.version {
+            try? FileManager.default.removeItem(at: updatesDirectory.appendingPathComponent(before.description, isDirectory: true))
+        }
     }
 
     private func fetch(_ url: URL, to destination: URL) async throws {
@@ -220,11 +403,16 @@ final class Updater: ObservableObject {
 
     /// Quits, swaps in the new version and opens it. During a dictation, waits until it has finished.
     func installAndRelaunch() {
-        guard phase == .ready, let stagedApp, let update else { return }
+        guard phase == .ready, stagedApp != nil, update != nil else { return }
         guard canInstallNow() else {
             installPending = true
             return
         }
+        install(silently: false)
+    }
+
+    private func install(silently: Bool) {
+        guard let stagedApp, let update else { return }
         installPending = false
         do {
             let script = updatesDirectory.appendingPathComponent("install.sh")
@@ -232,7 +420,7 @@ final class Updater: ObservableObject {
             let helper = Process()
             helper.executableURL = URL(fileURLWithPath: "/bin/zsh")
             helper.arguments = [script.path, String(ProcessInfo.processInfo.processIdentifier),
-                                Bundle.main.bundlePath, stagedApp.path, updatesDirectory.path]
+                                Bundle.main.bundlePath, stagedApp.path, updatesDirectory.path] + (silently ? ["-g"] : [])
             helper.standardInput = FileHandle.nullDevice
             helper.standardOutput = FileHandle.nullDevice
             helper.standardError = FileHandle.nullDevice
@@ -242,6 +430,11 @@ final class Updater: ObservableObject {
             return
         }
         UserDefaults.standard.set(update.version.description, forKey: Keys.installing)
+        if silently {
+            UserDefaults.standard.set(Date(), forKey: Keys.silentSince)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Keys.silentSince)
+        }
         phase = .installing
         NSApp.terminate(nil)
     }
@@ -266,10 +459,11 @@ final class Updater: ObservableObject {
         try? FileManager.default.removeItem(at: updatesDirectory)
     }
 
-    /// Waits for the app to quit, swaps the bundles (putting the old one back if that fails) and opens the result.
+    /// Waits for the app to quit, swaps the bundles (putting the old one back if that fails) and opens the result: in the
+    /// background (`-g`) when nobody asked for it.
     private static let installScript = """
     #!/bin/zsh
-    pid=$1 target=$2 new=$3 work=$4
+    pid=$1 target=$2 new=$3 work=$4 background=$5
     for _ in {1..150}; do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
     kill -0 "$pid" 2>/dev/null && exit 1
     old="$work/previous.app"
@@ -283,7 +477,7 @@ final class Updater: ObservableObject {
         fi
     fi
     xattr -dr com.apple.quarantine "$target" 2>/dev/null
-    open "$target"
+    open ${background:+-g} "$target"
     """
 
     // MARK: Verification

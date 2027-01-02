@@ -3777,11 +3777,14 @@ public sealed class NoticeBar : UserControl
             _ => InfoBarSeverity.Informational,
         };
         // The severity's own icon for the usual cases; the app's for a key, a download, a retry…
+        // In ink for a notice that is news and no state (Tint.Gray): the severity's blue is no colour of the window's.
+        var inInk = _tint == Tint.Gray;
         var ownIcon = !string.IsNullOrEmpty(_glyph)
-            && _glyph != Glyphs.Warning && _glyph != Glyphs.Info && _glyph != Glyphs.ErrorBadge && _glyph != Glyphs.Completed;
+            && (inInk || _glyph != Glyphs.Warning && _glyph != Glyphs.Info && _glyph != Glyphs.ErrorBadge && _glyph != Glyphs.Completed);
         _bar.IconSource = ownIcon
             ? new FontIconSource { Glyph = Icons.Glyph(_glyph, IconSize.Medium, filled: true), FontFamily = Icons.Font, FontSize = IconSize.Medium }
             : null;
+        if (inInk && _bar.IconSource is { } icon) icon.Foreground = Sheet.PrimaryBrush;
     }
 }
 

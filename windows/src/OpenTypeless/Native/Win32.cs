@@ -287,6 +287,24 @@ public static partial class Win32
     [DllImport("user32.dll")]
     public static extern nint GetForegroundWindow();
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LASTINPUTINFO
+    {
+        public uint cbSize;
+        public uint dwTime;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+
+    /// <summary>How long the keyboard and the mouse have been left alone; zero when Windows doesn't say.</summary>
+    public static TimeSpan SinceLastInput()
+    {
+        var info = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
+        // Both count milliseconds in 32 bits, so the difference is right across their wrap (every 49 days).
+        return GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.dwTime)) : TimeSpan.Zero;
+    }
+
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(nint hWnd);
 

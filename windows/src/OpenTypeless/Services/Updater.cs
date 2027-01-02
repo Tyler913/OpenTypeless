@@ -22,7 +22,8 @@ namespace OpenTypeless.Services;
 /// again just before, so a release withdrawn meanwhile isn't installed.
 ///
 /// Before anything is replaced, the zip's SHA-256 must match the digest GitHub publishes and the unpacked app must
-/// carry the expected version.
+/// carry the expected version. One that needs a newer Windows than this PC has is passed over
+/// (<see cref="NeedsNewerSystemException"/>): put in place, it couldn't start.
 /// </summary>
 public sealed class Updater
 {
@@ -41,6 +42,14 @@ public sealed class Updater
         Installing,
         Failed,
     }
+
+    /// <summary>The downloaded app is fine, but not for this PC's Windows.</summary>
+    private sealed class NeedsNewerSystemException(AppVersion minimum) : Exception($"needs Windows {minimum}")
+    {
+        public AppVersion Minimum { get; } = minimum;
+    }
+
+    private static readonly AppVersion WindowsVersion = AppVersion.FromSystemVersion(Environment.OSVersion.Version);
 
     private readonly AppSettings _settings = AppSettings.Shared;
     private DispatcherQueueTimer? _timer;
@@ -294,14 +303,15 @@ public sealed class Updater
         var releases = await UpdateCheck.FetchReleases(Http, _testFeed);
         _settings.LastUpdateCheck = DateTimeOffset.Now;
         var skipped = AppVersion.Parse(_settings.SkippedUpdateVersion);
+        var needing = UpdateCheck.NeedingNewerSystem(_settings.UpdatesNeedingNewerSystem, WindowsVersion);
         AvailableUpdate? found;
         if (InstallsByItself && !userInitiated)
         {
-            found = SilentUpdate.Pick(releases, Platform, CurrentVersion, skipped, DateTimeOffset.Now);
+            found = SilentUpdate.Pick(releases, Platform, CurrentVersion, skipped, DateTimeOffset.Now, needing);
         }
         else
         {
-            found = UpdateCheck.Newest(releases, Platform, CurrentVersion);
+            found = UpdateCheck.Newest(releases, Platform, CurrentVersion, needing);
             if (!userInitiated && found != null && found.Version == skipped) found = null;
         }
         // Installed or skipped with a click meanwhile.
@@ -324,7 +334,7 @@ public sealed class Updater
         if (quiet && found.Version != Update?.Version && InstallBlocker(found) == null)
         {
             AppLog.Info("update", $"check: {found.Version} instead of {Update?.Version}");
-            await Download(found, quiet: true);
+            if (!await Download(found, quiet: true)) return await LookForUpdate(userInitiated, quiet: Phase == UpdatePhase.Ready);
             return Phase == UpdatePhase.Ready;
         }
         _stagedDirectory = null;
@@ -336,7 +346,8 @@ public sealed class Updater
             Set(UpdatePhase.Available);
             return true;
         }
-        await Download(found, quiet: false);
+        // An earlier release may still be newer than this copy and run here.
+        if (!await Download(found, quiet: false)) return await LookForUpdate(userInitiated, quiet: false);
         return true;
     }
 
@@ -377,7 +388,7 @@ public sealed class Updater
     }
 
     /// <param name="quiet">An earlier version is ready and stays so until this one is, so no progress is shown.</param>
-    private async Task Download(AvailableUpdate update, bool quiet)
+    private async Task<bool> Download(AvailableUpdate update, bool quiet)
     {
         var folder = Path.Combine(UpdatesDirectory, update.Version.ToString());
         Directory.CreateDirectory(folder);
@@ -400,14 +411,26 @@ public sealed class Updater
             throw ApiException.BadResponse(L("下载的文件校验失败", "the download doesn't match its published checksum"));
         }
 
-        var app = await Task.Run(() => Unpack(zip, Path.Combine(folder, "unpacked"), update.Version));
+        string app;
+        try
+        {
+            app = await Task.Run(() => Unpack(zip, Path.Combine(folder, "unpacked"), update.Version));
+        }
+        catch (NeedsNewerSystemException needs)
+        {
+            AppLog.Info("update", $"{update.Version} needs Windows {needs.Minimum}, this is {WindowsVersion}: not offered");
+            _settings.UpdatesNeedingNewerSystem = UpdateCheck.AddingMinimum(needs.Minimum, hash!, _settings.UpdatesNeedingNewerSystem);
+            DeleteDownload(update.Version);
+            return false;
+        }
         // Installing the earlier version, or skipping it, was clicked meanwhile.
-        if (quiet && Phase != UpdatePhase.Ready) return;
+        if (quiet && Phase != UpdatePhase.Ready) return true;
         var before = Update?.Version;
         Update = update;
         _stagedDirectory = app;
         Set(UpdatePhase.Ready);
         if (before != null && before != update.Version) DeleteDownload(before);
+        return true;
     }
 
     /// <summary>Streams the zip to disk and returns its SHA-256.</summary>
@@ -463,7 +486,7 @@ public sealed class Updater
         return Convert.ToHexStringLower(SHA256.HashData(stream));
     }
 
-    /// <summary>Extracts the zip and returns the folder holding the new OpenTypeless.exe, after checking its version.</summary>
+    /// <summary>Extracts the zip and returns the folder holding the new OpenTypeless.exe, after checking its version and the Windows it needs.</summary>
     private static string Unpack(string zip, string destination, AppVersion version)
     {
         if (Directory.Exists(destination)) Directory.Delete(destination, recursive: true);
@@ -474,11 +497,13 @@ public sealed class Updater
                   ?? throw ApiException.BadResponse(L("下载的文件里没有 OpenTypeless.exe", "the download has no OpenTypeless.exe"));
         // The managed assembly always carries the <Version> from Directory.Build.props; the native launcher usually does too.
         var assembly = Path.Combine(Path.GetDirectoryName(exe)!, "OpenTypeless.dll");
-        var fileVersion = AppVersion.Parse(FileVersionInfo.GetVersionInfo(File.Exists(assembly) ? assembly : exe).FileVersion);
+        var details = FileVersionInfo.GetVersionInfo(File.Exists(assembly) ? assembly : exe);
+        var fileVersion = AppVersion.Parse(details.FileVersion);
         if (fileVersion != version)
         {
             throw ApiException.BadResponse(L($"下载的版本是 {fileVersion}，不是 {version}", $"the download is version {fileVersion}, not {version}"));
         }
+        if (UpdateCheck.MinimumWindows(details.Comments) is { } minimum && minimum > WindowsVersion) throw new NeedsNewerSystemException(minimum);
         return Path.GetDirectoryName(exe)!;
     }
 

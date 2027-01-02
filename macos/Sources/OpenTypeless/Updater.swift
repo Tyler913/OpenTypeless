@@ -16,7 +16,8 @@ import TypelessCore
 ///
 /// Safety checks before anything is replaced: the zip's SHA-256 must match the digest GitHub publishes, the unpacked
 /// app must carry the same bundle ID and the expected version with a valid signature, and, when this copy is signed
-/// with a certificate rather than ad hoc, the new one must be signed with that same certificate.
+/// with a certificate rather than ad hoc, the new one must be signed with that same certificate. One that needs a newer
+/// macOS than this Mac has is passed over (`NeedsNewerSystem`): put in place, it couldn't open.
 @MainActor
 final class Updater: ObservableObject {
     static let shared = Updater()
@@ -66,7 +67,19 @@ final class Updater: ObservableObject {
         /// How often a version failed to install by itself (`SilentUpdate.failures`).
         static let failures = "silentUpdateFailures"
         static let updatedTo = "silentlyUpdatedTo"
+        /// Downloads that need a newer macOS (`UpdateCheck.needingNewerSystem`).
+        static let needingNewerSystem = "updatesNeedingNewerSystem"
     }
+
+    /// The downloaded app is fine, but not for this Mac's macOS.
+    private struct NeedsNewerSystem: Error {
+        let minimum: AppVersion
+    }
+
+    private static let system: AppVersion = {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return AppVersion("\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)")!
+    }()
 
     private var stagedApp: URL?
     private var timer: Timer?
@@ -256,12 +269,14 @@ final class Updater: ObservableObject {
             lastChecked = Date()
             UserDefaults.standard.set(lastChecked, forKey: Keys.lastCheck)
             let skipped = UserDefaults.standard.string(forKey: Keys.skipped).flatMap(AppVersion.init)
+            let needing = UpdateCheck.needingNewerSystem(stored: UserDefaults.standard.string(forKey: Keys.needingNewerSystem) ?? "",
+                                                         system: Self.system)
             let found: AvailableUpdate?
             if installsByItself, !userInitiated {
                 found = SilentUpdate.pick(in: releases, platform: UpdateCheck.macOSPlatform, current: currentVersion,
-                                          skipped: skipped, now: Date())
+                                          skipped: skipped, now: Date(), without: needing)
             } else {
-                let newest = UpdateCheck.newest(in: releases, platform: UpdateCheck.macOSPlatform, current: currentVersion)
+                let newest = UpdateCheck.newest(in: releases, platform: UpdateCheck.macOSPlatform, current: currentVersion, without: needing)
                 found = userInitiated || newest?.version != skipped ? newest : nil
             }
             // Installed or skipped with a click meanwhile.
@@ -281,7 +296,9 @@ final class Updater: ObservableObject {
             // The same version uploaded again takes the place of the one that's ready, so that one is let go first.
             if quiet, found.version != update?.version, installBlocker(for: found) == nil {
                 AppLog.info("update", "check: \(found.version) instead of \(update?.version.description ?? "")")
-                try await download(found, quiet: true)
+                guard try await download(found, quiet: true) else {
+                    return await lookForUpdate(userInitiated: userInitiated, quiet: phase == .ready, currentVersion: currentVersion)
+                }
                 return phase == .ready
             }
             stagedApp = nil
@@ -292,7 +309,10 @@ final class Updater: ObservableObject {
                 phase = .available
                 return true
             }
-            try await download(found, quiet: false)
+            guard try await download(found, quiet: false) else {
+                // An earlier release may still be newer than this copy and run here.
+                return await lookForUpdate(userInitiated: userInitiated, quiet: false, currentVersion: currentVersion)
+            }
             return true
         } catch {
             AppLog.info("update", "check failed: \(AppLog.kind(of: error))")
@@ -319,8 +339,9 @@ final class Updater: ObservableObject {
         return nil
     }
 
-    /// `quiet`: an earlier version is ready and stays so until this one is, so no progress is shown.
-    private func download(_ update: AvailableUpdate, quiet: Bool) async throws {
+    /// `quiet`: an earlier version is ready and stays so until this one is, so no progress is shown. False when it needs a newer
+    /// macOS: that's noted, and the next look passes it over.
+    private func download(_ update: AvailableUpdate, quiet: Bool) async throws -> Bool {
         let fm = FileManager.default
         let folder = updatesDirectory.appendingPathComponent(update.version.description, isDirectory: true)
         let unpacked = folder.appendingPathComponent("unpacked", isDirectory: true)
@@ -330,7 +351,7 @@ final class Updater: ObservableObject {
         if installsByItself, let sha256 = update.sha256, (try? String(contentsOf: origin, encoding: .utf8)) == sha256,
            (try? Self.verify(app, version: update.version)) != nil {
             stage(app, of: update)
-            return
+            return true
         }
         try? fm.removeItem(at: folder)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -344,12 +365,21 @@ final class Updater: ObservableObject {
         }
 
         try await Self.run("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path])
-        try Self.verify(app, version: update.version)
+        do {
+            try Self.verify(app, version: update.version)
+        } catch let needs as NeedsNewerSystem {
+            AppLog.info("update", "\(update.version) needs macOS \(needs.minimum), this is \(Self.system): not offered")
+            let stored = UserDefaults.standard.string(forKey: Keys.needingNewerSystem) ?? ""
+            UserDefaults.standard.set(UpdateCheck.addingMinimum(needs.minimum, of: hash, to: stored), forKey: Keys.needingNewerSystem)
+            try? fm.removeItem(at: folder)
+            return false
+        }
         try? fm.removeItem(at: zip)
         try? hash.write(to: origin, atomically: true, encoding: .utf8)
         // Installing the earlier version, or skipping it, was clicked meanwhile.
-        if quiet, phase != .ready { return }
+        if quiet, phase != .ready { return true }
         stage(app, of: update)
+        return true
     }
 
     private func stage(_ app: URL, of update: AvailableUpdate) {
@@ -490,7 +520,8 @@ final class Updater: ObservableObject {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Same app, expected version, intact signature, and the same signing certificate as this copy (unless ad hoc).
+    /// Same app, expected version, intact signature, and the same signing certificate as this copy (unless ad hoc); and then
+    /// whether it runs on this macOS, which is believed only of an app that passed the rest.
     private static func verify(_ app: URL, version: AppVersion) throws {
         let reject = { (reason: String) in APIError.badResponse(L("下载的 app 无效：", "the downloaded app is invalid: ") + reason) }
         guard let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) else {
@@ -507,6 +538,9 @@ final class Updater: ObservableObject {
             throw reject(L("签名证书与当前版本不同", "it is signed with a different certificate than this copy"))
         }
         guard status == errSecSuccess else { throw reject("signature (\(status))") }
+        if let minimum = (info["LSMinimumSystemVersion"] as? String).flatMap(AppVersion.init), minimum > system {
+            throw NeedsNewerSystem(minimum: minimum)
+        }
     }
 
     /// This copy's designated requirement, which names its signing certificate. Nil when signed ad hoc: that

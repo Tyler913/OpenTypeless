@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so an update installs by itself at the same moments on both (SilentUpdate). ageHours: how long the release has been out; releases in picks are [version, ageHours].",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so an update installs by itself at the same moments on both (SilentUpdate). ageHours: how long the release has been out; releases in picks are [version, ageHours]. needs: a zip that turned out to need a newer system isn't downloaded again until the system is new enough; its releases are [version, ageHours, sha256 (a letter, 64 times)], stored is what was saved (A: a letter 64 times), newest what a click on Check now finds and picked what installs by itself. minimums: what's saved after one more.",
   "decisions": [
     {"name": "away for half an hour, the release a day old", "enabled": true, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "install"},
     {"name": "the switch off", "enabled": false, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "off"},
@@ -34,6 +34,32 @@
     {"name": "newer than the skipped one", "current": "4.12.0", "skipped": "4.13.0", "releases": [["4.13.1", 25], ["4.13.0", 49]], "picked": "4.13.1"},
     {"name": "newer than the skipped one, and new", "current": "4.12.0", "skipped": "4.13.0", "releases": [["4.13.1", 2], ["4.13.0", 49]], "picked": "4.13.1"},
     {"name": "an old skip is over", "current": "4.13.0", "skipped": "4.11.0", "releases": [["4.13.1", 25]], "picked": "4.13.1"}
+  ],
+  "needs": [
+    {"name": "nothing known", "current": "4.12.0", "system": "26.1", "stored": "", "releases": [["4.14.0", 25, "b"], ["4.13.0", 49, "a"]], "newest": "4.14.0", "picked": "4.14.0"},
+    {"name": "the newest needs a newer system: the one before it", "current": "4.12.0", "system": "26.1", "stored": "B:27.0", "releases": [["4.14.0", 25, "b"], ["4.13.0", 49, "a"]], "newest": "4.13.0", "picked": "4.13.0"},
+    {"name": "the system is new enough by now", "current": "4.12.0", "system": "27.0.1", "stored": "B:27.0", "releases": [["4.14.0", 25, "b"], ["4.13.0", 49, "a"]], "newest": "4.14.0", "picked": "4.14.0"},
+    {"name": "exactly new enough, written longer", "current": "4.12.0", "system": "27.0.0", "stored": "B:27.0", "releases": [["4.14.0", 25, "b"]], "newest": "4.14.0", "picked": "4.14.0"},
+    {"name": "a point release short", "current": "4.12.0", "system": "27.0", "stored": "B:27.0.1", "releases": [["4.14.0", 25, "b"]], "newest": null, "picked": null},
+    {"name": "both need it: up to date", "current": "4.12.0", "system": "26.1", "stored": "A:27.0 B:27.0", "releases": [["4.14.0", 25, "b"], ["4.13.0", 49, "a"]], "newest": null, "picked": null},
+    {"name": "uploaded again", "current": "4.12.0", "system": "26.1", "stored": "B:27.0", "releases": [["4.14.0", 25, "c"]], "newest": "4.14.0", "picked": "4.14.0"},
+    {"name": "out for an hour", "current": "4.12.0", "system": "26.1", "stored": "B:27.0", "releases": [["4.14.0", 1, "b"], ["4.13.0", 2, "a"]], "newest": "4.13.0", "picked": "4.13.0"},
+    {"name": "a Windows build", "current": "4.12.0", "system": "10.0.19045", "stored": "B:10.0.22000.0 A:10.0.19041.0", "releases": [["4.14.0", 25, "b"], ["4.13.0", 49, "a"]], "newest": "4.13.0", "picked": "4.13.0"},
+    {"name": "what was saved can't be read", "current": "4.12.0", "system": "26.1", "stored": "B B:x :27.0 B:27.0:1", "releases": [["4.14.0", 25, "b"]], "newest": "4.14.0", "picked": "4.14.0"}
+  ],
+  "minimums": [
+    {"stored": "", "sha256": "a", "minimum": "27.0", "after": "a:27.0"},
+    {"stored": "a:27.0", "sha256": "b", "minimum": "28.1", "after": "a:27.0 b:28.1"},
+    {"stored": "a:27.0 b:28.1", "sha256": "a", "minimum": "28", "after": "b:28.1 a:28"}
+  ],
+  "windowsMinimums": [
+    ["Needs Windows 10.0.19041.0", "10.0.19041.0"],
+    ["Needs Windows 10.0.26100.0", "10.0.26100.0"],
+    ["Needs Windows ", null],
+    ["Needs Windows soon", null],
+    ["OpenTypeless", null],
+    ["", null],
+    [null, null]
   ],
   "failures": [
     {"stored": "", "version": "4.13.0", "count": 0, "after": "4.13.0:1"},

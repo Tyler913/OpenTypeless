@@ -57,14 +57,15 @@ public static class SilentUpdate
     /// <summary>
     /// The update an automatic check goes for with the switch on: the newest that is a day old, so a project that releases
     /// every day doesn't put the install off for ever; or else the newest there is, which waits for its day. Not the version
-    /// the user skipped, nor, by itself, one older than that.
+    /// the user skipped, nor, by itself, one older than that; nor one of <paramref name="without"/> (<see cref="UpdateCheck.Newest"/>).
     /// </summary>
     public static AvailableUpdate? Pick(IReadOnlyCollection<GitHubRelease> releases, string platform, AppVersion current,
-                                        AppVersion? skipped, DateTimeOffset now)
+                                        AppVersion? skipped, DateTimeOffset now, IReadOnlySet<string>? without = null)
     {
         var from = skipped is { } version && version > current ? version : current;
-        if (UpdateCheck.Newest(releases.Where(release => IsOldEnough(release.PublishedAt, now)), platform, from) is { } update) return update;
-        var newest = UpdateCheck.Newest(releases, platform, current);
+        var old = releases.Where(release => IsOldEnough(release.PublishedAt, now));
+        if (UpdateCheck.Newest(old, platform, from, without) is { } update) return update;
+        var newest = UpdateCheck.Newest(releases, platform, current, without);
         return newest?.Version == skipped ? null : newest;
     }
 

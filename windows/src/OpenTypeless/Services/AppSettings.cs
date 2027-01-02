@@ -818,6 +818,13 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("silentUpdateFailures", value);
     }
 
+    /// <summary>Downloads that need a newer Windows (<see cref="UpdateCheck.NeedingNewerSystem"/>).</summary>
+    public string UpdatesNeedingNewerSystem
+    {
+        get => GetString("updatesNeedingNewerSystem", "");
+        set => SetValue("updatesNeedingNewerSystem", value);
+    }
+
     /// <summary>The version that came by itself, until Home has said so.</summary>
     public string SilentlyUpdatedTo
     {

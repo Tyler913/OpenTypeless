@@ -26,7 +26,7 @@ public enum SettingsTransfer {
     public static let shared: [String: Kind] = [
         // WO-186: Style's About me.
         "aboutMeName": .text, "aboutMeSignOff": .text, "aboutMeWork": .text,
-        "appLanguage": .text, "autoCheckUpdates": .bool, "commandChord": .text, "commandModeEnabled": .bool,
+        "appLanguage": .text, "autoCheckUpdates": .bool, "autoInstallUpdates": .bool, "commandChord": .text, "commandModeEnabled": .bool,
         "extraInstructions": .text, "fileCleanUp": .bool, "fitToSurroundingText": .bool, "handsFreePause": .integer,
         "historyRetention": .text,
         "hudPosition": .text, "keepMicrophoneWarm": .bool, "language": .text, "learnFromEdits": .bool, "learnStyle": .bool,

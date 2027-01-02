@@ -668,6 +668,35 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("autoCheckUpdates", value);
     }
 
+    /// <summary>Installs a downloaded update by itself, without a window (see <see cref="SilentUpdate"/>). Only while the checks are on.</summary>
+    public bool AutoInstallUpdates
+    {
+        get => GetBool("autoInstallUpdates", false);
+        set => SetValue("autoInstallUpdates", value);
+    }
+
+    /// <summary>When the install <see cref="InstallingUpdateVersion"/> names began, if nobody clicked for it.</summary>
+    public DateTimeOffset? SilentUpdateSince
+    {
+        get => DateTimeOffset.TryParse(GetString("silentUpdateSince", ""), System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var date) ? date : null;
+        set => SetValue("silentUpdateSince", value?.ToString("o") ?? "");
+    }
+
+    /// <summary>How often a version failed to install by itself (<see cref="SilentUpdate.Failures"/>).</summary>
+    public string SilentUpdateFailures
+    {
+        get => GetString("silentUpdateFailures", "");
+        set => SetValue("silentUpdateFailures", value);
+    }
+
+    /// <summary>The version that came by itself, until Home has said so.</summary>
+    public string SilentlyUpdatedTo
+    {
+        get => GetString("silentlyUpdatedTo", "");
+        set => SetValue("silentlyUpdatedTo", value);
+    }
+
     public DateTimeOffset? LastUpdateCheck
     {
         get => DateTimeOffset.TryParse(GetString("lastUpdateCheck", ""), System.Globalization.CultureInfo.InvariantCulture,

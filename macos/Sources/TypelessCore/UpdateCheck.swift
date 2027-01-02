@@ -55,12 +55,17 @@ public struct GitHubRelease: Decodable, Sendable {
     public let htmlURL: URL
     public let draft: Bool
     public let prerelease: Bool
+    /// `2027-01-02T05:29:04Z`; nil for a draft.
+    public let published: String?
     public let assets: [Asset]
+
+    public var publishedAt: Date? { published.flatMap { ISO8601DateFormatter().date(from: $0) } }
 
     enum CodingKeys: String, CodingKey {
         case tagName = "tag_name"
         case name, body, draft, prerelease, assets
         case htmlURL = "html_url"
+        case published = "published_at"
     }
 }
 
@@ -76,9 +81,11 @@ public struct AvailableUpdate: Equatable, Sendable {
     public let size: Int
     /// Lowercase hex SHA-256 of the zip, or nil if GitHub didn't publish one (then it can't be installed automatically).
     public let sha256: String?
+    /// When the release was published, if GitHub said.
+    public let publishedAt: Date?
 
     public init(version: AppVersion, title: String, notes: String, pageURL: URL, assetName: String,
-                downloadURL: URL, size: Int, sha256: String?) {
+                downloadURL: URL, size: Int, sha256: String?, publishedAt: Date? = nil) {
         self.version = version
         self.title = title
         self.notes = notes
@@ -87,6 +94,7 @@ public struct AvailableUpdate: Equatable, Sendable {
         self.downloadURL = downloadURL
         self.size = size
         self.sha256 = sha256
+        self.publishedAt = publishedAt
     }
 }
 
@@ -98,6 +106,16 @@ public struct AvailableUpdate: Equatable, Sendable {
 public enum UpdateCheck {
     public static let repository = "Tyler913/OpenTypeless"
     public static let releasesURL = URL(string: "https://api.github.com/repos/\(repository)/releases?per_page=30")!
+
+    /// The release page of a version this app was released as.
+    public static func pageURL(of version: AppVersion) -> URL { URL(string: "https://github.com/\(repository)/releases/tag/\(version)")! }
+
+    /// Another release list to read, for a test of a whole update (scripts/ci/run_update_check.py): only one this computer
+    /// serves itself, given in OPENTYPELESS_UPDATE_FEED.
+    public static func testFeed(_ value: String?) -> URL? {
+        guard let value, let url = URL(string: value), url.scheme == "http", url.host == "127.0.0.1" else { return nil }
+        return url
+    }
 
     /// The file-name suffix of this platform's zip: `macOS-arm64`, `macOS-x64`, `windows-x64`, `windows-arm64`.
     #if arch(arm64)
@@ -136,7 +154,8 @@ public enum UpdateCheck {
                     assetName: asset.name,
                     downloadURL: asset.browserDownloadURL,
                     size: asset.size,
-                    sha256: sha256(fromDigest: asset.digest)
+                    sha256: sha256(fromDigest: asset.digest),
+                    publishedAt: release.publishedAt
                 )
             }
         }
@@ -152,8 +171,8 @@ public enum UpdateCheck {
     }
 
     /// Asks GitHub for the release list. No sign-in needed; unauthenticated requests are limited to 60 an hour.
-    public static func fetchReleases(session: URLSession = .shared) async throws -> [GitHubRelease] {
-        var request = URLRequest(url: releasesURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+    public static func fetchReleases(from url: URL = releasesURL, session: URLSession = .shared) async throws -> [GitHubRelease] {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("OpenTypeless", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)

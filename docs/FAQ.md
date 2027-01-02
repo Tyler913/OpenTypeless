@@ -38,10 +38,14 @@ Open **Modes → Keys** (at the foot of the list), click **Record** beside **Mou
 
 If the cursor isn't in a text field, or another app came to the front, the text goes on the clipboard and into the **Scratchpad** instead, so it is kept. From the menu-bar or tray panel you can also use **Paste last dictation**. Every dictation is in **History** too.
 
+### Can it update by itself?
+
+Yes, if you turn on **Settings → General → Updates → Install automatically**. It's off at first. A new version then installs once it has been out for a day: soon after you log in, or when nobody has used the computer for 30 minutes. No window opens, and it never installs while you dictate, while a file is being transcribed, or while one of the app's windows is open.
+
 ### What leaves my computer?
 
 - Your audio and text go only to the providers you set up. With on-device recognition, speech-to-text stays on your computer.
-- The app checks GitHub for updates once a day and downloads OpenRouter's public price list.
+- The app checks GitHub for updates once a day (and again just before installing one by itself, if you turned that on) and downloads OpenRouter's public price list.
 - Live preview on Windows uses Windows speech recognition, which follows its own online setting.
 - On-device recognition needs a speech model, downloaded once: by macOS from Apple, or on Windows from Hugging Face.
 - There is no OpenTypeless account or server.

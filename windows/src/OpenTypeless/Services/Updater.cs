@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Microsoft.UI.Dispatching;
+using OpenTypeless.Native;
 using TypelessCore;
 
 namespace OpenTypeless.Services;
@@ -15,6 +16,10 @@ namespace OpenTypeless.Services;
 /// the user clicks Restart to update. A running .exe can't replace itself, so the unpacked new version is started
 /// with <c>--apply-update</c> (see <see cref="UpdateInstaller"/>): it waits for this copy to exit, swaps the install
 /// folder and starts the result. Nothing is installed while a dictation is being recorded or processed.
+///
+/// With <b>Install automatically</b> on (4.13, off by default) it also installs by itself, without a window, at the moments
+/// <see cref="SilentUpdate"/> allows: right after sign-in, or once the PC has been left alone. The release list is read
+/// again just before, so a release withdrawn meanwhile isn't installed.
 ///
 /// Before anything is replaced, the zip's SHA-256 must match the digest GitHub publishes and the unpacked app must
 /// carry the expected version.
@@ -56,6 +61,38 @@ public sealed class Updater
 
     /// <summary>Set by the app: true while no dictation is being recorded or processed.</summary>
     public Func<bool> CanInstallNow { get; set; } = () => true;
+    /// <summary>Set by the app: a dictation, a question, a file being transcribed or a model being downloaded, which a silent install waits out.</summary>
+    public Func<bool> IsBusy { get; set; } = () => false;
+    /// <summary>Set by the app: one of its windows, or its panel, is open.</summary>
+    public Func<bool> HasOpenWindow { get; set; } = () => false;
+
+    /// <summary>The app was opened again by an install nobody asked for, so it opens no window.</summary>
+    public bool RelaunchedSilently { get; private set; }
+    /// <summary>The version such an install brought, until Home has said so once.</summary>
+    public AppVersion? UpdatedTo { get; private set; }
+
+    /// <summary>
+    /// The first check, and the tries after sign-in. Kept in fields: a running timer nobody holds can go with the next
+    /// garbage collection, and never tick.
+    /// </summary>
+    private DispatcherQueueTimer? _launchTimer, _loginTimer;
+    private DispatcherQueueTimer? _silentTimer;
+    /// <summary>When the app opened at sign-in; null when it was opened some other way.</summary>
+    private DateTimeOffset? _loginLaunch;
+    private DateTimeOffset _lastSilentTick = DateTimeOffset.Now;
+    private DateTimeOffset? _lastSilentTry;
+    /// <summary>A release list of this PC's own, in the test of a whole update.</summary>
+    private readonly Uri? _testFeed = UpdateCheck.TestFeed(Environment.GetEnvironmentVariable("OPENTYPELESS_UPDATE_FEED"));
+
+    /// <summary>Under test, the launch opens no window either: one would hold the install off.</summary>
+    public bool IsUnderTest => _testFeed != null;
+
+    private bool InstallsByItself => _settings.AutoCheckUpdates && _settings.AutoInstallUpdates;
+
+    /// <summary>The update that's ready failed to install by itself as often as it's tried: it takes a click now.</summary>
+    public bool GaveUpInstalling =>
+        Update is { } update && SilentUpdate.Failures(_settings.SilentUpdateFailures, update.Version) >= SilentUpdate.MaxFailures;
+
     /// <summary>Set by the app: quits so the installer can replace the files.</summary>
     public Action? Quit { get; set; }
 
@@ -86,12 +123,13 @@ public sealed class Updater
 
     // MARK: Schedule
 
-    public void Start()
+    public void Start(bool atLogin)
     {
         if (IsDevelopmentBuild) return;
         ReportPreviousInstall();
+        if (atLogin || _testFeed != null) _loginLaunch = DateTimeOffset.Now;
         var dispatcher = DispatcherQueue.GetForCurrentThread();
-        var launch = dispatcher.CreateTimer();
+        var launch = _launchTimer = dispatcher.CreateTimer();
         launch.Interval = TimeSpan.FromSeconds(10);
         launch.IsRepeating = false;
         launch.Tick += (_, _) =>
@@ -100,6 +138,20 @@ public sealed class Updater
             CheckIfDue(launch: true);
         };
         launch.Start();
+        // The network may not be up yet at sign-in, or a dictation under way: tried again while it's still "at sign-in".
+        var login = _loginTimer = dispatcher.CreateTimer();
+        login.Interval = TimeSpan.FromSeconds(20);
+        login.Tick += (_, _) =>
+        {
+            if (!AtLogin) login.Stop();
+            else if (InstallsByItself && Phase == UpdatePhase.Failed) CheckIfDue(launch: true);
+            else ConsiderSilentInstall();
+        };
+        if (AtLogin) login.Start();
+        _silentTimer = dispatcher.CreateTimer();
+        _silentTimer.Interval = TimeSpan.FromMinutes(5);
+        _silentTimer.Tick += (_, _) => SilentTick();
+        _silentTimer.Start();
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromHours(1);
         _timer.Tick += (_, _) => CheckIfDue(launch: false);
@@ -109,7 +161,8 @@ public sealed class Updater
     private void CheckIfDue(bool launch)
     {
         if (!_settings.AutoCheckUpdates || _busy) return;
-        if (Phase is not (UpdatePhase.Idle or UpdatePhase.UpToDate or UpdatePhase.Failed)) return;
+        // With Install automatically on, a newer version takes the place of one that's still waiting.
+        if (Phase is not (UpdatePhase.Idle or UpdatePhase.UpToDate or UpdatePhase.Failed) && !(Phase == UpdatePhase.Ready && InstallsByItself)) return;
         var due = launch || LastChecked is not { } last || DateTimeOffset.Now - last >= TimeSpan.FromHours(24);
         if (due) _ = Check(userInitiated: false);
     }
@@ -117,9 +170,29 @@ public sealed class Updater
     /// <summary>After an install restart: if the version didn't change, the installer couldn't swap the folder.</summary>
     private void ReportPreviousInstall()
     {
+        if (AppVersion.Parse(_settings.SilentlyUpdatedTo) is { } updated && updated == CurrentVersion) UpdatedTo = updated;
+        var silentSince = _settings.SilentUpdateSince;
+        if (silentSince != null) _settings.SilentUpdateSince = null;
         var raw = _settings.InstallingUpdateVersion;
         if (raw.Length == 0) return;
         _settings.InstallingUpdateVersion = "";
+        if (silentSince is { } since && AppVersion.Parse(raw) is { } silent)
+        {
+            RelaunchedSilently = DateTimeOffset.Now - since < SilentUpdate.QuietRelaunch;
+            if (CurrentVersion < silent)
+            {
+                _settings.SilentUpdateFailures = SilentUpdate.AddingFailure(_settings.SilentUpdateFailures, silent);
+                AppLog.Info("update", $"{silent} didn't install by itself, {SilentUpdate.Failures(_settings.SilentUpdateFailures, silent)} time(s)");
+            }
+            else
+            {
+                _settings.SilentUpdateFailures = "";
+                _settings.SilentlyUpdatedTo = CurrentVersion.ToString();
+                UpdatedTo = CurrentVersion;
+                AppLog.Info("update", $"updated to {CurrentVersion} by itself");
+            }
+            return;
+        }
         if (AppVersion.Parse(raw) is { } target && CurrentVersion < target)
         {
             Fail(L($"没能安装 {target}，已继续使用 {CurrentVersion}", $"Couldn't install {target}; still on {CurrentVersion}"));
@@ -144,6 +217,48 @@ public sealed class Updater
         }
     }
 
+    /// <summary>Home has said which version came by itself: it isn't said again.</summary>
+    public void UpdatedNoticeSeen()
+    {
+        _settings.SilentlyUpdatedTo = "";
+        UpdatedTo = null;
+    }
+
+    // MARK: Installing by itself
+
+    private bool AtLogin => _loginLaunch is { } launch && DateTimeOffset.Now - launch < SilentUpdate.LoginWindow;
+
+    private void SilentTick()
+    {
+        var gap = DateTimeOffset.Now - _lastSilentTick;
+        _lastSilentTick = DateTimeOffset.Now;
+        // The PC slept: whoever woke it is about to use it, though no key has been pressed yet.
+        if (gap < TimeSpan.FromMinutes(11)) ConsiderSilentInstall();
+    }
+
+    private SilentUpdate.Decision SilentDecision(AvailableUpdate update) =>
+        SilentUpdate.Decide(InstallsByItself, update.PublishedAt, DateTimeOffset.Now, SilentUpdate.Failures(_settings.SilentUpdateFailures, update.Version),
+                            IsBusy(), HasOpenWindow(), Win32.SinceLastInput(), _loginLaunch is { } launch ? DateTimeOffset.Now - launch : null);
+
+    /// <summary>
+    /// Installs the update that's ready if this is a moment for it. <paramref name="listed"/>: the release list, read just
+    /// now, still has it; otherwise it's read first.
+    /// </summary>
+    private void ConsiderSilentInstall(bool listed = false)
+    {
+        if (Phase != UpdatePhase.Ready || _busy || Update is not { } update || SilentDecision(update) != SilentUpdate.Decision.Install) return;
+        if (listed)
+        {
+            AppLog.Info("update", $"installing {update.Version} by itself");
+            Install(silently: true);
+        }
+        else if (AtLogin || _lastSilentTry is not { } last || DateTimeOffset.Now - last >= TimeSpan.FromMinutes(30))
+        {
+            _lastSilentTry = DateTimeOffset.Now;
+            _ = Check(userInitiated: false);
+        }
+    }
+
     // MARK: Check and download
 
     public void CheckNow() => _ = Check(userInitiated: true);
@@ -152,39 +267,77 @@ public sealed class Updater
     {
         if (_busy) return;
         _busy = true;
-        Set(UpdatePhase.Checking);
+        // An update that's ready stays so while a later one is looked for and fetched, and when that fails.
+        var quiet = Phase == UpdatePhase.Ready;
+        if (!quiet) Set(UpdatePhase.Checking);
+        var listed = false;
         try
         {
-            var releases = await UpdateCheck.FetchReleases(Http);
-            _settings.LastUpdateCheck = DateTimeOffset.Now;
-            var found = UpdateCheck.Newest(releases, Platform, CurrentVersion);
-            if (found == null || (!userInitiated && found.Version == AppVersion.Parse(_settings.SkippedUpdateVersion)))
-            {
-                Update = null;
-                Set(UpdatePhase.UpToDate);
-                AppLog.Info("update", "check: up to date");
-                return;
-            }
-            Update = found;
-            AppLog.Info("update", $"check: {found.Version} available");
-            ManualReason = InstallBlocker(found);
-            if (ManualReason != null)
-            {
-                Set(UpdatePhase.Available);
-                return;
-            }
-            await Download(found);
+            listed = await LookForUpdate(userInitiated, quiet);
         }
         catch (Exception error)
         {
             AppLog.Debug("update", "failed: " + error);
             AppLog.Info("update", $"check failed: {AppLog.Kind(error)}");
-            Fail(ApiException.From(error).Message);
+            if (!quiet || Phase == UpdatePhase.Downloading) Fail(ApiException.From(error).Message);
         }
         finally
         {
             _busy = false;
         }
+        if (listed && !userInitiated) ConsiderSilentInstall(listed: true);
+    }
+
+    /// <summary>Whether the release list was read and what it asks for done.</summary>
+    private async Task<bool> LookForUpdate(bool userInitiated, bool quiet)
+    {
+        var releases = await UpdateCheck.FetchReleases(Http, _testFeed);
+        _settings.LastUpdateCheck = DateTimeOffset.Now;
+        var skipped = AppVersion.Parse(_settings.SkippedUpdateVersion);
+        AvailableUpdate? found;
+        if (InstallsByItself && !userInitiated)
+        {
+            found = SilentUpdate.Pick(releases, Platform, CurrentVersion, skipped, DateTimeOffset.Now);
+        }
+        else
+        {
+            found = UpdateCheck.Newest(releases, Platform, CurrentVersion);
+            if (!userInitiated && found != null && found.Version == skipped) found = null;
+        }
+        // Installed or skipped with a click meanwhile.
+        if (quiet && Phase != UpdatePhase.Ready) return false;
+        if (found == null)
+        {
+            Update = null;
+            _stagedDirectory = null;
+            InstallPending = false;
+            Set(UpdatePhase.UpToDate);
+            AppLog.Info("update", "check: up to date");
+            return true;
+        }
+        if (quiet && found.Version == Update?.Version && found.Sha256 == Update?.Sha256)
+        {
+            Update = found;
+            return true;
+        }
+        // The same version uploaded again takes the place of the one that's ready, so that one is let go first.
+        if (quiet && found.Version != Update?.Version && InstallBlocker(found) == null)
+        {
+            AppLog.Info("update", $"check: {found.Version} instead of {Update?.Version}");
+            await Download(found, quiet: true);
+            return Phase == UpdatePhase.Ready;
+        }
+        _stagedDirectory = null;
+        Update = found;
+        AppLog.Info("update", $"check: {found.Version} available");
+        ManualReason = InstallBlocker(found);
+        if (ManualReason != null)
+        {
+            Set(UpdatePhase.Available);
+            return true;
+        }
+        await Download(found, quiet: false);
+        return true;
     }
 
     /// <summary>Why <paramref name="update"/> can't be installed in place, or null if it can.</summary>
@@ -223,13 +376,14 @@ public sealed class Updater
         }
     }
 
-    private async Task Download(AvailableUpdate update)
+    /// <param name="quiet">An earlier version is ready and stays so until this one is, so no progress is shown.</param>
+    private async Task Download(AvailableUpdate update, bool quiet)
     {
         var folder = Path.Combine(UpdatesDirectory, update.Version.ToString());
         Directory.CreateDirectory(folder);
         var zip = Path.Combine(folder, update.AssetName);
         Progress = 0;
-        Set(UpdatePhase.Downloading);
+        if (!quiet) Set(UpdatePhase.Downloading);
 
         // A zip downloaded by an earlier launch is reused if it's intact.
         var progress = new Progress<double>(value =>
@@ -247,8 +401,13 @@ public sealed class Updater
         }
 
         var app = await Task.Run(() => Unpack(zip, Path.Combine(folder, "unpacked"), update.Version));
+        // Installing the earlier version, or skipping it, was clicked meanwhile.
+        if (quiet && Phase != UpdatePhase.Ready) return;
+        var before = Update?.Version;
+        Update = update;
         _stagedDirectory = app;
         Set(UpdatePhase.Ready);
+        if (before != null && before != update.Version) DeleteDownload(before);
     }
 
     /// <summary>Streams the zip to disk and returns its SHA-256.</summary>
@@ -335,6 +494,12 @@ public sealed class Updater
             Changed?.Invoke();
             return;
         }
+        Install(silently: false);
+    }
+
+    private void Install(bool silently)
+    {
+        if (_stagedDirectory == null || Update == null) return;
         InstallPending = false;
         try
         {
@@ -354,6 +519,7 @@ public sealed class Updater
             return;
         }
         _settings.InstallingUpdateVersion = Update.Version.ToString();
+        _settings.SilentUpdateSince = silently ? DateTimeOffset.Now : null;
         Set(UpdatePhase.Installing);
         Quit?.Invoke();
     }
@@ -369,17 +535,22 @@ public sealed class Updater
     {
         if (!CanSkip || Update == null) return;
         _settings.SkippedUpdateVersion = Update.Version.ToString();
-        try
-        {
-            var folder = Path.Combine(UpdatesDirectory, Update.Version.ToString());
-            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        DeleteDownload(Update.Version);
         Update = null;
         ManualReason = null;
         InstallPending = false;
         _stagedDirectory = null;
         Set(UpdatePhase.UpToDate);
+    }
+
+    private static void DeleteDownload(AppVersion version)
+    {
+        try
+        {
+            var folder = Path.Combine(UpdatesDirectory, version.ToString());
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>The release page, for the notes or a manual download.</summary>
@@ -393,8 +564,10 @@ public sealed class Updater
     }
 
     /// <summary>A phase and a download's progress for the UI snapshots to draw, with no download running.</summary>
-    internal void ShowSample(UpdatePhase phase, double progress = 0)
+    internal void ShowSample(UpdatePhase phase, double progress = 0, AvailableUpdate? update = null, AppVersion? updatedTo = null)
     {
+        Update = update;
+        UpdatedTo = updatedTo;
         Progress = progress;
         Set(phase);
     }

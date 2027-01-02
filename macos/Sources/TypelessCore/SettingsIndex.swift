@@ -189,6 +189,7 @@ public enum SettingsIndex {
         row("settings/general", ("设置文件", "Settings file"), ("同步文件夹", "Sync folder"), "sync, icloud, onedrive, dropbox, other computer, 同步, 云盘", .both),
         section("settings/general", ("更新", "Updates"), "update, version, upgrade, check for updates, check now, 版本, 升级, 检查更新", .both),
         row("settings/general", ("更新", "Updates"), ("自动检查更新", "Check automatically"), "auto update, updates, 更新", .both),
+        row("settings/general", ("更新", "Updates"), ("自动安装更新", "Install automatically"), "auto update, silent, updates, 更新, 静默更新, 自动更新", .both),
         section("settings/general", ("链接", "Links"), "url, scheme, automation, opentypeless, 链接", .both),
         row("settings/general", ("链接", "Links"), ("允许链接开始听写", "Let links start dictation"), "url, automation, shortcuts app, 链接", .both),
         section("settings/general", ("关于与诊断", "About & diagnostics"), "about, log, diagnostics, 关于, 日志", .both),

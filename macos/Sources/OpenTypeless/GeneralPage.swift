@@ -293,8 +293,17 @@ private struct UpdatesSection: View {
             // button and a switch in one row, and the version in another card).
             CardRow(icon: "info.circle", title: Self.version, subtitle: status) { action }
             CardRow(icon: "arrow.triangle.2.circlepath", title: L("自动检查更新", "Check automatically"),
-                    help: L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
+                    help: settings.autoInstallUpdates
+                        ? L("每天一次，在后台下载", "Once a day. Downloads in the background")
+                        : L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
                     isOn: $settings.autoCheckUpdates)
+            if settings.autoCheckUpdates {
+                CardRow(icon: "moon.zzz", title: L("自动安装更新", "Install automatically"),
+                        subtitle: L("趁你不用电脑时安装，不弹窗口", "While you're away, without opening a window"),
+                        help: L("新版本发布满一天后，在登录后不久，或电脑 30 分钟没人使用时安装，然后重新启动 OpenTypeless。正在听写、转写文件或有窗口打开时不会安装。",
+                                "Once a version has been out for a day, it installs soon after you log in, or when nobody has used the computer for 30 minutes, and OpenTypeless starts again. Never while you dictate, a file is being transcribed or one of its windows is open."),
+                        isOn: $settings.autoInstallUpdates)
+            }
             if let update = updater.update {
                 CardRow(icon: "newspaper", title: L("\(update.version) 更新内容", "What’s new in \(update.version)"),
                         subtitle: update.notes.isEmpty ? nil : String(update.notes.prefix(280))) {
@@ -305,6 +314,8 @@ private struct UpdatesSection: View {
                         }
                         Button(L("发布说明", "Release notes")) { NSWorkspace.shared.open(update.pageURL) }
                     }
+                    // The title gives way, not the button, which was cut to "Release n…" in the two columns.
+                    .fixedSize()
                 }
             }
         }
@@ -326,9 +337,13 @@ private struct UpdatesSection: View {
         case .available: return L("有新版本 \(version)", "Version \(version) is available")
         case let .downloading(progress): return L("正在下载 \(version)… \(Int(progress * 100))%", "Downloading \(version)… \(Int(progress * 100))%")
         case .ready:
-            return updater.installPending
-                ? L("这次听写结束后自动重启并更新", "Restarts to update when this dictation finishes")
-                : L("\(version) 已下载，重启即可完成更新", "\(version) is downloaded. Restart to finish updating")
+            if updater.installPending { return L("这次听写结束后自动重启并更新", "Restarts to update when this dictation finishes") }
+            if settings.autoInstallUpdates, settings.autoCheckUpdates {
+                return updater.gaveUpInstalling
+                    ? L("\(version) 没能自动安装，请点重启并更新", "\(version) couldn't install by itself. Restart to update")
+                    : L("\(version) 已下载，会自动安装", "\(version) is downloaded and will install by itself")
+            }
+            return L("\(version) 已下载，重启即可完成更新", "\(version) is downloaded. Restart to finish updating")
         case .installing: return L("正在重启…", "Restarting…")
         case let .failed(message): return message
         }

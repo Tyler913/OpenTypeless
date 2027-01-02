@@ -1,0 +1,55 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so an update installs by itself at the same moments on both (SilentUpdate). ageHours: how long the release has been out; releases in picks are [version, ageHours].",
+  "decisions": [
+    {"name": "away for half an hour, the release a day old", "enabled": true, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "install"},
+    {"name": "the switch off", "enabled": false, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "off"},
+    {"name": "the switch off, right after login", "enabled": false, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": 10, "decision": "off"},
+    {"name": "a minute short of a day", "enabled": true, "ageHours": 23.98, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "tooNew"},
+    {"name": "a minute short of a day, right after login", "enabled": true, "ageHours": 23.98, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": 10, "decision": "tooNew"},
+    {"name": "published in the future: the clock is behind", "enabled": true, "ageHours": -2, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "tooNew"},
+    {"name": "no publish date", "enabled": true, "ageHours": null, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "tooNew"},
+    {"name": "dictating, asking or transcribing a file", "enabled": true, "ageHours": 24, "failures": 0, "busy": true, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "busy"},
+    {"name": "dictating right after login", "enabled": true, "ageHours": 24, "failures": 0, "busy": true, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": 10, "decision": "busy"},
+    {"name": "a window open", "enabled": true, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": true, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "windowOpen"},
+    {"name": "Home open at login", "enabled": true, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": true, "idleMinutes": 0, "sinceLoginSeconds": 10, "decision": "windowOpen"},
+    {"name": "someone at the computer", "enabled": true, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 29.9, "sinceLoginSeconds": null, "decision": "inUse"},
+    {"name": "right after login, someone at the computer", "enabled": true, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 0, "sinceLoginSeconds": 10, "decision": "install"},
+    {"name": "three minutes after login", "enabled": true, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 0, "sinceLoginSeconds": 180, "decision": "install"},
+    {"name": "later than that", "enabled": true, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 0, "sinceLoginSeconds": 181, "decision": "inUse"},
+    {"name": "long after login, away", "enabled": true, "ageHours": 24, "failures": 0, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": 90000, "decision": "install"},
+    {"name": "failed once", "enabled": true, "ageHours": 24, "failures": 1, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "install"},
+    {"name": "failed twice", "enabled": true, "ageHours": 24, "failures": 2, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": null, "decision": "failed"},
+    {"name": "failed twice, right after login", "enabled": true, "ageHours": 24, "failures": 2, "busy": false, "windowOpen": false, "idleMinutes": 30, "sinceLoginSeconds": 10, "decision": "failed"}
+  ],
+  "picks": [
+    {"name": "a day old: it", "current": "4.12.0", "skipped": null, "releases": [["4.13.0", 25]], "picked": "4.13.0"},
+    {"name": "only a new one: it, to wait for its day", "current": "4.12.0", "skipped": null, "releases": [["4.13.0", 1]], "picked": "4.13.0"},
+    {"name": "released every day: the newest that is a day old", "current": "4.12.0", "skipped": null, "releases": [["4.13.2", 1], ["4.13.1", 25], ["4.13.0", 49]], "picked": "4.13.1"},
+    {"name": "several a day old: straight to the newest", "current": "4.12.0", "skipped": null, "releases": [["4.13.0", 80], ["4.13.2", 30], ["4.13.1", 50]], "picked": "4.13.2"},
+    {"name": "the day-old one is what runs: the newest", "current": "4.13.1", "skipped": null, "releases": [["4.13.2", 1], ["4.13.1", 25]], "picked": "4.13.2"},
+    {"name": "withdrawn: nothing", "current": "4.12.0", "skipped": null, "releases": [["4.12.0", 200]], "picked": null},
+    {"name": "no dates: the newest", "current": "4.12.0", "skipped": null, "releases": [["4.13.0", null]], "picked": "4.13.0"},
+    {"name": "skipped", "current": "4.12.0", "skipped": "4.13.0", "releases": [["4.13.0", 25]], "picked": null},
+    {"name": "skipped: not the one before it either", "current": "4.12.0", "skipped": "4.13.1", "releases": [["4.13.1", 25], ["4.13.0", 49]], "picked": null},
+    {"name": "newer than the skipped one", "current": "4.12.0", "skipped": "4.13.0", "releases": [["4.13.1", 25], ["4.13.0", 49]], "picked": "4.13.1"},
+    {"name": "newer than the skipped one, and new", "current": "4.12.0", "skipped": "4.13.0", "releases": [["4.13.1", 2], ["4.13.0", 49]], "picked": "4.13.1"},
+    {"name": "an old skip is over", "current": "4.13.0", "skipped": "4.11.0", "releases": [["4.13.1", 25]], "picked": "4.13.1"}
+  ],
+  "failures": [
+    {"stored": "", "version": "4.13.0", "count": 0, "after": "4.13.0:1"},
+    {"stored": "4.13.0:1", "version": "4.13.0", "count": 1, "after": "4.13.0:2"},
+    {"stored": "4.13.0:2", "version": "4.13.1", "count": 0, "after": "4.13.1:1"},
+    {"stored": "4.13.0:-3", "version": "4.13.0", "count": 0, "after": "4.13.0:1"},
+    {"stored": "4.13.0", "version": "4.13.0", "count": 0, "after": "4.13.0:1"},
+    {"stored": "4.13.0:x", "version": "4.13.0", "count": 0, "after": "4.13.0:1"}
+  ],
+  "feeds": [
+    ["http://127.0.0.1:8123/releases.json", true],
+    ["https://127.0.0.1/releases.json", false],
+    ["http://example.com/releases.json", false],
+    ["http://127.0.0.1.example.com/r.json", false],
+    ["http://localhost:8123/r.json", false],
+    ["", false],
+    [null, false]
+  ]
+}

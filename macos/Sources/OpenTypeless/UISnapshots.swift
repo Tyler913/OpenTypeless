@@ -1080,6 +1080,8 @@ enum UISnapshots {
 
     /// WO-210 (with `--history-long`, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's own:
     /// `default-en-home-teach.png` at the size the window opens at, and `narrow-de-home-teach.png` in German at the minimum, scrolled to the row. As Windows.
+    /// Then Home after an update that installed by itself (4.13): `default-en-home-updated.png`, `narrow-de-home-updated.png`;
+    /// and General's Install automatically, on: `default-en-settings-general-updates.png`, `narrow-de-settings-general-updates.png`.
     private static func captureHomeTeach(controller: SessionController, dir: URL) throws {
         let restore = AppSettings.shared.showSnapshotModes([], keys: [])
         teachesMode = true
@@ -1096,6 +1098,35 @@ enum UISnapshots {
         defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
         try saveScrolled(NSHostingView(rootView: settingsView(home, controller: controller)), size: settingsMinimum,
                          down: 660, to: dir.appendingPathComponent("narrow-de-home-teach.png"))
+
+        teachesMode = false
+        let updater = Updater.shared
+        // Each page built anew says it, and has it taken back as it goes.
+        func showUpdated(_ language: AppLanguage, size: NSSize, to name: String) throws {
+            UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.defaultsKey)
+            updater.showSample(.idle, updatedTo: AppVersion("4.13.0"))
+            defer { updater.showSample(.idle) }
+            try save(NSHostingView(rootView: settingsView(home, controller: controller)), size: size, to: dir.appendingPathComponent(name))
+        }
+        try showUpdated(.en, size: settingsOpening, to: "default-en-home-updated.png")
+        try showUpdated(.de, size: settingsMinimum, to: "narrow-de-home-updated.png")
+
+        // General landed on Install automatically, switched on, with an update waiting for its moment.
+        let installs = AppSettings.shared.autoInstallUpdates
+        AppSettings.shared.autoInstallUpdates = true
+        let version = AppVersion("4.14.0")!
+        let page = UpdateCheck.pageURL(of: version)
+        updater.showSample(.ready, update: AvailableUpdate(version: version, title: "", notes: "", pageURL: page, assetName: "",
+                                                           downloadURL: page, size: 0, sha256: nil))
+        defer {
+            AppSettings.shared.autoInstallUpdates = installs
+            updater.showSample(.idle)
+        }
+        for (language, size, name) in [(AppLanguage.en, settingsOpening, "default-en"), (.de, settingsMinimum, "narrow-de")] {
+            UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.defaultsKey)
+            try captureLanded(on: SettingsAnchor(page: .general, section: L("更新", "Updates"), row: L("自动安装更新", "Install automatically")),
+                              controller: controller, size: size, to: dir.appendingPathComponent("\(name)-settings-general-updates.png"))
+        }
     }
 
     /// What Standard makes of the trial's own sentence (`UiLines.trialSampleRaw`), in English.

@@ -19,6 +19,7 @@ struct HomePage: View {
     @ObservedObject var prices = PriceStore.shared
     @ObservedObject var history = HistoryStore.shared
     @ObservedObject private var permissions = PermissionsMonitor.shared
+    @ObservedObject private var updater = Updater.shared
     /// Whether the page opened before the first dictation. Its first card then stays while the page is up, so the words of a
     /// first dictation stay where they were said, and all that comes is their row under Recent. The figures wait for the next
     /// visit.
@@ -75,6 +76,14 @@ struct HomePage: View {
                     Button(L("设置", "Fix")) { fix(issue) }
                         .controlSize(.small)
                 }
+            }
+            // Once after an update that installed by itself (4.13): the page gone, it isn't said again.
+            if let version = updater.updatedTo {
+                Banner(symbol: "checkmark.circle.fill", color: Sheet.accent, text: L("已更新到 \(version)", "Updated to \(version)"), quiet: true) {
+                    Button(L("发布说明", "Release notes")) { NSWorkspace.shared.open(UpdateCheck.pageURL(of: version)) }
+                        .controlSize(.small)
+                }
+                .onDisappear { updater.updatedNoticeSeen() }
             }
             StageBand {
                 InUseStage(settings: settings, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)

@@ -49,6 +49,9 @@ public sealed class FileTranscriber
     /// <summary>How far this record's file has got; null when it isn't being transcribed or waiting to be.</summary>
     public FileTranscription.Progress? Progress(string id) => _progress.GetValueOrDefault(id);
 
+    /// <summary>Whether any file is being transcribed, or waits to be.</summary>
+    public bool IsBusy => _progress.Count > 0;
+
     public bool IsActive(string id) => _progress.ContainsKey(id);
 
     /// <summary>Transcribes <paramref name="paths"/> one after another, each into a new History entry.</summary>

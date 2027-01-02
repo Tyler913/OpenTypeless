@@ -154,6 +154,20 @@ public enum RedoVersions {
         !current.allSatisfy(\.isWhitespace) && !same(current, newTranscript)
     }
 
+    /// Whether a retry of a dictation that comes to nothing (stopped with Esc, failed, nothing heard) leaves the entry as it
+    /// was: when it was finished and has its text, `current`. Saved as cancelled it would go within a day, and a failed
+    /// run's half a transcript or an empty one would take the text's place.
+    public static func keptThroughRetry(finished: Bool, current: String) -> Bool {
+        finished && !current.allSatisfy(\.isWhitespace)
+    }
+
+    /// `versions` without the one that reads as `current`, the text the entry has now; nil when none is left. A retry keeps
+    /// the text it replaces before the new one is ready, which may then turn out the same.
+    public static func without(_ current: String, in versions: [EarlierVersion]?) -> [EarlierVersion]? {
+        guard let kept = versions?.filter({ !same($0.text, current) }), !kept.isEmpty else { return nil }
+        return kept
+    }
+
     /// `versions` with `earlier` put first: a version with the same text (scalar by scalar) goes, so it's kept once, as
     /// the newest; so does one whose text is `current`'s, the text the entry has now. A blank `earlier` isn't kept. At
     /// most `limit`, the oldest dropped.

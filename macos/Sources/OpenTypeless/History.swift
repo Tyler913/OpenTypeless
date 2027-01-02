@@ -125,6 +125,34 @@ struct DictationRecord: Codable, Identifiable, Equatable {
         redoneFrom = nil
     }
 
+    /// It's finished and has its text, so a retry that comes to nothing leaves it as it is (`RedoVersions.keptThroughRetry`).
+    var isKeptThroughRetry: Bool {
+        RedoVersions.keptThroughRetry(finished: status.pruningKind == .finished, current: outputText)
+    }
+
+    /// This run of a retry as History keeps it once it came to nothing: the entry as it was `before`, with what the run cost.
+    func putBack(_ before: DictationRecord) -> DictationRecord {
+        var kept = before
+        kept.cost = cost
+        kept.counted = before.counted ?? counted
+        return kept
+    }
+
+    /// This run as History keeps it once Esc stopped it: cancelled, for a day. A retry's entry (`before`) doesn't become
+    /// that: it's put back when it had its text, and stays what it was (failed, with its recording to send again) otherwise.
+    func stopped(retrying before: DictationRecord?) -> DictationRecord {
+        guard let before, before.id == id else {
+            var kept = self
+            kept.status = .cancelled
+            return kept
+        }
+        if before.isKeptThroughRetry { return putBack(before) }
+        var kept = self
+        kept.status = before.status.pruningKind == .inProgress ? .failed : before.status
+        kept.error = before.error
+        return kept
+    }
+
     /// Makes `version` its text again, as it was made (Use this version, WO-142): its clean-up, what went in, its mode
     /// and its mode's name. One an older version kept knows only its text, which comes back as the clean-up's (or as said,
     /// when it's the transcript) of a plain dictation.

@@ -131,6 +131,8 @@ final class SessionController: ObservableObject {
     private var pipeline: TranscriptionPipeline?
     private var writer: WAVFileWriter?
     private var record: DictationRecord?
+    /// The entry a retry under way runs on, as it was before: what Esc or a failure leaves in History (`DictationRecord.stopped`).
+    private var retriedFrom: DictationRecord?
     /// Whether `id` is the dictation being recorded or processed right now, a retry included: History mustn't delete it,
     /// since the run's next save would write it back half-deleted (WO-79).
     func isWorking(on id: String) -> Bool { state != .idle && record?.id == id }
@@ -1440,6 +1442,9 @@ final class SessionController: ObservableObject {
                 account(&run, pipeline: pipeline, polished: nil, discarded: takeBilledPolishes(), context: contextSent)
             }
             if stored != nil {
+                if let before = retriedFrom, before.id == recordID, before.isKeptThroughRetry {
+                    return finishRetryPutBack(run, before: before, error: message)
+                }
                 run.status = .failed
                 run.error = message
                 history.update(run)
@@ -1452,7 +1457,7 @@ final class SessionController: ObservableObject {
     // MARK: - Processing
 
     private func process(record initial: DictationRecord, pipeline: TranscriptionPipeline, generation: Int,
-                         dictation: DictationSettings) async {
+                         dictation: DictationSettings, retrying before: DictationRecord? = nil) async {
         var record = initial
         let sent = contextSent
         let started = ProcessInfo.processInfo.systemUptime
@@ -1496,9 +1501,18 @@ final class SessionController: ObservableObject {
             guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 record.status = .done
                 account(&record, pipeline: pipeline, polished: nil, discarded: takeDiscardedPolishes(), context: sent)
+                // A retry that hears nothing (another model, another language) doesn't take the text the entry has.
+                if let before, before.isKeptThroughRetry { record = record.putBack(before) }
                 history.update(record)
                 finish(showing: .error(L("没有识别到语音", "No speech detected")), hideAfter: 2)
                 return
+            }
+            if let before {
+                // The text a retry replaces is kept as its newest earlier version, as a redo keeps it, and as a file's is.
+                record.versionLabel = nil
+                if before.isKeptThroughRetry {
+                    record.keep(before.currentVersion(label: before.currentLabel(strength: dictation.effectiveStrength)))
+                }
             }
             if record.isCommand {
                 await editSelection(record: &record, pipeline: pipeline, generation: generation, dictation: dictation)
@@ -1506,7 +1520,7 @@ final class SessionController: ObservableObject {
                 await answerQuestion(record: &record, pipeline: pipeline, generation: generation, dictation: dictation)
             } else {
                 await polishAndDeliver(record: &record, layout: layout, pipeline: pipeline, generation: generation,
-                                       dictation: dictation, contextSent: sent)
+                                       dictation: dictation, contextSent: sent, retrying: before)
             }
         } catch let failure as PipelineFailure {
             guard isCurrent(generation) else { return }
@@ -1517,6 +1531,9 @@ final class SessionController: ObservableObject {
             record.status = .failed
             record.error = failure.localizedDescription
             account(&record, pipeline: pipeline, polished: nil, discarded: takeDiscardedPolishes(), context: sent)
+            if let before, before.isKeptThroughRetry {
+                return finishRetryPutBack(record, before: before, error: failure.localizedDescription)
+            }
             history.update(record)
             lastError = failure.localizedDescription
             // An edit can't be retried: its selection isn't kept.
@@ -1531,10 +1548,21 @@ final class SessionController: ObservableObject {
             record.status = .failed
             record.error = error.localizedDescription
             account(&record, pipeline: pipeline, polished: nil, discarded: takeDiscardedPolishes(), context: sent)
+            if let before, before.isKeptThroughRetry {
+                return finishRetryPutBack(record, before: before, error: error.localizedDescription)
+            }
             history.update(record)
             lastError = error.localizedDescription
             finish(showing: .error(error.localizedDescription), hideAfter: 5)
         }
+    }
+
+    /// A retry failed on an entry that has its text: that stays (see `RedoVersions.keptThroughRetry`), and the capsule says so.
+    private func finishRetryPutBack(_ record: DictationRecord, before: DictationRecord, error: String) {
+        note("retry failed: the entry keeps its text")
+        history.update(record.putBack(before))
+        lastError = error
+        finish(showing: .error(L("重新转写失败，记录没有改动", "Couldn't re-transcribe — the entry is unchanged")), hideAfter: 4)
     }
 
     /// Notes which of the record's chunks were recognised on this Mac in the provider's place (see `OfflineFallback`):
@@ -1549,7 +1577,8 @@ final class SessionController: ObservableObject {
     /// `layout`: the record's transcript laid out (see `SpokenLayout.layout`). A line break said at the very start or end
     /// stays out of the clean-up, whose answer is trimmed, and goes back on around its text.
     private func polishAndDeliver(record: inout DictationRecord, layout: SpokenLayout.LaidOut, pipeline: TranscriptionPipeline,
-                                  generation: Int, dictation: DictationSettings, contextSent sent: ContextSent) async {
+                                  generation: Int, dictation: DictationSettings, contextSent sent: ContextSent,
+                                  retrying before: DictationRecord? = nil) async {
         let begun = ProcessInfo.processInfo.systemUptime
         var text = layout.body
         var notice: String?
@@ -1652,9 +1681,8 @@ final class SessionController: ObservableObject {
                 if APIError.from(error) == .cancelled {
                     let billed = ledger.all
                     guard !billed.isEmpty else { return }
-                    record.status = .cancelled
                     account(&record, pipeline: pipeline, polished: nil, discarded: billed, context: sent)
-                    history.update(record)
+                    history.update(record.stopped(retrying: before))
                     return
                 }
                 AppLog.info("session", "\(record.id) custom mode failed: \(AppLog.kind(of: error))")
@@ -1781,9 +1809,8 @@ final class SessionController: ObservableObject {
                     // translation was billed. (`cancel` has kept the record as cancelled; so it stays, now with its cost.)
                     let billed = ledger.all
                     guard !billed.isEmpty else { return }
-                    record.status = .cancelled
                     account(&record, pipeline: pipeline, polished: nil, discarded: billed, context: sent)
-                    history.update(record)
+                    history.update(record.stopped(retrying: before))
                     return
                 }
                 // With no network, said as such: there was nothing to fix.
@@ -1843,10 +1870,13 @@ final class SessionController: ObservableObject {
         }
         // Esc came before the text was in place (or while it went in): `cancel` has kept the record as cancelled, and
         // so it stays, now with its clean-up.
-        if Task.isCancelled { record.status = .cancelled }
+        let stopped = Task.isCancelled
+        if stopped { record.status = .cancelled }
+        if before != nil { record.earlierVersions = RedoVersions.without(record.outputText, in: record.earlierVersions) }
         // Costs, the usage ledger and History are written once the text is in place: nobody is waiting on them.
         let counted = record.counted == true
         account(&record, pipeline: pipeline, polished: polished, discarded: discarded, context: sent)
+        if stopped { record = record.stopped(retrying: before) }
         history.update(record)
         // Counted just now: it finished for the first time (a retry of one already counted isn't new).
         if !counted, record.counted == true { StyleLearner.shared.dictationFinished(record) }
@@ -3651,6 +3681,7 @@ final class SessionController: ObservableObject {
             record.chunkLanguage = dictation.language
             self.history.update(record)
             self.record = record
+            self.retriedFrom = saved
 
             // No speculative tail: see `makePipeline`.
             let pipeline = self.makePipeline(preset: preset, language: dictation.language, speculate: false)
@@ -3666,7 +3697,7 @@ final class SessionController: ObservableObject {
                 pipeline.append(Array(samples[start..<end]))
                 start = end
             }
-            await self.process(record: record, pipeline: pipeline, generation: generation, dictation: dictation)
+            await self.process(record: record, pipeline: pipeline, generation: generation, dictation: dictation, retrying: saved)
             self.failIfUnfinished(record.id, generation: generation)
         }
     }
@@ -3702,9 +3733,8 @@ final class SessionController: ObservableObject {
                 // processing still winding down then counts none of it again (see `account`).
                 account(&record, pipeline: pipeline, polished: nil, discarded: takeBilledPolishes(), context: contextSent)
             }
-            record.status = .cancelled
             noteContext(&record, contextSent)
-            history.update(record)
+            history.update(record.stopped(retrying: retriedFrom))
         }
         reset()
         if silently { hud.show(.hidden) } else { hud.show(.error(L("已取消", "Cancelled")), autoHideAfter: 1) }
@@ -3758,6 +3788,7 @@ final class SessionController: ObservableObject {
         preRollSeconds = 0
         pipeline = nil
         record = nil
+        retriedFrom = nil
         dictationSettings = nil
         pasteTarget = nil
         dropSelection()

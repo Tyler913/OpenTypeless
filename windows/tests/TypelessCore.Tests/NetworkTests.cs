@@ -223,6 +223,21 @@ public class NetworkTests
         Assert.Equal(5, calls);
     }
 
+
+    [Fact]
+    public async Task TheEndOfACooldownIsWaitedForNotCountedUp()
+    {
+        // The clock stands still, as Windows' does for some 15 ms at a time, with less than a millisecond of the wait left on it.
+        var now = 100.0;
+        var cooldown = new RateLimitCooldown(() => Volatile.Read(ref now));
+        cooldown.Note("a", ApiException.Http(429, "slow down", 0.0009), 1);
+        var wait = cooldown.WaitOut("a", 5, CancellationToken.None);
+        await Task.Delay(50);
+        Assert.False(wait.IsCompleted);
+        Volatile.Write(ref now, 101);
+        await wait;
+    }
+
     /// <summary>A dictation would have given up after four attempts; a file keeps asking until its waiting is used up.</summary>
     [Fact]
     public async Task AFileWaitsARateLimitOut()

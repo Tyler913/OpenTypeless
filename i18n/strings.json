@@ -10097,6 +10097,15 @@
     "fr": "Finalisation…",
     "de": "Wird beendet…"
   },
+  "1 minute left": {
+    "ja": "残り1分",
+    "ko": "1분 남음",
+    "es": "Queda 1 minuto",
+    "pt": "Falta 1 minuto",
+    "ru": "Осталась 1 минута",
+    "fr": "Il reste 1 minute",
+    "de": "Noch 1 Minute"
+  },
   "Chinese": {
     "ja": "中国語",
     "ko": "중국어",

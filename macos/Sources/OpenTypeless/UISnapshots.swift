@@ -337,6 +337,10 @@ enum UISnapshots {
         model.showFinishing(0.6)
         try saveHUD("hud-finishing", height: 124)
         model.showFinishing(nil)
+        // A minute before the longest recording.
+        model.showEndsSoon(true)
+        try saveHUD("hud-ends-soon", height: 124)
+        model.showEndsSoon(false)
         // WO-125: a custom mode recording, its badge the long German sample name capped (`CustomModes.badge`).
         model.phase = .recording
         model.preview = ""

@@ -80,6 +80,8 @@ final class HUDModel: ObservableObject {
     /// while the line above (or below) the capsule says "Finishing…"; nil otherwise, and the capsule is as it always was.
     /// Set through `showFinishing`.
     @Published private(set) var finishing: Double?
+    /// The recording is about to reach its longest (see `RecordingLimit`): the same line says "1 minute left" for a moment.
+    @Published private(set) var endsSoon = false
     let bar = ProcessingBar()
     let levels = InputLevels()
 
@@ -175,9 +177,23 @@ final class HUDModel: ObservableObject {
     func showFinishing(_ ring: Double?) {
         let starts = finishing == nil && ring != nil
         finishing = ring.map { max(0, min(1, $0)) }
-        guard starts, !UISnapshots.active else { return }
+        if starts { announce(Self.finishingText) }
+    }
+
+    /// The line a recording that is about to reach its longest shows.
+    static var endsSoonText: String { L("还能录 1 分钟", "1 minute left") }
+
+    /// "1 minute left", shown or taken away. VoiceOver hears it.
+    func showEndsSoon(_ shown: Bool) {
+        guard endsSoon != shown else { return }
+        endsSoon = shown
+        if shown { announce(Self.endsSoonText) }
+    }
+
+    private func announce(_ text: String) {
+        guard !UISnapshots.active else { return }
         NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
-                             userInfo: [.announcement: Self.finishingText, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     func resetLevels() {
@@ -574,6 +590,7 @@ struct HUDView: View {
             .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.preview.isEmpty)
             .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.silentDevice)
             .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.finishing == nil)
+            .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.endsSoon)
         }
         // The capsule's anchored edge stays where it was put (see `HUDController.place`); the preview, and a notice that
         // wraps, grow away from it: upwards at the bottom of the screen, downwards at the top.
@@ -586,7 +603,11 @@ struct HUDView: View {
     @ViewBuilder private var preview: some View {
         if model.phase == .recording, model.finishing != nil {
             // The last second of a hands-free pause (WO-115): in the preview's place for that second, in the notices' style.
-            FinishingNotice()
+            EndingNotice(symbol: "pause.circle.fill", text: HUDModel.finishingText)
+                .glassEffect(Self.glass, in: .capsule)
+                .transition(.opacity)
+        } else if model.phase == .recording, model.endsSoon {
+            EndingNotice(symbol: "timer", text: HUDModel.endsSoonText)
                 .glassEffect(Self.glass, in: .capsule)
                 .transition(.opacity)
         } else if model.phase == .recording, !model.preview.isEmpty {
@@ -1005,16 +1026,19 @@ private struct CheckNotice: View {
     }
 }
 
-/// "Finishing…", in the last second of a hands-free pause (WO-115, see `SilenceStop`): one line, in the notices' style,
-/// never cut.
-private struct FinishingNotice: View {
+/// "Finishing…", in the last second of a hands-free pause (WO-115, see `SilenceStop`), and "1 minute left" before the longest
+/// recording (`RecordingLimit`): one line, in the notices' style, never cut.
+private struct EndingNotice: View {
+    let symbol: String
+    let text: String
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Image(systemName: "pause.circle.fill").foregroundStyle(Brand.voice)
-            Text(HUDModel.finishingText)
+            Image(systemName: symbol).foregroundStyle(Brand.voice)
+            Text(text)
                 .lineLimit(1)
                 .fixedSize()
-                .fitProbe(HUDModel.finishingText, nil)
+                .fitProbe(text, nil)
         }
         .noticeStyle()
         .accessibilityElement(children: .combine)

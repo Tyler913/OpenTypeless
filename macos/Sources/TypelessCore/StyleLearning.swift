@@ -258,7 +258,8 @@ extension APIClient {
     public func learnStyle(sample: String, options: PolishOptions) async throws -> StyleAnswer {
         do {
             return try await styleRequest(sample: sample, options: options, includeOptional: true)
-        } catch let APIError.http(status, _, _) where status == 400 || status == 422 {
+        } catch let APIError.http(status, message, _)
+            where (status == 400 || status == 422) && !ModelRetirement.isMissing(status: status, message: message) {
             return try await styleRequest(sample: sample, options: options, includeOptional: false)
         }
     }

@@ -148,6 +148,8 @@ public sealed class PriceStore
     private readonly DispatcherQueue? _dispatcher = DispatcherQueue.GetForCurrentThread();
     private readonly DispatcherQueueTimer? _timer;
     private bool _refreshing;
+    /// <summary>The models going soon that the log has named in this run.</summary>
+    private readonly HashSet<string> _namedRetiring = [];
 
     public PriceCatalog Catalog { get; private set; } = PriceCatalog.Empty;
 
@@ -171,8 +173,42 @@ public sealed class PriceStore
     public ModelPrice? Price(ProviderId provider, string model) =>
         provider == ProviderId.OpenRouter ? Catalog.Price(model) : AppSettings.Shared.CustomPrice(provider, model);
 
+    /// <summary>OpenRouter's models in use, main and backup, that its list says are shut down soon (see <see cref="ModelRetirement"/>).</summary>
+    public IReadOnlyList<ModelRetirement.Notice> RetiringModels()
+    {
+        var settings = AppSettings.Shared;
+        if (!settings.IsConfigured(ProviderId.OpenRouter)) return [];
+        var models = new List<string>();
+        if (settings.SpeechEngine == SpeechEngine.Provider)
+        {
+            if (settings.SttProvider == ProviderId.OpenRouter) models.Add(settings.SttModel);
+            if (settings.SttBackupEnabled && settings.SttBackupProvider == ProviderId.OpenRouter) models.Add(settings.SttBackupModel);
+        }
+        // With clean-up off too: modes, questions and edits still ask it.
+        if (settings.PolishProvider == ProviderId.OpenRouter)
+        {
+            models.Add(settings.PolishModel);
+            foreach (var mode in settings.CustomModes)
+            {
+                if (CustomModes.Model(mode, ProviderId.OpenRouter) is { } own) models.Add(own);
+            }
+        }
+        if (settings.PolishBackupEnabled && settings.PolishBackupProvider == ProviderId.OpenRouter) models.Add(settings.PolishBackupModel);
+        return ModelRetirement.Notices(models, Catalog.Expirations, UsageLedger.Key(DateOnly.FromDateTime(DateTime.UtcNow)));
+    }
+
+    /// <summary>Names them in the log, each once per run.</summary>
+    private void LogRetiringModels()
+    {
+        foreach (var notice in RetiringModels())
+        {
+            if (_namedRetiring.Add(notice.Model)) AppLog.Info("models", "in use and going soon: " + notice.Text);
+        }
+    }
+
     public void RefreshIfStale(TimeSpan? maxAge = null)
     {
+        LogRetiringModels();
         if (_refreshing || !Catalog.IsOlderThan(maxAge ?? MaxAge, DateTimeOffset.UtcNow)) return;
         _refreshing = true;
         _ = Refresh();
@@ -185,6 +221,7 @@ public sealed class PriceStore
                 var catalog = await PriceCatalog.Fetch(endpoint?.BaseUrl);
                 await File.WriteAllTextAsync(FilePath, catalog.ToJson());
                 Catalog = catalog;
+                LogRetiringModels();
                 Changed?.Invoke();
             }
             catch (Exception error)

@@ -41,6 +41,11 @@ public enum APIError: Error, LocalizedError, Equatable {
         switch self {
         case let .missingAPIKey(provider): return L("还没有填写 \(provider) 的 API Key", "No API key set for \(provider)")
         case let .http(status, message, _):
+            // What to do comes before the provider's words, which may be cut where there's little room.
+            if ModelRetirement.isMissing(status: status, message: message) {
+                return L("服务商已经没有这个模型，或者它改了名。请在设置里换一个模型 (\(status))：",
+                         "The provider doesn't have this model any more, or not under this name. Choose another in Settings (\(status)): ") + message
+            }
             switch status {
             case 401: return L("API Key 无效 (401)：", "Invalid API key (401): ") + message
             case 402: return L("余额不足 (402)：", "Out of credits (402): ") + message
@@ -60,7 +65,7 @@ public enum APIError: Error, LocalizedError, Equatable {
     public var refusesEveryRequest: Bool {
         switch self {
         case .missingAPIKey, .unavailable: return true
-        case let .http(status, _, _): return [401, 402, 403, 404].contains(status)
+        case let .http(status, _, _): return [401, 402, 403, 404].contains(status) || isModelMissing
         default: return false
         }
     }
@@ -74,6 +79,13 @@ public enum APIError: Error, LocalizedError, Equatable {
         case let .http(status, _, _):
             return status == 408 || status == 409 || status == 425 || status == 429 || status >= 500
         }
+    }
+
+    /// The provider doesn't have the model asked for (see `ModelRetirement.isMissing`): the same request in another form is
+    /// turned down the same way.
+    public var isModelMissing: Bool {
+        if case let .http(status, message, _) = self { return ModelRetirement.isMissing(status: status, message: message) }
+        return false
     }
 
     public var isTimeout: Bool {

@@ -1,0 +1,24 @@
+# Once a week: are the OpenRouter models a new setup starts with still listed, and for 60 days more at least? Reads the
+# defaults from both apps' source and OpenRouter's public list, with no key. Red means a default has to be replaced, which
+# needs a measurement first (eval/README.md, "Default model"); a list that can't be fetched is a warning.
+name: Default models
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: OpenRouter still has the default models
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python scripts/ci/check_models.py

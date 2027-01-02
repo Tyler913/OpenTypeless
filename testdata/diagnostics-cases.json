@@ -141,6 +141,19 @@
   ],
   "reports": [
     {
+      "name": "models in use that go soon",
+      "input": {
+        "generated": "2027-03-08T09:00:00Z", "appVersion": "4.13.0", "build": "1", "os": "macOS 26.1", "architecture": "arm64",
+        "uiLanguage": "en", "speechEngine": "provider", "sttProvider": "openrouter", "sttModel": "microsoft/mai-transcribe-2", "sttKeySet": true,
+        "cleanupEnabled": true, "cleanupProvider": "openrouter", "cleanupModel": "google/gemini-3.1-flash-lite", "cleanupKeySet": true,
+        "retiringModels": [ { "model": "google/gemini-3.1-flash-lite", "day": "2027-05-07" }, { "model": "a/b", "day": "2027-03-10" } ],
+        "hotkey": "Fn", "permissions": [], "dictations": [], "log": [], "home": ""
+      },
+      "contains": [
+        "Clean-up: openrouter / google/gemini-3.1-flash-lite, key set: yes\nModels going soon: google/gemini-3.1-flash-lite (2027-05-07), a/b (2027-03-10)\nHotkey: Fn\n"
+      ]
+    },
+    {
       "name": "full",
       "input": {
         "generated": "2026-12-05T16:42:07Z", "appVersion": "2.8.0", "build": "280", "os": "macOS 26.1", "architecture": "arm64",

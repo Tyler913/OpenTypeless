@@ -119,6 +119,8 @@ final class PriceStore: ObservableObject {
     private let log = Logger(subsystem: "local.opentypeless.app", category: "prices")
     private var refreshing = false
     private var timer: Timer?
+    /// The models going soon that the log has named in this run.
+    private var namedRetiring: Set<String> = []
 
     private init() {
         catalog = (try? Data(contentsOf: Self.fileURL)).flatMap(PriceCatalog.init(jsonData:)) ?? .empty
@@ -132,7 +134,34 @@ final class PriceStore: ObservableObject {
         provider == .openrouter ? catalog.price(model) : AppSettings.shared.customPrice(provider, model)
     }
 
+    /// OpenRouter's models in use, main and backup, that its list says are shut down soon (see `ModelRetirement`).
+    var retiringModels: [ModelRetirement.Notice] {
+        let settings = AppSettings.shared
+        guard settings.isConfigured(.openrouter) else { return [] }
+        var models: [String] = []
+        if settings.speechEngine == .provider {
+            if settings.sttProvider == .openrouter { models.append(settings.sttModel) }
+            if settings.sttBackupEnabled, settings.sttBackupProvider == .openrouter { models.append(settings.sttBackupModel) }
+        }
+        // With clean-up off too: modes, questions and edits still ask it.
+        if settings.polishProvider == .openrouter {
+            models.append(settings.polishModel)
+            models += settings.customModes.compactMap { CustomModes.model(of: $0, provider: .openrouter) }
+        }
+        if settings.polishBackupEnabled, settings.polishBackupProvider == .openrouter { models.append(settings.polishBackupModel) }
+        let today = Diagnostics.logDay(epochMilliseconds: AppLog.nowMilliseconds, utcOffsetSeconds: 0)
+        return ModelRetirement.notices(models, expirations: catalog.expirations, today: today)
+    }
+
+    /// Names them in the log, each once per run.
+    private func logRetiringModels() {
+        for notice in retiringModels where namedRetiring.insert(notice.model).inserted {
+            AppLog.info("models", "in use and going soon: " + notice.text)
+        }
+    }
+
     func refreshIfStale(maxAge: TimeInterval = 6 * 60 * 60) {
+        logRetiringModels()
         guard !refreshing, catalog.isOlder(than: maxAge) else { return }
         refreshing = true
         Task {
@@ -141,6 +170,7 @@ final class PriceStore: ObservableObject {
                 let fresh = try await PriceCatalog.fetch(baseURL: AppSettings.shared.endpoint(for: .openrouter)?.baseURL)
                 try? fresh.jsonData()?.write(to: Self.fileURL, options: .atomic)
                 catalog = fresh
+                logRetiringModels()
             } catch {
                 log.debug("price refresh failed: \(error.localizedDescription, privacy: .public)")
             }

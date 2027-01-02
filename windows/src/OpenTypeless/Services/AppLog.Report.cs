@@ -32,6 +32,7 @@ public static partial class AppLog
             CleanupProvider = settings.PolishProvider.RawValue(),
             CleanupModel = settings.PolishModel,
             CleanupKeySet = settings.ApiKey(settings.PolishProvider).Length > 0,
+            RetiringModels = PriceStore.Shared.RetiringModels(),
             Hotkey = settings.Hotkey.DisplayName,
             Permissions = [new Diagnostics.Permission("microphone", Permissions.MicrophoneGranted ? "granted" : "not granted")],
             UncleanExit = UncleanExit(),

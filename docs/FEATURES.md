@@ -29,6 +29,7 @@ The whole list. The [README](../README.md) shows only what makes OpenTypeless wo
 - **Scratchpad.** A notepad to dictate into, where a dictation with nowhere to go is kept too.
 - **Know your spend.** Words, time saved and cost on the Home page, with an optional monthly limit.
 - **Sync folder.** Your words, snippets, modes and settings stay the same on every computer that shares a folder such as iCloud Drive or OneDrive. API keys never go in.
+- **Copies of your settings.** The app keeps the last seven on your computer, words, snippets and modes included, so a mistake can be undone with Import. API keys never go in.
 - **Links.** `opentypeless://` links start a dictation, redo the last one or open a page, from Shortcuts, a launcher or a script.
 - **Nine languages, automatic updates.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 

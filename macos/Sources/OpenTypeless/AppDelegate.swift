@@ -58,6 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.start()
         // The sync folder, if one is picked (WO-76): synced now, then on every change.
         FolderSync.shared.start()
+        // Copies of the settings on this Mac, one a day at most.
+        if !SoakMeasure.measuresLaunch { SettingsBackups.start() }
 
         settings.objectWillChange
             .receive(on: RunLoop.main)

@@ -501,6 +501,7 @@ public sealed class Updater
     {
         if (_stagedDirectory == null || Update == null) return;
         InstallPending = false;
+        var copied = SettingsBackups.CopyBeforeUpdate();
         try
         {
             var start = new ProcessStartInfo(Path.Combine(_stagedDirectory, "OpenTypeless.exe"))
@@ -521,6 +522,8 @@ public sealed class Updater
         _settings.InstallingUpdateVersion = Update.Version.ToString();
         _settings.SilentUpdateSince = silently ? DateTimeOffset.Now : null;
         Set(UpdatePhase.Installing);
+        // A few milliseconds; a disk that hangs doesn't hold up the update.
+        copied.Wait(TimeSpan.FromSeconds(2));
         Quit?.Invoke();
     }
 

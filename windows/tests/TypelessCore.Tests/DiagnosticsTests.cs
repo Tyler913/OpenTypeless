@@ -206,7 +206,7 @@ public class DiagnosticsTests
         string[] input =
         [
             "Generated", "AppVersion", "Build", "Os", "Architecture", "UiLanguage", "SpeechEngine", "SttProvider", "SttModel",
-            "SttKeySet", "CleanupEnabled", "CleanupProvider", "CleanupModel", "CleanupKeySet", "Hotkey", "Permissions",
+            "SttKeySet", "CleanupEnabled", "CleanupProvider", "CleanupModel", "CleanupKeySet", "RetiringModels", "Hotkey", "Permissions",
             "UncleanExit", "Crash", "Reliability", "HistoryKept", "Dictations", "Log", "Home",
         ];
         string[] crash = ["EpochMilliseconds", "Version", "Exception", "Termination", "Stack", "Frames"];
@@ -244,6 +244,8 @@ public class DiagnosticsTests
             CleanupProvider = (string?)json["cleanupProvider"] ?? "",
             CleanupModel = (string?)json["cleanupModel"] ?? "",
             CleanupKeySet = (bool?)json["cleanupKeySet"] ?? false,
+            RetiringModels = (json["retiringModels"]?.AsArray() ?? new JsonArray())
+                .Select(n => new ModelRetirement.Notice((string?)n!["model"] ?? "", (string?)n["day"] ?? "")).ToList(),
             Hotkey = (string?)json["hotkey"] ?? "",
             HistoryKept = (string?)json["historyKept"] ?? "",
             Home = (string?)json["home"] ?? "",

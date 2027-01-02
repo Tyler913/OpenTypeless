@@ -370,7 +370,8 @@ extension APIClient {
                                           limits: limits, onPartial: onPartial)
         } catch let error as APIError {
             guard case let .http(status, message, _) = error, status == 400 || status == 422,
-                  Self.namesOptionalParameter(message) else { throw error }
+                  // A model's name may hold such a word ("…-thinking").
+                  !error.isModelMissing, Self.namesOptionalParameter(message) else { throw error }
             let result = try await streamPolish(transcript: transcript, options: options, includeOptional: false,
                                                 limits: limits, onPartial: onPartial)
             // Only now is it known that the parameter was the trouble.

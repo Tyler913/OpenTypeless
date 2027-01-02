@@ -261,7 +261,7 @@ public sealed partial class ApiClient
         {
             return await TranscribeOnce(wav, options, timeout, cancellationToken).ConfigureAwait(false);
         }
-        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422)
+        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422 && !error.IsModelMissing)
         {
             // A provider that stopped taking the hints mustn't stop dictation: the same request without them. (A field that
             // fails validation is a 422 at ElevenLabs.)

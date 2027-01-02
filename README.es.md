@@ -98,9 +98,10 @@ Pulsa **Más información → Ejecutar de todas formas**. El instalador no neces
 | Editar con la voz el texto seleccionado | Añade **Control (⌃)** | Añade **Ctrl** |
 | Preguntar | Mantén la tecla que elijas | Mantén la tecla que elijas |
 | Usar un modo tuyo | Mantén la tecla que elijas | Mantén la tecla que elijas |
+| Dictar con el ratón | Mantén o pulsa el botón que elijas | Mantén o pulsa el botón que elijas |
 | Cancelar | **Esc** | **Esc** |
 
-Sirve cualquier tecla o combinación; cámbiala en la página Teclas y modos.
+Sirve cualquier tecla o combinación; cámbiala en Modos → Teclas. También puedes usar un botón del ratón: el lateral, el central o el del pulgar de cualquier ratón, incluido un MX Master, con receptor o Bluetooth.
 
 ## Funciones
 

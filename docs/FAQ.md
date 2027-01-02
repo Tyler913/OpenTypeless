@@ -20,11 +20,19 @@ The installer isn't code-signed. Click **More info → Run anyway**. No administ
 
 ### Tapping Fn opens the emoji picker (macOS)
 
-Set **System Settings → Keyboard → "Press 🌐 key to"** to **Do Nothing**. Or pick another shortcut on the **Keys & modes** page.
+Set **System Settings → Keyboard → "Press 🌐 key to"** to **Do Nothing**. Or pick another shortcut under **Modes → Keys**.
 
 ### Right Alt types characters on my German or French keyboard (Windows)
 
-On those layouts Right Alt is AltGr, which types characters such as @ and €. If you need it for typing, pick another shortcut on the **Keys & modes** page.
+On those layouts Right Alt is AltGr, which types characters such as @ and €. If you need it for typing, pick another shortcut under **Modes → Keys**.
+
+### Dictating with a mouse button
+
+Open **Modes → Keys** (at the foot of the list), click **Record** beside **Mouse button** and press the button. Hold it to talk, or click it to start and again to stop. The keyboard shortcut keeps working. If nothing happens while recording:
+
+- **Logitech with Logi Options+:** set the button to **Do nothing** there. The thumb and wheel mode buttons of an MX Master work too, through the receiver or Bluetooth. On macOS, Bluetooth asks for permission once.
+- **Razer, ROG, Lenovo and others:** side buttons that act as Back, Forward or the middle button work as they are. If the button types a number or runs a macro, set it to a key such as **F13** in the mouse's software, then record it.
+- Quit other tools that take the same button, such as MasterKey: this app now does its job.
 
 ### Nothing was pasted in this app
 

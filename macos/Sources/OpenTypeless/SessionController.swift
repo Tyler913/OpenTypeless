@@ -2970,8 +2970,8 @@ final class SessionController: ObservableObject {
         case .pasteLastDictation: pasteLastDictation(releasing: shortcut)
         case .openScratchpad: ScratchpadWindowController.shared.show()
         case .undoLastInsertion: undoLastInsertion(releasing: shortcut)
-        // Held like the hotkey (see `askPressed`), never carried out here.
-        case .ask: break
+        // Held like the hotkey (see `hotkeyPressed`, `askPressed`), never carried out here.
+        case .dictate, .ask: break
         // A custom mode's key is held like Ask's (see `modePressed`).
         case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6: break
         }

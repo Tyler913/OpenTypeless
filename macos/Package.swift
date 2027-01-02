@@ -37,6 +37,8 @@ let package = Package(
                 .linkedFramework("AppKit"),
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("Carbon"),
+                .linkedFramework("CoreBluetooth"),
+                .linkedFramework("IOKit"),
             ]
         ),
         // The big test target isn't optimised in a release build (WO-117: whole-module optimisation of these 75 files

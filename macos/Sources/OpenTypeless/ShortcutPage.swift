@@ -16,6 +16,8 @@ final class HotkeyRecorder: ObservableObject {
     /// False for an action's shortcut, which fires as its keys go down: a modifier on its own would fire with every
     /// other shortcut that uses it.
     var allowsModifierOnly = true
+    /// False for the dictation key: a mouse button has a row of its own, so that the key goes on working beside it.
+    var allowsMouse = true
 
     private var monitor: Any?
     private var observers: [NSObjectProtocol] = []
@@ -28,8 +30,14 @@ final class HotkeyRecorder: ObservableObject {
         message = nil
         pendingModifier = nil
         HotkeyMonitor.shared.isSuspended = true
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
-            self?.handle(event) ?? event
+        // Every button of every mouse, also one the system doesn't hear (see `LogitechMouse`).
+        HotkeyMonitor.shared.mouseRecorder = { [weak self] code, flags in self?.handleMouse(code, flags: flags) }
+        // Without Accessibility there's no event tap, and the buttons come here.
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged, .otherMouseDown]) { [weak self] event in
+            guard event.type == .otherMouseDown else { return self?.handle(event) ?? event }
+            guard let self, let code = MouseButton.code(number: event.buttonNumber + 1) else { return event }
+            self.handleMouse(code, flags: event.cgEvent?.flags ?? [])
+            return nil
         }
         // The dictation shortcut is off while recording, so recording mustn't outlive the settings window (whose page
         // also stops it on disappearing), nor go on while another app is in front, where no key would ever reach it.
@@ -53,6 +61,7 @@ final class HotkeyRecorder: ObservableObject {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         isRecording = false
+        HotkeyMonitor.shared.mouseRecorder = nil
         HotkeyMonitor.shared.isSuspended = false
     }
 
@@ -105,6 +114,17 @@ final class HotkeyRecorder: ObservableObject {
         return nil
     }
 
+    private func handleMouse(_ code: Int64, flags: CGEventFlags) {
+        guard isRecording else { return }
+        sawKeyDown = true
+        guard allowsMouse else {
+            message = L("鼠标的按键请在下面的「鼠标按键」里录制，键盘快捷键会继续可用。",
+                        "Record a mouse button under “Mouse button” below; the keyboard shortcut then keeps working too.")
+            return
+        }
+        finish(.mouse(code, modifiers: flags.intersection(Hotkey.comboModifiers).rawValue))
+    }
+
     private func finish(_ hotkey: Hotkey) {
         stop()
         onRecorded?(hotkey)
@@ -124,6 +144,8 @@ struct ShortcutPage: View {
     @State private var recordingAction: ShortcutAction?
     /// Whether the dictation key is held down now, so its chip can show it: live proof the key works.
     @StateObject private var held = HeldKeyWatcher()
+    /// What macOS has to allow before a Logitech mouse's own buttons are heard.
+    @ObservedObject private var logitech = LogitechMouse.shared
     /// Undo for a deleted mode of the speaker's own (WO-125), at the end of the list.
     @ObservedObject private var undo = UndoFootModel.keys
     /// What's chosen in the list; `shown` is what's there of it.
@@ -378,6 +400,8 @@ struct ShortcutPage: View {
         return CardSection(title: L("听写快捷键", "Dictation shortcut")) {
             dictationKeyRow(L("开始听写", "Start dictating"))
             CardRow(title: L("常用按键", "Common keys")) { presetPicker }
+            CardDivider()
+            mouseButtonRow
             if hotkey == .fn {
                 // A hint about the Fn key, on the section that picks it. Windows puts its AltGr note under this section.
                 CardRow(icon: "globe", title: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker"),
@@ -388,6 +412,37 @@ struct ShortcutPage: View {
                 }
             }
             howItWorks
+        }
+    }
+
+    /// The mouse button that dictates beside the key (4.12), with what stands in its way under it: a button that's taken, one
+    /// that isn't heard, or a permission for a Logitech mouse's.
+    @ViewBuilder private var mouseButtonRow: some View {
+        actionRow(.dictate)
+        if actionRecorder.isRecording, recordingAction == .dictate {
+            keyNote(L("请按一下鼠标的侧键、中键或拇指键。没有反应的话，先在鼠标自带的软件里把这个键设为「不执行任何操作」，或者设为 F13 这样的按键。",
+                      "Press a side, middle or thumb button. If nothing happens, set that button to “Do nothing” in the mouse's own software first, or to a key such as F13."),
+                    color: Sheet.secondary)
+        } else {
+            keyNote(refusal(of: .dictate))
+        }
+        if logitech.blocked.contains(.bluetooth) {
+            CardDivider()
+            CardRow(icon: "computermouse", title: L("允许使用蓝牙", "Allow Bluetooth"),
+                    help: L("罗技鼠标通过蓝牙连接时，Logi Options+ 接管的按键只能从蓝牙读取。OpenTypeless 只读取按键，不更改鼠标的设置。",
+                            "With a Logitech mouse connected over Bluetooth, the buttons Logi Options+ has taken over can only be read there. OpenTypeless only reads them and never changes the mouse's settings.")) {
+                Button(L("打开蓝牙设置", "Bluetooth Settings")) { Permissions.openBluetoothSettings() }
+                    .buttonStyle(SheetLinkButtonStyle())
+            }
+        }
+        if logitech.blocked.contains(.inputMonitoring) {
+            CardDivider()
+            CardRow(icon: "computermouse", title: L("允许输入监控", "Allow Input Monitoring"),
+                    help: L("罗技接收器上的鼠标，被 Logi Options+ 接管的按键要有「输入监控」权限才能读取。OpenTypeless 只读取按键，不更改鼠标的设置。",
+                            "With a Logitech receiver, reading the buttons Logi Options+ has taken over needs Input Monitoring. OpenTypeless only reads them and never changes the mouse's settings.")) {
+                Button(L("打开输入监控设置", "Input Monitoring Settings")) { Permissions.openInputMonitoringSettings() }
+                    .buttonStyle(SheetLinkButtonStyle())
+            }
         }
     }
 
@@ -544,6 +599,7 @@ struct ShortcutPage: View {
     /// Records a new dictation key. An action's keys would start a dictation instead, and the action would never fire.
     private func recordHotkey() {
         actionRecorder.stop()
+        recorder.allowsMouse = false
         recorder.onRecorded = { recorded in
             self.setHotkey(recorded)
         }
@@ -1042,11 +1098,11 @@ struct ShortcutPage: View {
     }
 
     /// A refused key, or one that takes a shortcut every app knows, under its row.
-    @ViewBuilder private func keyNote(_ text: String?) -> some View {
+    @ViewBuilder private func keyNote(_ text: String?, color: Color = Brand.warning) -> some View {
         if let text {
             Text(text)
                 .textStyle(.detail)
-                .foregroundStyle(Brand.warning)
+                .foregroundStyle(color)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, RowMetrics.sheetVerticalPadding)
         }
@@ -1343,6 +1399,7 @@ struct ShortcutPage: View {
     /// meaning in `ShortcutPage.ActionGlyph`).
     private static func symbol(for action: ShortcutAction) -> String {
         switch action {
+        case .dictate: return "computermouse"
         case .pasteLastDictation: return "doc.on.clipboard"
         case .openScratchpad: return "note.text"
         case .undoLastInsertion: return "arrow.uturn.backward"

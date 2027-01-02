@@ -277,8 +277,10 @@ HOME_TEACH_PICTURES = ("default-en-home-teach.png", "narrow-de-home-teach.png")
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
 # (`history-question-<lang>.png`) and General with the sync row on a sample folder (`general-sync-on-<lang>.png`). Not
-# live. Then the panel's Ask with its key (`popover-<lang>-ask.png`) after its other states.
+# live. Modes has one more, the keys' pane with a mouse button dictating beside the key (4.12, `modes-keys-mouse-<lang>.png`).
+# Then the panel's Ask with its key (`popover-<lang>-ask.png`) after its other states.
 SWITCHED_ON_PICTURES = {"modes": "shortcut-ask-set", "history": "history-question", "settings-general": "general-sync-on"}
+MOUSE_BUTTON_PICTURE = "modes-keys-mouse"
 # Then General with the sync row once the last sync kept older versions, and the list its Show opens (WO-86), made up.
 SYNC_KEPT_PAGE = "settings-general"
 SYNC_KEPT_PICTURE = "general-sync-kept"
@@ -372,6 +374,7 @@ def settings_pictures(language, page, live=False, used=False):
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
         if page == CUSTOM_MODES_PAGE:
+            names.append(f"{MOUSE_BUTTON_PICTURE}-{language}.png")
             names += [name.format(language=language) for name in CUSTOM_MODES_PICTURES]
             if language == "en":
                 names += list(CUSTOM_MODES_ENGLISH)

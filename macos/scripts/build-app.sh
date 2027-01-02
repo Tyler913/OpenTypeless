@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="OpenTypeless"
 BUNDLE_ID="local.opentypeless.app"
-VERSION="4.11.1"
+VERSION="4.12.0"
 IDENTITY_NAME="OpenTypeless Dev"
 INSTALLED="/Applications/$APP_NAME.app"
 STAGING_DIR=".build/app-staging"
@@ -101,6 +101,8 @@ cat > "$STAGED/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key><true/>
     <key>NSMicrophoneUsageDescription</key>
     <string>OpenTypeless records your voice to turn it into text.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>OpenTypeless reads the buttons of a Logitech mouse connected over Bluetooth, so that one can start dictation.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>OpenTypeless recognises your speech on this Mac for on-device dictation and the live preview.</string>
     <!-- opentypeless:// links (see AppLink), for Shortcuts, launchers and scripts. -->

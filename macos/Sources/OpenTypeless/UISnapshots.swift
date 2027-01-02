@@ -1299,6 +1299,7 @@ enum UISnapshots {
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
     /// - `shortcut-ask-set-<lang>.png`: Modes on Ask, its key right ⌥, one of its ready-made keys (WO-105).
+    /// - `modes-keys-mouse-<lang>.png`: the keys' pane, the back button dictating beside the key (4.12).
     /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
@@ -1312,6 +1313,16 @@ enum UISnapshots {
         shortcut.land(on: HomeMode.anchor(.ask))
         try save(NSHostingView(rootView: settingsView(shortcut, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("shortcut-ask-set-\(language.rawValue).png"))
+
+        do {
+            let mouse = settings.shortcut(for: .dictate)
+            settings.setShortcut(.mouse(MouseButton.back), for: .dictate)
+            defer { settings.setShortcut(mouse, for: .dictate) }
+            let keys = SettingsNavigation()
+            keys.land(on: SettingsAnchor(page: .modes, section: L("听写快捷键", "Dictation shortcut")))
+            try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsWide,
+                     to: dir.appendingPathComponent("modes-keys-mouse-\(language.rawValue).png"))
+        }
         let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
             .background(Color(nsColor: .windowBackgroundColor))
         let host = NSHostingView(rootView: activeLook(popover))

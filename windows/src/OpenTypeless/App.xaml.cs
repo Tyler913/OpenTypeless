@@ -86,6 +86,11 @@ public partial class App : Application
             _ = PasteCheck.Run(paste.File, paste.Target);
             return;
         }
+        if (Program.MouseProbe is { } mouse)
+        {
+            _ = MouseProbe.Run(mouse.File, mouse.Seconds, mouse.Simulate);
+            return;
+        }
 
         // The speakers a crash left muted mid-recording are turned back on.
         OutputMute.RestoreLeftover();

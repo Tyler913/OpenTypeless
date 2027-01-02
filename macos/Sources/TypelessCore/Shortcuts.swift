@@ -1,9 +1,13 @@
 import Foundation
 
-/// What a shortcut of its own can do besides dictating; the dictation hotkey stays separate (see `HotkeyPress`). An
+/// What a shortcut of its own can do; the dictation hotkey stays separate (see `HotkeyPress`). An
 /// action fires as its keys go down, is ignored while a dictation is under way, and its keys are kept from the focused
 /// app. None has a shortcut until the user records one. A new action is a new case here.
 public enum ShortcutAction: String, CaseIterable, Sendable {
+    /// Dictating with something else than the dictation key, which keeps working beside it: a mouse button (4.12, see
+    /// `MouseButton`), or the key a mouse's button was told to press. Held and tapped as the dictation key is, and told to
+    /// the session as that key (`DictationSession.hotkeyDown`, `hotkeyUp`).
+    case dictate
     /// Puts the newest finished dictation at the cursor again (see `LastDictation`).
     case pasteLastDictation
     /// Brings up the Scratchpad, to dictate a note when there's no text field to dictate into.
@@ -39,7 +43,7 @@ public enum ShortcutAction: String, CaseIterable, Sendable {
         case .customMode4: return 4
         case .customMode5: return 5
         case .customMode6: return 6
-        case .pasteLastDictation, .openScratchpad, .undoLastInsertion, .ask: return nil
+        case .dictate, .pasteLastDictation, .openScratchpad, .undoLastInsertion, .ask: return nil
         }
     }
 
@@ -48,8 +52,8 @@ public enum ShortcutAction: String, CaseIterable, Sendable {
         allCases.first { $0.customSlot == slot }
     }
 
-    /// Held like the dictation key rather than carried out as its keys go down: Ask's and a custom mode's.
-    public var isHeld: Bool { allowsModifierOnly }
+    /// Held like the dictation key rather than carried out as its keys go down: dictating itself, Ask's and a custom mode's.
+    public var isHeld: Bool { self == .dictate || allowsModifierOnly }
 
     /// The actions listed under More shortcuts, carried out as their keys go down: every one but those held.
     public static var oneShot: [ShortcutAction] { allCases.filter { !$0.isHeld } }
@@ -119,6 +123,9 @@ public struct ShortcutMap: Equatable, Sendable {
     }
 
     public var isEmpty: Bool { chords.isEmpty }
+
+    /// Whether any shortcut is a mouse button's (see `MouseButton`): only then are the mouse's buttons listened to.
+    public var usesMouse: Bool { chords.values.contains { MouseButton.isMouse($0.keyCode) } }
 
     /// The action whose shortcut is this key with exactly these modifiers held (counting only those shortcuts are made
     /// of), if any: ⌃⌘V doesn't also fire on ⌃⌥⌘V.

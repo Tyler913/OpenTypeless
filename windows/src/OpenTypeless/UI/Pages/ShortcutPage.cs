@@ -78,7 +78,7 @@ public sealed class ShortcutPage : PageBase
     public ShortcutPage(SettingsWindow window) : base(SettingsPage.Modes, scrolls: false, formWidth: false)
     {
         _window = window;
-        _recorder = new HotkeyRecorder(() => Win32.GetForegroundWindow() == window.Hwnd);
+        _recorder = new HotkeyRecorder(() => Win32.GetForegroundWindow() == window.Hwnd) { AllowsMouse = false };
         _actionRecorder = new HotkeyRecorder(() => Win32.GetForegroundWindow() == window.Hwnd) { AllowsModifierOnly = false };
         _list = new ModesList(new UndoFoot(UndoFootModel.Keys, ModesUndoList))
         {
@@ -358,6 +358,11 @@ public sealed class ShortcutPage : PageBase
         use.Text = PageHue.Subtitle(SettingsPage.Modes);
         var dictation = new StackPanel { Spacing = Space.M, Children = { DictationSection(hotkey) } };
         if (_recorder.Message is { } message) dictation.Children.Add(new Banner(Glyphs.Warning, Tint.Orange, message));
+        if (_recordingAction == ShortcutAction.Dictate)
+        {
+            if (_actionRecorder.IsRecording) dictation.Children.Add(new Banner(Glyphs.Info, Tint.Gray, MouseButtonHint));
+            else if (_actionRecorder.Message is { } taken) dictation.Children.Add(new Banner(Glyphs.Warning, Tint.Orange, taken));
+        }
         var shortcuts = ShortcutActions.All.Select(_settings.Shortcut).OfType<Hotkey>().ToList();
         if (hotkey.ShadowsCommonShortcut || shortcuts.Any(shortcut => shortcut.ShadowsCommonShortcut))
             dictation.Children.Add(new Banner(Glyphs.Warning, Tint.Orange, ShadowsText));
@@ -367,8 +372,8 @@ public sealed class ShortcutPage : PageBase
             Spacing = Space.M,
             Children = { ActionsSection(shortcuts.Any(shortcut => shortcut.BlocksAltGr) && KeyboardLayouts.AnyHasAltGr()) },
         };
-        // Ask's and the modes' own refusals are said on their panes.
-        if (_recordingAction is { } recorded && recorded != ShortcutAction.Ask && recorded.CustomSlot() is null && _actionRecorder.Message is { } refusal)
+        // Ask's and the modes' own refusals are said on their panes, the mouse button's under its section.
+        if (_recordingAction is { } recorded && !recorded.IsHeld() && _actionRecorder.Message is { } refusal)
             actions.Children.Add(new Banner(Glyphs.Warning, Tint.Orange, refusal));
         return ModePage.Pane(ModePage.Head(ModePage.Name(ModesList.KeysTitle, null)), use, dictation, SendSection(), actions);
     }
@@ -918,10 +923,17 @@ public sealed class ShortcutPage : PageBase
         var (links, chip) = DictationKey(hotkey);
         section.Body.Add(ShortcutRow(L("开始听写", "Start dictating"), null, DictationKeyHelp, links, true, chip));
         section.Body.Add(new CardRow { Title = L("常用按键", "Common keys"), Trailing = PresetPicker(hotkey) });
+        // The mouse button that dictates beside the key (4.12).
+        section.Body.Add(ActionRow(ShortcutAction.Dictate, L("鼠标按键", "Mouse button")));
         _howItWorks = HowItWorks(hotkey, _settings.HandsFreePause);
         section.Body.Add(_howItWorks);
         return section;
     }
+
+    /// <summary>While the mouse button is being recorded: what to press, and what to do about one that isn't heard.</summary>
+    private static string MouseButtonHint =>
+        L("请按一下鼠标的侧键、中键或拇指键。没有反应的话，先在鼠标自带的软件里把这个键设为「不执行任何操作」，或者设为 F13 这样的按键。",
+          "Press a side, middle or thumb button. If nothing happens, set that button to “Do nothing” in the mouse's own software first, or to a key such as F13.");
 
     /// <summary>What the dictation key can be.</summary>
     internal static string DictationKeyHelp =>
@@ -1072,7 +1084,7 @@ public sealed class ShortcutPage : PageBase
     /// An action and its shortcut (as macOS' actionRow): the keys as a chip, or a dim "Not set"; a click on it, or Record,
     /// records a new one ("Press the new shortcut…" on an amber edge, Esc or a second click to stop), and Clear takes it off.
     /// </summary>
-    private CardRow ActionRow(ShortcutAction action)
+    private CardRow ActionRow(ShortcutAction action, string? title = null)
     {
         var recording = _actionRecorder.IsRecording && _recordingAction == action;
         var shortcut = _settings.Shortcut(action);
@@ -1089,7 +1101,7 @@ public sealed class ShortcutPage : PageBase
                 links.Add(Named(Sheet.Link(L("清除", "Clear"), () => _settings.SetShortcut(action, null)), L("清除快捷键", "Clear shortcut")));
             }
         }
-        return ShortcutRow(action.Title(), ActionGlyph(action), action.Subtitle(), links, recording, ActionChip(action, shortcut, recording));
+        return ShortcutRow(title ?? action.Title(), ActionGlyph(action), action.Subtitle(), links, recording, ActionChip(action, shortcut, recording));
     }
 
     /// <summary>
@@ -1277,6 +1289,7 @@ public sealed class ShortcutPage : PageBase
     /// <summary>The glyph an action's row leads with (macOS: the same meaning in <c>ShortcutPage.symbol(for:)</c>).</summary>
     private static string ActionGlyph(ShortcutAction action) => action switch
     {
+        ShortcutAction.Dictate => Glyphs.Keyboard,
         ShortcutAction.PasteLastDictation => Glyphs.Paste,
         // Glyphs.Undo is a Segoe glyph the bundled font doesn't have, and drew nothing (round-9 judge): the hooked arrow
         // back is the font's own, and macOS's arrow.uturn.backward's shape.

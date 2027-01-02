@@ -391,7 +391,13 @@ private let optionSpace = KeyChord(keyCode: space, modifiers: MacModifiers.optio
         _ = await settings
         #expect(await keys)
         queue.sync {}
-        #expect(heard.events == (0..<count).flatMap { [.press(TimeInterval($0)), .release(TimeInterval($0) + 0.5)] })
+        var wanted: [HotkeyEvent] = []
+        for index in 0..<count {
+            let pressed = TimeInterval(index)
+            wanted.append(.press(pressed))
+            wanted.append(.release(pressed + 0.5))
+        }
+        #expect(heard.events == wanted)
     }
 
     @Test func aRunLoopThreadDoesWhatItsAskedInOrder() {

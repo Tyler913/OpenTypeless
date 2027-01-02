@@ -12,8 +12,8 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// AI providers' stage (4.0, WO-218): the way your voice takes, on the stage's own wash. The voice's amber bars, the model that
 /// writes it down, the one that cleans it up, and the crimson caret, with a line between each two. Beside each other where the
-/// card is at least <see cref="PipelinePath.AcrossFrom"/> wide; in a narrower one the two models stand one over the other between the
-/// voice and the caret. As macOS' <c>PipelineStage</c>.
+/// card is at least <see cref="PipelinePath.AcrossFrom"/> wide; in a narrower one the voice and the caret stand at the ends
+/// of a first line, and the two models under it, one over the other. As macOS' <c>ModelFlow</c>.
 /// </summary>
 internal sealed class PipelineStage : UserControl
 {
@@ -132,15 +132,13 @@ internal sealed class ModelCard : UserControl
 /// <summary>The voice, the two models and the caret on their way, and the lines between them.</summary>
 internal sealed class PipelinePath : Panel
 {
-    /// <summary>The narrowest way with everything on one line; under it the models stand one over the other.</summary>
+    /// <summary>The narrowest way with everything on one line; under it the models stand one over the other, below the two ends.</summary>
     public const double AcrossFrom = 760;
     /// <summary>The least room for a line between two of them, and how far it stops before each.</summary>
     private const double LineRoom = 32;
     private const double LineInset = Space.S;
     private const double Hairline = 1;
     private const double MostModel = 340;
-    /// <summary>A model's mark, which the way goes through.</summary>
-    private const double Mark = 28;
 
     private readonly FrameworkElement _voice, _speech, _cleanUp, _caret;
     private readonly Rectangle[] _lines = [Line(), Line(), Line()];
@@ -172,7 +170,7 @@ internal sealed class PipelinePath : Panel
         _across = width >= AcrossFrom;
         _model = _across
             ? Math.Min(MostModel, Math.Floor((width - 2 * EndWidth - 3 * LineRoom) / 2))
-            : Math.Max(0, width - 2 * EndWidth - 2 * LineRoom);
+            : width;
         var model = new Windows.Foundation.Size(_model, double.PositiveInfinity);
         _speech.Measure(model);
         _cleanUp.Measure(model);
@@ -180,7 +178,7 @@ internal sealed class PipelinePath : Panel
         var tall = Math.Max(_speech.DesiredSize.Height, _cleanUp.DesiredSize.Height);
         var ends = Math.Max(_voice.DesiredSize.Height, _caret.DesiredSize.Height);
         // 124 tall with the card's insets, as drawn.
-        return new Windows.Foundation.Size(width, _across ? Math.Max(82, Math.Max(tall, ends)) : 2 * tall + Space.XL);
+        return new Windows.Foundation.Size(width, _across ? Math.Max(82, Math.Max(tall, ends)) : ends + Space.L + 2 * tall + Space.S);
     }
 
     protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
@@ -206,18 +204,15 @@ internal sealed class PipelinePath : Panel
             Across(_lines[2], second + _model, width - end, middle);
             return finalSize;
         }
-        var left = Math.Round((width - _model) / 2);
-        var under = tall + Space.XL;
-        _speech.Arrange(new Windows.Foundation.Rect(left, 0, _model, tall));
-        _cleanUp.Arrange(new Windows.Foundation.Rect(left, under, _model, tall));
-        // The voice beside the first model, the caret beside the second: the way goes down between them.
-        End(_voice, 0, tall / 2);
-        End(_caret, width - end, under + tall / 2);
-        Across(_lines[0], end, left, tall / 2);
-        // From the first model's mark down to the second's.
-        var (from, to) = (tall / 2 + Mark / 2 + Space.XS, under + tall / 2 - Mark / 2 - Space.XS);
-        _lines[1].Arrange(new Windows.Foundation.Rect(Math.Round(left + Space.S + Mark / 2), from, Hairline, Math.Max(0, to - from)));
-        Across(_lines[2], left + _model, width - end, under + tall / 2);
+        var ends = Math.Max(_voice.DesiredSize.Height, _caret.DesiredSize.Height);
+        var (voice, caret) = (_voice.DesiredSize.Width, _caret.DesiredSize.Width);
+        _voice.Arrange(new Windows.Foundation.Rect(0, 0, voice, ends));
+        _caret.Arrange(new Windows.Foundation.Rect(width - caret, 0, caret, ends));
+        Across(_lines[0], voice, width - caret, ends / 2);
+        // The other two have nothing to join here.
+        foreach (var line in _lines[1..]) line.Arrange(new Windows.Foundation.Rect(0, 0, 0, 0));
+        _speech.Arrange(new Windows.Foundation.Rect(0, ends + Space.L, width, tall));
+        _cleanUp.Arrange(new Windows.Foundation.Rect(0, ends + Space.L + tall + Space.S, width, tall));
         return finalSize;
     }
 }

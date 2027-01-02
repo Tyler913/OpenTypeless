@@ -1,12 +1,18 @@
 namespace TypelessCore;
 
 /// <summary>
-/// What a shortcut of its own can do besides dictating; the dictation hotkey stays separate (see
+/// What a shortcut of its own can do; the dictation hotkey stays separate (see
 /// <see cref="HotkeyPress"/>). An action fires as its keys go down, is ignored while a dictation is under way, and its
 /// keys are kept from the focused app. None has a shortcut until the user records one. A new action is a new member here.
 /// </summary>
 public enum ShortcutAction
 {
+    /// <summary>
+    /// Dictating with something else than the dictation key, which keeps working beside it: a mouse button (4.12, see
+    /// <see cref="MouseButtons"/>), or the key a mouse's button was told to press. Held and tapped as the dictation key is,
+    /// and told to the session as that key (<see cref="DictationSession.HotkeyDown"/>, <see cref="DictationSession.HotkeyUp"/>).
+    /// </summary>
+    Dictate,
     /// <summary>Puts the newest finished dictation at the cursor again (see <see cref="LastDictation"/>).</summary>
     PasteLastDictation,
     /// <summary>Brings up the Scratchpad, to dictate a note when there's no text field to dictate into.</summary>
@@ -39,6 +45,7 @@ public static class ShortcutActions
     /// <summary>The name its shortcut is saved under, the same as on macOS.</summary>
     public static string RawValue(this ShortcutAction action) => action switch
     {
+        ShortcutAction.Dictate => "dictate",
         ShortcutAction.PasteLastDictation => "pasteLastDictation",
         ShortcutAction.OpenScratchpad => "openScratchpad",
         ShortcutAction.UndoLastInsertion => "undoLastInsertion",
@@ -74,8 +81,8 @@ public static class ShortcutActions
         return null;
     }
 
-    /// <summary>Held like the dictation key rather than carried out as its keys go down: Ask's and a custom mode's.</summary>
-    public static bool IsHeld(this ShortcutAction action) => action.AllowsModifierOnly();
+    /// <summary>Held like the dictation key rather than carried out as its keys go down: dictating itself, Ask's and a custom mode's.</summary>
+    public static bool IsHeld(this ShortcutAction action) => action == ShortcutAction.Dictate || action.AllowsModifierOnly();
 
     /// <summary>The actions listed under More shortcuts, carried out as their keys go down: every one but those held.</summary>
     public static ShortcutAction[] OneShot => All.Where(action => !action.IsHeld()).ToArray();
@@ -178,6 +185,9 @@ public sealed class ShortcutMap
     }
 
     public bool IsEmpty => Chords.Count == 0;
+
+    /// <summary>Whether any shortcut is a mouse button's (see <see cref="MouseButtons"/>): only then are the mouse's buttons listened to.</summary>
+    public bool UsesMouse => Chords.Values.Any(chord => MouseButtons.IsMouse(chord.KeyCode));
 
     /// <summary>
     /// The action whose shortcut is this key with exactly these modifiers held (counting only those shortcuts are made

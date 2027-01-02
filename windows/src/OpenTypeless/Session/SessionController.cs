@@ -3334,7 +3334,8 @@ public sealed partial class SessionController
             case ShortcutAction.UndoLastInsertion:
                 UndoLastInsertion(shortcut);
                 break;
-            // Held like the hotkey (see AskPressed), never carried out here.
+            // Held like the hotkey (see HotkeyPressed, AskPressed), never carried out here.
+            case ShortcutAction.Dictate:
             case ShortcutAction.Ask:
                 break;
         }

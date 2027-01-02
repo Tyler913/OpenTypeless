@@ -35,6 +35,12 @@ public static class Program
     /// </summary>
     public static (string File, string Target)? PasteCheck { get; private set; }
 
+    /// <summary>
+    /// <c>OpenTypeless.exe --mouse-probe &lt;file.txt&gt; [seconds | --simulate]</c> writes what each mouse button pressed sends, or
+    /// presses some itself and checks what comes of them (see <c>MouseProbe</c>).
+    /// </summary>
+    public static (string File, double Seconds, bool Simulate)? MouseProbe { get; private set; }
+
     /// <summary>Launched as usual to be measured on CI's runner: no login entry, no update check there.</summary>
     public static bool MeasuresLaunch => IdleMeasureFile != null || SoakMeasureFile != null;
 
@@ -75,11 +81,17 @@ public static class Program
         if (recording >= 0 && recording + 1 < args.Length) SoakRecordingAudio = Path.GetFullPath(args[recording + 1]);
         var paste = Array.IndexOf(args, "--check-paste");
         if (paste >= 0 && paste + 2 < args.Length) PasteCheck = (Path.GetFullPath(args[paste + 1]), args[paste + 2]);
+        var mouse = Array.IndexOf(args, "--mouse-probe");
+        if (mouse >= 0 && mouse + 1 < args.Length)
+        {
+            var seconds = mouse + 2 < args.Length && double.TryParse(args[mouse + 2], System.Globalization.CultureInfo.InvariantCulture, out var given) ? given : 20;
+            MouseProbe = (Path.GetFullPath(args[mouse + 1]), Math.Max(1, seconds), args.Contains("--simulate"));
+        }
         LaunchedAtLogin = args.Contains("--autostart");
         LaunchLink = Services.LinkProtocol.LinkIn(args);
 
         Mutex? mutex = null;
-        if (SnapshotDirectory == null && MeasureFile == null && PasteCheck == null)
+        if (SnapshotDirectory == null && MeasureFile == null && PasteCheck == null && MouseProbe == null)
         {
             // One copy per user session: launching again just brings up the settings of the running one.
             mutex = new Mutex(true, MutexName, out var created);

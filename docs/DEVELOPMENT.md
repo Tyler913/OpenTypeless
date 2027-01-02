@@ -109,8 +109,7 @@ OPENTYPELESS_SUPPORT_DIR=/path/to/sample-data .build/release/OpenTypeless --meas
 # and the raw capture paths, and compare levels (works on the installed app too: /Applications/OpenTypeless.app/Contents/MacOS/OpenTypeless)
 .build/debug/OpenTypeless --mic-probe 4
 
-# A mouse button that can't be recorded? Press the buttons and see what each sends (on Windows too: OpenTypeless.exe --mouse-probe 20).
-# The terminal needs Accessibility. --simulate presses buttons itself and checks what the app makes of them, as CI does.
+# A mouse button that can't be recorded? Press the buttons and see what each sends. The terminal needs Accessibility. --simulate presses buttons itself and checks what the app makes of them, as CI does.
 /Applications/OpenTypeless.app/Contents/MacOS/OpenTypeless --mouse-probe 20
 .build/debug/OpenTypeless --mouse-probe --simulate
 
@@ -125,6 +124,7 @@ OPENTYPELESS_SUPPORT_DIR=/path/to/sample-data .build/debug/OpenTypeless --snapsh
 cd windows
 dotnet build OpenTypeless.slnx
 scripts\test.ps1       # unit tests, including a mock server that injects failures into a 130 s recording
+OpenTypeless.exe --mouse-probe probe.txt 20  # which mouse button sends what, into probe.txt (--simulate instead of 20: presses some itself, as CI does)
 scripts\perf.ps1       # performance budgets in a Release build (audio path, UI-thread work); CI runs them too
 ```
 

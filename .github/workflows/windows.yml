@@ -124,6 +124,21 @@ jobs:
           python ../scripts/ci/run_dictation.py $cli "$env:RUNNER_TEMP\dictation\听写 测试"
           if ($LASTEXITCODE) { throw 'Dictation through the packaged app failed' }
 
+      # Mouse buttons pressed by the packaged app itself, through Windows, back to its own hooks (--mouse-probe --simulate):
+      # which start and end a dictation, which are kept from the app in front and which aren't. 2: the runner's desktop takes
+      # no input, which only warns. A Logitech mouse's own reports are in the unit tests (MouseButtonTests).
+      - name: Press mouse buttons
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP 'OpenTypeless 便携版\OpenTypeless\OpenTypeless.exe'
+          $told = Join-Path $env:RUNNER_TEMP 'mouse.txt'
+          $probe = Start-Process $exe -ArgumentList '--mouse-probe', $told, '--simulate' -PassThru
+          if (-not $probe.WaitForExit(60000)) { $probe.Kill(); throw 'The mouse simulation hung' }
+          if (Test-Path $told) { Get-Content $told }
+          if ($probe.ExitCode -eq 2) { Write-Output "::warning::This runner's desktop takes no input: the mouse buttons weren't tried"; exit 0 }
+          if ($probe.ExitCode) { throw 'The mouse buttons did not come out as they should' }
+
       # WO-208: what the user waits for, in the packaged app: release → request and last token → text over 30 dictations
       # against the fake provider (OpenTypeless.Cli.exe --measure-dictation), and the real settings window with 1,000 words
       # and 5,000 dictations (OpenTypeless.exe --measure-ui), and the launch and the idle app's CPU (--measure-idle, told

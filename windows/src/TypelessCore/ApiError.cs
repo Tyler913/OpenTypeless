@@ -207,17 +207,22 @@ public sealed class ApiException : Exception, IEquatable<ApiException>
 /// The most, in all, that a provider's <c>Retry-After</c> is waited for. One that asks for more gets no more attempts: the
 /// backup or the failure comes at once.
 /// </param>
+/// <param name="WaitsOutLimits">
+/// For what nobody is waiting for (a file): a provider that asks to be left alone is waited for as long as
+/// <c>LongestWait</c> allows, however many attempts that takes, rather than each counting as one of <c>MaxAttempts</c>. One
+/// that doesn't say for how long is asked again after the backoff, which counts as waiting too.
+/// </param>
 public sealed record RetryPolicy(int MaxAttempts = 4, double BaseDelay = 1.0, bool RetriesTimeouts = true,
-                                 Func<ApiException, bool>? StopsEarly = null, double LongestWait = 20)
+                                 Func<ApiException, bool>? StopsEarly = null, double LongestWait = 20, bool WaitsOutLimits = false)
 {
+    /// <summary>The longest backoff: a limit counted by the minute is over by then, or soon.</summary>
+    internal const double LongestBackoff = 30;
+
     /// <summary><see cref="LongestWait"/> for the clean-up, whose transcript can go in as spoken instead.</summary>
     public const double CleanUpLongestWait = 5;
 
-    /// <summary>1s, 2s, 4s …</summary>
-    internal double Backoff(int afterAttempt) => BaseDelay * Math.Pow(2, afterAttempt - 1);
-
-    /// <summary><see cref="Backoff"/> with ±20% jitter so parallel chunks don't retry in lockstep.</summary>
-    public double Delay(int afterAttempt) => Backoff(afterAttempt) * (0.8 + Random.Shared.NextDouble() * 0.4);
+    /// <summary>1s, 2s, 4s … at most <see cref="LongestBackoff"/>.</summary>
+    internal double Backoff(int afterAttempt) => Math.Min(LongestBackoff, BaseDelay * Math.Pow(2, afterAttempt - 1));
 
     /// <summary>
     /// How long to wait before the next attempt: <paramref name="backoff"/>, or as long as the provider asked for
@@ -230,11 +235,32 @@ public sealed record RetryPolicy(int MaxAttempts = 4, double BaseDelay = 1.0, bo
         return waited + asked <= longest ? Math.Max(backoff, asked) : null;
     }
 
+    /// <summary>What follows a failed attempt (see <see cref="Next"/>): how long to wait, and the attempts and the waiting used up by then.</summary>
+    public readonly record struct Step(double Wait, int Counted, double Waited);
+
+    /// <summary>
+    /// What to do after attempt number <paramref name="attempt"/> failed with <paramref name="error"/>,
+    /// <paramref name="counted"/> attempts of <see cref="MaxAttempts"/> spent with it and <paramref name="waited"/> seconds of
+    /// <see cref="LongestWait"/>. Null: don't ask again. The cases are in testdata/network-cases.json, read by both test suites.
+    /// </summary>
+    public Step? Next(ApiException error, int attempt, int counted, double waited, double jitter = 1)
+    {
+        if (!error.IsRetryable || (!RetriesTimeouts && error.IsTimeout) || StopsEarly?.Invoke(error) == true) return null;
+        var backoff = Backoff(attempt) * jitter;
+        if (WaitsOutLimits && (error.IsRateLimit || error.RetryAfter != null))
+        {
+            var pause = Math.Max(backoff, error.RetryAfter ?? 0);
+            return waited + pause <= LongestWait ? new Step(pause, counted, waited + pause) : null;
+        }
+        if (counted >= MaxAttempts || Wait(backoff, error.RetryAfter, waited, LongestWait) is not { } wait) return null;
+        return new Step(wait, counted + 1, waited + (error.RetryAfter ?? 0));
+    }
+
     public async Task<T> Run<T>(Func<int, CancellationToken, Task<T>> operation,
                                 Action<int, ApiException>? onRetry = null,
                                 CancellationToken cancellationToken = default)
     {
-        var attempt = 1;
+        int attempt = 1, counted = 1;
         // What the provider's Retry-Afters added up to so far.
         var waited = 0.0;
         while (true)
@@ -246,17 +272,18 @@ public sealed record RetryPolicy(int MaxAttempts = 4, double BaseDelay = 1.0, bo
             catch (Exception error)
             {
                 var apiError = ApiException.From(error);
-                if (!apiError.IsRetryable || (!RetriesTimeouts && apiError.IsTimeout) || attempt >= MaxAttempts
-                    || StopsEarly?.Invoke(apiError) == true || cancellationToken.IsCancellationRequested
-                    || Wait(Delay(attempt), apiError.RetryAfter, waited, LongestWait) is not { } wait)
+                // ±20%, so parallel chunks don't retry in lockstep.
+                if (cancellationToken.IsCancellationRequested
+                    || Next(apiError, attempt, counted, waited, 0.8 + Random.Shared.NextDouble() * 0.4) is not { } next)
                 {
                     throw apiError;
                 }
-                waited += apiError.RetryAfter ?? 0;
+                counted = next.Counted;
+                waited = next.Waited;
                 onRetry?.Invoke(attempt, apiError);
                 try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(wait), cancellationToken).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromSeconds(next.Wait), cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {

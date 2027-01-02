@@ -3,9 +3,9 @@ using System.Text.Json.Serialization;
 namespace TypelessCore;
 
 /// <summary>
-/// A dictation that failed because the network or the provider was down, transcribed by itself once that has passed (see
-/// docs/DESIGN.md §Failed dictations by themselves). What is decided here: which failures time can mend, which entry goes
-/// next, when, and how many times. The app only carries it out, on the path Re-transcribe takes. The cases are in
+/// A dictation, or a file, that failed because the network or the provider was down, transcribed by itself once that has
+/// passed (see docs/DESIGN.md §Failed dictations by themselves). What is decided here: which failures time can mend, which
+/// entry goes next, when, and how many times. The app only carries it out, on the path Re-transcribe takes. The cases are in
 /// <c>testdata/auto-retry-cases.json</c>, read by both test suites.
 /// </summary>
 public static class AutoRetry
@@ -91,7 +91,10 @@ public static class AutoRetry
     /// The mark of a run whose segments failed with <paramref name="errors"/>: null unless time can mend every one of them.
     /// </summary>
     /// <param name="before">The entry's mark until now, whose attempts stay counted.</param>
-    public static Mark? MarkFor(IReadOnlyList<ApiException> errors, Mark? before, DateTimeOffset now)
+    /// <param name="gained">
+    /// The run gained segments (a file's): its attempts start anew, as only what's missing is sent and nothing is paid for twice.
+    /// </param>
+    public static Mark? MarkFor(IReadOnlyList<ApiException> errors, Mark? before, DateTimeOffset now, bool gained = false)
     {
         var causes = errors.Select(CauseOf).ToList();
         if (causes.Count == 0 || causes.Contains(null)) return null;
@@ -103,14 +106,14 @@ public static class AutoRetry
             Cause = RawValue(cause),
             FailedAt = now,
             NotBefore = wait is { } seconds ? now.AddSeconds(Math.Min(seconds, LongestWait)) : null,
-            Tries = before?.Tries ?? 0,
+            Tries = gained ? 0 : before?.Tries ?? 0,
         };
     }
 
     /// <summary>A longer <c>Retry-After</c> outlasts <see cref="MaxAge"/> all the same, and a date has an end.</summary>
     private const double LongestWait = 7 * 24 * 60 * 60;
 
-    /// <summary>A failed dictation that Re-transcribe could run: its recording is there, and it's no file, question or edit.</summary>
+    /// <summary>A failed dictation or file that Re-transcribe could run: its recording is there, and it's no question or edit.</summary>
     public readonly record struct Entry(DateTimeOffset Date, Mark Mark);
 
     /// <param name="NetworkDown">The system says there's no network (and the provider isn't on this PC).</param>

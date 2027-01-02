@@ -154,22 +154,29 @@ public sealed partial class ApiClient : ISpeechTranscriber
 
     /// <summary>
     /// The status a failed response is classified by: its own, except where the body says the account is out of credit
-    /// under another status (ElevenLabs answers 401 <c>quota_exceeded</c>), which is a 402 so it reads as billing.
+    /// under another status (ElevenLabs answers 401 <c>quota_exceeded</c>, OpenAI 429 <c>insufficient_quota</c>), which is a
+    /// 402 so it reads as billing and isn't waited out like a rate limit.
     /// </summary>
     internal static int HttpStatus(int status, ReadOnlySpan<byte> data)
     {
         if (status is not (401 or 403 or 429)) return status;
         try
         {
-            if (JsonNode.Parse(data.ToArray()) is JsonObject obj && obj["detail"] is JsonObject detail
-                && TryString(detail["status"], out var code) && code is "quota_exceeded" or "payment_required" or "insufficient_credits")
+            if (JsonNode.Parse(data.ToArray()) is not JsonObject obj) return status;
+            var detail = obj["detail"] as JsonObject;
+            var error = obj["error"] as JsonObject;
+            foreach (var node in new[] { detail?["status"], error?["code"], error?["type"] })
             {
-                return 402;
+                if (TryString(node, out var code) && OutOfCredit.Contains(code)) return 402;
             }
         }
         catch (JsonException) { }
         return status;
     }
+
+    /// <summary>ElevenLabs', OpenAI's (and those who copy it), Moonshot's and Zhipu's words for an empty account.</summary>
+    private static readonly HashSet<string> OutOfCredit =
+        ["quota_exceeded", "payment_required", "insufficient_credits", "insufficient_quota", "exceeded_current_quota_error", "1113"];
 
     /// <summary>
     /// The HTTP status an error body carries in <c>error.code</c> (OpenRouter puts 401, 402, 429… there, also inside a 200

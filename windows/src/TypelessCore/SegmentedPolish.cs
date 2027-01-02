@@ -94,8 +94,9 @@ public sealed record SurroundingParts(string? Before, string? After);
 /// </summary>
 public sealed record PartRequest(string Text, PolishRoute Primary, PolishRoute? Backup, string Key)
 {
-    private static RetryPolicy Policy => new(MaxAttempts: 2, RetriesTimeouts: false, LongestWait: RetryPolicy.CleanUpLongestWait,
-                                             StopsEarly: failed => failed.Offline == NetworkFailure.NoConnection);
+    /// <summary>How a dictation's part is tried again.</summary>
+    public static RetryPolicy DictationPolicy { get; } = new(MaxAttempts: 2, RetriesTimeouts: false, LongestWait: RetryPolicy.CleanUpLongestWait,
+                                                               StopsEarly: failed => failed.Offline == NetworkFailure.NoConnection);
 
     /// <summary>The request for <paramref name="text"/>, sent with <paramref name="surrounding"/> as the parts around it.</summary>
     public static PartRequest Of(string text, SurroundingParts? surrounding, PolishRoute primary, PolishRoute? backup)
@@ -111,9 +112,11 @@ public sealed record PartRequest(string Text, PolishRoute Primary, PolishRoute? 
         + route.Client.PolishBody(text, route.Options, includeOptional: true).ToJsonString();
 
     /// <param name="meter">Told what each request is billed at (see <see cref="RequestMeter"/>).</param>
-    public Task<HedgedPolishResult> Send(Action<string>? onPartial, CancellationToken cancellationToken, RequestMeter? meter = null) =>
-        Policy.Run((_, ct) => HedgedPolish.Run(Text, Primary, Backup, cancellationToken: ct, onPartial: onPartial, meter: meter),
-                   cancellationToken: cancellationToken);
+    /// <param name="policy">How it's tried again; null for <see cref="DictationPolicy"/>.</param>
+    public Task<HedgedPolishResult> Send(Action<string>? onPartial, CancellationToken cancellationToken, RequestMeter? meter = null,
+                                         RetryPolicy? policy = null) =>
+        (policy ?? DictationPolicy).Run((_, ct) => HedgedPolish.Run(Text, Primary, Backup, cancellationToken: ct, onPartial: onPartial, meter: meter),
+                                        cancellationToken: cancellationToken);
 }
 
 /// <summary>
@@ -400,7 +403,7 @@ public static class SegmentedPolish
                                                 // It failed: this part gets a request of its own, as it would have.
                                             }
                                         }
-                                        return await request.Send(partial, token, meter).ConfigureAwait(false);
+                                        return await request.Send(partial, token, meter, dictation ? null : FileTranscription.CleanUpPolicy).ConfigureAwait(false);
                                     },
                                     onReceived, cancellationToken, options.Translation, options.Vocabulary, options.Context,
                                     concurrency, holdWhile, options.DictatedLineBreaks,

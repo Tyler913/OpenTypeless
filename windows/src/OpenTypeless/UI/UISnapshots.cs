@@ -373,6 +373,13 @@ public static class UISnapshots
             // Cut to the window's region (WO-122): the 44-tall capsule and "Finishing…"'s own capsule above it, apart.
             await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-finishing" + ".png"), false, hud.Window.ShapeParts);
             hud.Show(new HudPhase.Hidden());
+            // A minute before the longest recording: in the same place, its own capsule too.
+            hud.Show(new HudPhase.Recording());
+            hud.Model.ShowEndsSoon(true);
+            await Task.Delay(600);
+            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-ends-soon" + ".png"), false, hud.Window.ShapeParts);
+            hud.Model.ShowEndsSoon(false);
+            hud.Show(new HudPhase.Hidden());
             // WO-125: a custom mode recording, its badge the long German sample name capped (CustomModes.Badge).
             hud.Model.Badge = CustomModes.Badge(SampleModes[2].Name);
             hud.Show(new HudPhase.Recording());

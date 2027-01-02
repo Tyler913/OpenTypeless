@@ -43,7 +43,7 @@ public sealed class HudModel
     public event Action? PreviewChanged;
     public event Action? BadgeChanged;
     public event Action? SilentDeviceChanged;
-    /// <summary>Raised when <see cref="Finishing"/> changes.</summary>
+    /// <summary>Raised when <see cref="Finishing"/> or <see cref="EndsSoon"/> changes.</summary>
     public event Action? FinishingChanged;
     /// <summary>The capsule's ✕, and its ■ while the text is on its way: the same as Esc.</summary>
     public event Action? CancelRequested;
@@ -162,6 +162,20 @@ public sealed class HudModel
         double? value = ring is { } progress ? Math.Clamp(progress, 0, 1) : null;
         if (Finishing == value) return;
         Finishing = value;
+        FinishingChanged?.Invoke();
+    }
+
+    /// <summary>The recording is about to reach its longest (see <see cref="RecordingLimit"/>): the same line says "1 minute left" for a moment.</summary>
+    public bool EndsSoon { get; private set; }
+
+    /// <summary>"1 minute left". The same text as macOS.</summary>
+    public static string EndsSoonText => L("还能录 1 分钟", "1 minute left");
+
+    /// <summary>"1 minute left", shown or taken away.</summary>
+    public void ShowEndsSoon(bool shown)
+    {
+        if (EndsSoon == shown) return;
+        EndsSoon = shown;
         FinishingChanged?.Invoke();
     }
 

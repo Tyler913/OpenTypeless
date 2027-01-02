@@ -116,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PermissionsMonitor.shared.$accessibilityGranted.removeDuplicates().dropFirst()
             .sink { AppLog.info("permissions", "accessibility \($0 ? "granted" : "not granted")") }
             .store(in: &cancellables)
+        PermissionsMonitor.shared.logProtectionOverride()
 
         NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] note in
             let raw = note.userInfo?["page"] as? String
@@ -209,7 +210,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if updater.isUnderTest { return }
         // Otherwise ask for what we need up front, so the first dictation just works.
         if !Permissions.microphoneGranted { Permissions.requestMicrophone { _ in } }
-        if !Permissions.accessibilityGranted {
+        // Given for chosen apps only (macOS 27.3), it's the user's choice: Home says what it lacks, not a window at every login.
+        if !Permissions.accessibilityGranted, Permissions.inputAccess == .none {
             Permissions.promptAccessibility()
             settingsWindow.show(page: .recording, from: .launch)
         } else if !settings.speechReady {

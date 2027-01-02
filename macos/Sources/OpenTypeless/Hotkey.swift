@@ -341,8 +341,11 @@ final class HotkeyMonitor {
     }
 
     private(set) var isRunning = false
-    private var tap: CFMachPort?
-    private var source: CFRunLoopSource?
+    private var tap: EventTap?
+    /// The permission there was when the taps were made (see `EventTapHealth`).
+    private var tapAccess = InputAccess.none
+    /// The taps were made again and are still off: said in the log once, not at every look.
+    private var isTapFailing = false
     private var retryTimer: Timer?
     /// Checks every few seconds that macOS hasn't turned the tap off without a `tapDisabledBy…` event (see `checkTap`).
     private var healthTimer: Timer?
@@ -369,10 +372,10 @@ final class HotkeyMonitor {
     private var suppressedModifiers = SuppressedModifiers()
     /// Mouse events go through this tap only while a modifier is suppressed, to have their flags cleared of it: there's
     /// nothing to do with them otherwise, and a tap on every mouse move would be the main thread's to keep up with.
-    private var mouseTap: CFMachPort?
+    private var mouseTap: EventTap?
     /// The mouse's buttons go through this tap while one of them is a shortcut, or one is being recorded (see
     /// `updateButtonListening`); only presses and releases, and drags with a button held, so never a mere move.
-    private var buttonTap: CFMachPort?
+    private var buttonTap: EventTap?
     private var buttons = MouseButtonTracker()
     /// Buttons whose press was swallowed: their release goes too.
     private var swallowedButtons: Set<Int64> = []
@@ -380,22 +383,20 @@ final class HotkeyMonitor {
     /// Starts the tap, retrying every 2 s until Accessibility permission is granted.
     func start() {
         guard !isRunning else { return }
-        if installTap() { return }
         retryTimer?.invalidate()
+        if installTap() { return }
         retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
             if self?.installTap() == true { timer.invalidate() }
         }
     }
 
     private func installTap() -> Bool {
-        let types: [CGEventType] = [.flagsChanged, .keyDown, .keyUp]
-        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
-        let refcon = Unmanaged.passUnretained(self).toOpaque()
-        guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: mask,
+        // Asked first: without it a tap isn't made, or worse, is made and then holds up every key (see `checkTap`).
+        let access = Permissions.inputAccess
+        guard access != .none else { return false }
+        guard let tap = EventTap(
+            [.flagsChanged, .keyDown, .keyUp],
+            refcon: Unmanaged.passUnretained(self).toOpaque(),
             callback: { _, type, event, refcon in
                 guard let refcon else { return Unmanaged.passUnretained(event) }
                 let monitor = Unmanaged<HotkeyMonitor>.fromOpaque(refcon).takeUnretainedValue()
@@ -405,18 +406,21 @@ final class HotkeyMonitor {
                 }
                 monitor.stripSuppressedModifiers(from: event, type: type)
                 return Unmanaged.passUnretained(event)
-            },
-            userInfo: refcon
+            }
         ) else { return false }
 
         self.tap = tap
-        source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
+        tapAccess = access
+        tap.enable(true)
         installMouseTap()
         installButtonTap()
         isRunning = true
-        AppLog.info("hotkey", "event tap installed")
+        if !isTapFailing {
+            AppLog.info("hotkey", "event tap installed" + (access == .chosenApps ? " (chosen apps only: no key may reach it)" : ""))
+        }
+        // Made again after an outage: whatever was let go of meanwhile (nothing, at launch).
+        resyncAfterOutage()
+        resyncButtons()
         healthTimer?.invalidate()
         healthTimer = Timer.scheduledTimer(withTimeInterval: Self.healthInterval, repeats: true) { [weak self] _ in
             self?.checkTap(reason: nil)
@@ -430,49 +434,112 @@ final class HotkeyMonitor {
     /// How often `checkTap` runs on its own.
     static let healthInterval: TimeInterval = 3
 
-    /// Turns the key tap back on if macOS has turned it off. macOS sends `tapDisabledByTimeout` when it does, but only
-    /// once the main thread takes events again, and not at all after some wakes and fast user switches: then every key on
-    /// the Mac would go by unseen and the hotkey would look dead. On the main thread, every `healthInterval` and after a
-    /// wake or an unlock (`reason`, for the log).
+    /// Sees to the taps (`EventTapHealth`). Turns one macOS has turned off back on: macOS sends `tapDisabledByTimeout` when
+    /// it does, but only once the main thread takes events again, and not at all after some wakes and fast user switches:
+    /// then every key on the Mac would go by unseen and the hotkey would look dead. One that stays off is made again. And
+    /// once the permission is taken away they're all taken down at once: an active tap nobody may answer for holds up
+    /// every key and click on the Mac. On the main thread, every `healthInterval`, and after a wake, an unlock or a
+    /// change to the permission's list (`reason`, for the log).
     func checkTap(reason: String?) {
-        if isRunning { checkButtonTap() }
-        guard isRunning, let tap, !CGEvent.tapIsEnabled(tap: tap) else { return }
-        CGEvent.tapEnable(tap: tap, enable: true)
-        AppLog.info("hotkey", "event tap was off without notice" + (reason.map { " after " + $0 } ?? "") + ", re-enabled")
-        resyncAfterOutage()
+        guard isRunning, let tap else { return }
+        let after = reason.map { " after " + $0 } ?? ""
+        switch EventTapHealth.step(access: Permissions.inputAccess, madeWith: tapAccess, isEnabled: tap.isEnabled) {
+        case .leave:
+            guard areSideTapsOn(after: after) else { return rebuildTaps("a mouse event tap stays off" + after) }
+            if isTapFailing { AppLog.info("hotkey", "event taps are on again") }
+            isTapFailing = false
+        case .enable:
+            tap.enable(true)
+            guard EventTapHealth.afterEnabling(isEnabled: tap.isEnabled) == .leave else {
+                return rebuildTaps("event tap stays off" + after)
+            }
+            AppLog.info("hotkey", "event tap was off without notice" + after + ", re-enabled")
+            resyncAfterOutage()
+        case .rebuild:
+            rebuildTaps("permission changed" + after)
+        case .remove:
+            AppLog.info("hotkey", "no permission any more" + after + ", event taps removed")
+            removeTaps()
+            letGoOfEverything()
+            start()
+        }
+    }
+
+    /// The taps taken down and made again; `start` goes on trying when they can't be made now. Never from a tap's own
+    /// callback, which still needs its port.
+    private func rebuildTaps(_ why: String) {
+        if !isTapFailing { AppLog.info("hotkey", why + ", made again") }
+        isTapFailing = true
+        removeTaps()
+        start()
+        if !isRunning { letGoOfEverything() }
+    }
+
+    /// Disabled, off the run loop and invalidated: a tap that's only disabled still stands in the events' way.
+    private func removeTaps() {
+        healthTimer?.invalidate()
+        healthTimer = nil
+        for tap in [tap, mouseTap, buttonTap] { tap?.remove() }
+        tap = nil
+        mouseTap = nil
+        buttonTap = nil
+        isRunning = false
+    }
+
+    /// Nothing will tell of a release now: what's held counts as let go of, or a recording would go on as if its key were
+    /// still down.
+    private func letGoOfEverything() {
+        let now = ProcessInfo.processInfo.systemUptime
+        swallowedKeys = []
+        swallowedButtons = []
+        escapeSwallowed = false
+        suppressedModifiers = SuppressedModifiers()
+        // A button heard from Logitech's own reports is still followed there.
+        for code in buttons.lost(.system) { letGo(of: code, at: now) }
+        for key in [dictateHeldKey, askHeldKey, modeHeld?.key].compactMap({ $0 }) where !MouseButton.isMouse(key) {
+            letGo(of: key, at: now)
+        }
+        guard isDown else { return }
+        isDown = false
+        AppLog.info("hotkey", "released: its key can't be followed any more")
+        fireRelease(at: now, by: .hotkey)
+    }
+
+    /// A tap was told that macOS turned it off: on again at once, where it may listen. Returns whether it's on; if not,
+    /// `checkTap` sees to it right after this callback.
+    private func turnBackOn(_ tap: EventTap?, why: String) -> Bool {
+        if Permissions.inputAccess != .none, let tap {
+            tap.enable(true)
+            if tap.isEnabled { return true }
+        }
+        DispatchQueue.main.async { [weak self] in self?.checkTap(reason: why) }
+        return false
     }
 
     /// The tap that clears suppressed modifiers from mouse events (a ⇧-click extends a selection, ⇧-scrolling goes
     /// sideways), off until a modifier is suppressed. Without it (not created), only the key events' flags are cleared.
     private func installMouseTap() {
-        let types: [CGEventType] = [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp,
-                                    .rightMouseDragged, .otherMouseDown, .otherMouseUp, .otherMouseDragged, .mouseMoved,
-                                    .scrollWheel]
-        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
-        guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: mask,
+        mouseTap = EventTap(
+            [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged,
+             .otherMouseDown, .otherMouseUp, .otherMouseDragged, .mouseMoved, .scrollWheel],
+            refcon: Unmanaged.passUnretained(self).toOpaque(),
             callback: { _, type, event, refcon in
                 if let refcon {
                     Unmanaged<HotkeyMonitor>.fromOpaque(refcon).takeUnretainedValue()
                         .stripSuppressedModifiers(from: event, type: type)
                 }
                 return Unmanaged.passUnretained(event)
-            },
-            userInfo: Unmanaged.passUnretained(self).toOpaque()
-        ) else { return }
-        mouseTap = tap
-        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0), .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: false)
+            }
+        )
+        mouseTap?.enable(false)
     }
 
     /// Clears the suppressed modifiers from an event let through; turns the mouse tap back on when macOS turned it off
     /// while one is still suppressed.
     private func stripSuppressedModifiers(from event: CGEvent, type: CGEventType) {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            updateMouseTap()
+            // Turning it off here says so too.
+            if !suppressedModifiers.isEmpty { _ = turnBackOn(mouseTap, why: "the mouse's tap was turned off") }
             return
         }
         guard !suppressedModifiers.isEmpty else { return }
@@ -483,7 +550,7 @@ final class HotkeyMonitor {
     private func updateMouseTap() {
         guard let mouseTap else { return }
         let wanted = !suppressedModifiers.isEmpty
-        if CGEvent.tapIsEnabled(tap: mouseTap) != wanted { CGEvent.tapEnable(tap: mouseTap, enable: wanted) }
+        if mouseTap.isEnabled != wanted { mouseTap.enable(wanted) }
     }
 
     /// Returns true when the event should be swallowed.
@@ -491,10 +558,11 @@ final class HotkeyMonitor {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             // The system disables slow taps; turn it straight back on.
             let why = type == .tapDisabledByTimeout ? "timeout" : "user input"
-            HotkeyLog.debug("⚠️ event tap was disabled by macOS (\(why)) — re-enabled")
-            AppLog.info("hotkey", "event tap disabled by macOS (\(why)), re-enabled")
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            resyncAfterOutage()
+            if turnBackOn(tap, why: why) {
+                HotkeyLog.debug("⚠️ event tap was disabled by macOS (\(why)) — re-enabled")
+                AppLog.info("hotkey", "event tap disabled by macOS (\(why)), re-enabled")
+                resyncAfterOutage()
+            }
             return false
         }
         // Keys this app posts itself (a paste's ⌘V, ⌘C, Return) are never the hotkey or a shortcut, even when one is set
@@ -748,26 +816,20 @@ final class HotkeyMonitor {
 
     /// The tap for the mouse's buttons, off until one is a shortcut.
     private func installButtonTap() {
-        let types: [CGEventType] = [.otherMouseDown, .otherMouseUp, .otherMouseDragged]
-        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
-        guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: mask,
+        guard let tap = EventTap(
+            [.otherMouseDown, .otherMouseUp, .otherMouseDragged],
+            refcon: Unmanaged.passUnretained(self).toOpaque(),
             callback: { _, type, event, refcon in
                 guard let refcon else { return Unmanaged.passUnretained(event) }
                 let monitor = Unmanaged<HotkeyMonitor>.fromOpaque(refcon).takeUnretainedValue()
                 return monitor.handleButton(type: type, event: event) ? nil : Unmanaged.passUnretained(event)
-            },
-            userInfo: Unmanaged.passUnretained(self).toOpaque()
+            }
         ) else {
             AppLog.info("hotkey", "no event tap for mouse buttons")
             return
         }
         buttonTap = tap
-        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0), .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: false)
+        tap.enable(false)
         updateButtonListening()
     }
 
@@ -781,7 +843,7 @@ final class HotkeyMonitor {
     private func updateButtonListening() {
         let wanted = isButtonWanted
         let hears = hearsButtons
-        if let buttonTap, CGEvent.tapIsEnabled(tap: buttonTap) != hears { CGEvent.tapEnable(tap: buttonTap, enable: hears) }
+        if let buttonTap, buttonTap.isEnabled != hears { buttonTap.enable(hears) }
         // The releases of any held now go by unseen; none of them holds anything.
         if !hears { _ = buttons.lost(.system) }
         if wanted, LogitechMouse.shared.onButton == nil {
@@ -793,19 +855,26 @@ final class HotkeyMonitor {
         LogitechMouse.shared.isWanted = wanted
     }
 
-    /// As `checkTap` does for the keys: a tap macOS turned off without a word goes back on.
-    private func checkButtonTap() {
-        guard let buttonTap, hearsButtons, !CGEvent.tapIsEnabled(tap: buttonTap) else { return }
-        CGEvent.tapEnable(tap: buttonTap, enable: true)
-        AppLog.info("hotkey", "mouse button tap was off without notice, re-enabled")
+    /// As `checkTap` does for the keys: a tap of the mouse's that macOS turned off without a word goes back on. Returns
+    /// false when one that's wanted stays off.
+    private func areSideTapsOn(after: String) -> Bool {
+        if let mouseTap, !suppressedModifiers.isEmpty {
+            updateMouseTap()
+            if !mouseTap.isEnabled { return false }
+        }
+        guard let buttonTap, hearsButtons, !buttonTap.isEnabled else { return true }
+        buttonTap.enable(true)
+        guard buttonTap.isEnabled else { return false }
+        AppLog.info("hotkey", "mouse button tap was off without notice" + after + ", re-enabled")
         resyncButtons()
+        return true
     }
 
     /// Returns true when the event should be swallowed.
     private func handleButton(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            updateButtonListening()
-            resyncButtons()
+            // Turning it off here says so too.
+            if hearsButtons, turnBackOn(buttonTap, why: "the mouse buttons' tap was turned off") { resyncButtons() }
             return false
         }
         guard event.getIntegerValueField(.eventSourceUserData) != TextInserter.eventSignature,
@@ -1023,6 +1092,32 @@ final class HotkeyMonitor {
 
     private func fire(_ callback: ((ShortcutAction) -> Void)?, _ action: ShortcutAction) {
         DispatchQueue.main.async { AppLog.during("shortcut." + action.rawValue) { callback?(action) } }
+    }
+}
+
+/// An active event tap of this login session, heard on the main run loop, with its source, so it can be taken down whole.
+private struct EventTap {
+    private let port: CFMachPort
+    private let source: CFRunLoopSource?
+
+    /// nil when macOS doesn't let the app have one.
+    init?(_ types: [CGEventType], refcon: UnsafeMutableRawPointer, callback: CGEventTapCallBack) {
+        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                           eventsOfInterest: types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) },
+                                           callback: callback, userInfo: refcon) else { return nil }
+        self.port = port
+        source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    }
+
+    var isEnabled: Bool { CGEvent.tapIsEnabled(tap: port) }
+
+    func enable(_ on: Bool) { CGEvent.tapEnable(tap: port, enable: on) }
+
+    func remove() {
+        enable(false)
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        CFMachPortInvalidate(port)
     }
 }
 

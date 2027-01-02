@@ -20,6 +20,8 @@ enum TextInserter {
     }
 
     private static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+    /// Text that isn't for keeping or showing (a password manager's mark): some clipboard managers heed only this one.
+    private static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
     /// How long to wait for the target app to read the pasteboard after ⌘V.
     private static let pasteTimeout: Duration = .milliseconds(1200)
     /// A bigger clipboard (a huge copied image) isn't kept for putting back: copying it would stall the paste.
@@ -82,8 +84,10 @@ enum TextInserter {
         let tracker = PasteTracker(text: text)
         let item = NSPasteboardItem()
         item.setDataProvider(tracker, forTypes: [.string])
-        // Tells clipboard managers not to record (or eagerly read) this temporary entry.
+        // Tells clipboard managers not to record (or eagerly read) this temporary entry. An app that pastes asks for the
+        // text and never looks at these. Text that's to stay on the clipboard is written anew, without them.
         item.setString("", forType: transientType)
+        item.setString("", forType: concealedType)
         AppLog.during("clipboard.write") {
             pasteboard.clearContents()
             pasteboard.writeObjects([item])
@@ -167,7 +171,8 @@ enum TextInserter {
         guard count > 0, count <= maxCaretMoves else { return false }
         await pause(.milliseconds(80))
         guard shouldMove() else { return false }
-        for _ in 0..<count { postKey(CGKeyCode(kVK_LeftArrow), flags: []) }
+        let location = Permissions.postLocation
+        for _ in 0..<count { postKey(CGKeyCode(kVK_LeftArrow), flags: [], at: location) }
         AppLog.info("insert", "caret moved back for a snippet's cursor")
         return true
     }
@@ -175,9 +180,10 @@ enum TextInserter {
     static let maxCaretMoves = 1000
 
     /// Presses ⌘Z in the frontmost app: its own Undo, which takes back a paste as one step (see `InsertionUndo`).
+    @MainActor
     static func pressUndo() {
         AppLog.info("insert", "undo pressed")
-        postKey(CGKeyCode(kVK_ANSI_Z), flags: .maskCommand)
+        postKey(KeyboardLayout.keyCode(for: "z"), flags: .maskCommand)
     }
 
     /// Waits even when the dictation was cancelled meanwhile: a cancelled `Task.sleep` returns at once, which would turn
@@ -191,7 +197,7 @@ enum TextInserter {
     @MainActor
     static func copySelection() async -> String? {
         await copySelection(by: {
-            postKey(CGKeyCode(kVK_ANSI_C), flags: .maskCommand)
+            postKey(KeyboardLayout.keyCode(for: "c"), flags: .maskCommand)
             return true
         })
     }
@@ -257,8 +263,9 @@ enum TextInserter {
         }
     }
 
+    @MainActor
     private static func postCommandV() {
-        postKey(CGKeyCode(kVK_ANSI_V), flags: .maskCommand)
+        postKey(KeyboardLayout.keyCode(for: "v"), flags: .maskCommand)
     }
 
     /// Marks the key events this app posts (`eventSourceUserData`), so its own event tap lets them through untouched:
@@ -266,7 +273,7 @@ enum TextInserter {
     static let eventSignature: Int64 = 0x4F544C53 // "OTLS"
 
     /// Explicit flags, so a modifier still held (or stuck) doesn't turn the key into a shortcut.
-    private static func postKey(_ key: CGKeyCode, flags: CGEventFlags) {
+    private static func postKey(_ key: CGKeyCode, flags: CGEventFlags, at location: CGEventTapLocation = Permissions.postLocation) {
         let source = CGEventSource(stateID: .privateState)
         guard let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false) else { return }
@@ -274,7 +281,7 @@ enum TextInserter {
             event.flags = flags
             event.setIntegerValueField(.eventSourceUserData, value: eventSignature)
         }
-        down.post(tap: .cghidEventTap)
-        up.post(tap: .cghidEventTap)
+        down.post(tap: location)
+        up.post(tap: location)
     }
 }

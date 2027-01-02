@@ -269,7 +269,7 @@ public enum PolishMetrics {
     /// Edit distance between two normalised texts.
     static func distance(_ x: [Character], _ y: [Character]) -> Int {
         // A shared start and end never change the distance, and after a small fix to a long text they are nearly all
-        // of it: only the part in between needs the quadratic table (the learner runs this on the main thread).
+        // of it: only the part in between needs the quadratic table.
         var start = 0
         while start < x.count, start < y.count, x[start] == y[start] { start += 1 }
         var end = 0

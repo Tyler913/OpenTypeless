@@ -420,7 +420,7 @@ public sealed class HomePage : PageBase
     /// <summary>
     /// The band in use. Everything in it stands on four columns: how to dictate across the top with Open Scratchpad at its
     /// end; the time saved in the first column, level with the chart's middle, and the chart over the other three
-    /// (<see cref="BandChart"/>); then, under a hairline, a figure to a column. Narrower than <see cref="HomeLayout.AbreastFrom"/>
+    /// (<see cref="BandChart"/>); then a figure to a column. Narrower than <see cref="HomeLayout.AbreastFrom"/>
     /// the figures stand two and two and the time saved keeps its own width, and under <see cref="HomeLayout.ChartBesideFrom"/>
     /// the chart stands under it.
     /// </summary>
@@ -438,8 +438,8 @@ public sealed class HomePage : PageBase
             Margin = new Thickness(0, Space.L, 0, 0),
             Children = { saved, chart },
         };
-        // The bars stand 6 in from the chart's own edges, so it's as far to the rule as to the words over them.
-        var rule = new Microsoft.UI.Xaml.Shapes.Rectangle { Height = 1, Fill = Sheet.HairlineBrush, Margin = new Thickness(0, Space.S, 0, Space.M) };
+        // The room between what was saved and the four figures.
+        var rule = new Border { Height = Space.XL };
         var figures = Figures(ledger, all);
 
         var grid = new Grid { ColumnSpacing = HomeLayout.FigureGap, Children = { head, lead, rule } };
@@ -531,7 +531,7 @@ public sealed class HomePage : PageBase
     /// <summary>
     /// The card before the first dictation, with the used one's outline, so that nothing has to go away later: how to dictate
     /// across the top, with Open Scratchpad at its end; then where the key is tried (<see cref="TryBox"/>, no box of its own: the
-    /// words land on the card, under the voice's bars) with the setup checklist beside it past a hairline, or over it where the
+    /// words land on the card, under the voice's bars) with the setup checklist beside it, or over it where the
     /// used card's figures stand two and two; and at the foot what else the key does.
     /// </summary>
     private Border FirstDayCard()
@@ -566,7 +566,6 @@ public sealed class HomePage : PageBase
         };
         AutomationProperties.SetAccessibilityView(_tryMark, AccessibilityView.Raw);
         var field = new Grid { Children = { box, _tryMark } };
-        _tryList.BorderBrush = Sheet.HairlineBrush;
         var columns = new Grid
         {
             Margin = new Thickness(0, Space.XL, 0, Space.XL),
@@ -588,10 +587,8 @@ public sealed class HomePage : PageBase
             Grid.SetColumnSpan(field, beside ? 1 : 2);
             Grid.SetColumn(_tryList, beside ? 1 : 0);
             Grid.SetColumnSpan(_tryList, beside ? 1 : 2);
-            _tryList.Width = beside ? ChecklistWidth + Space.XL + 1 : double.NaN;
-            _tryList.BorderThickness = beside ? new Thickness(1, 0, 0, 0) : new Thickness(0, 0, 0, 1);
-            _tryList.Padding = beside ? new Thickness(Space.XL, 0, 0, 0) : new Thickness(0, 0, 0, Space.L);
-            _tryList.Margin = beside ? new Thickness(Space.XXL, 0, 0, 0) : new Thickness(0, 0, 0, Space.XL);
+            _tryList.Width = beside ? ChecklistWidth : double.NaN;
+            _tryList.Margin = beside ? new Thickness(Space.XXXL, 0, 0, 0) : new Thickness(0, 0, 0, Space.XL);
         }
         Lay(Body.ActualWidth > 0 ? Body.ActualWidth - 2 * Sheet.PanelInset : NarrowWidth);
         columns.SizeChanged += (_, e) => Lay(e.NewSize.Width);
@@ -1300,8 +1297,8 @@ public sealed class HomePage : PageBase
     private static Brush CleanupBrush() => ActivityHeatmap.Faded(Brand.InkBrush, 0.5);
 
     /// <summary>
-    /// The Spend card (WO-33): a list of three rows evenly spaced down the card, Today, This month and All time, hairlines
-    /// between them, so the card has no hole whatever its height. The month is the one emphasised: its amount in Title2,
+    /// The Spend card (WO-33): a list of three rows evenly spaced down the card, Today, This month and All time,
+    /// so the card has no hole whatever its height. The month is the one emphasised: its amount in Title2,
     /// under it how it splits between speech and clean-up as a thin two-colour bar with a one-line legend, or the monthly
     /// limit's bar while one is set (the legend stays). Today's and all time's split are on their rows' tooltips. Every
     /// figure the card showed is still here.
@@ -1309,7 +1306,7 @@ public sealed class HomePage : PageBase
     private static Grid SpendSummary(UsageTotals today, UsageTotals month, UsageTotals all, double? limit)
     {
         var grid = new Grid { Padding = new Thickness(Space.L, Space.XS, Space.L, Space.L) };
-        // Rows that size to their content, and between them flexible room with a hairline in its middle: the rows share
+        // Rows that size to their content, and between them flexible room: the rows share
         // whatever height the card has (as tall as the activity grid beside it), at least 8 px apart.
         void Add(FrameworkElement? element, bool flexible = false)
         {
@@ -1323,7 +1320,6 @@ public sealed class HomePage : PageBase
         void Gap()
         {
             Add(null, flexible: true);
-            Add(new Microsoft.UI.Xaml.Shapes.Rectangle { Height = 1, Fill = Palette.Theme("DividerStrokeColorDefaultBrush") });
             Add(null, flexible: true);
         }
         Add(SpendRow(L("今天", "Today"), today));

@@ -103,10 +103,12 @@ REQUIRED_TOKENS = {
 # both (macOS' `Sheet`, Windows' `Sheet` and App.xaml's `Sheet…Brush` brushes).
 SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.rule", "sheet.primary", "sheet.secondary", "sheet.prompt", "sheet.controlFill",
                 "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob",
-                "sheet.panel", "sheet.panelBorder", "sheet.field", "sheet.fieldBorder", "sheet.track", "sheet.thumb"}
+                "sheet.panel", "sheet.panelBorder", "sheet.field", "sheet.fieldBorder", "sheet.track", "sheet.thumb",
+                # A search field's tint, and the sidebar's ground.
+                "sheet.search", "surface.sidebar"}
 REQUIRED_TOKENS |= SHEET_TOKENS
 REQUIRED_PLATFORM_TOKENS = {
-    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card",
+    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "shadow.card",
               # 4.0: the light round a card that has no outline (Windows keeps `sheet.panelBorder` round its panels).
               "card.lift"},
     "Windows": set(),
@@ -136,6 +138,7 @@ XAML_BRAND_BRUSHES = {
     # 4.10: what is typed in, and a row of segments.
     "SheetPromptBrush": "sheet.prompt", "SheetFieldBrush": "sheet.field", "SheetFieldBorderBrush": "sheet.fieldBorder",
     "SheetTrackBrush": "sheet.track", "SheetThumbBrush": "sheet.thumb",
+    "SheetSearchBrush": "sheet.search", "SidebarBrush": "surface.sidebar",
 }
 
 # Numbers that differ by design (DESIGN.md §UI): name -> (macOS, Windows). Anything not here must be equal.
@@ -157,7 +160,7 @@ PLATFORM_ONLY_METRICS = {"radius.banner": "macOS", "radius.overlay": "Windows", 
 SHEET_METRICS = (
     "sheet.columnMax", "sheet.padding", "sheet.twoColumnsFrom", "sheet.gutter", "sheet.singleColumnMax", "sheet.titleTop",
     "sheet.titleBottom", "sheet.labelGap", "sheet.foldIndent", "sheet.controlHeight", "sheet.controlRadius",
-    "sheet.controlGap", "sheet.switchWidth", "sheet.switchHeight", "sheet.switchKnob",
+    "sheet.controlGap", "sheet.searchHeight", "sheet.searchText", "sheet.switchWidth", "sheet.switchHeight", "sheet.switchKnob",
     "row.sheetMinHeight", "row.sheetVerticalPadding", "text.pageTitle", "text.sectionLabel", "text.detail",
     # 3.0: a section's rows stand in a rounded panel; a row's title is 14 on both.
     "sheet.panelRadius", "sheet.panelInset", "text.rowTitle",

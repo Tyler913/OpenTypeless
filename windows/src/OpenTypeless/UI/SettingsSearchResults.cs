@@ -15,7 +15,7 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// What the sidebar's search found, on a small panel of its own under the box: one line for each setting, its title and
 /// then, quieter, where it is; the place and its icon only where they change, so five settings of one page say it once. The
-/// first is chosen from the start and Enter opens it. Last, under a hairline, the same words looked for in History, which is
+/// first is chosen from the start and Enter opens it. Last, a little apart, the same words looked for in History, which is
 /// there when no setting matches too.
 /// <para>
 /// The panel is the <see cref="AutoSuggestBox"/>'s own pop-up: opening, closing, the click, Narrator and input methods are
@@ -204,7 +204,7 @@ internal sealed class SettingsSearchResults
         return Line(icon, title, place, result.Path.Length > 0 ? $"{result.Title}, {result.Path}" : result.Title, result);
     }
 
-    /// <summary>The way on to the dictations themselves, under a hairline.</summary>
+    /// <summary>The way on to the dictations themselves, a little apart.</summary>
     private Row HistoryRow(string query)
     {
         var name = Title(query);
@@ -214,13 +214,9 @@ internal sealed class SettingsSearchResults
         on.Margin = new Thickness(-Space.S, 0, 0, 0);
         title.MaxWidth = TitleRoom - Space.L;
         var row = Line(Ui.Icon(Glyphs.Search, IconSize.Medium, Ui.Secondary), title, on, name, new InHistory(query));
-        row.Item.Content = new StackPanel { Children = { Rule(), row.Fill }, Tag = row.Item.Tag };
+        // Another kind of answer, so a little apart.
+        row.Item.Content = new StackPanel { Children = { row.Fill }, Padding = new Thickness(0, Space.S, 0, 0), Tag = row.Item.Tag };
         return row;
-
-        static Border Rule() => new()
-        {
-            Height = 1, Background = Sheet.HairlineBrush, Margin = new Thickness(Space.M, Space.XS, Space.M, Space.XS),
-        };
     }
 
     /// <summary>"Search History for “…”", which the macOS sidebar's last row says too.</summary>

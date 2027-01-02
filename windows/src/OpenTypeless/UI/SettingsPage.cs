@@ -61,7 +61,7 @@ public static class SettingsPlaceInfo
         SettingsPlace.Modes => Glyphs.Layers,
         SettingsPlace.Words => Glyphs.Dictionary,
         SettingsPlace.Apps => Glyphs.AllApps,
-        _ => Glyphs.Options,
+        _ => Glyphs.Settings,
     };
 }
 

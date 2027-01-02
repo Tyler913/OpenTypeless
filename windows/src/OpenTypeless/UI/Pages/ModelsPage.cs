@@ -662,7 +662,7 @@ public sealed class ModelsPage : PageBase
         prices.Subtitle = month.Unpriced > 0
             ? L($"有 {month.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{month.Unpriced} requests used a model with no price, so they aren't in the spend.")
             : L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; enter other providers' yourself");
-        // This month against the limit, a thin bar under its row (round 9 §4.9), in the sheet's calm green.
+        // This month against the limit, a thin bar under its row (round 9 §4.9), in ink.
         if (_settings.ActiveSpendLimit is not { } limit || limit <= 0)
         {
             bar.Visibility = Visibility.Collapsed;
@@ -1353,7 +1353,6 @@ internal sealed class HostPicker
 {
     private readonly bool _speech;
     private readonly AppSettings _settings = AppSettings.Shared;
-    private readonly CardDivider _divider = new();
     private readonly CardRow _row;
     private List<ModelHost> _hosts = [];
     private string _model = "";
@@ -1379,20 +1378,15 @@ internal sealed class HostPicker
     /// <summary>Whose host it is, under the row's title, where two stand in one fold (the backup's).</summary>
     public string? Of { set => _row.Subtitle = value; }
 
-    /// <summary>Puts the divider and row at the end of a card (after the model row).</summary>
+    /// <summary>Puts the row at the end of a card (after the model row).</summary>
     public void AddTo(SectionBody body)
     {
         Detach();
-        body.Add(_divider);
         body.Add(_row);
-        _remove = () =>
-        {
-            body.Remove(_divider);
-            body.Remove(_row);
-        };
+        _remove = () => body.Remove(_row);
     }
 
-    /// <summary>Puts the row at the end of a folded group (WO-29), which draws the hairline above it.</summary>
+    /// <summary>Puts the row at the end of a folded group (WO-29).</summary>
     public void AddTo(FoldGroup group)
     {
         Detach();
@@ -1400,7 +1394,7 @@ internal sealed class HostPicker
         _remove = () => group.Remove(_row);
     }
 
-    /// <summary>Takes the divider and row out of the card a previous render put them in, so they can be reused.</summary>
+    /// <summary>Takes the row out of the card a previous render put them in, so they can be reused.</summary>
     public void Detach()
     {
         _remove?.Invoke();
@@ -1503,7 +1497,7 @@ internal sealed class HostPicker
 
     private void SetVisible(bool visible)
     {
-        _divider.Visibility = _row.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        _row.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 }
 
@@ -1524,7 +1518,6 @@ internal sealed class FoldGroup : UserControl
     private readonly FontIcon _glyph = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Ui.Secondary);
     private readonly RotateTransform _turn = new();
     private readonly Button _chevron;
-    private readonly Dictionary<UIElement, CardDivider> _dividers = new();
     private string? _summary;
     private bool _open;
 
@@ -1582,7 +1575,7 @@ internal sealed class FoldGroup : UserControl
 
     /// <summary>
     /// The quiet sheet's fold (round 11 §1): the header and rows as a sheet's (<see cref="CardRow.SheetLook"/>), the rows
-    /// set in <see cref="Sheet.FoldIndent"/>, a hairline on top of each from where the rows start.
+    /// set in <see cref="Sheet.FoldIndent"/>.
     /// </summary>
     internal void UseSheetLook()
     {
@@ -1590,11 +1583,7 @@ internal sealed class FoldGroup : UserControl
         _sheet = true;
         _rows.Padding = new Thickness(Sheet.FoldIndent, 0, 0, 0);
         CardRow.UseSheetLook(_header);
-        foreach (var (row, divider) in _dividers)
-        {
-            divider.Inset = 0;
-            CardRow.UseSheetLook(row);
-        }
+        foreach (var row in _rows.Children) CardRow.UseSheetLook(row);
     }
 
     public bool IsOpen
@@ -1620,24 +1609,15 @@ internal sealed class FoldGroup : UserControl
         }
     }
 
-    /// <summary>Adds a row at the end of the group, a hairline above it that follows the row's visibility.</summary>
+    /// <summary>Adds a row at the end of the group.</summary>
     public void Add(UIElement element)
     {
-        // From where the rows' text starts, as the section's own hairlines do (on a sheet, from the rows' indent).
-        var divider = new CardDivider { Inset = _sheet ? 0 : CardRow.Inset, Visibility = element.Visibility };
         if (_sheet) CardRow.UseSheetLook(element);
-        element.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (sender, _) => divider.Visibility = ((UIElement)sender).Visibility);
-        _dividers[element] = divider;
-        _rows.Children.Add(divider);
         _rows.Children.Add(element);
     }
 
-    /// <summary>Takes a row (and its hairline) out, so it can go in another group after a re-render.</summary>
-    public void Remove(UIElement element)
-    {
-        if (_dividers.Remove(element, out var divider)) _rows.Children.Remove(divider);
-        _rows.Children.Remove(element);
-    }
+    /// <summary>Takes a row out, so it can go in another group after a re-render.</summary>
+    public void Remove(UIElement element) => _rows.Children.Remove(element);
 
     private void Apply()
     {

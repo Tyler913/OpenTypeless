@@ -441,7 +441,7 @@ public sealed class ProvidersPage : PageBase
 /// A provider set up (round 11 §4), as macOS' <c>ProviderRow</c>: a sheet's row that opens and closes as a whole, its
 /// mark, its name, what it's used for under it, where it stands at its end and the fold's chevron;
 /// open, its key, its address and a row of actions (where to get a key, the test's result, Remove, Test) set in under it
-/// as a fold's rows are (<see cref="Sheet.FoldIndent"/>), a hairline on top of each.
+/// as a fold's rows are (<see cref="Sheet.FoldIndent"/>).
 /// </summary>
 internal sealed class ProviderRow : UserControl
 {
@@ -815,12 +815,7 @@ internal sealed class ProviderRow : UserControl
         return grid;
     }
 
-    /// <summary>A hairline on top of a row inside the open provider, from the rows' indent.</summary>
-    private void AddDetail(UIElement row)
-    {
-        _details.Children.Add(new CardDivider { Inset = 0 });
-        _details.Children.Add(row);
-    }
+    private void AddDetail(UIElement row) => _details.Children.Add(row);
 
     private void BuildDetails(bool focusKey)
     {

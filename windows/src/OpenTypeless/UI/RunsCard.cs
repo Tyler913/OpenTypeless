@@ -10,7 +10,7 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// "How it runs" (4.0, WO-218a): a card of settings rows, one under the other, a hairline between two of them. A hidden row is as
+/// "How it runs" (4.0, WO-218a): a card of settings rows, one under the other. A hidden row is as
 /// if it weren't there. The rows are what a <see cref="CardSection"/> takes, in the sheet's look. As macOS' <c>RunsCard</c>.
 /// </summary>
 /// <example>
@@ -43,33 +43,13 @@ internal sealed class RunsCard : UserControl
     public void Add(FrameworkElement row) => _lines.Add(row);
 }
 
-/// <summary>The rows one under the other, each but the first one in sight with a hairline on its top edge.</summary>
+/// <summary>The rows one under the other.</summary>
 internal sealed class RunsLines : StackPanel
 {
     public void Add(FrameworkElement row)
     {
         CardRow.UseSheetLook(row);
-        var line = new Rectangle { Height = 1, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Fill = Sheet.HairlineBrush };
-        var holder = new Grid { Children = { row, line }, Visibility = row.Visibility };
-        // A row that's hidden takes its place and its hairline with it.
-        row.RegisterPropertyChangedCallback(VisibilityProperty, (sender, _) =>
-        {
-            holder.Visibility = ((UIElement)sender).Visibility;
-            ShowLines();
-        });
-        Children.Add(holder);
-        ShowLines();
-    }
-
-    /// <summary>None over the first row: the panel's edge is above it.</summary>
-    private void ShowLines()
-    {
-        var isFirst = true;
-        foreach (var holder in Children.OfType<Grid>().Where(holder => holder.Visibility == Visibility.Visible))
-        {
-            holder.Children[1].Opacity = isFirst ? 0 : 1;
-            isFirst = false;
-        }
+        Children.Add(row);
     }
 }
 

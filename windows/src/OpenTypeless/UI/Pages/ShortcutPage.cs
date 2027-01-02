@@ -587,7 +587,6 @@ public sealed class ShortcutPage : PageBase
             rows.Children.Add(what);
         }
         rows.Children.Add(ChooserRow(Glyphs.Add, L("空白模式", "Blank mode"), L("自己写指令", "Write the instruction yourself"), false, () => pick(null)));
-        rows.Children.Add(new Border { Height = 1, Background = Sheet.HairlineBrush, Margin = new Thickness(Space.XS) });
         foreach (var (example, starter) in ModeList.Examples(CustomModes.Starters, _settings.CustomModes).Zip(CustomModes.Starters))
         {
             rows.Children.Add(ChooserRow((ModeIcons.OfStarter(starter.Id) ?? ModeIcon.Own).Glyph(), example.Name, example.Line, example.IsAdded, () => pick(example), example.Instruction));

@@ -77,9 +77,8 @@ enum Brand {
     /// A warning's dot and its sign (4.10): the text's dark gold is a brown speck at 6 pt. Never a text colour.
     static let warningFill = Color.dynamic(light: 0xEBA500, dark: 0xFFD60A) // token: warningFill
     /// The soft selection: the selected sidebar row and search result, and the row a search or a Fix lands on. Ink at 8 %
-    /// in Light mode; white at 16 % in Dark mode (on the dark sidebar, #141414, white at 10 % came to only #2C2C2C, a step
-    /// the eye barely finds; 16 % gives about #3A3A3A).
-    static let selection = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.16) // token: selection.soft
+    /// in Light mode; white at 10 % in Dark mode, where the chosen place's filled icon and ink words say it too.
+    static let selection = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.10) // token: selection.soft
     /// The neutral tile under a settings row's icon (`RowIcon`, WO-32): ink at 7 % in Light mode, white at 10 % in Dark,
     /// a step off the card so the icon has a place of its own without colour (colour still means state).
     static let tile = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.07, darkOpacity: 0.10) // token: tile
@@ -197,17 +196,21 @@ enum Sheet {
     /// field never reads as a grey slab or as a button.
     static let field = Color.dynamic(light: 0xFFFFFF, dark: 0x19191B) // token: sheet.field
     static let fieldBorder = Color.dynamic(light: 0xDADADF, dark: 0x3A3A3F) // token: sheet.fieldBorder
+    /// A search field's ground, and no edge: a tint of whatever it stands on, so the sidebar's, a list's and a panel's are one
+    /// field.
+    static let search = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.07) // token: sheet.search
     /// A row of segments: the track, and the chosen one raised on it (`SegmentThumb`). The track is also the
     /// ground of a list's chosen row, History's and Modes'.
     static let track = Color.dynamic(light: 0xEAEAEE, dark: 0x2A2A2E) // token: sheet.track
     static let thumb = Color.dynamic(light: 0xFFFFFF, dark: 0x48484E) // token: sheet.thumb
-    /// An "on" switch's track and the selection: a calm green.
-    static let accent = Color.dynamic(light: 0x3E9B6E, dark: 0x5FB38A) // token: sheet.accent
+    /// What's on: a switch's track, a finished check, Undo. Ink, as the button that leads on and the chosen place: the window
+    /// has no colour of its own but the voice's amber and the caret's crimson (docs/DESIGN-LANGUAGE.md).
+    static let accent = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: sheet.accent
     /// An "on" switch's knob, and text on an `accent` fill.
-    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xF2F2F2) // token: sheet.onAccent
+    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x1C1C1E) // token: sheet.onAccent
     /// An "off" switch: a neutral track and knob.
-    static let switchOff = Color.dynamic(light: 0xD9D9DE, dark: 0x3B3B40) // token: sheet.switchOff
-    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9B9BA0) // token: sheet.switchOffKnob
+    static let switchOff = Color.dynamic(light: 0xD4D4DA, dark: 0x46464C) // token: sheet.switchOff
+    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0xD0D0D5) // token: sheet.switchOffKnob
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
     static let columnMax: CGFloat = 960 // metric: sheet.columnMax
@@ -233,7 +236,10 @@ enum Sheet {
     static let foldIndent: CGFloat = 16 // metric: sheet.foldIndent
     /// A pop-up's, a button's and a field's height and corners.
     static let controlHeight: CGFloat = 28 // metric: sheet.controlHeight
-    static let controlRadius: CGFloat = 7 // metric: sheet.controlRadius
+    static let controlRadius: CGFloat = 8 // metric: sheet.controlRadius
+    /// A search field's height, and a place's row's in the sidebar; where its text starts, which is where a place's name does.
+    static let searchHeight: CGFloat = 32 // metric: sheet.searchHeight
+    static let searchText: CGFloat = 36 // metric: sheet.searchText
     /// Between two controls at a row's end.
     static let controlGap: CGFloat = 10 // metric: sheet.controlGap
     /// The switch: 28 × 16, a 12 pt knob 2 in from the track's edge.
@@ -293,7 +299,7 @@ enum TextStyle {
     case reading
     /// 17 pt with 8 pt between lines: what you get, on the stage (4.0, `Stage`), the largest running text in the app.
     case stage
-    /// 28 pt semibold, tight: a settings page's plain title on its sheet (3.0; Windows 28 px Semibold).
+    /// 22 pt semibold, tight: a page's title, on the line the sidebar's search stands on. As Windows.
     case pageTitle
     /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
     /// settings reads without leaning in.
@@ -315,7 +321,7 @@ enum TextStyle {
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
         case .stage: return 17 // metric: text.stage
-        case .pageTitle: return 28 // metric: text.pageTitle
+        case .pageTitle: return 22 // metric: text.pageTitle
         case .rowTitle: return 14 // metric: text.rowTitle
         case .sectionLabel: return 14 // metric: text.sectionLabel
         case .detail: return 12 // metric: text.detail
@@ -366,7 +372,7 @@ private struct TextStyleModifier: ViewModifier {
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
         case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
         // −0.015 em.
-        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.42)
+        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.33)
         default: content.font(style.font(numeric: numeric))
         }
     }

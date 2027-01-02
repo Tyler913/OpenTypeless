@@ -67,6 +67,7 @@ public sealed class ScratchpadWindow : Window
     /// <summary>The note's text the editor shows.</summary>
     private string _shown = "";
     private AutoSuggestBox _search = null!;
+    private Grid _searchField = null!;
     private Button _new = null!;
     private TextBlock _newName = null!;
     private TextBlock _noMatch = null!;
@@ -95,7 +96,6 @@ public sealed class ScratchpadWindow : Window
     {
         _store = store;
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
@@ -186,13 +186,7 @@ public sealed class ScratchpadWindow : Window
         _language = Localization.Resolved;
         Title = L("草稿本", "Scratchpad");
 
-        // The native title bar (WinAppSDK 1.7+), as Notepad's: the app's icon and the window's name, the system's height,
-        // drag regions and caption-button insets, dimmed while the window is inactive. Its row is as tall as the control.
-        var titleBar = new Microsoft.UI.Xaml.Controls.TitleBar
-        {
-            Title = this.Title,
-            IconSource = new ImageIconSource { ImageSource = new BitmapImage(new Uri("ms-appx:///Assets/AppIcon.png")) },
-        };
+        var strip = new TitleStrip(this, Title);
         var root = new Grid
         {
             RowDefinitions =
@@ -208,8 +202,24 @@ public sealed class ScratchpadWindow : Window
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
         };
-        Grid.SetColumnSpan(titleBar, 2);
-        root.Children.Add(titleBar);
+        // The list's ground and the note's paper, each from the window's top edge to its foot, as in the settings window.
+        var side = new Border();
+        var paper = new Border();
+        Grid.SetColumn(paper, 1);
+        foreach (var ground in new[] { side, paper })
+        {
+            Grid.SetRowSpan(ground, 2);
+            root.Children.Add(ground);
+        }
+        void Paint()
+        {
+            side.Background = Sheet.SidebarBrush;
+            paper.Background = Sheet.PanelBrush;
+        }
+        Paint();
+        root.ActualThemeChanged += (_, _) => Paint();
+        Grid.SetColumnSpan(strip, 2);
+        root.Children.Add(strip);
 
         var sidebar = Sidebar();
         Grid.SetRow(sidebar, 1);
@@ -231,7 +241,7 @@ public sealed class ScratchpadWindow : Window
         root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         Content = root;
-        SetTitleBar(titleBar);
+        SetTitleBar(strip);
         RefreshList();
         ShowNote();
     }
@@ -254,8 +264,8 @@ public sealed class ScratchpadWindow : Window
         grid.Children.Add(TopRow());
 
         _rows.Clear(); // built again: the rows belong to the list before
-        _list = new ListView { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0, 0, 0, 8) };
-        // On Mica, where the track's grey is too faint to see: the sidebar's selection, as on macOS.
+        _list = new ListView { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(Space.XS, 0, Space.XS, Space.S) };
+        // The settings sidebar's selection: the list stands on the same ground.
         Sheet.ShapeChosenRow(_list, Brand.SelectionBrush(Brand.ThemeOf(_list)));
         _list.SelectionChanged += (_, _) =>
         {
@@ -275,11 +285,11 @@ public sealed class ScratchpadWindow : Window
 
         _noMatch = Ui.Text("", TextRole.Caption, Ui.Secondary, wrap: true);
         // On the titles' edge, where the first day's name would be.
-        _noMatch.Margin = new Thickness(Space.M, Space.L, Space.M, 0);
+        _noMatch.Margin = new Thickness(Space.S + Space.M, Space.L, Space.M, 0);
         Grid.SetRow(_noMatch, 1);
         grid.Children.Add(_noMatch);
 
-        _undoBar = new Grid { Padding = new Thickness(Space.L, Space.S, Space.M, Space.M), Visibility = Visibility.Collapsed };
+        _undoBar = new Grid { Padding = new Thickness(Space.S + Space.M, Space.S, Space.M, Space.M), Visibility = Visibility.Collapsed };
         _undoBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _undoBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var deleted = Ui.Text(L("笔记已删除", "Note deleted"), TextRole.Caption, Ui.Secondary);
@@ -301,19 +311,16 @@ public sealed class ScratchpadWindow : Window
     private Grid TopRow()
     {
         // The box on the edge of the rows' fill, New note's icon alone where their text starts; on one line with the head of the note beside it.
-        var row = new Grid { Padding = new Thickness(Space.XS, Space.S, Space.XS, Space.XS), ColumnSpacing = Space.XS };
+        var row = new Grid { Padding = new Thickness(Space.S, Space.S, Space.S, Space.XS), ColumnSpacing = Space.XS };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         _search = new AutoSuggestBox
         {
             PlaceholderText = L("搜索笔记", "Search notes"),
-            QueryIcon = Ui.Icon(Glyphs.Search, 12),
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            VerticalAlignment = VerticalAlignment.Center,
             Text = _query,
         };
-        Sheet.ShapeField(_search);
+        _searchField = Sheet.SearchField(_search);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_search, L("搜索笔记", "Search notes"));
         _search.TextChanged += (_, _) =>
         {
@@ -342,7 +349,7 @@ public sealed class ScratchpadWindow : Window
             }
             e.Handled = true;
         };
-        row.Children.Add(_search);
+        row.Children.Add(_searchField);
 
         _new = NewNoteButton();
         row.Children.Add(_new);
@@ -459,14 +466,9 @@ public sealed class ScratchpadWindow : Window
                 },
                 Children = { header, body },
             },
-            // A hairline where it meets the title bar and the list, its corner rounded between them, as the settings window's pages.
-            BorderThickness = new Thickness(1, 1, 0, 0),
-            CornerRadius = new CornerRadius(Radius.Overlay, 0, 0, 0),
         };
         void Paint()
         {
-            paper.Background = Sheet.PanelBrush;
-            paper.BorderBrush = Sheet.PanelBorderBrush;
             edge.Background = Sheet.HairlineBrush;
         }
         Paint();
@@ -647,7 +649,7 @@ public sealed class ScratchpadWindow : Window
     private void UpdateTopRow(int notes)
     {
         var searches = _searching || _query.Length > 0 || notes >= ScratchpadSearch.FieldFrom;
-        _search.Visibility = searches ? Visibility.Visible : Visibility.Collapsed;
+        _searchField.Visibility = searches ? Visibility.Visible : Visibility.Collapsed;
         _newName.Visibility = searches ? Visibility.Collapsed : Visibility.Visible;
         Grid.SetColumn(_new, searches ? 1 : 0);
     }

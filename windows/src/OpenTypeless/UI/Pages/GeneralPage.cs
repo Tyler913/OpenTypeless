@@ -746,8 +746,10 @@ public sealed class GeneralPage : PageBase
             unclean = L($"OpenTypeless 意外退出：{stamp}", $"OpenTypeless quit unexpectedly: {stamp}");
         }
         _diagnostics.Footer = unclean;
-        // Show log as a text link beside Copy diagnostics (round 11, as macOS).
-        var showLog = Sheet.Link(L("显示日志", "Show log"), AppLog.ShowLog);
+        // Two things to press, so two buttons: a link among buttons reads as a caption.
+        var showLog = new Button { Content = L("显示日志", "Show log") };
+        showLog.Click += (_, _) => AppLog.ShowLog();
+        Sheet.Shape(showLog);
         var copy = new Button { Content = L("复制诊断信息", "Copy diagnostics") };
         copy.Click += (_, _) =>
         {

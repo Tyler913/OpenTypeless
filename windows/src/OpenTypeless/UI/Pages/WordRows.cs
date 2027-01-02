@@ -30,19 +30,8 @@ internal static class ListRowGround
         };
         Grid.SetColumnSpan(fill, columns);
         row.Children.Insert(0, fill);
-        LeaveLine(row);
         return fill;
     }
-
-    /// <summary>
-    /// Takes away the hairline a <see cref="BoundedList"/> draws over <paramref name="item"/>: it's the other child of the
-    /// grid the list put it in, known once the item is in the page.
-    /// </summary>
-    public static void LeaveLine(FrameworkElement item) => item.Loading += (_, _) =>
-    {
-        if (item.Parent is not Grid holder) return;
-        foreach (var line in holder.Children.OfType<Microsoft.UI.Xaml.Shapes.Rectangle>()) line.Opacity = 0;
-    };
 }
 
 /// <summary>

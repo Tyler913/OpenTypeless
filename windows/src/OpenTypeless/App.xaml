@@ -35,12 +35,14 @@
                     <SolidColorBrush x:Key="SheetPromptBrush" Color="#626267" />
                     <SolidColorBrush x:Key="SheetControlFillBrush" Color="#F0F0F3" />
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#E6E6EA" />
-                    <SolidColorBrush x:Key="SheetAccentBrush" Color="#3E9B6E" />
+                    <SolidColorBrush x:Key="SheetAccentBrush" Color="#2C2C30" />
                     <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#D9D9DE" />
+                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#D4D4DA" />
                     <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="SheetPanelBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#EBEBEE" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#EFEFF2" />
+                    <SolidColorBrush x:Key="SheetSearchBrush" Color="#000000" Opacity="0.05" />
                     <SolidColorBrush x:Key="SheetFieldBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="SheetFieldBorderBrush" Color="#DADADF" />
                     <SolidColorBrush x:Key="SheetTrackBrush" Color="#EAEAEE" />
@@ -79,12 +81,14 @@
                     <SolidColorBrush x:Key="SheetPromptBrush" Color="#96969C" />
                     <SolidColorBrush x:Key="SheetControlFillBrush" Color="#2D2D31" />
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#38383D" />
-                    <SolidColorBrush x:Key="SheetAccentBrush" Color="#5FB38A" />
-                    <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#F2F2F2" />
-                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#3B3B40" />
-                    <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#9B9BA0" />
+                    <SolidColorBrush x:Key="SheetAccentBrush" Color="#E6E6EA" />
+                    <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#1C1C1E" />
+                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#46464C" />
+                    <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#D0D0D5" />
                     <SolidColorBrush x:Key="SheetPanelBrush" Color="#1F1F22" />
                     <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#28282B" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#0F0F11" />
+                    <SolidColorBrush x:Key="SheetSearchBrush" Color="#FFFFFF" Opacity="0.07" />
                     <SolidColorBrush x:Key="SheetFieldBrush" Color="#19191B" />
                     <SolidColorBrush x:Key="SheetFieldBorderBrush" Color="#3A3A3F" />
                     <SolidColorBrush x:Key="SheetTrackBrush" Color="#2A2A2E" />
@@ -109,7 +113,7 @@
             </ResourceDictionary.ThemeDictionaries>
             <!--
                 The quiet sheet's switch (round 11 §2, UI/DesignSystem.cs `Sheet`): 36 × 20, a 16 px knob 2 in from the
-                track's edge (Sheet.SwitchWidth, SwitchHeight, SwitchKnob), a neutral track off and the calm green on. The
+                track's edge (Sheet.SwitchWidth, SwitchHeight, SwitchKnob), a neutral track off and ink on. The
                 ToggleSwitch itself, with WinUI's template parts and states (the knob drags and animates as the system
                 switch's does); only the drawing is the sheet's. Set by Sheet.Shape on a sheet page's rows, never in high
                 contrast (there the system switch stays).

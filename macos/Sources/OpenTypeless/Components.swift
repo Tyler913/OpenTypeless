@@ -446,8 +446,6 @@ struct MetaChip: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready · Fn".
-    static func readyText(key: String) -> String { L("就绪 · \(key)", "Ready · \(key)") }
     /// The foot's words (the sidebar's, WO-217) when something blocks dictation.
     static var needsSetupText: String { L("需要设置", "Needs setup") }
 }

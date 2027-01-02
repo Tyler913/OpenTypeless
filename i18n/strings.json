@@ -7388,15 +7388,6 @@
     "fr": "D’après ce que vous envoyez",
     "de": "Aus dem, was du sendest"
   },
-  "Ready · {0}": {
-    "ja": "準備完了 · {0}",
-    "ko": "준비됨 · {0}",
-    "es": "Listo · {0}",
-    "pt": "Pronto · {0}",
-    "ru": "Готово · {0}",
-    "fr": "Prêt · {0}",
-    "de": "Bereit · {0}"
-  },
   "Needs setup": {
     "ja": "設定が必要",
     "ko": "설정 필요",

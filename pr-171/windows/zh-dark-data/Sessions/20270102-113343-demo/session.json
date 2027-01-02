@@ -1,0 +1,20 @@
+{
+  "id": "20270102-113343-demo",
+  "date": "2027-01-02T11:33:43Z",
+  "duration": 12,
+  "status": "done",
+  "rawText": "Um, let's move the launch to Thursday, no, Friday at 3, and, uh, post the notes on get hub.",
+  "polishedText": "Let's move the launch to Friday at 3, and post the notes on GitHub.",
+  "chunkTexts": {},
+  "cost": 0.0006,
+  "counted": true,
+  "timing": {
+    "delivery": "pasted",
+    "delivered": 1.4,
+    "transcription": 0.9,
+    "polish": 0.5,
+    "polishFirstToken": 0.2,
+    "polishModel": "deepseek/deepseek-v4.1-flash",
+    "usedContext": true
+  }
+}

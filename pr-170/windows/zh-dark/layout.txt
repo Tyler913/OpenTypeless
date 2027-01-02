@@ -1,0 +1,6 @@
+default-zh-words.png	twoColumn	492	484
+default-zh-words-you.png	twoColumn	492	484
+default-zh-apps.png	single	743	0
+default-zh-settings-general.png	twoColumn	378	596
+default-zh-settings-recording.png	twoColumn	344	539
+default-zh-settings-ai.png	twoColumn	405	406

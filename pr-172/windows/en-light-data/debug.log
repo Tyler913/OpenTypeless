@@ -1,0 +1,28 @@
+12:29:18.767 [popover] render 1 (open)
+12:29:18.817 [popover] placed for 478 DIP
+12:29:20.113 [popover] dismiss
+12:29:20.209 [popover] render 1 (open)
+12:29:20.228 [popover] placed for 478 DIP
+12:29:21.631 [popover] dismiss
+12:29:21.727 [popover] render 1 (open)
+12:29:21.746 [popover] placed for 478 DIP
+12:29:23.044 [popover] dismiss
+12:29:23.138 [popover] render 1 (open)
+12:29:23.156 [popover] placed for 478 DIP
+12:29:24.455 [popover] dismiss
+12:29:24.553 [popover] render 1 (open)
+12:29:24.653 [popover] placed for 542 DIP
+12:29:25.965 [popover] dismiss
+12:29:29.513 [exception] System.ArgumentException (0x80070057): The parameter is incorrect.
+
+target
+   at System.Environment.get_StackTrace()
+   at OpenTypeless.Program.<>c.<LogExceptionsWhenDebugging>b__61_0(Object _, FirstChanceExceptionEventArgs e)
+   at WinRT.ExceptionHelpers.<ThrowExceptionForHR>g__Throw|41_0(Int32 hr) in C:\__w\1\s\src\WinRT.Runtime\ExceptionHelpers.cs:line 121
+   at ABI.Microsoft.UI.Xaml.Media.ISystemBackdropOverridesMethods.OnDefaultSystemBackdropConfigurationChanged(IObjectReference _obj, ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
+   at Microsoft.UI.Xaml.Media.SystemBackdrop.OnDefaultSystemBackdropConfigurationChanged(ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
+   at Microsoft.UI.Xaml.Media.SystemBackdrop.Microsoft.UI.Xaml.Media.ISystemBackdropOverrides.OnDefaultSystemBackdropConfigurationChanged(ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
+   at ABI.Microsoft.UI.Xaml.Media.ISystemBackdropOverrides.Do_Abi_OnDefaultSystemBackdropConfigurationChanged_2(IntPtr thisPtr, IntPtr target, IntPtr xamlRoot)
+   at ABI.Microsoft.UI.Xaml.IApplicationStaticsMethods.Start(IObjectReference _obj, ApplicationInitializationCallback callback)
+   at Microsoft.UI.Xaml.Application.Start(ApplicationInitializationCallback callback)
+   at OpenTypeless.Program.Main(String[] args)

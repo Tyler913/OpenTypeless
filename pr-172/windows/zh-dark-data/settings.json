@@ -1,0 +1,17 @@
+{
+  "hotkey": {
+    "keyCode": 165,
+    "modifiers": 0,
+    "isModifierOnly": true,
+    "keyLabel": ""
+  },
+  "teachModeSettled": true,
+  "customModes": [],
+  "customModeSlots": {},
+  "shortcuts": {},
+  "lostRecordsSince": "2027-01-02T12:29:48.2966565+00:00",
+  "appLanguage": "system",
+  "polishProvider": "openrouter",
+  "polishModel": "google/gemini-3.1-flash-lite",
+  "snippets": []
+}

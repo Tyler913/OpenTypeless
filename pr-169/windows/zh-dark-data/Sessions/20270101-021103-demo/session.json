@@ -1,0 +1,11 @@
+{
+  "id": "20270101-021103-demo",
+  "date": "2027-01-01T02:11:03Z",
+  "duration": 41,
+  "status": "done",
+  "rawText": "Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.",
+  "polishedText": "Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.",
+  "chunkTexts": {},
+  "cost": 0.00205,
+  "counted": true
+}

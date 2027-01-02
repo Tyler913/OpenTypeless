@@ -80,6 +80,7 @@ Both apps embed the file at build time, and a string with no translation shows i
 cd macos
 swift build
 scripts/test.sh                  # unit tests, including a mock server that injects failures into a 130 s recording
+OPENTYPELESS_RANDOM_TIMES=100 scripts/test.sh --filter Random   # the random sequences, a hundred times as many (DESIGN.md §The session)
 scripts/perf.sh                  # performance budgets in a release build (audio path, main-thread work); CI runs them too
 ```
 

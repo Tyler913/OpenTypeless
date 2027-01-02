@@ -132,8 +132,13 @@ public static class UpdateCheck
         return AppVersion.Parse(name[prefix.Length..^suffix.Length]);
     }
 
-    /// <summary>The newest published, non-prerelease release that has a zip for <paramref name="platform"/> and is newer than <paramref name="current"/>.</summary>
-    public static AvailableUpdate? Newest(IEnumerable<GitHubRelease> releases, string platform, AppVersion current)
+    /// <summary>
+    /// The newest published, non-prerelease release that has a zip for <paramref name="platform"/> and is newer than
+    /// <paramref name="current"/>. <paramref name="without"/>: the SHA-256 of zips known not to run on this system
+    /// (<see cref="NeedingNewerSystem"/>).
+    /// </summary>
+    public static AvailableUpdate? Newest(IEnumerable<GitHubRelease> releases, string platform, AppVersion current,
+                                          IReadOnlySet<string>? without = null)
     {
         AvailableUpdate? best = null;
         foreach (var release in releases)
@@ -143,6 +148,8 @@ public static class UpdateCheck
             {
                 if (AssetVersion(asset.Name, platform) is not { } version || !(version > current)) continue;
                 if (best != null && !(version > best.Version)) continue;
+                var hash = Sha256FromDigest(asset.Digest);
+                if (hash != null && without != null && without.Contains(hash)) continue;
                 if (!Uri.TryCreate(asset.BrowserDownloadUrl, UriKind.Absolute, out var download)
                     || !Uri.TryCreate(release.HtmlUrl, UriKind.Absolute, out var page)) continue;
                 var title = (release.Name ?? "").Trim();
@@ -154,11 +161,50 @@ public static class UpdateCheck
                     asset.Name,
                     download,
                     asset.Size,
-                    Sha256FromDigest(asset.Digest),
+                    hash,
                     release.PublishedAt);
             }
         }
         return best;
+    }
+
+    // A release doesn't say which system it needs; the app in its zip does, once it's downloaded. What one needs is kept by the
+    // zip's SHA-256, so it's downloaded once, the same version uploaded again is looked at anew, and a newer system gets it.
+
+    /// <summary>
+    /// The zips that need a newer system than <paramref name="system"/>, by their SHA-256, out of what was saved:
+    /// <c>&lt;sha256&gt;:10.0.26100.0</c>, one after another with spaces between.
+    /// </summary>
+    public static HashSet<string> NeedingNewerSystem(string stored, AppVersion system)
+    {
+        var needing = new HashSet<string>();
+        foreach (var entry in stored.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = entry.Split(':');
+            if (parts.Length == 2 && AppVersion.Parse(parts[1]) is { } minimum && minimum > system) needing.Add(parts[0]);
+        }
+        return needing;
+    }
+
+    /// <summary>
+    /// What's saved once the zip with this SHA-256 turned out to need <paramref name="minimum"/>: the last 50, more than one
+    /// list of releases holds.
+    /// </summary>
+    public static string AddingMinimum(AppVersion minimum, string sha256, string stored)
+    {
+        var others = stored.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                           .Where(entry => !entry.StartsWith(sha256 + ":", StringComparison.Ordinal));
+        return string.Join(' ', others.TakeLast(49).Append($"{sha256}:{minimum}"));
+    }
+
+    /// <summary>
+    /// The Windows a build needs, from its comment in the file's version details (<c>Needs Windows 10.0.19041.0</c>, written by
+    /// OpenTypeless.csproj). Null for one that doesn't say, as those up to 4.13.
+    /// </summary>
+    public static AppVersion? MinimumWindows(string? comment)
+    {
+        const string prefix = "Needs Windows ";
+        return comment != null && comment.StartsWith(prefix, StringComparison.Ordinal) ? AppVersion.Parse(comment[prefix.Length..]) : null;
     }
 
     /// <summary><c>sha256:ABC…</c> → <c>abc…</c>; null for other algorithms or malformed values.</summary>

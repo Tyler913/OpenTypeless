@@ -195,6 +195,9 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private let pauses = PauseTracker()
     /// The audio not yet cut into a chunk, being transcribed ahead of time since the speaker paused.
     private var speculation: Speculation?
+    /// The speculation's request once it's the last chunk's (see `adopt`), for `cancel`: the chunk's own task would stop it
+    /// too, but only once it runs.
+    private var adoptedRequest: Task<Outcome, Never>?
     /// How much had been appended when the dictation key was pressed to stop, while it hasn't been taken back (see
     /// `stopPressed`). Under the lock.
     private var stopPressedAt: Int?
@@ -421,10 +424,10 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         lock.lock()
         cancelled = true
         let running = Array(tasks.values)
-        let speculative = speculation?.task
+        let speculative = [speculation?.task, adoptedRequest]
         lock.unlock()
         running.forEach { $0.cancel() }
-        speculative?.cancel()
+        speculative.forEach { $0?.cancel() }
     }
 
     /// Where each chunk cut so far is in the recording: its start and end in seconds, by its index, as the chunker cut it
@@ -535,6 +538,16 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private func restart(_ index: Int, lastRound: Bool = false) {
         lock.lock()
         guard let chunk = chunks[index] else { lock.unlock(); return }
+        // Cancelled since the chunk was cut (on the audio's thread): `cancel` has stopped the requests there were, and would
+        // never hear of this one. Nothing said is uploaded after Esc.
+        if cancelled {
+            let state = ChunkState.failed(APIError.cancelled.localizedDescription)
+            results[index] = state
+            permanentFailures.insert(index)
+            lock.unlock()
+            observer?(index, state)
+            return
+        }
         if AudioLevel.isSilent(chunk.samples) || chunk.duration < 0.3 || isOnlyThePauseBeforeRelease(chunk) || isOnlyNoise(chunk) {
             results[index] = .skippedSilence
             chunks[index] = nil
@@ -692,6 +705,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     /// lock.
     private func adopt(_ tail: AudioChunk, _ speculation: Speculation) {
         tailSpeculative = true
+        adoptedRequest = speculation.task
         // Retries (the final round) send the tail itself.
         chunks[tail.index] = tail
         results[tail.index] = .queued

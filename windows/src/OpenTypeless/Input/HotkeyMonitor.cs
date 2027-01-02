@@ -133,8 +133,17 @@ public sealed class HotkeyMonitor
     /// Which of the two ways to dictate pressed what the session was last told of: the other one, pressed meanwhile, is
     /// nothing new, and only the same one's release ends it.
     /// </summary>
-    private enum Presser { None, Hotkey, Dictate }
+    private enum Presser { None, Hotkey, Dictate, Former }
     private volatile Presser _presser;
+
+    /// <summary>
+    /// The key of a hotkey that was changed or switched off while it was held, -1 otherwise: its release still ends what its
+    /// press began.
+    /// </summary>
+    private volatile int _formerKey = -1;
+
+    /// <summary>Held while <see cref="_presser"/> changes: the hook thread does at a press or release, the UI thread when the hotkey changes.</summary>
+    private readonly object _presserLock = new();
 
     private readonly MouseButtonTracker _buttons = new();
     /// <summary>Mouse buttons whose press was swallowed: their release goes too. Hook thread only.</summary>
@@ -164,7 +173,12 @@ public sealed class HotkeyMonitor
     public Hotkey Hotkey
     {
         get => _hotkey;
-        set { _hotkey = value; ForgetHotkey(); }
+        set
+        {
+            var former = _hotkey;
+            _hotkey = value;
+            ForgetHotkey(former);
+        }
     }
 
     private volatile bool _isSuspended;
@@ -172,13 +186,22 @@ public sealed class HotkeyMonitor
     public bool IsSuspended
     {
         get => _isSuspended;
-        set { _isSuspended = value; ForgetHotkey(); }
+        set { _isSuspended = value; ForgetHotkey(_hotkey); }
     }
 
-    private void ForgetHotkey()
+    /// <summary>
+    /// The hotkey is another one, or off while a shortcut is recorded. What its press began goes on until its key
+    /// (<paramref name="former"/>'s) is let go of.
+    /// </summary>
+    private void ForgetHotkey(Hotkey former)
     {
         _isDown = false;
-        if (_presser == Presser.Hotkey) _presser = Presser.None;
+        lock (_presserLock)
+        {
+            if (_presser != Presser.Hotkey) return;
+            _formerKey = former.KeyCode;
+            _presser = Presser.Former;
+        }
     }
 
     /// <summary>
@@ -314,7 +337,7 @@ public sealed class HotkeyMonitor
             if (msg.message == Win32.WM_TIMER && _heldTimer != 0 && unchecked((nuint)msg.wParam) == _heldTimer)
             {
                 ClearStaleDown(Check.WhileHeld);
-                if (_isDown || IsKey(_dictateHeldKey) || IsKey(_askHeldKey) || IsKey(_modeHeldKey)) continue;
+                if (_isDown || IsKey(_dictateHeldKey) || IsKey(_askHeldKey) || IsKey(_modeHeldKey) || IsKey(_formerKey)) continue;
                 Win32.KillTimer(0, _heldTimer);
                 _heldTimer = 0;
                 continue;
@@ -443,7 +466,7 @@ public sealed class HotkeyMonitor
             AppLog.Info("hotkey", "release missed while the hook was off, released now");
             FireRelease(time, Presser.Hotkey);
         }
-        foreach (var key in new[] { _dictateHeldKey, _askHeldKey, _modeHeldKey })
+        foreach (var key in new[] { _dictateHeldKey, _askHeldKey, _modeHeldKey, _formerKey })
         {
             if (!IsKey(key) || IsActionKeyHeld(key, check, ticks)) continue;
             AppLog.Info("hotkey", "a shortcut's release missed while the hook was off, released now");
@@ -635,7 +658,7 @@ public sealed class HotkeyMonitor
             && !(IsDictationHeld && ModeChordKeys.Contains(vk)) && info.scanCode != AltGrControlScanCode)
         {
             var askHotkey = new Hotkey(askKey, HotkeyModifiers.None, true);
-            if (down && _askHeldKey != vk)
+            if (down && _askHeldKey != vk && IsFree(_askHeldKey, vk, time))
             {
                 _askHeldKey = vk;
                 WatchHeld();
@@ -656,7 +679,7 @@ public sealed class HotkeyMonitor
             && !(IsDictationHeld && ModeChordKeys.Contains(vk)) && info.scanCode != AltGrControlScanCode)
         {
             var modeHotkey = new Hotkey(vk, HotkeyModifiers.None, true);
-            if (down && _modeHeldKey != vk)
+            if (down && _modeHeldKey != vk && IsFree(_modeHeldKey, vk, time))
             {
                 _modeHeldKey = vk;
                 WatchHeld();
@@ -758,7 +781,9 @@ public sealed class HotkeyMonitor
         // Key combination.
         if (vk == hotkey.KeyCode)
         {
-            if (down && (CurrentModifiers() == hotkey.Modifiers || _isDown))
+            // A new press only: one that went through with another modifier (Ctrl + F5) goes on repeating without it, and the
+            // focused app has to see it come up.
+            if (down && (_isDown || (!repeat && CurrentModifiers() == hotkey.Modifiers)))
             {
                 if (!_isDown)
                 {
@@ -813,19 +838,17 @@ public sealed class HotkeyMonitor
     }
 
     /// <summary>
-    /// A key going down that is an action's shortcut fires the action (once, not on its auto-repeats), and is swallowed,
-    /// like the rest of its presses.
+    /// A key going down that is an action's shortcut fires the action, and is swallowed, like the rest of its press
+    /// (<see cref="_swallowedKeys"/>).
     /// </summary>
     private bool HandleAction(int vk, bool repeat, double time)
     {
         var shortcuts = Shortcuts;
         // Every key typed comes through here: with no shortcut set, nothing more is asked of the system.
-        if (shortcuts.IsEmpty || shortcuts.ActionFor(vk, (int)CurrentModifiers()) is not { } action) return false;
-        if (!repeat)
-        {
-            HotkeyLog.Debug($"{action.RawValue()} shortcut");
-            Start(action, shortcuts.Chords[action], vk, time);
-        }
+        // Nor of a repeat: the focused app saw that key go down (with Ctrl, say, let go of since) and has to see it come up.
+        if (repeat || shortcuts.IsEmpty || shortcuts.ActionFor(vk, (int)CurrentModifiers()) is not { } action) return false;
+        HotkeyLog.Debug($"{action.RawValue()} shortcut");
+        Start(action, shortcuts.Chords[action], vk, time);
         return Swallow(vk);
     }
 
@@ -841,12 +864,14 @@ public sealed class HotkeyMonitor
         if ((chord.Modifiers & (int)(HotkeyModifiers.Alt | HotkeyModifiers.Win)) != 0) SendMenuMask();
         if (action == ShortcutAction.Dictate)
         {
+            if (!IsFree(_dictateHeldKey, key, time)) return;
             _dictateHeldKey = key;
             FirePress(time, Presser.Dictate);
         }
         else if (action == ShortcutAction.Ask)
         {
             // Held like the hotkey: its release is followed too.
+            if (!IsFree(_askHeldKey, key, time)) return;
             _askHeldKey = key;
             WatchHeld();
             Fire(OnAskPress, time, "shortcut.ask.press");
@@ -854,6 +879,7 @@ public sealed class HotkeyMonitor
         else if (action.CustomSlot() is { } slot)
         {
             // A custom mode's key: held as Ask's is (WO-124).
+            if (!IsFree(_modeHeldKey, key, time)) return;
             _modeHeldKey = key;
             WatchHeld();
             _modeHeldSlot = slot;
@@ -865,9 +891,33 @@ public sealed class HotkeyMonitor
         }
     }
 
+    /// <summary>
+    /// Whether <paramref name="key"/> may hold what <paramref name="held"/> (-1: nothing) holds so far. One press at a time,
+    /// as with the hotkey: followed instead of the first, its release would be told and the first's wouldn't, and the
+    /// recording would go on (one mode's key pressed with another's held, or a shortcut changed while it's held). Once that
+    /// recording is over (Esc), the key held for it makes way.
+    /// </summary>
+    private bool IsFree(int held, int key, double time)
+    {
+        if (held < 0 || held == key) return true;
+        if (DictationRun is not ModeDigits.Run.Idle || Volatile.Read(ref _pressesWaiting) > 0)
+        {
+            Services.AppLog.Info("hotkey", "ignored: another key is held for the same");
+            return false;
+        }
+        LetGo(held, time);
+        return true;
+    }
+
     /// <summary>A key or mouse button was let go of: what it holds, if anything, ends.</summary>
     private void LetGo(int key, double time)
     {
+        if (key == _formerKey)
+        {
+            _formerKey = -1;
+            Services.AppLog.Info("hotkey", "release of the hotkey as it was");
+            FireRelease(time, Presser.Former);
+        }
         if (key == _dictateHeldKey)
         {
             _dictateHeldKey = -1;
@@ -1079,12 +1129,15 @@ public sealed class HotkeyMonitor
     {
         if (_dispatcher is not { } dispatcher) return;
         WatchHeld();
-        if (_presser != Presser.None)
+        lock (_presserLock)
         {
-            Services.AppLog.Info("hotkey", "ignored: already held the other way");
-            return;
+            if (_presser != Presser.None)
+            {
+                Services.AppLog.Info("hotkey", "ignored: already held the other way");
+                return;
+            }
+            _presser = by;
         }
-        _presser = by;
         _pressedAt = time;
         Interlocked.Increment(ref _pressesWaiting);
         Fire(OnPress, time, "hotkey.press");
@@ -1096,8 +1149,11 @@ public sealed class HotkeyMonitor
 
     private void FireRelease(double time, Presser by)
     {
-        if (_presser != by) return;
-        _presser = Presser.None;
+        lock (_presserLock)
+        {
+            if (_presser != by) return;
+            _presser = Presser.None;
+        }
         Fire(OnRelease, time, "hotkey.release");
     }
 

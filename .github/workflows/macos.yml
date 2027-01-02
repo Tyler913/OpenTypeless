@@ -238,8 +238,9 @@ jobs:
           exit $code
 
       # A whole update taken by the packaged app itself, from a release list on the runner (scripts/ci/run_update_check.py):
-      # nothing installed with the switch off; installed, without a window, with it on; left alone after failing twice. About
-      # five minutes; not for a pull request or a release tag, nor on Intel, whose job is near its limit.
+      # nothing installed with the switch off; installed, without a window, with it on; left alone after failing twice; passed
+      # over when it needs a newer macOS. About six minutes; not for a pull request or a release tag, nor on Intel, whose job is
+      # near its limit.
       - name: Update by itself
         if: ${{ inputs.full && matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
         timeout-minutes: 12

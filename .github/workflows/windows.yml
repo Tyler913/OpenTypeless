@@ -308,9 +308,9 @@ jobs:
           Write-Output "The installer installs, the app starts, and the uninstaller removes it"
 
       # A whole update taken by the packaged app itself, from a release list on the runner (scripts/ci/run_update_check.py):
-      # nothing installed with the switch off; installed, without a window, with it on; left alone after failing twice. In
-      # folders of its own, after the installer's check, which looks for what an app leaves behind. About five minutes. Not for
-      # a pull request or a release tag.
+      # nothing installed with the switch off; installed, without a window, with it on; left alone after failing twice; passed
+      # over when it needs a newer Windows. In folders of its own, after the installer's check, which looks for what an app
+      # leaves behind. About six minutes. Not for a pull request or a release tag.
       - name: Update by itself
         if: ${{ inputs.full && !startsWith(github.ref, 'refs/tags/') }}
         timeout-minutes: 12

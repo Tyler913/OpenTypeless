@@ -6,11 +6,12 @@
 # The long steps have their own time limits, at least twice their longest recent runs, so a hung step fails in minutes
 # instead of holding the runner until the job's limit.
 #
-# `full` (the default: a push to main, a release, a run by hand) is all of it. A pull request (`full: false`) is the part
+# `full` (the default: main every night, a release, a run by hand) is all of it. A pull request or a push to main
+# (`full: false`) is the part
 # that finds what a change broke, as in macos.yml: x64 only, three scenarios of pictures instead of nine and the page
 # heap run, and no measurements or soak.
 #
-#   ci.yml calls it          when a push or pull request changes windows/
+#   ci.yml calls it          when a push or pull request changes windows/, and every night that follows one
 #   release.yml calls it     for a version tag like `1.0.2` (together with the macOS build)
 #   Actions tab → Windows build → Run workflow   a manual run
 name: Windows build

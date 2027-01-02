@@ -12,12 +12,15 @@
 # windows/src/TypelessCore, so its test suite also runs on Linux: it reports in about a minute, long before the
 # Windows build, and a third OS keeps the timing-based tests honest about scheduling.
 #
-# A pull request runs the quick half of each build (macos.yml, windows.yml: one architecture, a third of the pictures, no
-# measurements), so it answers in about a quarter of an hour; the push to main that merges it runs everything. To run
-# everything on a branch first: Actions → macOS build / Windows build → Run workflow.
+# A pull request, and the push to main that merges it, run the quick half of each build (macos.yml, windows.yml: one
+# architecture, a third of the pictures, no measurements), so they answer in about a quarter of an hour and leave Macs for
+# the next pull request. Every night main runs everything, for each app changed since the last night that passed: a day's
+# merges cancel each other's runs, and the night makes up for it. A release runs everything too (release.yml). To run
+# everything now: Actions → CI → Run workflow; on a branch, Actions → macOS build / Windows build.
 #
 # Every run also checks translations, workflow syntax, CI gates and packaging templates.
-# Changes to docs/ and README*.md build nothing. The README's pictures are drawn again on every push to main (job readme).
+# Changes to docs/ and README*.md build nothing. The README's pictures are drawn again every night, from that night's
+# captures, and at once when how they're drawn changes (job readme).
 # Changes to eval/ build both apps. A change to a workflow file builds
 # the app it belongs to; a change to this file builds both.
 #
@@ -31,12 +34,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '23 10 * * *' # the small hours in New York; off the hour, when GitHub starts late
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }} # a merge doesn't cancel the night's run
   cancel-in-progress: true
 
 jobs:
@@ -45,19 +51,40 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
       readme: ${{ steps.filter.outputs.readme }}
-      macos: ${{ steps.filter.outputs.macos }}
-      windows: ${{ steps.filter.outputs.windows }}
+      macos: ${{ steps.filter.outputs.macos == 'true' || steps.night.outputs.all == 'true' }}
+      windows: ${{ steps.filter.outputs.windows == 'true' || steps.night.outputs.all == 'true' }}
     steps:
       - uses: actions/checkout@v7
+
+      # The night counts what changed from the last full run that passed, so a night that failed is run again. By hand, and
+      # before the first one, everything counts as changed.
+      - name: Find the last full run that passed
+        id: night
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1"
+            sha=$(for event in schedule workflow_dispatch; do
+              gh api "$runs&event=$event" --jq '.workflow_runs[] | "\(.created_at) \(.head_sha)"'
+            done | sort | tail -n 1 | cut -d ' ' -f 2) || sha=
+          fi
+          echo "Counted from: ${sha:-nothing, so everything runs}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ -z "$sha" ]; then echo "all=true" >> "$GITHUB_OUTPUT"; fi
 
       # Third-party: pinned to the commit of that version (Dependabot updates both).
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          base: ${{ steps.night.outputs.sha }}
           filters: |
             readme:
               - 'scripts/readme/**'
@@ -92,7 +119,7 @@ jobs:
     if: needs.changes.outputs.macos == 'true'
     uses: ./.github/workflows/macos.yml
     with:
-      full: ${{ github.event_name != 'pull_request' }}
+      full: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
   windows:
     name: Windows
@@ -100,7 +127,7 @@ jobs:
     if: needs.changes.outputs.windows == 'true'
     uses: ./.github/workflows/windows.yml
     with:
-      full: ${{ github.event_name != 'pull_request' }}
+      full: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
   # Users' machines don't all run en-US in UTC: the same suite again under a decimal comma (de-DE), Turkish casing
   # rules (tr-TR, where "i".ToUpper() is "İ") and Chinese with China's time zone (zh-CN, most users), so a price,
@@ -183,15 +210,16 @@ jobs:
           if-no-files-found: warn
 
   # The UI pictures of this run (macOS arm64 and Windows x64) on the ci-screenshots branch, never on main, so they can
-  # be looked at through Git from places that can't reach the artifact store. One folder per pull request (pr-<n>) or
-  # per branch pushed (main); the branch is a single commit with no history, rewritten each time, and keeps the six
-  # most recent folders, so it doesn't grow. Not part of "CI passed": a picture that can't be pushed fails nothing.
+  # be looked at through Git from places that can't reach the artifact store. One folder per pull request (pr-<n>), and
+  # main's, which only a full run writes: a push has a third of the pictures, and would take the rest away. The branch is a single commit with no history, rewritten each time, and keeps
+  # main's and the five most recent others, so it doesn't grow. Not part of "CI passed": a picture that can't be pushed fails nothing.
   screenshots:
     name: Screenshots to the ci-screenshots branch
     needs: [macos, windows]
     if: >-
       ${{ !cancelled() &&
-          (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository ||
+           github.event_name != 'pull_request' && github.event_name != 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     continue-on-error: true
@@ -271,12 +299,14 @@ jobs:
           find "$FOLDER" -mindepth 1 -maxdepth 1 ! -name macos ! -name windows -exec rm -rf {} +
           { printf 'commit %s\nrun %s\ntime %s\n' "$SHA" "$GITHUB_RUN_ID" "$now"; printf '%s' "$platforms"; } \
             > "$FOLDER/SOURCE.txt"
-          # The six most recent folders stay.
+          # Main's stays, however long ago its night was (the README and the cut-line baseline are made from it), and the
+          # five most recent others.
           for dir in */; do
             dir=${dir%/}
+            if [ "$dir" = main ]; then continue; fi
             time=$(sed -n 's/^time //p' "$dir/SOURCE.txt" 2>/dev/null || true)
             echo "${time:-0} $dir"
-          done | sort -rn | tail -n +7 | while read -r _ old; do rm -rf "$old"; done
+          done | sort -rn | tail -n +6 | while read -r _ old; do rm -rf "$old"; done
           printf '%s\n' "# CI screenshots" "" \
             "Every UI page as CI rendered it, one folder per pull request or branch; SOURCE.txt in each names the commit" \
             "and the run. Made by .github/workflows/ci.yml (job screenshots). This branch is rewritten on every run." > README.md
@@ -293,8 +323,11 @@ jobs:
     name: README pictures
     needs: [changes, screenshots]
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.outputs.readme == 'true' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+      ${{ !cancelled() &&
+          (github.event_name == 'pull_request'
+           && needs.changes.outputs.readme == 'true' && github.event.pull_request.head.repo.full_name == github.repository ||
+           github.event_name == 'push' && needs.changes.outputs.readme == 'true' ||
+           github.event_name != 'pull_request' && github.event_name != 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -322,7 +355,7 @@ jobs:
           captures="$RUNNER_TEMP/captures/main"
           code=0
           python scripts/readme_images.py "$captures/macos" "$captures/windows" "$RUNNER_TEMP/pictures" || code=$?
-          if [ "$code" = 3 ]; then  # an arm64 Mac that never came leaves no live captures; the next push draws them
+          if [ "$code" = 3 ]; then  # an arm64 Mac that never came leaves no live captures; the next night draws them
             echo "::warning::main has no full set of captures, so the README keeps the pictures it had."
             exit 0
           fi

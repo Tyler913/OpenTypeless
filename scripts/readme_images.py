@@ -3,7 +3,7 @@
 
     python3 scripts/readme_images.py <macos> <windows> <out> [language ...]
 
-Nobody has to run this. On every push to main, CI's `readme` job gives it the newest captures (`main/macos` and
+Nobody has to run this. Every night, and when a push to main changes the scenes, CI's `readme` job gives it the newest captures (`main/macos` and
 `main/windows` of the `ci-screenshots` branch) and puts what it draws on the `readme-pictures` branch, which every README
 shows, so the README has the app as it looks now.
 

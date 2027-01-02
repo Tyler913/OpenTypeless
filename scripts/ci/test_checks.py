@@ -1276,11 +1276,12 @@ class GateChecks(unittest.TestCase):
 
 
 class QuickChecks(unittest.TestCase):
-    """A pull request runs the quick half of both builds, and everything else runs it all."""
+    """A pull request and a push to main run the quick half of both builds; the night and a release run it all."""
 
-    def test_only_a_pull_request_is_quick(self):
+    def test_the_night_runs_everything(self):
         ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        self.assertEqual(2, ci.count("full: ${{ github.event_name != 'pull_request' }}"))
+        full = "full: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}"
+        self.assertEqual(2, ci.count(full))
         self.assertNotIn("full:", (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
         for name, jobs, one in (("macos", 2, "arm64"), ("windows", 1, "x64")):
             workflow = (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
@@ -1292,6 +1293,22 @@ class QuickChecks(unittest.TestCase):
                 self.assertEqual({"arm64", "x64"}, set(json.loads(full)))
                 self.assertEqual([one], json.loads(quick))
             self.assertIn("--ink-gate ${{ !inputs.full && '--quick' ||", workflow)
+
+    def test_the_night_makes_up_for_the_day(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        # A merge cancels the run of the merge before it, never the night's.
+        self.assertIn("group: ci-${{ github.event_name }}-${{ github.ref }}", ci)
+        # What changed is counted from the last full run that passed, not from the push before: #154 changed the macOS app, its
+        # run was cancelled by #163, which changed the README, and main was green with an app that no full run had seen.
+        changes = ci.split("\n  changes:\n")[1].split("\n  macos:\n")[0]
+        self.assertIn("base: ${{ steps.night.outputs.sha }}", changes)
+        self.assertIn("actions: read", changes)
+        for app in ("macos", "windows"):
+            self.assertIn(f"{app}: ${{{{ steps.filter.outputs.{app} == 'true' || steps.night.outputs.all == 'true' }}}}", changes)
+        # A push has a third of the pictures: it doesn't put them in the place of main's, which pull requests don't push out.
+        screenshots = ci.split("\n  screenshots:\n")[1].split("\n  readme:\n")[0]
+        self.assertIn("github.event_name != 'push' && github.ref == 'refs/heads/main'", screenshots)
+        self.assertIn('if [ "$dir" = main ]; then continue; fi', screenshots)
 
     def test_the_quick_scenarios_are_some_of_all(self):
         quick, every = run_snapshots.scenarios(quick=True), run_snapshots.scenarios()

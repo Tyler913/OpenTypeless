@@ -83,7 +83,8 @@ internal sealed class PlaceHead : UserControl
         var line = new Grid
         {
             ColumnSpacing = Space.M,
-            MinHeight = Space.XXL,
+            // As tall as the title's line on a page of its own, so the title doesn't move from one place to the next.
+            MinHeight = Sheet.TitleTop + Space.XXL + Bottom,
             Padding = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, Bottom),
             ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
             Children = { title, track },

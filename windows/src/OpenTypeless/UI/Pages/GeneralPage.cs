@@ -352,7 +352,7 @@ public sealed class GeneralPage : PageBase
             Help = L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
                 + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
                     "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text."),
-            Trailing = Sheet.NumberField(typing, L("字/分钟", "wpm"), NumberWidth),
+            Trailing = Sheet.NumberField(typing, L("字/分钟", "wpm"), FieldWidth(L("字/分钟", "wpm"))),
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(typing, L("你的打字速度", "Your typing speed"));
         columns.Left.Add(_preferences);
@@ -613,21 +613,17 @@ public sealed class GeneralPage : PageBase
     private const double TestButtonWidth = 68;
 
     /// <summary>
-    /// Typing speed's field width at least (<see cref="Sheet.NumberField"/>): three digits, the longest unit ("Wörter/Min.")
-    /// and the stepper, the same in every language. Maximum recording's is narrower (<see cref="MinutesWidth"/>).
-    /// </summary>
-    private const double NumberWidth = 140;
-
-    /// <summary>
     /// Maximum recording's field (WO-121): as wide as "999" and the widest language's unit ("分钟", "Min.", "мин"…) with
     /// the field's padding and its stepper, on the 4-px grid, so it's the same compact field in every language, as
-    /// macOS' (about 90, against the 140 it shared with Typing speed, whose unit "Wörter/Min." needs it). Measured in the
+    /// macOS' (about 90, Typing speed's is as wide as its own unit). Measured in the
     /// row title's font, the number's and the unit's. The units are strings.json's "min", which the app can't read.
     /// </summary>
-    private static double MinutesWidth()
+    private static double MinutesWidth() => FieldWidth("分钟", "min", "分", "분", "мин", "Min.");
+
+    /// <summary>A number field's width round "999" and the widest of <paramref name="units"/>, on the 4-px grid.</summary>
+    private static double FieldWidth(params string[] units)
     {
         var face = Ui.Text("", TextRole.RowTitle);
-        string[] units = ["分钟", "min", "分", "분", "мин", "Min."];
         var unit = units.Max(u => TextFit.Width(face, u));
         // The text field's left padding, the number, the unit's margins, the unit, the stepper, the field's right padding.
         var width = Space.S + TextFit.Width(face, "999") + 2 * Space.XS + unit + IconSize.Medium + Space.XS;

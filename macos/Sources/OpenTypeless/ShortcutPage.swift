@@ -400,7 +400,6 @@ struct ShortcutPage: View {
         return CardSection(title: L("听写快捷键", "Dictation shortcut")) {
             dictationKeyRow(L("开始听写", "Start dictating"))
             CardRow(title: L("常用按键", "Common keys")) { presetPicker }
-            CardDivider()
             mouseButtonRow
             if hotkey == .fn {
                 // A hint about the Fn key, on the section that picks it. Windows puts its AltGr note under this section.
@@ -427,7 +426,6 @@ struct ShortcutPage: View {
             keyNote(refusal(of: .dictate))
         }
         if logitech.blocked.contains(.bluetooth) {
-            CardDivider()
             CardRow(icon: "computermouse", title: L("允许使用蓝牙", "Allow Bluetooth"),
                     help: L("罗技鼠标通过蓝牙连接时，Logi Options+ 接管的按键只能从蓝牙读取。OpenTypeless 只读取按键，不更改鼠标的设置。",
                             "With a Logitech mouse connected over Bluetooth, the buttons Logi Options+ has taken over can only be read there. OpenTypeless only reads them and never changes the mouse's settings.")) {
@@ -436,7 +434,6 @@ struct ShortcutPage: View {
             }
         }
         if logitech.blocked.contains(.inputMonitoring) {
-            CardDivider()
             CardRow(icon: "computermouse", title: L("允许输入监控", "Allow Input Monitoring"),
                     help: L("罗技接收器上的鼠标，被 Logi Options+ 接管的按键要有「输入监控」权限才能读取。OpenTypeless 只读取按键，不更改鼠标的设置。",
                             "With a Logitech receiver, reading the buttons Logi Options+ has taken over needs Input Monitoring. OpenTypeless only reads them and never changes the mouse's settings.")) {

@@ -303,16 +303,19 @@ private final class LogitechInterface {
     deinit { buffer.deallocate() }
 
     func start(at time: TimeInterval) {
-        IOHIDDeviceRegisterInputReportCallback(device, buffer, size, { context, result, _, _, _, bytes, length in
+        // By the report's own time: read late by a busy main thread, it must still be the same click as the system's, which
+        // the event tap has heard meanwhile (`MouseButtonTracker.echoWindow`).
+        IOHIDDeviceRegisterInputReportWithTimeStampCallback(device, buffer, size, { context, result, _, _, _, bytes, length, stamp in
             guard result == kIOReturnSuccess, let context, length > 0 else { return }
+            let time = HotkeyPress.eventTime(Double(stamp) * MachTime.secondsPerTick, now: ProcessInfo.processInfo.systemUptime)
             Unmanaged<LogitechInterface>.fromOpaque(context).takeUnretainedValue().session
-                .receive(Array(UnsafeBufferPointer(start: bytes, count: length)), at: ProcessInfo.processInfo.systemUptime)
+                .receive(Array(UnsafeBufferPointer(start: bytes, count: length)), at: time)
         }, Unmanaged.passUnretained(self).toOpaque())
         session.discover(at: time)
     }
 
     func stop(at time: TimeInterval) {
         session.stop(at: time)
-        IOHIDDeviceRegisterInputReportCallback(device, buffer, size, nil, nil)
+        IOHIDDeviceRegisterInputReportWithTimeStampCallback(device, buffer, size, nil, nil)
     }
 }

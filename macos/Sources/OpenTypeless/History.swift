@@ -7,6 +7,11 @@ struct DictationRecord: Codable, Identifiable, Equatable {
         /// Stopped with Esc after `CancelPolicy.keepAfterSeconds`: transcribed but not inserted, kept for a day.
         case cancelled
 
+        /// One a newer version added reads as failed, as on Windows: its texts and its recording are there all the same.
+        init(from decoder: Decoder) throws {
+            self = Status(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .failed
+        }
+
         var pruningKind: HistoryPruning.Kind {
             switch self {
             case .recording, .processing: return .inProgress
@@ -26,6 +31,9 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     /// What went in when snippets changed the final text (see SnippetExpander); nil when the final text went in as it was.
     var insertedText: String?
     var error: String?
+    /// Why it failed, while that's something time can mend, and how often it was sent again by itself (see `AutoRetry`).
+    /// Nil for anything else, and for an entry from before this was kept: those wait for Re-transcribe.
+    var failure: AutoRetry.Mark?
     /// Per-chunk transcripts, so a retry only re-sends the chunks that failed.
     var chunkTexts: [Int: String] = [:]
     /// How the recording was cut into those chunks (`Chunker.layout`; nil before it was saved): a retry that cuts it
@@ -277,6 +285,11 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     /// Where a file's sound is written while it's read; renamed to `audioURL` once all of it is there.
     var partialAudioURL: URL { folder.appendingPathComponent("audio.partial.wav") }
     var hasAudio: Bool { FileManager.default.fileExists(atPath: audioURL.path) }
+    /// Its recording lacks some of what was said (see `HistoryLoading.isCutShort`).
+    var isRecordingCutShort: Bool {
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: audioURL.path))?[.size] as? NSNumber else { return false }
+        return HistoryLoading.isCutShort(recording: size.int64Value, duration: duration)
+    }
     /// History can play its recording (see RecordingPlayback).
     var isPlayable: Bool { RecordingPlayback.isPlayable(status: status.rawValue, hasAudio: hasAudio) }
 
@@ -323,10 +336,22 @@ enum HistoryRetention: String, CaseIterable, Identifiable {
 /// Writes History's records and the usage ledger off the main thread (docs/DESIGN.md §Persistence). Flushed at quit,
 /// after the session has saved what it was doing (see `AppDelegate.applicationWillTerminate`).
 enum AppDataWrites {
-    static let queue = WriteQueue(label: "OpenTypeless.AppDataWrites", onFailure: { url, error in
-        let failure = error as NSError
-        AppLog.info("storage", "couldn't write \(url.lastPathComponent) (\(failure.domain) \(failure.code))")
+    static let queue = WriteQueue(label: "OpenTypeless.AppDataWrites", onRetry: { url, error in
+        AppLog.info("storage", "trying again to write \(describe(url, error))")
+    }, onFailure: { url, error in
+        AppLog.info("storage", "couldn't write \(describe(url, error))")
+        // Its folder was deleted meanwhile: nothing was to be kept.
+        guard (error as? CocoaError)?.code != .fileNoSuchFile else { return }
+        Task { @MainActor in onCantSave?() }
     })
+
+    /// A write was given up, the disk full most likely.
+    @MainActor static var onCantSave: (() -> Void)?
+
+    private static func describe(_ url: URL, _ error: Error) -> String {
+        let failure = error as NSError
+        return "\(url.lastPathComponent) (\(failure.domain) \(failure.code))"
+    }
 }
 
 /// Where History's deleted dictations wait while their Undo lasts (WO-69, see `HistoryTrash`): `Trash` beside
@@ -529,22 +554,52 @@ final class HistoryStore: ObservableObject {
     private func load() {
         let started = ProcessInfo.processInfo.systemUptime
         let sessions = AppPaths.sessions
-        let others = AppLog.during("history.load") { () -> [String] in
+        let (others, unread) = AppLog.during("history.load") { () -> ([String], [String]) in
             let names = (try? FileManager.default.contentsOfDirectory(atPath: sessions.path)) ?? []
             let split = HistoryLoading.split(names)
-            var first = adopt(Self.read(split.first, in: sessions))
+            let read = Self.read(split.first, in: sessions)
+            var first = adopt(read.loaded)
             first.sort { $0.date > $1.date }
             records = first
-            return split.others
+            return (split.others, read.unavailable)
         }
         let firstPage = Self.milliseconds(since: started)
         guard !others.isEmpty else {
             finishLoading([], started: started, firstPage: firstPage)
+            readAgain(unread, attempt: 0)
             return
         }
         Task.detached(priority: .userInitiated) {
             let rest = HistoryStore.read(others, in: sessions)
-            await MainActor.run { HistoryStore.shared.finishLoading(rest, started: started, firstPage: firstPage) }
+            await MainActor.run {
+                HistoryStore.shared.finishLoading(rest.loaded, started: started, firstPage: firstPage)
+                HistoryStore.shared.readAgain(unread + rest.unavailable, attempt: 0)
+            }
+        }
+    }
+
+    /// The folders that couldn't be read at launch, something else holding their files, a few times more while the app runs
+    /// (`HistoryLoading.retryDelays`); one that still can't be is left alone until the next launch, never written over.
+    private func readAgain(_ names: [String], attempt: Int) {
+        guard !names.isEmpty else { return }
+        guard attempt < HistoryLoading.retryDelays.count else {
+            AppLog.info("storage", "history: \(names.count) folders couldn't be read, left as they are")
+            return
+        }
+        let sessions = AppPaths.sessions
+        Task.detached(priority: .utility) {
+            try? await Task.sleep(nanoseconds: UInt64(HistoryLoading.retryDelays[attempt] * 1_000_000_000))
+            let read = HistoryStore.read(names, in: sessions)
+            await MainActor.run {
+                let store = HistoryStore.shared
+                if !read.loaded.isEmpty {
+                    let known = Set(store.records.map(\.id))
+                    let more = store.adopt(read.loaded.filter { !known.contains($0.record.id) })
+                    store.records = (store.records + more).sorted { $0.date > $1.date }
+                    store.changeCount += 1
+                }
+                store.readAgain(read.unavailable, attempt: attempt + 1)
+            }
         }
     }
 
@@ -577,27 +632,94 @@ final class HistoryStore: ObservableObject {
     private struct Loaded {
         var record: DictationRecord
         var audioBytes: Int64
+        /// Made from the recording, its own record missing or damaged: to be saved.
+        var isRebuilt = false
     }
 
-    /// Reads and decodes the named folders' records, spread over the cores (any thread). A folder without a readable
-    /// record is left out, as before.
-    nonisolated private static func read(_ names: [String], in sessions: URL) -> [Loaded] {
-        HistoryLoading.concurrentMap(names) { name -> Loaded? in
+    private enum Found {
+        case loaded(Loaded)
+        /// To be looked at again (`readAgain`): the folder's name.
+        case unavailable(String)
+    }
+
+    /// Reads and decodes the named folders' records, spread over the cores (any thread), and names those to be looked at
+    /// again. What's done with a folder without a readable record is `HistoryLoading.action`'s to say; only such a folder
+    /// costs more than reading its record.
+    nonisolated private static func read(_ names: [String], in sessions: URL) -> (loaded: [Loaded], unavailable: [String]) {
+        let found = HistoryLoading.concurrentMap(names) { name -> Found? in
             let folder = sessions.appendingPathComponent(name, isDirectory: true)
-            guard let data = try? Data(contentsOf: folder.appendingPathComponent("session.json")) else { return nil }
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            guard let record = try? decoder.decode(DictationRecord.self, from: data) else { return nil }
-            let size = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("audio.wav").path)[.size]
-                as? NSNumber)?.int64Value ?? 0
-            return Loaded(record: record, audioBytes: size)
-        }.compactMap { $0 }
+            let state: HistoryLoading.RecordState
+            do {
+                let data = try Data(contentsOf: folder.appendingPathComponent("session.json"))
+                let decoder = JSONDecoder()
+                decoder.dateDecodingStrategy = .iso8601
+                if let record = try? decoder.decode(DictationRecord.self, from: data) {
+                    let size = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("audio.wav").path)[.size]
+                        as? NSNumber)?.int64Value ?? 0
+                    return .loaded(Loaded(record: record, audioBytes: size))
+                }
+                state = HistoryLoading.state(ofUndecodable: data)
+            } catch {
+                state = (error as? CocoaError)?.code == .fileReadNoSuchFile ? .missing : .unavailable
+            }
+            return recover(name, in: folder, record: state)
+        }
+        var loaded: [Loaded] = []
+        var unavailable: [String] = []
+        for case let item? in found {
+            switch item {
+            case let .loaded(one): loaded.append(one)
+            case let .unavailable(name): unavailable.append(name)
+            }
+        }
+        return (loaded, unavailable)
+    }
+
+    /// A folder whose record is missing, damaged or can't be read now: nil when it's left as it is.
+    nonisolated private static func recover(_ name: String, in folder: URL, record state: HistoryLoading.RecordState) -> Found? {
+        let files = FileManager.default
+        var isFolder: ObjCBool = false
+        // A file among the folders (.DS_Store) has no record to miss.
+        guard files.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else { return nil }
+        guard let children = try? files.contentsOfDirectory(atPath: folder.path),
+              // There after all: written since.
+              state != .missing || !children.contains("session.json") else { return .unavailable(name) }
+        var audioBytes: Int64?
+        var writtenAt: Date?
+        for sound in ["audio.wav", "audio.partial.wav"] where children.contains(sound) {
+            guard let attributes = try? files.attributesOfItem(atPath: folder.appendingPathComponent(sound).path),
+                  let size = (attributes[.size] as? NSNumber)?.int64Value else { return .unavailable(name) }
+            if sound == "audio.wav" { audioBytes = size }
+            let modified = attributes[.modificationDate] as? Date ?? .distantPast
+            writtenAt = max(writtenAt ?? .distantPast, modified)
+        }
+        let inUse = writtenAt.map { abs($0.timeIntervalSinceNow) < HistoryLoading.inUseSeconds } ?? false
+        let hasOthers = children.contains { !["audio.wav", "audio.partial.wav", "session.json"].contains($0) }
+        switch HistoryLoading.action(record: state, audioBytes: audioBytes, inUse: inUse, hasOthers: hasOthers) {
+        case .load, .leave:
+            return nil
+        case .retry:
+            return .unavailable(name)
+        case .removeEmpty:
+            try? files.removeItem(at: folder)
+            return nil
+        case .rebuild:
+            // Kept beside the new one; while it can't be moved, nothing takes its place.
+            if state == .damaged, SafeFile.moveAside(folder.appendingPathComponent("session.json")) == nil { return .unavailable(name) }
+            var record = DictationRecord(id: name, date: HistoryLoading.date(ofFolder: name, in: .current) ?? writtenAt ?? Date())
+            record.duration = HistoryLoading.seconds(ofRecording: audioBytes ?? 0)
+            record.status = .failed
+            return .loaded(Loaded(record: record, audioBytes: audioBytes ?? 0, isRebuilt: true))
+        }
     }
 
     /// Takes in records just read: their recordings' sizes, and a record still "recording"/"processing", which means
-    /// the app quit mid-way; the audio is on disk, so it's surfaced as failed and retryable.
+    /// the app quit mid-way; the audio is on disk, so it's surfaced as failed and retryable. So is one made from its
+    /// recording, which is saved now.
     private func adopt(_ loaded: [Loaded]) -> [DictationRecord] {
-        loaded.map { item in
+        let rebuilt = loaded.count(where: \.isRebuilt)
+        if rebuilt > 0 { AppLog.info("storage", "history: \(rebuilt) records made again from their recordings") }
+        return loaded.map { item in
             var record = item.record
             if record.status.pruningKind != .inProgress { audioSizes[record.id] = item.audioBytes }
             if record.status == .recording || record.status == .processing {
@@ -605,6 +727,9 @@ final class HistoryStore: ObservableObject {
                 // Quit while a file was still being read: what was read of it is no use.
                 if record.isFile && !record.hasAudio { try? FileManager.default.removeItem(at: record.partialAudioURL) }
                 record.error = FileTranscription.interruptedMessage(isFile: record.isFile, hasAudio: record.hasAudio)
+                save(record)
+            } else if item.isRebuilt {
+                record.error = FileTranscription.interruptedMessage(isFile: false, hasAudio: true)
                 save(record)
             }
             return record

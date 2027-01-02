@@ -287,8 +287,8 @@ public static class CustomModes
         var trimmed = TrimmedName(name);
         if (trimmed.Length == 0) return CustomModeProblem.NoName;
         if (TextMetrics.CharacterCount(trimmed) > NameLimit) return CustomModeProblem.NameTooLong;
-        var lowered = trimmed.ToLowerInvariant();
-        if (others.Any(mode => TrimmedName(mode.Name).ToLowerInvariant() == lowered)) return CustomModeProblem.Duplicate;
+        var lowered = KeyFold.Lower(trimmed);
+        if (others.Any(mode => KeyFold.Lower(TrimmedName(mode.Name)) == lowered)) return CustomModeProblem.Duplicate;
         return null;
     }
 
@@ -676,7 +676,7 @@ public static class CustomModes
                                                         IEnumerable<string>? starred = null)
     {
         var clock = Stopwatch.StartNew();
-        var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false);
+        var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false, LongestWait: RetryPolicy.CleanUpLongestWait);
         HedgedPolishResult answer;
         try
         {

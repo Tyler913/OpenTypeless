@@ -25,6 +25,8 @@ public abstract record HudPhase
     public sealed record Answer(string Text) : HudPhase;
     /// <summary>This month's spend has reached a share of the monthly limit, or the limit (see <see cref="SpendLimit"/>).</summary>
     public sealed record Spending(SpendReminder Reminder) : HudPhase;
+    /// <summary>How many dictations that had failed were transcribed by themselves (see <see cref="AutoRetry"/>): their text is in History.</summary>
+    public sealed record Recovered(int Count) : HudPhase;
     /// <summary>
     /// What may be wrong with a mode's answer that went in (WO-205, <see cref="ModeAnswerCheck"/>). A click opens History on
     /// the dictation <c>Record</c>, its comparison open (WO-219).

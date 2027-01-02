@@ -18,14 +18,16 @@ import Testing
         var state = 1
         for segment in segments {
             let count = AudioFormat.sampleCount(forSeconds: (segment["seconds"] as! NSNumber).doubleValue)
-            let amplitude = (segment["amplitude"] as? NSNumber)?.doubleValue ?? 0
+            let amplitude = ((segment["amplitude"] ?? segment["noise"]) as? NSNumber)?.doubleValue ?? 0
+            let tones = (segment["tones"] as? [[NSNumber]] ?? []).map { ($0[0].doubleValue, $0[1].doubleValue) }
             for i in 0..<count {
                 switch segment["kind"] as! String {
                 case "tone":
                     samples.append(Int16(amplitude * sin(Double(i) * 0.2)))
-                case "noise":
+                case "noise", "mix":
                     state = (state * 1_103_515_245 + 12345) % 2_147_483_648
-                    samples.append(Int16(amplitude * (2.0 * Double(state) / 2_147_483_648 - 1)))
+                    let noise = amplitude * (2.0 * Double(state) / 2_147_483_648 - 1)
+                    samples.append(Int16(tones.reduce(noise) { $0 + $1.0 * sin(Double(i) * $1.1) }))
                 default:
                     samples.append(0)
                 }
@@ -38,6 +40,13 @@ import Testing
         for item in try Self.cases()["trim"] as! [[String: Any]] {
             let (start, end) = VoiceActivity.speechBounds(Self.signal(item["segments"] as! [[String: Any]]))
             #expect(start == item["start"] as! Int && end == item["end"] as! Int, "\(item["name"]!): got \(start)…\(end)")
+        }
+    }
+
+    @Test func steadyNoiseMatchesSharedCases() throws {
+        for item in try Self.cases()["steadyNoise"] as! [[String: Any]] {
+            let audio = Self.signal(item["segments"] as! [[String: Any]])
+            #expect(VoiceActivity.isSteadyNoise(audio) == item["expected"] as! Bool, "\(item["name"]!)")
         }
     }
 

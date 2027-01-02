@@ -48,7 +48,7 @@ public sealed record AppProfile
     /// </summary>
     public static string MatchKey(string app)
     {
-        var key = app.Trim().ToLowerInvariant();
+        var key = KeyFold.Lower(app.Trim());
         return key.EndsWith(".exe", StringComparison.Ordinal) ? key[..^4] : key;
     }
 

@@ -98,11 +98,19 @@ public static class NetworkStatus
     private static volatile bool _down;
     private static int _started;
 
+    /// <summary>The network changed: up or down, another Wi-Fi, a VPN. Raised on a background thread.</summary>
+    public static event Action? Changed;
+
     /// <summary>Starts watching, once (at launch).</summary>
     public static void Start()
     {
         if (Interlocked.Exchange(ref _started, 1) == 1) return;
-        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += (_, args) => _down = !args.IsAvailable;
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += (_, args) =>
+        {
+            _down = !args.IsAvailable;
+            Changed?.Invoke();
+        };
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => Changed?.Invoke();
         _ = Task.Run(() =>
         {
             try

@@ -13,21 +13,34 @@ public sealed partial class ApiClient : ISpeechTranscriber
 {
     public ProviderEndpoint Endpoint { get; }
     private readonly HttpClient _http;
+    private readonly RateLimitCooldown _cooldown;
 
-    public ApiClient(ProviderEndpoint endpoint, HttpClient? http = null)
+    public ApiClient(ProviderEndpoint endpoint, HttpClient? http = null, RateLimitCooldown? cooldown = null)
     {
         Endpoint = endpoint;
         _http = http ?? SharedHttp;
+        _cooldown = cooldown ?? RateLimitCooldown.Shared;
     }
 
-    /// <summary>One client for the whole app so connections are reused across chunks.</summary>
-    internal static readonly HttpClient SharedHttp = new(new SocketsHttpHandler
+    /// <summary>
+    /// A server that can't be connected to within 10 s won't be: the request fails as a network error, and is retried or
+    /// goes to the backup. An HTTP/2 connection that went dead under a request (another Wi-Fi, a VPN going up) is found out
+    /// by a ping after 8 s without a byte, unanswered for 5 s; otherwise every request to that host is handed the dead
+    /// connection and waits out its own timeout. An idle connection is never pinged.
+    /// </summary>
+    internal static SocketsHttpHandler NewHandler(int maxConnections) => new()
     {
-        MaxConnectionsPerServer = 6,
+        MaxConnectionsPerServer = maxConnections,
         PooledConnectionIdleTimeout = TimeSpan.FromSeconds(60),
-        ConnectTimeout = TimeSpan.FromSeconds(30),
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        KeepAlivePingDelay = TimeSpan.FromSeconds(8),
+        KeepAlivePingTimeout = TimeSpan.FromSeconds(5),
+        KeepAlivePingPolicy = HttpKeepAlivePingPolicy.WithActiveRequests,
         AutomaticDecompression = DecompressionMethods.All,
-    })
+    };
+
+    /// <summary>One client for the whole app so connections are reused across chunks.</summary>
+    internal static readonly HttpClient SharedHttp = new(NewHandler(6))
     {
         // Hard caps are enforced per request by `Timeouts.WithTimeout` and idle timers.
         Timeout = System.Threading.Timeout.InfiniteTimeSpan,
@@ -39,13 +52,7 @@ public sealed partial class ApiClient : ISpeechTranscriber
     /// </summary>
     public static ApiClient ForFiles(ProviderEndpoint endpoint) => new(endpoint, FileHttp);
 
-    internal static readonly HttpClient FileHttp = new(new SocketsHttpHandler
-    {
-        MaxConnectionsPerServer = FileTranscription.MaxConnectionsPerHost,
-        PooledConnectionIdleTimeout = TimeSpan.FromSeconds(60),
-        ConnectTimeout = TimeSpan.FromSeconds(30),
-        AutomaticDecompression = DecompressionMethods.All,
-    })
+    internal static readonly HttpClient FileHttp = new(NewHandler(FileTranscription.MaxConnectionsPerHost))
     {
         Timeout = System.Threading.Timeout.InfiniteTimeSpan,
     };
@@ -184,9 +191,20 @@ public sealed partial class ApiClient : ISpeechTranscriber
         return null;
     }
 
+    /// <summary>
+    /// The text of the first <paramref name="maxBytes"/> bytes (at most three fewer, so a character isn't cut in two); null
+    /// when it isn't UTF-8.
+    /// </summary>
     internal static string? Utf8Prefix(ReadOnlySpan<byte> data, int maxBytes)
     {
-        var slice = data.Length > maxBytes ? data[..maxBytes] : data;
+        var end = data.Length;
+        if (end > maxBytes)
+        {
+            end = maxBytes;
+            // 10xxxxxx goes on with the character before it.
+            while (end > Math.Max(0, maxBytes - 3) && (data[end] & 0xC0) == 0x80) end--;
+        }
+        var slice = data[..end];
         try
         {
             return new UTF8Encoding(false, true).GetString(slice);
@@ -196,6 +214,16 @@ public sealed partial class ApiClient : ISpeechTranscriber
             return null;
         }
     }
+
+    /// <summary>The error a failed response is, with how long it asks to be left alone for.</summary>
+    internal static ApiException Failure(HttpStatusCode status, ReadOnlySpan<byte> data, double? retryAfter) =>
+        ApiException.Http(HttpStatus((int)status, data), ErrorMessage(data), retryAfter);
+
+    /// <summary>
+    /// Whether an answer that came as a success holds an error after all. Some servers send the field with every answer,
+    /// null when nothing went wrong.
+    /// </summary>
+    internal static bool CarriesError(JsonObject answer) => answer["error"] is not null || answer["err_code"] is not null;
 
     internal static bool IsSuccess(HttpStatusCode status) => (int)status is >= 200 and < 300;
 }
@@ -218,17 +246,42 @@ public sealed partial class ApiClient
     public async Task<TranscriptionResult> TranscribeDetailed(byte[] wav, TranscriptionOptions options, double timeout,
                                                               CancellationToken cancellationToken = default)
     {
+        if (!HasVocabularyHints(options)) return await TranscribeOnce(wav, options, timeout, cancellationToken).ConfigureAwait(false);
+        var plain = options with { Vocabulary = null };
+        var key = HintsKey(options);
+        if (RefusedHints.ContainsKey(key)) return await TranscribeOnce(wav, plain, timeout, cancellationToken).ConfigureAwait(false);
         try
         {
             return await TranscribeOnce(wav, options, timeout, cancellationToken).ConfigureAwait(false);
         }
-        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422 && HasVocabularyHints(options))
+        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422)
         {
             // A provider that stopped taking the hints mustn't stop dictation: the same request without them. (A field that
             // fails validation is a 422 at ElevenLabs.)
-            return await TranscribeOnce(wav, options with { Vocabulary = null }, timeout, cancellationToken).ConfigureAwait(false);
+            var result = await TranscribeOnce(wav, plain, timeout, cancellationToken).ConfigureAwait(false);
+            // It was the hints, then, and the refusal says so: the next chunks go without them at once.
+            if (VocabularyHints.StyleFor(Endpoint.Id, options.Model) is { } style && VocabularyHints.IsNamed(error.Detail, style))
+            {
+                RefusedHints.TryAdd(key, 0);
+            }
+            return result;
         }
     }
+
+    /// <summary>
+    /// The hints a provider's model turned down, kept until the app quits, so that not every chunk is uploaded twice. With
+    /// the words themselves: it may have been one of them, and with another list they're tried again.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> RefusedHints = new();
+
+    private string HintsKey(TranscriptionOptions options) =>
+        string.Join("\n", VocabularyHints.Terms(options.Vocabulary).Prepend(BareKey(options.Model)));
+
+    /// <summary>The terms a request with <paramref name="options"/> is sent as a <c>prompt</c> (see <see cref="VocabularyHints.PromptedTerms"/>).</summary>
+    internal List<string> PromptedTerms(TranscriptionOptions options) =>
+        HasVocabularyHints(options) && !RefusedHints.ContainsKey(HintsKey(options))
+            ? VocabularyHints.PromptedTerms(Endpoint.Id, options.Model, options.Vocabulary)
+            : [];
 
     internal bool HasVocabularyHints(TranscriptionOptions options) => Endpoint.Id.SttFormat() == SttFormat.OpenRouterJson
         ? VocabularyHints.OpenRouterProvider(options.Model, options.Vocabulary) != null
@@ -288,16 +341,16 @@ public sealed partial class ApiClient
                                                               CancellationToken cancellationToken)
     {
         var request = TranscriptionRequest(wav, options); // throws a missing-key error before any network activity
-        var (status, data) = await Timeouts.WithTimeout(timeout, async ct =>
+        var (status, data, retryAfter) = await Timeouts.WithTimeout(timeout, async ct =>
         {
             using (request)
             using (var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false))
             {
-                return (response.StatusCode, await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false));
+                return (response.StatusCode, await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false), RetryAfterHeader.Seconds(response));
             }
         }, cancellationToken).ConfigureAwait(false);
 
-        if (!IsSuccess(status)) throw ApiException.Http(HttpStatus((int)status, data), ErrorMessage(data));
+        if (!IsSuccess(status)) throw Failure(status, data, retryAfter);
         return ParseTranscription(data, Endpoint.Id.SttFormat());
     }
 
@@ -316,7 +369,7 @@ public sealed partial class ApiClient
             if (format == SttFormat.Multipart && text != null && !text.StartsWith('<')) return new TranscriptionResult(text, null);
             throw ApiException.BadResponse(Utf8Prefix(data, 200) ?? "");
         }
-        if (obj.ContainsKey("error") || obj.ContainsKey("err_code"))
+        if (CarriesError(obj))
         {
             // Some upstream failures arrive as 200 + error body.
             throw ApiException.Http(ErrorStatus(data) ?? 502, ErrorMessage(data));
@@ -339,9 +392,29 @@ public sealed partial class ApiClient
         throw ApiException.BadResponse("missing \"text\" field");
     }
 
+    /// <summary>A chunk with at most this much audio is usually answered within two seconds.</summary>
+    internal const double ShortChunkSeconds = 10;
+
     /// <summary>
-    /// Per-attempt timeout scales with chunk length but stays under the ~60 s upstream limit for typical
-    /// chunks; retries cover transient provider/network failures.
+    /// How long one attempt may take. It scales with the chunk's length but stays under the ~60 s upstream limit for typical
+    /// chunks. The first attempt at a short chunk gives up sooner, when another follows: an answer still missing then is
+    /// stuck, and asking again beats waiting. Not at a server of the user's own (<paramref name="local"/>), which may be
+    /// loading its model. The cases are in <c>testdata/network-cases.json</c>, read by both test suites.
+    /// </summary>
+    internal static double TranscriptionTimeout(double audioSeconds, int attempt, int maxAttempts, bool local) =>
+        attempt == 1 && maxAttempts > 1 && !local && audioSeconds <= ShortChunkSeconds
+            ? 15 : Math.Max(30, Math.Min(90, audioSeconds * 2 + 15));
+
+    /// <summary>Whether the server may be one of the user's own, on this computer or nearby.</summary>
+    internal bool MayBeLocal => Endpoint.Id is ProviderId.Ollama or ProviderId.LMStudio or ProviderId.Custom
+                                || OfflineFallback.IsLocalHost(Endpoint.BaseUrl.Host);
+
+    /// <summary>Whether requests for the options' model are held back by the provider's rate limit (see <see cref="RateLimitCooldown"/>).</summary>
+    public bool IsHeldBack(TranscriptionOptions options) => _cooldown.Remaining(RateLimitCooldown.Key(Endpoint, options.Model)) != null;
+
+    /// <summary>
+    /// One chunk, each attempt within <see cref="TranscriptionTimeout"/>; retries cover transient provider/network failures,
+    /// and every attempt waits out the provider's rate limit first (see <see cref="RateLimitCooldown"/>).
     /// </summary>
     public async Task<string> TranscribeWithRetry(short[] samples, TranscriptionOptions options, RetryPolicy? policy = null,
                                                   Action<int, ApiException>? onRetry = null, CancellationToken cancellationToken = default) =>
@@ -354,15 +427,28 @@ public sealed partial class ApiClient
     {
         var wav = Wav.Encode(samples);
         var seconds = AudioFormat.Seconds(samples.Length);
-        var timeout = Math.Max(30, Math.Min(90, seconds * 2 + 15));
+        var retries = policy ?? new RetryPolicy();
+        var local = MayBeLocal;
+        var held = RateLimitCooldown.Key(Endpoint, options.Model);
         var provider = Endpoint.Id.RawValue();
         void Logged(int attempt, ApiException error)
         {
             NetLog.Write(NetLog.RetryLine("stt", provider, options.Model, attempt + 1, error));
             onRetry?.Invoke(attempt, error);
         }
-        var result = await (policy ?? new RetryPolicy()).Run((_, ct) => TranscribeDetailed(wav, options, timeout, ct), Logged, cancellationToken)
-            .ConfigureAwait(false);
+        var result = await retries.Run(async (attempt, ct) =>
+        {
+            await _cooldown.WaitOut(held, retries.LongestWait, ct).ConfigureAwait(false);
+            try
+            {
+                return await TranscribeDetailed(wav, options, TranscriptionTimeout(seconds, attempt, retries.MaxAttempts, local), ct).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                _cooldown.Note(held, ApiException.From(error), retries.Backoff(attempt));
+                throw;
+            }
+        }, Logged, cancellationToken).ConfigureAwait(false);
         return result with { Usage = (result.Usage ?? new RequestUsage(Estimated: true)).WithAudioSeconds(seconds) };
     }
 }

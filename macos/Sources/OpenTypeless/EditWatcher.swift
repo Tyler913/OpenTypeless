@@ -14,7 +14,7 @@ import TypelessCore
 /// or after two minutes. Only the state at that point is compared, never a half-finished edit.
 ///
 /// Everything asked of the app, finding its field included, is asked on a queue of its own, never the main thread: the app
-/// may be slow to answer, and the main thread carries the hotkey's event tap and the HUD. One read runs at a time; asks that
+/// may be slow to answer, and the main thread carries the hotkey's answer and the HUD. One read runs at a time; asks that
 /// come while it runs are folded into one more read after it (as the Windows app's watcher does).
 @MainActor
 final class EditWatcher {

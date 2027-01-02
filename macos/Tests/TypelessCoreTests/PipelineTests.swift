@@ -8,6 +8,8 @@ final class MockOpenRouter: URLProtocol {
     nonisolated(unsafe) static var handler: ((URLRequest, Data) -> (Int, Data))?
     /// Seconds to hold a response back (answered later on another queue, so other requests aren't held up).
     nonisolated(unsafe) static var delay: ((Data) -> TimeInterval)?
+    /// Header fields a response with this status carries; none when unset.
+    nonisolated(unsafe) static var headers: ((Int) -> [String: String])?
     nonisolated(unsafe) static var lock = NSLock()
     private var stopped = false
 
@@ -40,7 +42,8 @@ final class MockOpenRouter: URLProtocol {
     }
 
     private func respond(_ status: Int, _ data: Data) {
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
+                                       headerFields: MockOpenRouter.headers?(status))!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
@@ -153,6 +156,9 @@ final class KeepAliveServer: URLProtocol {
             #expect(failure.partialText == "第一段")
             #expect(chunkCount >= 2 && failure.failedChunks == Array(1..<chunkCount))
             #expect(pipeline.completedTranscripts() == [0: "第一段"])
+            // What each of them failed with, for sending it again by itself (see `AutoRetry`).
+            #expect(failure.errors.count == failure.failedChunks.count)
+            #expect(AutoRetry.mark(errors: failure.errors, before: nil, now: Date())?.cause == "server")
         }
     }
 
@@ -166,7 +172,8 @@ final class KeepAliveServer: URLProtocol {
         let pipeline = TranscriptionPipeline(client: client, options: .init(model: "m"),
                                              policy: RetryPolicy(maxAttempts: 4, baseDelay: 0.01))
         pipeline.append(speech(seconds: 5))
-        await #expect(throws: PipelineFailure.self) { try await pipeline.finish() }
+        let failure = await #expect(throws: PipelineFailure.self) { try await pipeline.finish() }
+        #expect(AutoRetry.mark(errors: failure?.errors ?? [], before: nil, now: Date()) == nil)
         // Permanent errors are neither retried nor re-sent in the final round.
         #expect(calls == 1)
     }

@@ -202,6 +202,32 @@ import Testing
         #expect(CalendarDay(year: 2026, month: 1, day: 2).key == "2026-01-02")
     }
 
+    @Test func daysAreGregorianWhateverTheMacsCalendar() throws {
+        // 2026-09-28 in UTC; still the 27th in New York.
+        let date = Date(timeIntervalSince1970: 1_790_557_200)
+        #expect(CalendarDay(date, in: TimeZone(identifier: "UTC")!).key == "2026-09-28")
+        #expect(CalendarDay(date, in: TimeZone(identifier: "America/New_York")!).key == "2026-09-27")
+
+        // Days an earlier version kept in the Mac's own calendar are read as the days they were.
+        let now = Date(timeIntervalSince1970: 1_798_848_000) // 2027-01-02
+        func keys(_ days: [String], _ calendar: Calendar.Identifier) throws -> [String: Int] {
+            let stored = days.enumerated().map { #""\#($0.element)": {"words": \#($0.offset + 1), "dictations": 1, "seconds": 2}"# }
+            let data = Data((#"{"version": 1, "days": {"# + stored.joined(separator: ",") + "}}").utf8)
+            return try #require(UsageLedger(storedData: data, calendar: Calendar(identifier: calendar), now: now)).days.mapValues(\.words)
+        }
+        #expect(try keys(["2569-09-28"], .buddhist) == ["2026-09-28": 1])
+        #expect(try keys(["0008-09-28"], .japanese) == ["2026-09-28": 1])
+        #expect(try keys(["1448-07-24"], .islamicUmmAlQura) == ["2027-01-02": 1])
+        #expect(try keys(["0115-09-28"], .republicOfChina) == ["2026-09-28": 1])
+        // The same day under both keys is one day.
+        #expect(try keys(["2569-09-28", "2026-09-28"], .buddhist) == ["2026-09-28": 3])
+        // Not certain: another calendar than the Mac's now, a year that could be Gregorian, a day still to come, leap months.
+        #expect(try keys(["2569-09-28"], .gregorian) == ["2569-09-28": 1])
+        #expect(try keys(["2019-01-18"], .ethiopicAmeteMihret) == ["2019-01-18": 1])
+        #expect(try keys(["2571-09-28"], .buddhist) == ["2571-09-28": 1])
+        #expect(try keys(["0043-05-12"], .chinese) == ["0043-05-12": 1])
+    }
+
     @Test func ledgerTotalsByDayAndMonth() {
         var ledger = UsageLedger()
         let today = CalendarDay(year: 2026, month: 9, day: 28)

@@ -23,8 +23,45 @@ public enum VoiceActivity {
     /// The level above which a frame is speech, given the levels of the frames around it.
     public static func threshold(_ levels: [Float]) -> Float {
         guard !levels.isEmpty else { return minimumThreshold }
+        return min(max(2 * floor(levels), minimumThreshold), maximumThreshold)
+    }
+
+    /// The level of the quietest tenth of the frames: the room's noise. 0 without any.
+    static func floor(_ levels: [Float]) -> Float {
+        guard !levels.isEmpty else { return 0 }
         var copy = levels
-        return min(max(2 * nthSmallest(&copy, copy.count / 10), minimumThreshold), maximumThreshold)
+        return nthSmallest(&copy, copy.count / 10)
+    }
+
+    /// How long a noise has to go on evenly to be taken for one: no word is held so level for a second.
+    private static let steadyFrames = 34
+    /// What a sound as loud as the room adds to the room's level (√2): nothing in a steady noise stands out even that much.
+    private static let steadyRatio: Float = 1.414
+
+    /// Whether `samples` are an even noise and nothing else (a fan, hiss), which models make text up from. Stricter than not
+    /// being speech by `threshold`, which somebody speaking softly in a noisy room can stay under all along: here every
+    /// frame is about as loud as the quietest ones, in the sound as it is and in its treble (the difference from sample to
+    /// sample), where a voice stands out over a rumble. What can't be told apart isn't steady.
+    public static func isSteadyNoise(_ samples: [Int16]) -> Bool {
+        let frames = samples.count / frameSamples
+        guard frames >= steadyFrames else { return false }
+        var levels: [Float] = []
+        levels.reserveCapacity(frames)
+        for frame in 0..<frames {
+            let level = AudioLevel.rms(samples[frame * frameSamples..<(frame + 1) * frameSamples])
+            // Nearly every chunk leaves here, at its first word.
+            guard level <= maximumThreshold else { return false }
+            levels.append(level)
+        }
+        guard levels.allSatisfy({ [threshold = threshold(levels)] in $0 <= threshold }), isSteady(levels) else { return false }
+        var treble = [Int16](repeating: 0, count: frames * frameSamples)
+        for i in 1..<treble.count { treble[i] = Int16(clamping: Int(samples[i]) - Int(samples[i - 1])) }
+        return isSteady(frameLevels(treble))
+    }
+
+    private static func isSteady(_ levels: [Float]) -> Bool {
+        let floor = floor(levels)
+        return floor > 0 && levels.allSatisfy { $0 <= steadyRatio * floor }
     }
 
     /// The value sorting would put at `k`, found by selection instead (reorders `values`): the pause tracker asks for

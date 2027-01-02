@@ -9,6 +9,8 @@ namespace OpenTypeless.Audio;
 public sealed record MicrophoneInfo(string Id, string Name, bool IsVirtual)
 {
     public string Label => IsVirtual ? Name + L("（虚拟）", " (virtual)") : Name;
+    /// <summary>What it's attached by ("usb", "bthhfenum", "hdaudio", "root" for a virtual one), for the log, which never has its name.</summary>
+    public string Bus { get; init; } = "";
 }
 
 /// <summary>
@@ -35,8 +37,18 @@ public sealed class AudioRecorder
     private volatile bool _isRecording;
     public bool IsRecording => _isRecording;
 
-    /// <summary>The input to use, by endpoint ID; null (or a device that isn't active) means the default input.</summary>
+    /// <summary>The input to use, by endpoint ID; null means the default input.</summary>
     public string? DeviceId { get; set; }
+
+    /// <summary>
+    /// What stands in for <see cref="DeviceId"/> while it isn't active, newest first (see <see cref="MicrophoneChoice"/>);
+    /// with none of these active either, the default input.
+    /// </summary>
+    public IReadOnlyList<string> StandInIds { get; set; } = Array.Empty<string>();
+
+    private volatile string? _openedDeviceId;
+    /// <summary>The input the stream was last opened on; null when Windows didn't say.</summary>
+    public string? OpenedDeviceId => _openedDeviceId;
 
     private Thread? _thread;
     private volatile CaptureContext? _capture;
@@ -50,7 +62,20 @@ public sealed class AudioRecorder
         public readonly AutoResetEvent Wake = new(false);
         public volatile bool StopRequested;
         public volatile bool ReopenRequested;
+        /// <summary>When the stop was asked for (<see cref="Environment.TickCount64"/>): its time limit covers all of it.</summary>
+        public long StopBegan;
+        /// <summary>Everything captured has been handed over; only the device is left to close.</summary>
+        public readonly TaskCompletionSource Delivered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
+
+    /// <summary>How long a stop may take, in milliseconds.</summary>
+    private const long StopTimeout = 2000;
+
+    /// <summary>The dictation whose audio is watched (see <see cref="BeginWatch"/>), by number; 0 for none.</summary>
+    private volatile int _watching;
+    private int _watches;
+    /// <summary>Whether that dictation, ending now, lacks some of what was said (<see cref="CaptureWatch.MissesSome"/>).</summary>
+    private volatile bool _incomplete;
 
     /// <summary>Tries after the first failed reopen: right after an unplug the next device is often not ready yet.</summary>
     private const int ReopenRetries = 3;
@@ -73,6 +98,8 @@ public sealed class AudioRecorder
             }
             finally
             {
+                // However it ended, nothing more comes.
+                capture.Delivered.TrySetResult();
                 // What capturing costs, for the measurements (SoakMeasure): a GetThreadTimes as the thread ends.
                 ThreadCpu.CaptureEnded();
             }
@@ -110,7 +137,33 @@ public sealed class AudioRecorder
             throw;
         }
         _isRecording = true;
-        AppLog.Info("audio", $"started in {Environment.TickCount64 - begun} ms, " + (DeviceId is null ? "default input" : "chosen input"));
+        AppLog.Info("audio", $"started in {Environment.TickCount64 - begun} ms, "
+            + (DeviceId is not { } chosenId ? "default input"
+               : OpenedDeviceId is not { } openedId || openedId == chosenId ? "chosen input"
+               : StandInIds.Contains(openedId) ? "chosen input missing, one chosen before" : "chosen input missing, default"));
+    }
+
+    /// <summary>
+    /// The first half of <see cref="Stop"/>: everything captured so far has been delivered through <see cref="OnSamples"/>
+    /// on return, while the device is still closing (a Bluetooth one can take a moment), so the last of the audio can be
+    /// sent before that's waited for. <see cref="Stop"/> must follow.
+    /// </summary>
+    public void DeliverRest()
+    {
+        _isRecording = false;
+        if (_thread is null || _capture is not { } capture) return;
+        AskToStop(capture);
+        using (AppLog.During("audio.stop")) capture.Delivered.Task.Wait(TimeSpan.FromMilliseconds(StopTimeout));
+    }
+
+    private static void AskToStop(CaptureContext capture)
+    {
+        if (!capture.StopRequested)
+        {
+            capture.StopBegan = Environment.TickCount64;
+            capture.StopRequested = true;
+        }
+        capture.Wake.Set();
     }
 
     /// <summary>
@@ -121,15 +174,84 @@ public sealed class AudioRecorder
     {
         _isRecording = false;
         if (_thread is not { } thread || _capture is not { } capture) return;
-        capture.StopRequested = true;
-        capture.Wake.Set();
+        AskToStop(capture);
+        var left = Math.Max(0, StopTimeout - (Environment.TickCount64 - capture.StopBegan));
         // A thread that doesn't finish in time may still use its event: it isn't disposed under it.
         bool joined;
-        using (AppLog.During("audio.stop")) joined = thread.Join(TimeSpan.FromSeconds(2));
+        using (AppLog.During("audio.stop")) joined = thread.Join(TimeSpan.FromMilliseconds(left));
         if (joined) capture.Wake.Dispose();
         else AppLog.Info("audio", "stop not answering after 2000 ms: left to finish on its own");
         _thread = null;
         _capture = null;
+    }
+
+    /// <summary>
+    /// A dictation records from now on: whether the microphone delivers what it should is looked at twice a second until
+    /// <see cref="EndWatch"/> (see <see cref="CaptureWatch"/>), and a microphone that doesn't is opened again, once.
+    /// </summary>
+    public void BeginWatch()
+    {
+        _incomplete = false;
+        _watching = ++_watches;
+    }
+
+    /// <summary>The dictation has its audio. True when the microphone dropped some of it and opening it again hadn't helped by now.</summary>
+    public bool EndWatch()
+    {
+        _watching = 0;
+        return _incomplete;
+    }
+
+    /// <summary>What the capture thread keeps for the watch. It looks from the thread's own loop, so nothing wakes for it.</summary>
+    private sealed class Watcher(AudioRecorder owner)
+    {
+        private const double Every = 0.5;
+        private int _number;
+        private CaptureWatch? _watch;
+        private long _samples;
+        private double? _lastBlock;
+        private double _next;
+
+        private static double Now => Environment.TickCount64 / 1000.0;
+
+        public void Heard(int samples)
+        {
+            if (samples <= 0) return;
+            _samples += samples;
+            _lastBlock = Now;
+            // The microphone opened again delivers.
+            if (_watch is { Reopened: true } watch && !watch.MissesSome(_lastBlock) && owner._watching == _number) owner._incomplete = false;
+        }
+
+        public void Reopened() => _watch?.Restart(Now);
+
+        /// <summary>Whether the microphone is to be opened again.</summary>
+        public bool AsksToReopen()
+        {
+            var now = Now;
+            var number = owner._watching;
+            if (number != _number)
+            {
+                _number = number;
+                _watch = number == 0 ? null : new CaptureWatch(now);
+                _next = now + Every;
+            }
+            if (_watch is not { } watch || now < _next) return false;
+            _next = now + Every;
+            switch (watch.Check(now, _samples, _lastBlock))
+            {
+                case CaptureWatch.Verdict.Reopen:
+                    AppLog.Info("audio", "the microphone isn't delivering what it should: opening it again");
+                    if (owner._watching == number) owner._incomplete = true;
+                    return true;
+                case CaptureWatch.Verdict.Incomplete:
+                    AppLog.Info("audio", "the microphone still isn't delivering what it should");
+                    if (owner._watching == number) owner._incomplete = true;
+                    return false;
+                default:
+                    return false;
+            }
+        }
     }
 
     private void CaptureLoop(CaptureContext capture, TaskCompletionSource started)
@@ -141,19 +263,32 @@ public sealed class AudioRecorder
             PlayTestAudio(testAudio, capture, started);
             return;
         }
-        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+        IMMDeviceEnumerator enumerator;
         var notifications = new DeviceNotifications(this);
-        enumerator.RegisterEndpointNotificationCallback(notifications);
+        try
+        {
+            enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+            enumerator.RegisterEndpointNotificationCallback(notifications);
+        }
+        catch (Exception error)
+        {
+            // No audio service to ask: the start fails and says so. Uncaught on this thread, it would end the app.
+            started.TrySetException(error);
+            return;
+        }
         var pending = new List<short>(2048);
+        var watcher = new Watcher(this);
         try
         {
             var first = true;
             while (!capture.StopRequested)
             {
                 Stream? stream;
+                // Before opening, not after: a change that comes meanwhile is looked at below.
+                capture.ReopenRequested = false;
                 try
                 {
-                    stream = first ? Stream.Open(enumerator, capture.Wake, DeviceId) : Reopen(enumerator, capture);
+                    stream = first ? Stream.Open(enumerator, capture.Wake, DeviceId, StandInIds) : Reopen(enumerator, capture);
                 }
                 catch (Exception error)
                 {
@@ -171,25 +306,47 @@ public sealed class AudioRecorder
                     return;
                 }
                 if (stream == null) break; // stopped while waiting to retry
+                if (ReferenceEquals(_capture, capture)) _openedDeviceId = stream.Id;
                 if (first && !started.TrySetResult())
                 {
                     // Start gave up waiting (it timed out) and may have started another capture since.
                     stream.Dispose();
                     return;
                 }
+                if (!first) watcher.Reopened();
                 first = false;
-                capture.ReopenRequested = false;
 
                 try
                 {
-                    while (!capture.StopRequested && !capture.ReopenRequested)
+                    while (!capture.StopRequested)
                     {
                         capture.Wake.WaitOne(100);
+                        var held = pending.Count;
                         stream.Drain(pending);
+                        watcher.Heard(pending.Count - held);
                         // ~40 ms blocks: small enough for a lively level meter, like the macOS tap size.
                         if (pending.Count >= 640) Flush(pending);
+                        if (capture.ReopenRequested)
+                        {
+                            capture.ReopenRequested = false;
+                            // Only when another input is to be recorded from now. Opening one can itself bring a notice
+                            // (a headset's microphone coming up), and opening again for each would never end (macOS: see
+                            // CaptureRestartPolicy). The open one going away ends the loop by itself, in Drain.
+                            if (Stream.Target(enumerator, DeviceId, StandInIds) is { } target && target != stream.Id)
+                            {
+                                AppLog.Info("audio", "the input changed: opening the new one");
+                                break;
+                            }
+                        }
+                        if (watcher.AsksToReopen()) break;
                     }
-                    if (capture.StopRequested) stream.Drain(pending);
+                    if (capture.StopRequested)
+                    {
+                        stream.Drain(pending);
+                        // Handed over before the device closes, which can take a moment (see DeliverRest).
+                        Flush(pending);
+                        capture.Delivered.TrySetResult();
+                    }
                 }
                 catch (COMException)
                 {
@@ -219,7 +376,7 @@ public sealed class AudioRecorder
         {
             try
             {
-                return Stream.Open(enumerator, capture.Wake, DeviceId);
+                return Stream.Open(enumerator, capture.Wake, DeviceId, StandInIds);
             }
             catch (Exception) when (attempt < ReopenRetries)
             {
@@ -300,31 +457,68 @@ public sealed class AudioRecorder
         private readonly IAudioClient _client;
         private readonly IAudioCaptureClient _capture;
 
+        /// <summary>The endpoint it's open on.</summary>
+        public string? Id { get; }
+
         private Stream(IMMDevice device, IAudioClient client, IAudioCaptureClient capture)
         {
+            Id = device.GetId(out var id) >= 0 ? id : null;
             _device = device;
             _client = client;
             _capture = capture;
         }
 
-        public static Stream Open(IMMDeviceEnumerator enumerator, AutoResetEvent wake, string? deviceId)
+        /// <summary>
+        /// The input to record from now: the chosen one while it's plugged in and enabled, else the one that stands in for
+        /// it, else the default.
+        /// </summary>
+        private static IMMDevice Choose(IMMDeviceEnumerator enumerator, string? deviceId, IReadOnlyList<string> standIns)
         {
-            IMMDevice? device = null;
-            int hr;
-            if (deviceId != null && enumerator.GetDevice(deviceId, out var chosen) >= 0)
+            IMMDevice? found = null;
+            MicrophoneChoice.Pick(deviceId, standIns, id =>
             {
-                // The chosen device, while it's plugged in and enabled; otherwise the default input.
-                if (chosen.GetState(out var state) >= 0 && state == DEVICE_STATE_ACTIVE) device = chosen;
-                else Marshal.ReleaseComObject(chosen);
-            }
-            if (device == null)
+                if (enumerator.GetDevice(id, out var device) < 0) return false;
+                if (device.GetState(out var state) >= 0 && state == DEVICE_STATE_ACTIVE)
+                {
+                    found = device;
+                    return true;
+                }
+                Marshal.ReleaseComObject(device);
+                return false;
+            });
+            if (found != null) return found;
+            var hr = enumerator.GetDefaultAudioEndpoint(eCapture, eConsole, out var standard);
+            if (hr == E_NOTFOUND || standard == null) throw new RecorderException(L("没有可用的麦克风", "No microphone available"));
+            Check(hr);
+            return standard;
+        }
+
+        /// <summary>The endpoint <see cref="Open"/> would open now; null when there is none, or Windows doesn't say.</summary>
+        public static string? Target(IMMDeviceEnumerator enumerator, string? deviceId, IReadOnlyList<string> standIns)
+        {
+            try
             {
-                hr = enumerator.GetDefaultAudioEndpoint(eCapture, eConsole, out device);
-                if (hr == E_NOTFOUND || device == null) throw new RecorderException(L("没有可用的麦克风", "No microphone available"));
-                Check(hr);
+                var device = Choose(enumerator, deviceId, standIns);
+                try
+                {
+                    return device.GetId(out var id) >= 0 ? id : null;
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(device);
+                }
             }
+            catch (Exception error) when (error is RecorderException or COMException)
+            {
+                return null;
+            }
+        }
+
+        public static Stream Open(IMMDeviceEnumerator enumerator, AutoResetEvent wake, string? deviceId, IReadOnlyList<string> standIns)
+        {
+            var device = Choose(enumerator, deviceId, standIns);
             var iid = IID_IAudioClient;
-            hr = device.Activate(ref iid, CLSCTX_ALL, 0, out var clientObject);
+            var hr = device.Activate(ref iid, CLSCTX_ALL, 0, out var clientObject);
             if (hr == E_ACCESSDENIED) throw Denied();
             Check(hr);
             var client = (IAudioClient)clientObject;
@@ -386,26 +580,27 @@ public sealed class AudioRecorder
         }
     }
 
-    /// <summary>Default-device changes arrive on a system thread; they only raise a flag for the capture loop.</summary>
+    /// <summary>
+    /// Device changes arrive on a system thread; they only raise a flag for the capture loop, which then looks whether
+    /// another input is to be recorded from. Also while a start is still opening one.
+    /// </summary>
     [ComVisible(true)]
     public sealed class DeviceNotifications(AudioRecorder owner) : IMMNotificationClient
     {
         public void OnDefaultDeviceChanged(int flow, int role, string? defaultDeviceId)
         {
-            // Only matters when following the default input; a chosen device stays chosen.
-            if (flow != 1 /* eCapture */ || role != 0 /* eConsole */ || owner.DeviceId != null) return;
-            Reopen();
+            if (flow == 1 /* eCapture */ && role == 0 /* eConsole */) Reopen();
         }
 
-        /// <summary>The chosen device came back (reopen on it) or went away (reopen on the default).</summary>
+        /// <summary>The chosen device, or one that stands in for it, came back or went away.</summary>
         public void OnDeviceStateChanged(string deviceId, int newState)
         {
-            if (owner.DeviceId != null && string.Equals(deviceId, owner.DeviceId, StringComparison.OrdinalIgnoreCase)) Reopen();
+            if (owner.DeviceId != null) Reopen();
         }
 
         private void Reopen()
         {
-            if (!owner.IsRecording || owner._capture is not { } capture) return;
+            if (owner._capture is not { } capture) return;
             capture.ReopenRequested = true;
             try { capture.Wake.Set(); } catch (ObjectDisposedException) { }
         }
@@ -487,7 +682,10 @@ public sealed class AudioRecorder
         {
             var name = ReadString(store, FriendlyNameKey) ?? id;
             var enumeratorName = ReadString(store, EnumeratorNameKey) ?? "";
-            return new MicrophoneInfo(id, name, string.Equals(enumeratorName, "ROOT", StringComparison.OrdinalIgnoreCase));
+            return new MicrophoneInfo(id, name, string.Equals(enumeratorName, "ROOT", StringComparison.OrdinalIgnoreCase))
+            {
+                Bus = enumeratorName.ToLowerInvariant(),
+            };
         }
         finally
         {

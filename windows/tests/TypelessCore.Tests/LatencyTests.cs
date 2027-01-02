@@ -46,14 +46,16 @@ public class LatencyTests
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "voice-activity-cases.json")))!.AsObject();
 
     /// <summary>The audio a shared case describes (see the file's comment).</summary>
-    private static short[] Signal(JsonNode segments)
+    internal static short[] Signal(JsonNode segments)
     {
         var samples = new List<short>();
         long state = 1;
         foreach (var segment in segments.AsArray())
         {
             var count = AudioFormat.SampleCount((double)segment!["seconds"]!);
-            var amplitude = segment["amplitude"] is { } a ? (double)a : 0;
+            var amplitude = (segment["amplitude"] ?? segment["noise"]) is { } a ? (double)a : 0;
+            var tones = new List<(double Amplitude, double Step)>();
+            if (segment["tones"] is JsonArray listed) tones.AddRange(listed.Select(t => ((double)t![0]!, (double)t[1]!)));
             for (var i = 0; i < count; i++)
             {
                 switch ((string)segment["kind"]!)
@@ -61,9 +63,11 @@ public class LatencyTests
                     case "tone":
                         samples.Add((short)(amplitude * Math.Sin(i * 0.2)));
                         break;
-                    case "noise":
+                    case "noise" or "mix":
                         state = (state * 1103515245 + 12345) % 2147483648;
-                        samples.Add((short)(amplitude * (2.0 * state / 2147483648 - 1)));
+                        var mixed = amplitude * (2.0 * state / 2147483648 - 1);
+                        foreach (var tone in tones) mixed += tone.Amplitude * Math.Sin(i * tone.Step);
+                        samples.Add((short)mixed);
                         break;
                     default:
                         samples.Add(0);
@@ -81,6 +85,15 @@ public class LatencyTests
         {
             var (start, end) = VoiceActivity.SpeechBounds(Signal(item!["segments"]!));
             Assert.True(((int)item["start"]!, (int)item["end"]!) == (start, end), $"{item["name"]}: got {start}…{end}");
+        }
+    }
+
+    [Fact]
+    public void SteadyNoiseMatchesSharedCases()
+    {
+        foreach (var item in Cases()["steadyNoise"]!.AsArray())
+        {
+            Assert.True((bool)item!["expected"]! == VoiceActivity.IsSteadyNoise(Signal(item["segments"]!)), $"{item["name"]}");
         }
     }
 

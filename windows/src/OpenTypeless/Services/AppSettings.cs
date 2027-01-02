@@ -27,9 +27,19 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     private readonly object _lock = new();
     private readonly string _path;
-    private readonly JsonObject _store;
+    private JsonObject _store;
     /// <summary>False when the settings file is there but couldn't be read: the defaults run and nothing is saved over it.</summary>
-    private readonly bool _writable = true;
+    private bool _writable = true;
+    /// <summary>
+    /// The stand-in the app started with when the settings file was in use, so that what's changed until it's read (see
+    /// <see cref="ReadAgain"/>) can be told from it; null once the settings are the saved ones.
+    /// </summary>
+    private JsonObject? _standIn;
+    /// <summary>
+    /// The keys changed while the saved ones couldn't be read or written ("" for one cleared), to go on top of those (see
+    /// <see cref="ReadAgain"/>); null when what's here is what's saved.
+    /// </summary>
+    private Dictionary<string, string>? _unsavedKeys;
     /// <summary>The saved keys only: OPENROUTER_API_KEY overrides one in <see cref="ApiKey"/> but never lands in here.</summary>
     private readonly Dictionary<string, string> _apiKeys;
 
@@ -37,7 +47,24 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     {
         _path = AppPaths.SettingsFile;
         var existed = File.Exists(_path);
-        _store = existed ? LoadStore(_path, out _writable) : new JsonObject();
+        var inUse = false;
+        // Six tries over a second and a half: at sign-in an antivirus or OneDrive may be busy with the file.
+        _store = existed ? LoadStore(_path, attempts: 6, out _writable, out inUse) : new JsonObject();
+        Repair(existed);
+        if (inUse) _standIn = (JsonObject)_store.DeepClone();
+        // Loaded even when OPENROUTER_API_KEY is set: it only stands in for the OpenRouter key, and the app launched
+        // with it still needs the others (and must not save over them when one is edited).
+        if (Credentials.Load(attempts: 4) is { } keys) _apiKeys = keys;
+        else (_apiKeys, _unsavedKeys) = (new Dictionary<string, string>(), new Dictionary<string, string>());
+        Localization.Preference = () => GetString(Localization.SettingsKey, "system");
+        // Saving waits a moment (see Save): whatever is still waiting is written as the process ends, after the removals
+        // still waiting for their Undo to run out are carried out (WO-71).
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
+    }
+
+    /// <summary>What a store just read needs before it's used; saved when that changed anything. In the constructor, or with <see cref="_lock"/> held.</summary>
+    private void Repair(bool existed)
+    {
         // The hotkey is always stored, so a new default only reaches new installs: one that ran before without
         // choosing a hotkey had Right Ctrl, the default until 1.4.0, and keeps it.
         if (_store["hotkey"] == null)
@@ -66,13 +93,95 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             _store["snippets"] = JsonSerializer.SerializeToNode(savedSnippets);
             Save();
         }
-        // Loaded even when OPENROUTER_API_KEY is set: it only stands in for the OpenRouter key, and the app launched
-        // with it still needs the others (and must not save over them when one is edited).
-        _apiKeys = Credentials.Load();
-        Localization.Preference = () => GetString(Localization.SettingsKey, "system");
-        // Saving waits a moment (see Save): whatever is still waiting is written as the process ends, after the removals
-        // still waiting for their Undo to run out are carried out (WO-71).
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
+    }
+
+    // MARK: Settings or keys that couldn't be read at launch
+
+    /// <summary>
+    /// The settings running are stand-ins for a file that couldn't be read yet: nothing that can't be taken back (expiring
+    /// recordings, the first launch's own steps) goes by them.
+    /// </summary>
+    public bool AreStandIns
+    {
+        get { lock (_lock) return _standIn != null; }
+    }
+
+    /// <summary>The saved keys couldn't be read yet, so that one seems missing says nothing.</summary>
+    public bool KeysAreUnread
+    {
+        get { lock (_lock) return _unsavedKeys != null; }
+    }
+
+    /// <summary>The saved settings are in, after standing in for them: raised on the UI thread, after each one's own change.</summary>
+    public event Action? ReadLate;
+
+    /// <summary>Runs something on the UI thread; null in the command-line tool, which never reads again.</summary>
+    private Action<Action>? _onUiThread;
+    private bool _readScheduled;
+
+    /// <summary>Called once, at launch, on the UI thread: reads what couldn't be read then again, until it can be.</summary>
+    public void KeepReading(Action<Action> onUiThread)
+    {
+        _onUiThread = onUiThread;
+        bool waits;
+        lock (_lock) waits = _standIn != null || _unsavedKeys != null;
+        if (waits) ScheduleRead(0);
+    }
+
+    private void ScheduleRead(int tries)
+    {
+        if (_onUiThread is not { } onUiThread) return;
+        lock (_lock)
+        {
+            if (_readScheduled) return;
+            _readScheduled = true;
+        }
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(LateRead.Delay(tries)).ConfigureAwait(false);
+            onUiThread(() => ReadAgain(tries));
+        });
+    }
+
+    private void ReadAgain(int tries)
+    {
+        var changed = new List<string>();
+        var wasStandIn = false;
+        bool keysCame, waits;
+        lock (_lock)
+        {
+            _readScheduled = false;
+            if (_standIn is { } standIn)
+            {
+                var saved = LoadStore(_path, attempts: 1, out var writable, out var inUse);
+                if (!inUse)
+                {
+                    wasStandIn = true;
+                    var before = _store;
+                    _store = LateRead.Settings(saved, standIn, before, DefaultVocabulary);
+                    _standIn = null;
+                    _writable = writable;
+                    Repair(existed: true);
+                    Save();
+                    changed.AddRange(_store.Select(pair => pair.Key).Union(before.Select(pair => pair.Key))
+                                           .Where(key => !JsonNode.DeepEquals(_store[key], before[key])));
+                }
+            }
+            var known = _apiKeys.Count;
+            SaveKeys();
+            keysCame = _apiKeys.Count != known;
+            waits = _standIn != null || _unsavedKeys != null;
+        }
+        if (waits) ScheduleRead(tries + 1);
+        if (wasStandIn)
+        {
+            AppLog.Info("settings", $"the saved settings could be read after {tries + 2} tries");
+            // As an imported settings file does (see Import).
+            foreach (var key in changed) Raise(char.ToUpperInvariant(key[0]) + key[1..]);
+            Raise("");
+            ReadLate?.Invoke();
+        }
+        if (keysCame) Raise("ApiKeys");
     }
 
     /// <summary>
@@ -94,22 +203,29 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     /// <summary>
     /// The saved settings. One that can't be parsed is moved aside (see <see cref="SafeFile"/>) and the defaults start,
     /// rather than blocking launch or being saved over it. One that still can't be read after a few tries is held by
-    /// another program (antivirus, OneDrive) rather than damaged: it stays, the defaults run for this session, and
-    /// <paramref name="writable"/> is false so nothing is saved over it.
+    /// another program (antivirus, OneDrive) rather than damaged (<paramref name="inUse"/>): it stays, the defaults run until it
+    /// can be (<see cref="ReadAgain"/>), and <paramref name="writable"/> is false so nothing is saved over it.
     /// </summary>
-    private static JsonObject LoadStore(string path, out bool writable)
+    private static JsonObject LoadStore(string path, int attempts, out bool writable, out bool inUse)
     {
         writable = true;
+        inUse = false;
         string text;
         try
         {
             // Read as text so a byte-order mark (e.g. after hand-editing in Notepad) is handled.
-            text = SafeFile.ReadAllText(path);
+            text = SafeFile.ReadAllText(path, attempts);
+        }
+        catch (FileNotFoundException)
+        {
+            // Gone since it was last looked for: what's here is all there is.
+            return new JsonObject();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            AppLog.Debug("settings", $"can't read {path}, not saving over it this session: {e.Message}");
+            AppLog.Debug("settings", $"can't read {path}, not saving over it until it can be: {e.Message}");
             writable = false;
+            inUse = true;
             return new JsonObject();
         }
         try
@@ -270,9 +386,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     public string Vocabulary
     {
-        get => GetString("vocabulary", "Claude, OpenRouter, SwiftUI, GitHub, Typeless");
+        get => GetString("vocabulary", DefaultVocabulary);
         set => SetValue("vocabulary", value);
     }
+
+    private const string DefaultVocabulary = "Claude, OpenRouter, SwiftUI, GitHub, Typeless";
 
     public string ExtraInstructions
     {
@@ -566,6 +684,16 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("microphone", value);
     }
 
+    /// <summary>
+    /// The microphones chosen by hand, newest first: while the chosen one isn't connected, the newest of these that is
+    /// stands in for it (see <see cref="MicrophoneChoice"/>). This PC's own, never in a settings file.
+    /// </summary>
+    public IReadOnlyList<string> RecentMicrophones
+    {
+        get => GetString("recentMicrophones", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        set => SetValue("recentMicrophones", string.Join("\n", value));
+    }
+
     /// <summary>Keep the microphone running between dictations, so recording starts at once with the moment before the key.</summary>
     public bool KeepMicrophoneWarm
     {
@@ -741,7 +869,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// Saves the key. False when Credential Manager refused it: the key still works until the app quits, but the
-    /// caller should say it wasn't saved.
+    /// caller should say it wasn't saved. It's tried again meanwhile (<see cref="ReadAgain"/>).
     /// </summary>
     public bool SetApiKey(string key, ProviderId id)
     {
@@ -750,13 +878,29 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         lock (_lock)
         {
             if (_apiKeys.GetValueOrDefault(id.RawValue(), "") == trimmed) return true;
-            // On top of what's stored now, not only what was read at launch, so a key never read here isn't erased.
-            foreach (var (name, value) in Credentials.Load()) _apiKeys.TryAdd(name, value);
             if (trimmed.Length == 0) _apiKeys.Remove(id.RawValue()); else _apiKeys[id.RawValue()] = trimmed;
-            saved = Credentials.Save(new Dictionary<string, string>(_apiKeys));
+            _unsavedKeys ??= new Dictionary<string, string>();
+            _unsavedKeys[id.RawValue()] = trimmed;
+            saved = SaveKeys();
         }
+        if (!saved) ScheduleRead(0);
         Raise("ApiKeys");
         return saved;
+    }
+
+    /// <summary>
+    /// Saves the keys changed since the last time that worked, on top of what's stored now, not only what was read at
+    /// launch, so a key never read here isn't erased. False, and nothing written, when what's stored can't be read, or when
+    /// the change was refused. With <see cref="_lock"/> held.
+    /// </summary>
+    private bool SaveKeys()
+    {
+        if (_unsavedKeys is not { } changes) return true;
+        if (Credentials.Load() is not { } stored) return false;
+        foreach (var (name, key) in LateRead.Keys(stored, changes)) _apiKeys.TryAdd(name, key);
+        if (changes.Count > 0 && !Credentials.Save(new Dictionary<string, string>(_apiKeys))) return false;
+        _unsavedKeys = null;
+        return true;
     }
 
     public string BaseUrl(ProviderId id)
@@ -1607,7 +1751,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             lock (_lock)
             {
                 return _store["forgottenVocabulary"] is JsonArray array
-                    ? array.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>().ToList()
+                    ? array.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? KeyFold.Lower(s) : null).OfType<string>().ToList()
                     : [];
             }
         }
@@ -1700,8 +1844,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     {
         var plan = VocabularyTransfer.Plan(terms, VocabularyList);
         if (plan.Added.Count > 0) Vocabulary = VocabularyTransfer.Merged(Vocabulary, plan.Added);
-        var kept = VocabularyList.Select(t => t.ToLowerInvariant()).ToHashSet();
-        kept.IntersectWith(terms.Select(t => VocabularyEntry.Normalized(t).ToLowerInvariant()));
+        var kept = VocabularyList.Select(t => KeyFold.Lower(t)).ToHashSet();
+        kept.IntersectWith(terms.Select(t => KeyFold.Lower(VocabularyEntry.Normalized(t))));
         var forgotten = ForgottenTerms;
         if (forgotten.Any(kept.Contains)) ForgottenTerms = forgotten.Where(t => !kept.Contains(t)).ToList();
         return plan;
@@ -1719,11 +1863,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         get
         {
             var learned = new Dictionary<string, List<string>>();
-            foreach (var term in LearnedTerms) learned.TryAdd(term.Term.ToLowerInvariant(), term.HeardAs);
+            foreach (var term in LearnedTerms) learned.TryAdd(KeyFold.Lower(term.Term), term.HeardAs);
             return VocabularyList
                 .Select(item => VocabularyEntry.Parse(item) is { Heard: { } replaces } pair
                     ? new VocabularyTransfer.Term(pair.Term, [], replaces)
-                    : new VocabularyTransfer.Term(item, learned.TryGetValue(item.ToLowerInvariant(), out var heard) ? heard : new List<string>()))
+                    : new VocabularyTransfer.Term(item, learned.TryGetValue(KeyFold.Lower(item), out var heard) ? heard : new List<string>()))
                 .ToList();
         }
     }
@@ -1733,9 +1877,9 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     {
         get
         {
-            var terms = VocabularyTerms.Select(t => t.ToLowerInvariant()).ToHashSet();
+            var terms = VocabularyTerms.Select(t => KeyFold.Lower(t)).ToHashSet();
             var learned = Enumerable.Reverse(LearnedTerms)
-                .Where(t => terms.Contains(t.Term.ToLowerInvariant()))
+                .Where(t => terms.Contains(KeyFold.Lower(t.Term)))
                 .SelectMany(t => t.HeardAs.Select(heard => new Correction(heard, t.Term)));
             return VocabularyReplacements.Concat(learned).Distinct().Take(40).ToList();
         }
@@ -1941,7 +2085,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             LearnedTerms = terms;
         }
         if (Changed("forgotten") is { } forgottenItems)
-            ForgottenTerms = forgottenItems.Select(i => SyncFolder.StringOf(i.Value["term"])?.ToLowerInvariant()).OfType<string>().Distinct().ToList();
+            ForgottenTerms = forgottenItems.Select(i => SyncFolder.StringOf(i.Value["term"])).OfType<string>().Select(KeyFold.Lower).Distinct().ToList();
         if (Changed("starred") is { } starredItems) StoredStars = WordList.Stars(starredItems.Select(i => i.Key));
         if (Changed("snippets") is { } snippetItems)
         {
@@ -2049,14 +2193,33 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     /// <summary>The settings as they are to be written, or null when the file is up to date. Guarded by <see cref="_lock"/>.</summary>
     private string? _pendingJson;
     private bool _saveScheduled;
-    /// <summary>Held while writing, so writes happen one at a time, each with the newest settings.</summary>
+    /// <summary>Held while handing a write over, so they go in order, each with the newest settings.</summary>
     private readonly object _writeLock = new();
+    private static readonly WriteQueue Writes = new(onFailure: (path, error) =>
+    {
+        // The next change writes again, and quitting does.
+        AppLog.Info("storage", $"couldn't write {Path.GetFileName(path)} ({error.GetType().Name} 0x{error.HResult:X8})");
+        _gaveUp = true;
+        CantSave?.Invoke();
+    });
+    private static volatile bool _gaveUp;
+
+    /// <summary>The settings couldn't be written, however often it was tried. Raised on any thread.</summary>
+    public static event Action? CantSave;
 
     /// <summary>Writes any change not yet saved, now, on the calling thread. Called when the app quits.</summary>
     public void Flush()
     {
         CommitPendingRemovals();
+        // A key Credential Manager refused, or that waited for the saved ones to be read: the last chance.
+        lock (_lock)
+        {
+            SaveKeys();
+            if (_gaveUp && _writable) _pendingJson ??= _store.ToJsonString(FileJson);
+            _gaveUp = false;
+        }
         WritePending();
+        Writes.Flush();
     }
 
     private void WritePending()
@@ -2071,16 +2234,9 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                 _saveScheduled = false;
             }
             if (json == null) return;
-            try
-            {
-                // Flushed to disk before it replaces the old file, so a power cut can't leave a file of zeros.
-                SafeFile.WriteAllText(_path, json);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Best effort: the next change writes again.
-                AppLog.Debug("settings", $"can't save {_path}: {e.Message}");
-            }
+            // Flushed to disk before it replaces the old file, so a power cut can't leave a file of zeros; a few more tries
+            // when it can't be written now.
+            Writes.Enqueue(_path, System.Text.Encoding.UTF8.GetBytes(json));
         }
     }
 

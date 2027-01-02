@@ -104,9 +104,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
         // Not a run-loop turn later, like the above: a Return pressed just after the recording ended would still be
-        // taken for the send key then, and kept from the app for nothing.
+        // taken for the send key then, and kept from the app for nothing. Nor is Esc let through for that turn once a
+        // dictation is under way, whatever else there is for it to stop.
         controller.$state
-            .sink { [weak self] state in self?.updateSendKey(state) }
+            .sink { [weak self] state in
+                self?.updateSendKey(state)
+                if state != .idle, self?.hotkey.swallowsEscape == false { self?.hotkey.swallowsEscape = true }
+            }
             .store(in: &cancellables)
 
         // Permission changes go in app.log (granted or not, nothing else).
@@ -137,6 +141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        // Keys whose file couldn't be read just now.
+        settings.retryKeys()
         controller.refreshModelInfo()
         _ = UsageStore.shared // counts the dictations History already has, the first time
         controller.updateWarmMicrophone()
@@ -155,7 +161,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updater.canInstallNow = { [weak self] in self?.controller.state == .idle }
         updater.isBusy = { [weak self] in
             guard let self else { return true }
-            return self.controller.state != .idle || self.controller.keepsEscape || !self.controller.files.progress.isEmpty
+            return self.controller.state != .idle || self.controller.keepsEscape || self.controller.isRecovering
+                || !self.controller.files.progress.isEmpty
         }
         updater.hasOpenWindow = { [weak self] in
             guard let self else { return true }
@@ -197,6 +204,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        // Dictations that failed for want of a network or a provider are sent again by themselves, those of the last day too.
+        controller.autoRetry.start()
+
         // The very first launch shows the guide, which asks for the microphone and Accessibility on its "Try it" step.
         if Onboarding.shouldShow(settings) {
             onboarding.show()
@@ -214,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Permissions.accessibilityGranted, Permissions.inputAccess == .none {
             Permissions.promptAccessibility()
             settingsWindow.show(page: .recording, from: .launch)
-        } else if !settings.speechReady {
+        } else if !settings.speechReady, !settings.keysAreUnread {
             settingsWindow.show(page: .ai, from: .launch)
         } else if !(launchedAtLogin || LaunchAtLogin.wasLaunchedAtLogin()) || settings.showHomeAtLogin {
             // A manual launch opens Home; starting at login stays in the menu bar unless the user asked for Home then too.
@@ -233,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateSendKey(_ state: SessionController.State) {
         let key = state == .recording ? settings.sendKey : .off
         if hotkey.recordingSendKey != key { hotkey.recordingSendKey = key }
+        if hotkey.sendKey != settings.sendKey { hotkey.sendKey = settings.sendKey }
     }
 
     /// After the guide: the page for whatever is still missing, or Home.
@@ -273,6 +284,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.files.stopForQuit()
         // History's records (the one just saved above included) and the usage ledger still waiting to be written.
         AppDataWrites.queue.flush()
+        // A key that couldn't be saved, or that waited for the saved ones to be read: the last chance.
+        settings.saveKeys()
         // A delete in History whose Undo hadn't expired yet is final now (WO-69).
         DeletedDictations.trash.empty()
         // The Scratchpad's last keystrokes, saved a second after typing stops, are written now.

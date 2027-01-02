@@ -42,7 +42,7 @@ public struct Scratchpad: Equatable, Sendable {
     /// Every note, deleted ones included, in the order the file keeps them (a new note last).
     public private(set) var entries: [ScratchpadNote]
     /// The file is there but couldn't be read (or a damaged one couldn't be moved aside): the notes standing in for it
-    /// this session are never saved over it.
+    /// are never saved over it (see `joinSaved`).
     public var isUnreadable = false
 
     /// How long a deleted note is kept for Undo.
@@ -205,6 +205,18 @@ public struct Scratchpad: Equatable, Sendable {
         // Not moved aside (the folder is read-only, say): then it's the only copy, and isn't saved over either.
         if SafeFile.moveAside(url) == nil { notes.isUnreadable = true }
         return notes
+    }
+
+    /// Reads the saved notes again when they couldn't be read: they go before the ones made meanwhile, which can then be
+    /// saved with them. False while they still can't be read.
+    @discardableResult
+    public mutating func joinSaved(at url: URL, now: Date = Date()) -> Bool {
+        guard isUnreadable else { return true }
+        let saved = Self.load(from: url, now: now)
+        guard !saved.isUnreadable else { return false }
+        entries = saved.entries + entries
+        isUnreadable = false
+        return true
     }
 
     /// Writes the file whole (atomically). False when it wasn't written.

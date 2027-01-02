@@ -122,6 +122,15 @@ extension Translations {
     "fr": "Le micro se coupait sans arrêt. Essayez une autre entrée",
     "de": "Das Mikrofon ist immer wieder ausgefallen. Versuche einen anderen Eingang"
   },
+  "The microphone dropped some of the audio — the text may be incomplete": {
+    "ja": "マイクの音声が一部途切れました。テキストが不完全な可能性があります",
+    "ko": "마이크 소리가 일부 누락되었습니다. 텍스트가 완전하지 않을 수 있습니다",
+    "es": "El micrófono perdió parte del audio; es posible que el texto esté incompleto",
+    "pt": "O microfone perdeu parte do áudio; o texto pode estar incompleto",
+    "ru": "Микрофон пропустил часть звука, текст может быть неполным",
+    "fr": "Le micro a perdu une partie du son ; le texte est peut-être incomplet",
+    "de": "Das Mikrofon hat einen Teil des Tons verloren; der Text ist vielleicht unvollständig"
+  },
   "Yesterday": {
     "ja": "昨日",
     "ko": "어제",
@@ -157,6 +166,24 @@ extension Translations {
     "ru": "Добавлено в словарь: ",
     "fr": "Ajouté au vocabulaire : ",
     "de": "Zum Vokabular hinzugefügt: "
+  },
+  "1 earlier dictation transcribed — in History": {
+    "ja": "以前の音声入力 1 件を文字起こししました — 履歴にあります",
+    "ko": "이전 받아쓰기 1개를 변환함 — 기록에 있습니다",
+    "es": "1 dictado anterior transcrito: está en el historial",
+    "pt": "1 ditado anterior transcrito — no histórico",
+    "ru": "Расшифрована 1 прошлая диктовка — она в истории",
+    "fr": "1 dictée précédente transcrite — dans l’historique",
+    "de": "1 früheres Diktat transkribiert – im Verlauf"
+  },
+  "{0} earlier dictations transcribed — in History": {
+    "ja": "以前の音声入力 {0} 件を文字起こししました — 履歴にあります",
+    "ko": "이전 받아쓰기 {0}개를 변환함 — 기록에 있습니다",
+    "es": "{0} dictados anteriores transcritos: están en el historial",
+    "pt": "{0} ditados anteriores transcritos — no histórico",
+    "ru": "Расшифровано прошлых диктовок: {0} — они в истории",
+    "fr": "{0} dictées précédentes transcrites — dans l’historique",
+    "de": "{0} frühere Diktate transkribiert – im Verlauf"
   },
   " s": {
     "ja": " 秒",
@@ -760,6 +787,15 @@ extension Translations {
     "ru": "Нет разрешения «Универсальный доступ» — текст скопирован в буфер обмена",
     "fr": "Pas d’autorisation d’accessibilité — texte copié dans le presse-papiers",
     "de": "Keine Bedienungshilfen-Berechtigung – Text in die Zwischenablage kopiert"
+  },
+  "The recording is incomplete, so it can't be retried": {
+    "ja": "録音が途中までしか保存されていないため、再試行できません",
+    "ko": "녹음이 끝까지 저장되지 않아 다시 시도할 수 없습니다",
+    "es": "La grabación está incompleta y no se puede reintentar",
+    "pt": "A gravação está incompleta e não é possível tentar de novo",
+    "ru": "Запись сохранилась не полностью, повторить нельзя",
+    "fr": "L’enregistrement est incomplet : impossible de réessayer",
+    "de": "Die Aufnahme ist unvollständig und kann nicht erneut verarbeitet werden"
   },
   "The recording for this entry is gone": {
     "ja": "この項目の録音が見つかりません",
@@ -2858,6 +2894,24 @@ extension Translations {
     "fr": " (virtuel)",
     "de": " (virtuell)"
   },
+  "Couldn't copy: another app is using the clipboard. The text is in History": {
+    "ja": "コピーできませんでした：ほかのアプリがクリップボードを使用中です。テキストは履歴にあります",
+    "ko": "복사하지 못했습니다: 다른 앱이 클립보드를 사용 중입니다. 텍스트는 기록에 있습니다",
+    "es": "No se pudo copiar: otra app está usando el portapapeles. El texto está en el historial",
+    "pt": "Não foi possível copiar: outro app está usando a área de transferência. O texto está no histórico",
+    "ru": "Не удалось скопировать: буфер обмена занят другим приложением. Текст есть в истории",
+    "fr": "Impossible de copier : une autre app utilise le presse-papiers. Le texte est dans l’historique",
+    "de": "Kopieren nicht möglich: Eine andere App verwendet die Zwischenablage. Der Text ist im Verlauf"
+  },
+  "Couldn't copy: another app is using the clipboard": {
+    "ja": "コピーできませんでした：ほかのアプリがクリップボードを使用中です",
+    "ko": "복사하지 못했습니다: 다른 앱이 클립보드를 사용 중입니다",
+    "es": "No se pudo copiar: otra app está usando el portapapeles",
+    "pt": "Não foi possível copiar: outro app está usando a área de transferência",
+    "ru": "Не удалось скопировать: буфер обмена занят другим приложением",
+    "fr": "Impossible de copier : une autre app utilise le presse-papiers",
+    "de": "Kopieren nicht möglich: Eine andere App verwendet die Zwischenablage"
+  },
   "Cancelled — kept in History for 24 hours": {
     "ja": "キャンセル済み — 履歴に 24 時間保持されます",
     "ko": "취소됨 — 기록에 24시간 보관됩니다",
@@ -3010,6 +3064,15 @@ extension Translations {
     "ru": "Выбранный микрофон не подключён, поэтому до его возвращения используется системный по умолчанию.",
     "fr": "Le micro choisi n’est pas connecté : celui par défaut du système est utilisé jusqu’à son retour.",
     "de": "Das gewählte Mikrofon ist nicht verbunden, daher wird bis zu seiner Rückkehr der Systemstandard verwendet."
+  },
+  "The chosen microphone isn't connected, so “{0}” is used until it's back.": {
+    "ja": "選んだマイクが接続されていないため、再接続されるまで「{0}」を使います。",
+    "ko": "선택한 마이크가 연결되어 있지 않아 다시 연결될 때까지 “{0}”을(를) 사용합니다.",
+    "es": "El micrófono elegido no está conectado, así que se usa «{0}» hasta que vuelva.",
+    "pt": "O microfone escolhido não está conectado, então “{0}” é usado até ele voltar.",
+    "ru": "Выбранный микрофон не подключён, поэтому до его возвращения используется «{0}».",
+    "fr": "Le micro choisi n’est pas connecté : « {0} » est utilisé jusqu’à son retour.",
+    "de": "Das gewählte Mikrofon ist nicht verbunden, daher wird bis zu seiner Rückkehr „{0}“ verwendet."
   },
   "The chosen microphone isn't connected, so the default input is used until it's back.": {
     "ja": "選んだマイクが接続されていないため、再接続されるまで既定の入力を使います。",
@@ -4090,6 +4153,15 @@ extension Translations {
     "ru": "Недостаточно места на диске.",
     "fr": "Espace disque insuffisant.",
     "de": "Nicht genügend Speicherplatz auf dem Datenträger."
+  },
+  "Can't save to the disk. Check its free space.": {
+    "ja": "ディスクに保存できません。空き容量を確認してください。",
+    "ko": "디스크에 저장할 수 없습니다. 남은 공간을 확인하세요.",
+    "es": "No se puede guardar en el disco. Comprueba el espacio libre.",
+    "pt": "Não é possível salvar no disco. Verifique o espaço livre.",
+    "ru": "Не удаётся сохранить на диск. Проверьте свободное место.",
+    "fr": "Impossible d’enregistrer sur le disque. Vérifiez l’espace libre.",
+    "de": "Auf dem Datenträger kann nicht gespeichert werden. Prüfe den freien Speicherplatz."
   },
   "That location is read-only. Try another folder.": {
     "ja": "この場所は読み取り専用です。別のフォルダを試してください。",

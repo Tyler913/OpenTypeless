@@ -216,15 +216,15 @@ public enum SyncFolder {
         case "vocabulary", "starred":
             guard let entry = text("text") else { return nil }
             let normalized = VocabularyEntry.normalized(entry)
-            return normalized.isEmpty ? nil : normalized.lowercased()
+            return normalized.isEmpty ? nil : KeyFold.lower(normalized)
         case "learned", "forgotten":
-            return text("term")?.lowercased()
+            return text("term").map(KeyFold.lower)
         case "snippets":
             guard let trigger = text("trigger") else { return nil }
             let key = SnippetExpander.key(trigger)
             return key.isEmpty ? nil : key
         case "profiles":
-            if let name = text("name") { return name.lowercased() }
+            if let name = text("name") { return KeyFold.lower(name) }
             for field in appFields { if let app = text(field) { return AppProfile.matchKey(app) } }
             return nil
         case "settings":
@@ -422,6 +422,26 @@ public enum SyncFolder {
     }
 
     // MARK: Stamping and merging
+
+    /// The collections whose keys are text in lower case (`KeyFold`). A snippet's is made its own way.
+    private static let foldedCollections = ["vocabulary", "starred", "learned", "forgotten", "profiles"]
+
+    /// `entries` with the keys an older Windows version wrote with İ in them under the key they have now. Only what such an
+    /// entry holds comes along: a removal under the old key was mostly an app that didn't find its own word under it, and
+    /// would take the word off every computer. Once every app that syncs is this version, none is left in the file.
+    static func refolded(_ entries: Entries) -> Entries {
+        var result = entries
+        for collection in foldedCollections {
+            for (key, entry) in entries[collection] ?? [:] where key.unicodeScalars.contains(KeyFold.dottedI) {
+                result[collection]?[key] = nil
+                let folded = KeyFold.lower(key)
+                if entry.isDeleted { continue }
+                if let other = result[collection]?[folded], !isNewer(entry, than: other) { continue }
+                result[collection]?[folded] = entry
+            }
+        }
+        return result
+    }
 
     /// The state with this computer's changes since: an entry new or changed here is stamped `now` (or just after the
     /// version it replaces, if that one is later), and one gone from here becomes a tombstone. An entry seen here for the
@@ -625,6 +645,8 @@ public enum SyncFolder {
     public static func plan(snapshot: Snapshot, state: Entries, remotes: [Entries], device: String, platform: String,
                             now: Int64, vocabularyLimit: Int = VocabularyTransfer.maxTerms,
                             dismissals: [String: Int64] = [:], modeLimit: Int = CustomModes.limit) -> Plan {
+        let state = refolded(state)
+        let remotes = remotes.map(refolded)
         var held = Set<String>()
         for remote in remotes {
             for (collection, entries) in remote {
@@ -722,6 +744,7 @@ public enum SyncFolder {
     /// run out (`DeletionHold`), so a removal that's undone never reaches the other computers.
     public static func localDeletions(_ snapshot: Snapshot, state: Entries, platform: String) -> [String] {
         var deletions: [String] = []
+        let state = refolded(state)
         for collection in collections {
             guard let items = snapshot[collection] else { continue }
             let present = Set(items.map(\.key))
@@ -1035,6 +1058,44 @@ public enum SyncFolder {
         case newer
     }
 
+    /// How a sync found the folder's file.
+    public enum FileState: String, Sendable {
+        case missing
+        case readable
+        /// Its name is there but what it holds is only in the cloud (iCloud Drive or OneDrive freed the space), and
+        /// couldn't be fetched now.
+        case away
+        /// The system wouldn't give it: in use, no permission, a network folder that went away. It may be fine.
+        case unavailable
+        /// Read, and not a sync file: half downloaded, or damaged.
+        case unreadable
+        case newer
+    }
+
+    public enum Step: String, Sendable {
+        /// Merge what there is, and write the file.
+        case merge
+        case waitForDownload
+        case waitToRead
+        /// Keep the file under another name and write it again from what this computer has.
+        case moveAside
+        /// It's for a newer version of the app.
+        case update
+    }
+
+    /// What a sync does about the folder's file, `unreadableFor` seconds after it was first read and bad (nil when it
+    /// wasn't before). Only one that was read is ever moved aside: one that can't be got at is waited for, however long
+    /// that takes, and never written over.
+    public static func step(_ state: FileState, unreadableFor: TimeInterval?) -> Step {
+        switch state {
+        case .missing, .readable: return .merge
+        case .away: return .waitForDownload
+        case .unavailable: return .waitToRead
+        case .unreadable: return (unreadableFor ?? 0) >= unreadableGrace ? .moveAside : .waitToRead
+        case .newer: return .update
+        }
+    }
+
     /// The file `data`. An entry that isn't one (no time stamp, a value that isn't an object) is left out; anything
     /// else wrong makes the whole file unreadable, so it's never written over with less than it had.
     public static func read(_ data: Data) -> Result<File, ReadError> {
@@ -1108,6 +1169,9 @@ public enum SyncFolder {
         case conflict
         /// iCloud Drive's stand-in for a file it hasn't downloaded: ".OpenTypeless-sync.json.icloud".
         case placeholder
+        /// A file moved aside because it couldn't be read: "OpenTypeless-sync.json.unreadable-20261220-101500". One that
+        /// was only half downloaded then reads once the rest is there, and is merged in like a copy.
+        case aside
         case other
     }
 
@@ -1117,10 +1181,14 @@ public enum SyncFolder {
         if lower == main { return .main }
         if lower.hasPrefix("."), lower.hasSuffix(".icloud") {
             let inner = String(lower.dropFirst().dropLast(".icloud".count))
-            return inner == main || isCopy(inner) ? .placeholder : .other
+            return inner == main || isCopy(inner) || inner.hasPrefix(main + asideSuffix) ? .placeholder : .other
         }
+        if lower.hasPrefix(main + asideSuffix) { return .aside }
         return isCopy(lower) ? .conflict : .other
     }
+
+    /// What a file moved aside is called after its own name, before the time.
+    public static let asideSuffix = ".unreadable-"
 
     private static func isCopy(_ lower: String) -> Bool {
         let stem = "opentypeless-sync"

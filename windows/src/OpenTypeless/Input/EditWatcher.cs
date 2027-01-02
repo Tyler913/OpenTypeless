@@ -53,6 +53,8 @@ public sealed class EditWatcher
         /// </summary>
         public int KeysSinceRead { get; set; }
         public bool ReturnPressed { get; set; }
+        /// <summary>Since when the app hasn't answered a read; null while it does.</summary>
+        public DateTimeOffset? UnansweredSince { get; set; }
     }
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(0.5);
@@ -62,8 +64,14 @@ public sealed class EditWatcher
     /// <summary>How often, and how far apart, an app that shows no readable field (or not yet the pasted text) is asked again.</summary>
     private const int FocusAttempts = 6;
     private static readonly TimeSpan FocusRetryDelay = TimeSpan.FromMilliseconds(300);
-    /// <summary>A hung app must never pile up reads.</summary>
     private const int ReadTimeoutMs = 400;
+    /// <summary>An app that hasn't answered for this long isn't watched on.</summary>
+    private static readonly TimeSpan MaxUnanswered = TimeSpan.FromSeconds(5);
+    /// <summary>
+    /// 1 while a read is running on the thread pool. One a hung app holds up keeps its thread until the app answers (the
+    /// timeout only stops the waiting), so no other starts meanwhile, as in <see cref="CaretLocator"/>.
+    /// </summary>
+    private static int _outstanding;
 
     private readonly DispatcherQueueTimer _timer;
     private readonly DispatcherQueue _dispatcher = DispatcherQueue.GetForCurrentThread();
@@ -109,7 +117,7 @@ public sealed class EditWatcher
             {
                 if (attempt > 1) await Task.Delay(FocusRetryDelay);
                 if (generation != _generation) return;
-                field = await Read<(IUIAutomationElement Element, string? Text, bool Password)>(() =>
+                (field, _) = await Read<(IUIAutomationElement Element, string? Text, bool Password)>(() =>
                 {
                     if (FocusedElement() is not { } element) return null;
                     if (IsPassword(element)) return (element, null, true);
@@ -152,7 +160,7 @@ public sealed class EditWatcher
                 // A fix is often followed by Enter within one poll, and the field is cleared once sent: read it at every
                 // key too, which usually still finds the fixed text (the read is queued, so not reliably before the app
                 // applies the key).
-                HotkeyMonitor.Shared.KeyObserver = key => _dispatcher.TryEnqueue(() =>
+                HotkeyMonitor.Shared.KeyObserver = key => _dispatcher.TryRun("edit-watcher", () =>
                 {
                     if (_session != watching) return;
                     watching.KeysSinceRead++;
@@ -175,7 +183,7 @@ public sealed class EditWatcher
             Log("following keys", details);
             _session = new Session(app, inserted, null, inserted, new TypedEdit(inserted));
             var session = _session;
-            HotkeyMonitor.Shared.KeyObserver = key => _dispatcher.TryEnqueue(() =>
+            HotkeyMonitor.Shared.KeyObserver = key => _dispatcher.TryRun("edit-watcher", () =>
             {
                 if (_session == session) OnKey(session, key);
             });
@@ -217,12 +225,15 @@ public sealed class EditWatcher
     private async Task FindSelection(Session session)
     {
         await Task.Delay(120); // let the app apply the selection first
-        if (_session != session) return;
+        if (!Wanted()) return;
         // In a terminal Ctrl+C would interrupt the program running there (mintty and PuTTY always send it, and a program
         // reading the mouse leaves no selection to copy): the cursor stays unknown instead.
         if (FocusProbe.ForegroundIsTerminal()) return;
-        var selected = await TextInserter.CopySelection();
+        var selected = await TextInserter.CopySelection(Wanted);
         if (_session == session && !string.IsNullOrEmpty(selected)) session.Keys!.Select(selected);
+
+        // Another window may have come to the front since the click (the drag ended on it, say): not its selection.
+        bool Wanted() => _session == session && Win32.GetForegroundWindow() == session.Window;
     }
 
     private void OnKey(Session session, TypedKey key)
@@ -350,7 +361,7 @@ public sealed class EditWatcher
         _polling = true;
         try
         {
-            var state = await Read<(bool Focused, string? Text)>(() =>
+            var (state, unanswered) = await Read<(bool Focused, string? Text)>(() =>
             {
                 var focused = FocusedElement();
                 return focused != null && SameElement(focused, session.Element!)
@@ -358,6 +369,17 @@ public sealed class EditWatcher
                     : (false, null);
             });
             if (_session != session) return;
+            if (!unanswered)
+            {
+                session.UnansweredSince = null;
+            }
+            else if (DateTimeOffset.Now - (session.UnansweredSince ??= DateTimeOffset.Now) > MaxUnanswered)
+            {
+                // With keys pressed since the last read, that one may be half an edit: nothing is learned from it.
+                if (session.KeysSinceRead > 0) session.Latest = session.Baseline;
+                Finish(quiet: false, "the app stopped answering");
+                return;
+            }
             if (state is { Focused: false })
             {
                 Finish(quiet: false, "focus left the field");
@@ -398,9 +420,13 @@ public sealed class EditWatcher
         }
     }
 
-    /// <summary>Runs a UI Automation read on the thread pool; null when it failed or the other app didn't answer in time.</summary>
-    private static async Task<T?> Read<T>(Func<T?> read) where T : struct
+    /// <summary>
+    /// Runs a UI Automation read on the thread pool, one at a time. Null when it failed; null and unanswered when the other
+    /// app didn't answer in time, or still owes the answer to an earlier read.
+    /// </summary>
+    private static async Task<(T? Value, bool Unanswered)> Read<T>(Func<T?> read) where T : struct
     {
+        if (Interlocked.CompareExchange(ref _outstanding, 1, 0) != 0) return (null, true);
         var task = Task.Run(() =>
         {
             try
@@ -411,7 +437,11 @@ public sealed class EditWatcher
             {
                 return null;
             }
+            finally
+            {
+                Volatile.Write(ref _outstanding, 0);
+            }
         });
-        return await Task.WhenAny(task, Task.Delay(ReadTimeoutMs)) == task ? task.Result : null;
+        return await Task.WhenAny(task, Task.Delay(ReadTimeoutMs)) == task ? (task.Result, false) : (null, true);
     }
 }

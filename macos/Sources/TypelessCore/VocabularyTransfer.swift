@@ -116,8 +116,7 @@ public enum VocabularyTransfer {
     }
 
     /// What importing `imported` into a vocabulary holding `existing` does. Terms are compared without case
-    /// (`lowercased()` here, `ToLowerInvariant()` on Windows: they differ only for a few letters such as Turkish İ,
-    /// the same as everywhere else the vocabulary is compared).
+    /// (`lowercased()`, as `KeyFold` on both platforms and everywhere else the vocabulary is compared).
     /// An entry is compared and added as it's stored (`VocabularyEntry.normalized`: "a -> b" is "a → b"), and a pair
     /// is held to the length on each side. A pair whose heard side, as compared (`SnippetExpander.key`), another pair
     /// already corrects is left out: the first is the one applied.

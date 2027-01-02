@@ -78,6 +78,86 @@ public class SyncFolderTests : EnglishUi
     }
 
     [Fact]
+    public void StepsMatchSharedCases()
+    {
+        foreach (var item in Cases()["steps"]!.AsArray())
+        {
+            var state = Enum.Parse<SyncFolder.FileState>(item!["state"]!.GetValue<string>(), ignoreCase: true);
+            var since = item["unreadableFor"] is { } seconds ? TimeSpan.FromSeconds(seconds.GetValue<double>()) : (TimeSpan?)null;
+            var step = SyncFolder.StepFor(state, since).ToString();
+            Assert.True(string.Equals(step, item["step"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase), $"{item["name"]}: {step}");
+        }
+    }
+
+    [Fact]
+    public void KeysFoldAsInTheSharedCases()
+    {
+        foreach (var item in Cases()["folds"]!.AsArray())
+        {
+            var text = item!["text"]!.GetValue<string>();
+            var key = SyncFolder.Key("forgotten", SyncFolder.ForgottenValue(text));
+            Assert.Equal(item["key"]!.GetValue<string>(), key);
+            Assert.Equal(key, KeyFold.Lower(key!));
+        }
+    }
+
+    /// <summary>A computer that syncs, in <see cref="AWordWithADottedCapitalISettlesOnTwoComputers"/>.</summary>
+    private sealed class Computer(string device, string platform, Dictionary<string, List<JsonObject>> values)
+    {
+        public Dictionary<string, List<JsonObject>> Values { get; private set; } = values;
+        private Dictionary<string, Dictionary<string, SyncFolder.Entry>> _state = new();
+
+        public string Text => string.Join("; ", Values.OrderBy(v => v.Key, StringComparer.Ordinal)
+                                                      .Select(v => v.Key + ": " + string.Join(", ", v.Value.Select(value => value.ToJsonString()))));
+
+        /// <summary>One sync with the folder's entries: what it changed here, and what the folder holds then.</summary>
+        public (SyncFolder.Changes Changes, Dictionary<string, Dictionary<string, SyncFolder.Entry>> Folder) Sync(
+            Dictionary<string, Dictionary<string, SyncFolder.Entry>> folder, long now)
+        {
+            var snapshot = Values.ToDictionary(v => v.Key, v => SyncFolder.Items(v.Key, v.Value));
+            var plan = SyncFolder.MakePlan(snapshot, _state, [folder], device, platform, now);
+            Values = plan.Live.ToDictionary(l => l.Key, l => l.Value.Select(i => (JsonObject)i.Value.DeepClone()).ToList());
+            _state = plan.State;
+            return (plan.Changes, plan.Entries);
+        }
+    }
+
+    [Fact]
+    public void AWordWithADottedCapitalISettlesOnTwoComputers()
+    {
+        var mac = new Computer("mac", "macOS", new()
+        {
+            ["vocabulary"] = [SyncFolder.VocabularyValue("İstanbul")],
+            ["starred"] = [SyncFolder.StarredValue("İstanbul")],
+            ["forgotten"] = [SyncFolder.ForgottenValue("İzmir")],
+        });
+        var windows = new Computer("win", "Windows", new()
+        {
+            ["vocabulary"] = [SyncFolder.VocabularyValue("İSTANBUL")],
+            ["starred"] = [],
+            ["forgotten"] = [],
+        });
+        var folder = mac.Sync(new(), 1000).Folder;
+        folder = windows.Sync(folder, 2000).Folder;
+        folder = mac.Sync(folder, 3000).Folder;
+        folder = windows.Sync(folder, 4000).Folder;
+        Assert.Equal(mac.Text, windows.Text);
+        Assert.All(mac.Values.Values, held => Assert.Single(held));
+        var settled = EntriesJson(folder).ToJsonString();
+        var again = mac.Sync(folder, 5000);
+        Assert.Equal(new SyncFolder.Changes(0, 0, 0), again.Changes);
+        again = windows.Sync(again.Folder, 6000);
+        Assert.Equal(new SyncFolder.Changes(0, 0, 0), again.Changes);
+        Assert.Equal(settled, EntriesJson(again.Folder).ToJsonString());
+        // Removed on one, it goes from the other, star and all.
+        windows.Values["vocabulary"] = [];
+        folder = windows.Sync(again.Folder, 7000).Folder;
+        Assert.Equal(2, mac.Sync(folder, 8000).Changes.Removed);
+        Assert.Empty(mac.Values["vocabulary"]);
+        Assert.Empty(mac.Values["starred"]);
+    }
+
+    [Fact]
     public void NamesMatchSharedCases()
     {
         foreach (var item in Cases()["names"]!.AsArray())

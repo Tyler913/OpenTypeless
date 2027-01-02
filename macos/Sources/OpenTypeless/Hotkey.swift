@@ -22,13 +22,7 @@ struct Hotkey: Codable, Equatable {
     static let comboModifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
 
     /// keyCode → the flag it toggles, for keys usable on their own.
-    static let modifierKeys: [Int64: CGEventFlags] = [
-        54: .maskCommand, 55: .maskCommand,
-        58: .maskAlternate, 61: .maskAlternate,
-        59: .maskControl, 62: .maskControl,
-        56: .maskShift, 60: .maskShift,
-        63: .maskSecondaryFn,
-    ]
+    static let modifierKeys = MacModifiers.keys.mapValues(CGEventFlags.init(rawValue:))
 
     static let functionKeys: [Int64: String] = [
         122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8",
@@ -41,26 +35,12 @@ struct Hotkey: Codable, Equatable {
         115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
     ]
 
-    /// keyCode → the device-dependent flags (NX_DEVICELCMDKEYMASK…) of its own key and of the same modifier's other key.
-    static let sideFlags: [Int64: (own: UInt64, other: UInt64)] = [
-        55: (0x08, 0x10), 54: (0x10, 0x08), // left / right ⌘
-        58: (0x20, 0x40), 61: (0x40, 0x20), // left / right ⌥
-        59: (0x01, 0x2000), 62: (0x2000, 0x01), // left / right ⌃
-        56: (0x02, 0x04), 60: (0x04, 0x02), // left / right ⇧
-    ]
-
     var modifierFlag: CGEventFlags { Hotkey.modifierKeys[keyCode] ?? [] }
 
     /// As shortcuts are compared (see `ShortcutMap`).
     var chord: KeyChord {
         KeyChord(keyCode: keyCode, modifiers: CGEventFlags(rawValue: modifiers).intersection(Hotkey.comboModifiers).rawValue,
                  isModifierOnly: isModifierOnly)
-    }
-
-    /// The modifiers (of those shortcuts are made of) that are down while it's held: a modifier on its own is one of them
-    /// (Fn isn't), a combination brings its own.
-    var heldModifiers: UInt64 {
-        (isModifierOnly ? modifierFlag : CGEventFlags(rawValue: modifiers)).intersection(Hotkey.comboModifiers).rawValue
     }
 
     /// The modifiers a digit is pressed with in a hands-free recording, to pick a mode (WO-207); nil when this key itself
@@ -75,15 +55,8 @@ struct Hotkey: Codable, Equatable {
         (digitModifiers == nil ? keyCaps : Array(keyCaps.dropLast())) + ["\(digit)"]
     }
 
-    /// Whether a modifier-only hotkey's own key is down in `flags`. The shared ⌘ flag stays on while the other ⌘ is
-    /// held, so with Right ⌘ as the hotkey and Left ⌘ down, letting go of Right ⌘ would go unseen: the side's own bit
-    /// tells. Keys posted by software sometimes carry only the shared flag; then that is all there is to go by.
-    func isHeld(in flags: CGEventFlags) -> Bool {
-        guard flags.contains(modifierFlag) else { return false }
-        guard let side = Hotkey.sideFlags[keyCode] else { return true } // Fn has no sides
-        let raw = flags.rawValue
-        return raw & side.own != 0 || raw & (side.own | side.other) == 0
-    }
+    /// Whether a modifier-only hotkey's own key is down in `flags` (see `MacModifiers.isHeld`).
+    func isHeld(in flags: CGEventFlags) -> Bool { MacModifiers.isHeld(keyCode, in: flags.rawValue) }
 
     /// Pieces shown as separate key caps, e.g. ["⌥", "Space"] or ["Fn"].
     var keyCaps: [String] {
@@ -217,9 +190,8 @@ extension TranslationChord {
 }
 
 extension SendKey {
-    /// Return (36) and the keypad's Enter (76, also Fn+Return on a laptop), with ⇧ and ⌘ as `CGEventFlags`.
-    static let codes = SendKeyCodes(returnKeys: [36, 76], shift: CGEventFlags.maskShift.rawValue,
-                                    command: CGEventFlags.maskCommand.rawValue)
+    /// Return and the keypad's Enter, with ⇧ and ⌘ as `CGEventFlags`.
+    static let codes = HotkeyReader.sendKeyCodes
 
     /// Its keys, as a shortcut is shown and waited on (see `HotkeyMonitor.waitForRelease`); nil when off.
     var hotkey: Hotkey? {
@@ -261,8 +233,13 @@ extension ShortcutConflict {
 /// dictation runs (WO-207, `ModeDigits.takes`). A mouse button that is a shortcut (4.12, `MouseButton`) is heard through a
 /// tap of its own, on only while there is one, or from `LogitechMouse`, and is kept from the focused app too.
 ///
+/// Every key on the Mac waits for an active tap's answer, so the taps are heard on a thread of their own (`HotkeyTaps`),
+/// which decides from what's published to the core's `HotkeyDesk` and never waits for the main thread. This is the main
+/// thread's side: what it sets here is published at once, and its callbacks run on the main thread, in the order things
+/// happened, as soon as it gets to them.
+///
 /// The press, release and other-key callbacks get the key event's own time (`ProcessInfo.systemUptime` clock),
-/// see `HotkeyPress`.
+/// see `HotkeyPress`. Main thread only.
 final class HotkeyMonitor {
     static let shared = HotkeyMonitor()
 
@@ -293,737 +270,121 @@ final class HotkeyMonitor {
 
     /// Set while a dictation is recording or processing, a question's card is up or a redo's capsule shows
     /// (`SessionController.keepsEscape`): Esc then stops that and is kept from the focused app, where it would also
-    /// interrupt a command-line AI tool or close a dialog. Main thread only, like the tap.
-    var swallowsEscape = false
+    /// interrupt a command-line AI tool or close a dialog.
+    var swallowsEscape = false {
+        didSet { desk.update { $0.swallowsEscape = swallowsEscape } }
+    }
 
     /// The "Finish and send" key while a dictation is recording, off otherwise (see `SendKey`): it then ends the
-    /// recording, and is kept from the focused app, which would send what's there before the text is in. Main thread
-    /// only, like the tap.
-    var recordingSendKey: SendKey = .off
+    /// recording, and is kept from the focused app, which would send what's there before the text is in.
+    var recordingSendKey: SendKey = .off {
+        didSet { desk.update { $0.recordingSendKey = recordingSendKey } }
+    }
+
+    /// That key as it's set, whatever is going on: it counts from the press that starts a dictation, which the main
+    /// thread may take a moment to read.
+    var sendKey: SendKey = .off {
+        didSet { desk.update { $0.sendKey = sendKey } }
+    }
 
     /// The shortcuts of actions besides dictating. Their keys are always kept from the focused app, whatever the
-    /// session makes of them. Main thread only, like the tap.
+    /// session makes of them.
     var shortcuts = ShortcutMap() {
-        didSet { updateButtonListening() }
+        didSet {
+            desk.update { $0.shortcuts = shortcuts }
+            updateButtonListening()
+        }
     }
 
     /// While a shortcut is being recorded: told of every mouse button going down but the left and the right one, by its
     /// `MouseButton` code, with the modifiers held. They're kept from the focused app.
     var mouseRecorder: ((Int64, CGEventFlags) -> Void)? {
-        didSet { updateButtonListening() }
+        didSet {
+            desk.update { $0.recordsButtons = mouseRecorder != nil }
+            updateButtonListening()
+        }
     }
 
     /// Keys that switch the recording's mode while the hotkey is held (see `ModeChords`); kept from the focused app then.
-    var modeChordKeys: Set<Int64> = []
+    var modeChordKeys: Set<Int64> = [] {
+        didSet { desk.update { $0.modeChordKeys = modeChordKeys } }
+    }
 
     /// Whether 0 to 6 pick a mode while a dictation runs (WO-207, `ModeDigits.offered`).
-    var modeDigitsOffered = false
+    var modeDigitsOffered = false {
+        didSet { desk.update { $0.modeDigitsOffered = modeDigitsOffered } }
+    }
 
     /// What the dictation is doing, as the session says it at every change (`DictationSession.digitRun`): the digits are
-    /// kept from the focused app only while it records. Main thread only, like the tap.
-    var dictationRun: ModeDigits.Run = .idle
-
-    /// The hotkey went down and the session hasn't had its press yet (see `ModeDigits.Press.isStarting`).
-    private var pressWaits = false
-
-    /// How many key-downs (auto-repeats too) went through to the focused app, not counting the ones this app posts itself:
-    /// a key typed while a selection is being edited may have changed it (see `SelectedText.InputMark`). Main thread
-    /// only, like the tap.
-    private(set) var keysLetThrough = 0
+    /// kept from the focused app only while it records.
+    var dictationRun: ModeDigits.Run = .idle {
+        didSet { desk.update { $0.dictationRun = dictationRun } }
+    }
 
     var hotkey: Hotkey = .fn {
-        didSet { forgetHotkey() }
+        didSet { desk.update { $0.hotkey = hotkey.chord } }
     }
 
     /// Set while the settings window records a new hotkey.
     var isSuspended = false {
-        didSet { forgetHotkey() }
+        didSet { desk.update { $0.isSuspended = isSuspended } }
     }
 
-    private(set) var isRunning = false
-    private var tap: EventTap?
-    /// The permission there was when the taps were made (see `EventTapHealth`).
-    private var tapAccess = InputAccess.none
-    /// The taps were made again and are still off: said in the log once, not at every look.
-    private var isTapFailing = false
-    private var retryTimer: Timer?
-    /// Checks every few seconds that macOS hasn't turned the tap off without a `tapDisabledBy…` event (see `checkTap`).
-    private var healthTimer: Timer?
-    private var isDown = false
-    /// The key or mouse button of the second way to dictate (`ShortcutAction.dictate`) while it's held.
-    private var dictateHeldKey: Int64?
-    /// Which of the two pressed what the session was last told of: the other one, pressed meanwhile, is nothing new, and
-    /// only the same one's release ends it.
-    private enum Presser { case hotkey, dictate }
-    private var presser: Presser?
-    /// When the hotkey last went down, by the key event's own time.
-    private var pressedAt: TimeInterval = 0
-    /// An Esc key-down was swallowed: its auto-repeats and its key-up are swallowed too, even once the dictation has
-    /// ended, so the focused app never sees half a key press.
-    private var escapeSwallowed = false
-    /// Keys whose key-down was swallowed as an action's shortcut or a mode chord: their auto-repeats and key-up go too.
-    private var swallowedKeys: Set<Int64> = []
-    /// The key of the Ask shortcut while it's held: its release ends the question's recording (see `onAskRelease`).
-    private var askHeldKey: Int64?
-    /// The slot and key of a custom mode's shortcut while it's held (WO-124): its release ends the recording.
-    private var modeHeld: (slot: Int, key: Int64)?
-    /// Modifiers whose press was swallowed as a mode chord: their release goes too, and until then they're taken out of
-    /// the flags of every event let through, mouse events included (see `SuppressedModifiers`).
-    private var suppressedModifiers = SuppressedModifiers()
-    /// Mouse events go through this tap only while a modifier is suppressed, to have their flags cleared of it: there's
-    /// nothing to do with them otherwise, and a tap on every mouse move would be the main thread's to keep up with.
-    private var mouseTap: EventTap?
-    /// The mouse's buttons go through this tap while one of them is a shortcut, or one is being recorded (see
-    /// `updateButtonListening`); only presses and releases, and drags with a button held, so never a mere move.
-    private var buttonTap: EventTap?
-    private var buttons = MouseButtonTracker()
-    /// Buttons whose press was swallowed: their release goes too.
-    private var swallowedButtons: Set<Int64> = []
+    /// How many key-downs (auto-repeats too) went through to the focused app, not counting the ones this app posts itself:
+    /// a key typed while a selection is being edited may have changed it (see `SelectedText.InputMark`).
+    var keysLetThrough: Int { desk.keysLetThrough }
 
-    /// Starts the tap, retrying every 2 s until Accessibility permission is granted.
-    func start() {
-        guard !isRunning else { return }
-        retryTimer?.invalidate()
-        if installTap() { return }
-        retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
-            if self?.installTap() == true { timer.invalidate() }
-        }
+    /// The taps are there.
+    var isRunning: Bool { taps.isRunning }
+
+    private let desk: HotkeyDesk
+    private let taps: HotkeyTaps
+
+    private init() {
+        desk = HotkeyDesk { AppLog.info("hotkey", $0) }
+        taps = HotkeyTaps(desk: desk)
+        desk.receive = { [unowned self] event in self.carryOut(event) }
     }
 
-    private func installTap() -> Bool {
-        // Asked first: without it a tap isn't made, or worse, is made and then holds up every key (see `checkTap`).
-        let access = Permissions.inputAccess
-        guard access != .none else { return false }
-        guard let tap = EventTap(
-            [.flagsChanged, .keyDown, .keyUp],
-            refcon: Unmanaged.passUnretained(self).toOpaque(),
-            callback: { _, type, event, refcon in
-                guard let refcon else { return Unmanaged.passUnretained(event) }
-                let monitor = Unmanaged<HotkeyMonitor>.fromOpaque(refcon).takeUnretainedValue()
-                if monitor.handle(type: type, event: event) { return nil }
-                if type == .keyDown, event.getIntegerValueField(.eventSourceUserData) != TextInserter.eventSignature {
-                    monitor.keysLetThrough &+= 1
-                }
-                monitor.stripSuppressedModifiers(from: event, type: type)
-                return Unmanaged.passUnretained(event)
-            }
-        ) else { return false }
+    /// Starts the taps, tried again every 2 s until Accessibility permission is granted.
+    func start() { taps.start() }
 
-        self.tap = tap
-        tapAccess = access
-        tap.enable(true)
-        installMouseTap()
-        installButtonTap()
-        isRunning = true
-        if !isTapFailing {
-            AppLog.info("hotkey", "event tap installed" + (access == .chosenApps ? " (chosen apps only: no key may reach it)" : ""))
-        }
-        // Made again after an outage: whatever was let go of meanwhile (nothing, at launch).
-        resyncAfterOutage()
-        resyncButtons()
-        healthTimer?.invalidate()
-        healthTimer = Timer.scheduledTimer(withTimeInterval: Self.healthInterval, repeats: true) { [weak self] _ in
-            self?.checkTap(reason: nil)
-        }
-        // A second either way changes nothing for a check every few seconds, and lets the wake share others' (a wake and
-        // an unlock still check at once).
-        healthTimer?.tolerance = 1
-        return true
-    }
-
-    /// How often `checkTap` runs on its own.
-    static let healthInterval: TimeInterval = 3
-
-    /// Sees to the taps (`EventTapHealth`). Turns one macOS has turned off back on: macOS sends `tapDisabledByTimeout` when
-    /// it does, but only once the main thread takes events again, and not at all after some wakes and fast user switches:
-    /// then every key on the Mac would go by unseen and the hotkey would look dead. One that stays off is made again. And
-    /// once the permission is taken away they're all taken down at once: an active tap nobody may answer for holds up
-    /// every key and click on the Mac. On the main thread, every `healthInterval`, and after a wake, an unlock or a
-    /// change to the permission's list (`reason`, for the log).
-    func checkTap(reason: String?) {
-        guard isRunning, let tap else { return }
-        let after = reason.map { " after " + $0 } ?? ""
-        switch EventTapHealth.step(access: Permissions.inputAccess, madeWith: tapAccess, isEnabled: tap.isEnabled) {
-        case .leave:
-            guard areSideTapsOn(after: after) else { return rebuildTaps("a mouse event tap stays off" + after) }
-            if isTapFailing { AppLog.info("hotkey", "event taps are on again") }
-            isTapFailing = false
-        case .enable:
-            tap.enable(true)
-            guard EventTapHealth.afterEnabling(isEnabled: tap.isEnabled) == .leave else {
-                return rebuildTaps("event tap stays off" + after)
-            }
-            AppLog.info("hotkey", "event tap was off without notice" + after + ", re-enabled")
-            resyncAfterOutage()
-        case .rebuild:
-            rebuildTaps("permission changed" + after)
-        case .remove:
-            AppLog.info("hotkey", "no permission any more" + after + ", event taps removed")
-            removeTaps()
-            letGoOfEverything()
-            start()
-        }
-    }
-
-    /// The taps taken down and made again; `start` goes on trying when they can't be made now. Never from a tap's own
-    /// callback, which still needs its port.
-    private func rebuildTaps(_ why: String) {
-        if !isTapFailing { AppLog.info("hotkey", why + ", made again") }
-        isTapFailing = true
-        removeTaps()
-        start()
-        if !isRunning { letGoOfEverything() }
-    }
-
-    /// Disabled, off the run loop and invalidated: a tap that's only disabled still stands in the events' way.
-    private func removeTaps() {
-        healthTimer?.invalidate()
-        healthTimer = nil
-        for tap in [tap, mouseTap, buttonTap] { tap?.remove() }
-        tap = nil
-        mouseTap = nil
-        buttonTap = nil
-        isRunning = false
-    }
-
-    /// Nothing will tell of a release now: what's held counts as let go of, or a recording would go on as if its key were
-    /// still down.
-    private func letGoOfEverything() {
-        let now = ProcessInfo.processInfo.systemUptime
-        swallowedKeys = []
-        swallowedButtons = []
-        escapeSwallowed = false
-        suppressedModifiers = SuppressedModifiers()
-        // A button heard from Logitech's own reports is still followed there.
-        for code in buttons.lost(.system) { letGo(of: code, at: now) }
-        for key in [dictateHeldKey, askHeldKey, modeHeld?.key].compactMap({ $0 }) where !MouseButton.isMouse(key) {
-            letGo(of: key, at: now)
-        }
-        guard isDown else { return }
-        isDown = false
-        AppLog.info("hotkey", "released: its key can't be followed any more")
-        fireRelease(at: now, by: .hotkey)
-    }
-
-    /// A tap was told that macOS turned it off: on again at once, where it may listen. Returns whether it's on; if not,
-    /// `checkTap` sees to it right after this callback.
-    private func turnBackOn(_ tap: EventTap?, why: String) -> Bool {
-        if Permissions.inputAccess != .none, let tap {
-            tap.enable(true)
-            if tap.isEnabled { return true }
-        }
-        DispatchQueue.main.async { [weak self] in self?.checkTap(reason: why) }
-        return false
-    }
-
-    /// The tap that clears suppressed modifiers from mouse events (a ⇧-click extends a selection, ⇧-scrolling goes
-    /// sideways), off until a modifier is suppressed. Without it (not created), only the key events' flags are cleared.
-    private func installMouseTap() {
-        mouseTap = EventTap(
-            [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged,
-             .otherMouseDown, .otherMouseUp, .otherMouseDragged, .mouseMoved, .scrollWheel],
-            refcon: Unmanaged.passUnretained(self).toOpaque(),
-            callback: { _, type, event, refcon in
-                if let refcon {
-                    Unmanaged<HotkeyMonitor>.fromOpaque(refcon).takeUnretainedValue()
-                        .stripSuppressedModifiers(from: event, type: type)
-                }
-                return Unmanaged.passUnretained(event)
-            }
-        )
-        mouseTap?.enable(false)
-    }
-
-    /// Clears the suppressed modifiers from an event let through; turns the mouse tap back on when macOS turned it off
-    /// while one is still suppressed.
-    private func stripSuppressedModifiers(from event: CGEvent, type: CGEventType) {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            // Turning it off here says so too.
-            if !suppressedModifiers.isEmpty { _ = turnBackOn(mouseTap, why: "the mouse's tap was turned off") }
-            return
-        }
-        guard !suppressedModifiers.isEmpty else { return }
-        event.flags = CGEventFlags(rawValue: suppressedModifiers.strip(event.flags.rawValue))
-    }
-
-    /// The mouse tap is on exactly while a modifier is suppressed.
-    private func updateMouseTap() {
-        guard let mouseTap else { return }
-        let wanted = !suppressedModifiers.isEmpty
-        if mouseTap.isEnabled != wanted { mouseTap.enable(wanted) }
-    }
-
-    /// Returns true when the event should be swallowed.
-    private func handle(type: CGEventType, event: CGEvent) -> Bool {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            // The system disables slow taps; turn it straight back on.
-            let why = type == .tapDisabledByTimeout ? "timeout" : "user input"
-            if turnBackOn(tap, why: why) {
-                HotkeyLog.debug("⚠️ event tap was disabled by macOS (\(why)) — re-enabled")
-                AppLog.info("hotkey", "event tap disabled by macOS (\(why)), re-enabled")
-                resyncAfterOutage()
-            }
-            return false
-        }
-        // Keys this app posts itself (a paste's ⌘V, ⌘C, Return) are never the hotkey or a shortcut, even when one is set
-        // to the same keys, and leave the bookkeeping of the user's own keys alone.
-        if event.getIntegerValueField(.eventSourceUserData) == TextInserter.eventSignature { return false }
-        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-        // A held action's shortcut let go of: told whatever else happened meanwhile (its key-up is swallowed below as the
-        // rest of its press).
-        if type == .keyUp { letGo(of: keyCode, at: Self.time(of: event)) }
-        // First of all: whatever changed since a press was swallowed (a shortcut being recorded, the hotkey or the mode
-        // chords changed in Settings), the rest of it is swallowed too, or the focused app gets half a key press.
-        if let swallowed = restOfSwallowedPress(type: type, keyCode: keyCode, event: event) { return swallowed }
-        if isSuspended {
-            if type == .keyDown, keepsFromApp(keyCode, event: event) { return true }
-            if type == .flagsChanged, keyCode == hotkey.keyCode {
-                HotkeyLog.debug("ignored \(Hotkey.modifierName(keyCode)) — recording a new shortcut")
-                AppLog.info("hotkey", "ignored: recording a new shortcut")
-            }
-            return false
-        }
-
-        switch type {
-        case .flagsChanged:
-            // Ask's key, a modifier on its own (WO-105), between dictations; with the hotkey held it's a mode chord, if
-            // it's one, as before.
-            if keyCode != hotkey.keyCode, keyCode == shortcuts.askModifierKey, !isDictationHeld || !modeChordKeys.contains(keyCode) {
-                handleAskModifier(keyCode, event: event)
-                return false
-            }
-            // A custom mode's key, a modifier on its own (WO-124), read as Ask's is.
-            if keyCode != hotkey.keyCode, let slot = shortcuts.modeModifierKeys[keyCode],
-               !isDictationHeld || !modeChordKeys.contains(keyCode) {
-                handleModeModifier(slot, keyCode, event: event)
-                return false
-            }
-            if keyCode != hotkey.keyCode, modeChordKeys.contains(keyCode) { return handleModifierChord(keyCode, event: event) }
-            guard hotkey.isModifierOnly, keyCode == hotkey.keyCode else { return false }
-            let down = hotkey.isHeld(in: event.flags)
-            if down != isDown {
-                isDown = down
-                HotkeyLog.debug("\(hotkey.displayName) \(down ? "down" : "up") · \(HotkeyLog.describe(event))")
-                let time = Self.time(of: event)
-                AppLog.info("hotkey", down ? "press" : "release")
-                if down { firePress(at: time, by: .hotkey) } else { fireRelease(at: time, by: .hotkey) }
-            } else {
-                HotkeyLog.debug("\(hotkey.displayName) \(down ? "down" : "up") repeated, ignored · \(HotkeyLog.describe(event))")
-                AppLog.info("hotkey", "ignored: \(down ? "press" : "release") repeated")
-            }
-            return false
-
-        case .keyDown:
-            if !hotkey.isModifierOnly, keyCode == hotkey.keyCode {
-                let flags = event.flags.intersection(Hotkey.comboModifiers)
-                let wanted = CGEventFlags(rawValue: hotkey.modifiers).intersection(Hotkey.comboModifiers)
-                if flags == wanted || isDown {
-                    if !isDown, event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
-                        isDown = true
-                        // Also swallowed: its key-up, should the hotkey change or recording a new one start first.
-                        swallowedKeys.insert(keyCode)
-                        HotkeyLog.debug("\(hotkey.displayName) down · \(HotkeyLog.describe(event))")
-                        AppLog.info("hotkey", "press")
-                        firePress(at: Self.time(of: event), by: .hotkey)
-                    }
-                    return true
-                }
-            }
-            let repeated = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-            // A new press: a key-up missed meanwhile (while recording a shortcut, say) mustn't swallow this one's.
-            if !repeated { swallowedKeys.remove(keyCode) }
-            // Before a combination with a modifier-only hotkey below, which could cancel the dictation instead. Not right
-            // with the hotkey, though: Fn+Return, say, is left as it was.
-            if !repeated,
-               recordingSendKey.matches(keyCode: keyCode, modifiers: event.flags.intersection(Hotkey.comboModifiers).rawValue,
-                                        hotkeyModifiers: heldModifiers, codes: SendKey.codes),
-               !(isDictationHeld && SendKey.isCombination(hotkeyPressedAt: pressedAt, at: Self.time(of: event))) {
-                HotkeyLog.debug("send key · \(HotkeyLog.describe(event))")
-                AppLog.info("hotkey", "send key")
-                fire(onSendKey, step: "hotkey.send")
-                swallowedKeys.insert(keyCode)
-                return true
-            }
-            // Another mode for the running dictation (WO-207). Before a combination with the hotkey, which would cancel it, and
-            // an action's shortcut on the same keys, which does nothing while a dictation runs. A new press only: the focused
-            // app has seen a repeating one go down, and must see it come up.
-            if !repeated, let digit = ModeDigits.keys[keyCode], takesModeDigit(event) {
-                HotkeyLog.debug("mode digit \(digit) with \(hotkey.displayName) · \(HotkeyLog.describe(event))")
-                AppLog.info("hotkey", "mode digit \(digit)")
-                fire(onModeDigit, slot: digit, at: Self.time(of: event), step: "hotkey.mode-digit")
-                swallowedKeys.insert(keyCode)
-                return true
-            }
-            // Ask's key, a modifier on its own, held with its flag on this key: a combination with it, not a question.
-            if !repeated, let held = askHeldKey, held != keyCode, let flag = Hotkey.modifierKeys[held], event.flags.contains(flag) {
-                HotkeyLog.debug("combo key (code \(keyCode)) with Ask's key · \(HotkeyLog.describe(event))")
-                AppLog.info("hotkey", "other key with Ask's key held")
-                fire(onAskOtherKey, at: Self.time(of: event), step: "shortcut.ask.other")
-            }
-            if !repeated, let held = modeHeld, held.key != keyCode, let flag = Hotkey.modifierKeys[held.key],
-               event.flags.contains(flag) {
-                AppLog.info("hotkey", "other key with mode \(held.slot)'s key held")
-                fire(onModeOtherKey, slot: held.slot, at: Self.time(of: event), step: "shortcut.mode.other")
-            }
-            if keyCode == 53 { // Escape
-                if repeated { return false } // one swallowed went above
-                // Only while a dictation is under way: every Esc typed otherwise isn't worth a line.
-                if swallowsEscape { AppLog.info("hotkey", "escape") }
-                fire(onEscape, step: "hotkey.escape")
-                escapeSwallowed = swallowsEscape
-                return escapeSwallowed || keepsFromApp(keyCode, event: event)
-            } else if isDown, hotkey.isModifierOnly {
-                // A real combo (Fn+F1, right ⌘+Tab…) carries the hotkey's modifier flag on the key event.
-                // Keys injected by other apps at the same moment — e.g. Logi Options+ sending its own
-                // shortcut for the mouse button that MasterKey turns into Fn — don't, and must not cancel.
-                if event.flags.contains(hotkey.modifierFlag) {
-                    HotkeyLog.debug("combo key (code \(keyCode)) with \(hotkey.displayName) · \(HotkeyLog.describe(event))")
-                    AppLog.info("hotkey", "other key with the hotkey held")
-                    fire(onOtherKey, key: keyCode, at: Self.time(of: event))
-                    if modeChordKeys.contains(keyCode) {
-                        swallowedKeys.insert(keyCode)
-                        return true
-                    }
-                } else {
-                    HotkeyLog.debug("ignored key (code \(keyCode)) without \(hotkey.displayName) flag · \(HotkeyLog.describe(event))")
-                    AppLog.info("hotkey", "ignored: a key without the hotkey's flag (sent by another app)")
-                }
-            } else if isDictationHeld, modeChordKeys.contains(keyCode), !repeated {
-                // A key-combination hotkey, or a mouse button, held: other keys are left alone, as they always were, but a chord counts.
-                HotkeyLog.debug("chord key (code \(keyCode)) with \(hotkey.displayName)")
-                AppLog.info("hotkey", "chord key \(keyCode)")
-                fire(onOtherKey, key: keyCode, at: Self.time(of: event))
-                swallowedKeys.insert(keyCode)
-                return true
-            }
-            // After the combo above, which cancels a dictation the shortcut's modifier may have just started.
-            if let action = shortcuts.action(keyCode: keyCode, modifiers: event.flags.intersection(Hotkey.comboModifiers).rawValue) {
-                if !repeated {
-                    HotkeyLog.debug("\(action.rawValue) shortcut · \(HotkeyLog.describe(event))")
-                    perform(action, key: keyCode, at: Self.time(of: event))
-                }
-                swallowedKeys.insert(keyCode)
-                return true
-            }
-            // Reported above when it makes a combination (which cancels the dictation), but not let through either.
-            return keepsFromApp(keyCode, event: event)
-
-        case .keyUp:
-            if !hotkey.isModifierOnly, keyCode == hotkey.keyCode, isDown {
-                isDown = false
-                swallowedKeys.remove(keyCode)
-                HotkeyLog.debug("\(hotkey.displayName) up")
-                AppLog.info("hotkey", "release")
-                fireRelease(at: Self.time(of: event), by: .hotkey)
-                return true
-            }
-            return false
-
-        default:
-            return false
-        }
-    }
-
-    /// Whether a digit going down is the dictation's (WO-207, see `ModeDigits.takes`). With a modifier as the hotkey it
-    /// carries that modifier's flag, unless another app sent it.
-    private func takesModeDigit(_ event: CGEvent) -> Bool {
-        // Between dictations, nothing more is asked of the system.
-        guard modeDigitsOffered, dictationRun != .idle || pressWaits else { return false }
-        var held = isDown
-        if isDown, hotkey.isModifierOnly {
-            guard hotkey.isHeld(in: event.flags) else { return false }
-        } else if isDown {
-            // Its release may have been missed: a digit typed on its own is the app's.
-            let key = CGKeyCode(hotkey.keyCode)
-            held = CGEventSource.keyState(.hidSystemState, key: key) || CGEventSource.keyState(.combinedSessionState, key: key)
-        }
-        let byHotkey = held
-        if dictateHeldKey != nil { held = true }
-        let flags = CGEventFlags(rawValue: suppressedModifiers.strip(event.flags.rawValue)).intersection(Hotkey.comboModifiers)
-        let press = ModeDigits.Press(run: dictationRun, isStarting: pressWaits, keyHeld: held,
-                                     heldFor: Self.time(of: event) - pressedAt,
-                                     keyIsFree: !byHotkey || !hotkey.isModifierOnly || hotkey.modifierFlag == .maskSecondaryFn,
-                                     modifiers: flags.rawValue, keyModifiers: byHotkey ? hotkey.heldModifiers : heldModifiers,
-                                     handsFreeModifiers: hotkey.digitModifiers)
-        return ModeDigits.takes(press, offered: modeDigitsOffered)
-    }
-
-    /// A key going down while a suppressed modifier is held: swallowed, its repeats and release with it, since it would
-    /// reach the app without that modifier's flags, as another shortcut (see `HotkeyPress.keepsFromApp`).
-    private func keepsFromApp(_ keyCode: Int64, event: CGEvent) -> Bool {
-        guard HotkeyPress.keepsFromApp(keyCode, isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
-                                       isModifier: Hotkey.modifierKeys[keyCode] != nil, chordKeys: modeChordKeys,
-                                       chordModifierSwallowed: !suppressedModifiers.isEmpty) else { return false }
-        HotkeyLog.debug("key (code \(keyCode)) kept from the app while a chord modifier is held · \(HotkeyLog.describe(event))")
-        swallowedKeys.insert(keyCode)
-        return true
-    }
-
-    /// A shortcut's key or mouse button went down: what's held (dictating, a question, a mode) starts, and its release is
-    /// followed too; anything else is carried out.
-    private func perform(_ action: ShortcutAction, key: Int64, at time: TimeInterval) {
-        AppLog.info("hotkey", "shortcut \(action.rawValue)" + (MouseButton.isMouse(key) ? " (mouse)" : ""))
-        if action == .dictate {
-            dictateHeldKey = key
-            firePress(at: time, by: .dictate)
-        } else if action == .ask {
-            // Held like the hotkey: its release is followed too.
-            askHeldKey = key
-            fire(onAskPress, at: time, step: "shortcut.ask.press")
-        } else if let slot = action.customSlot {
-            // A custom mode's key: held as Ask's is (WO-124).
-            modeHeld = (slot: slot, key: key)
-            fire(onModePress, slot: slot, at: time, step: "shortcut.mode.press")
-        } else {
-            fire(onAction, action)
-        }
-    }
-
-    /// A key or mouse button was let go of: what it holds, if anything, ends.
-    private func letGo(of key: Int64, at time: TimeInterval) {
-        if dictateHeldKey == key {
-            dictateHeldKey = nil
-            AppLog.info("hotkey", "dictate release")
-            fireRelease(at: time, by: .dictate)
-        }
-        if askHeldKey == key {
-            askHeldKey = nil
-            HotkeyLog.debug("ask shortcut up")
-            AppLog.info("hotkey", "ask release")
-            fire(onAskRelease, at: time, step: "shortcut.ask.release")
-        }
-        if let held = modeHeld, held.key == key {
-            modeHeld = nil
-            AppLog.info("hotkey", "mode \(held.slot) release")
-            fire(onModeRelease, slot: held.slot, at: time, step: "shortcut.mode.release")
-        }
-    }
-
-    /// The dictation key, or the other way to dictate, is held.
-    private var isDictationHeld: Bool { isDown || dictateHeldKey != nil }
-
-    /// The modifiers that come with what's held to dictate.
-    private var heldModifiers: UInt64 {
-        (isDown ? hotkey.heldModifiers : 0) | (dictateHeldKey != nil ? shortcuts.chords[.dictate]?.modifiers ?? 0 : 0)
-    }
-
-    private func forgetHotkey() {
-        isDown = false
-        if presser == .hotkey { presser = nil }
-    }
-
-    // MARK: Mouse buttons
-
-    /// The tap for the mouse's buttons, off until one is a shortcut.
-    private func installButtonTap() {
-        guard let tap = EventTap(
-            [.otherMouseDown, .otherMouseUp, .otherMouseDragged],
-            refcon: Unmanaged.passUnretained(self).toOpaque(),
-            callback: { _, type, event, refcon in
-                guard let refcon else { return Unmanaged.passUnretained(event) }
-                let monitor = Unmanaged<HotkeyMonitor>.fromOpaque(refcon).takeUnretainedValue()
-                return monitor.handleButton(type: type, event: event) ? nil : Unmanaged.passUnretained(event)
-            }
-        ) else {
-            AppLog.info("hotkey", "no event tap for mouse buttons")
-            return
-        }
-        buttonTap = tap
-        tap.enable(false)
-        updateButtonListening()
-    }
-
-    private var isButtonWanted: Bool { shortcuts.usesMouse || mouseRecorder != nil }
-
-    /// Also while a button whose press was swallowed is still down: the app in front would get its release alone, which
-    /// takes a browser back.
-    private var hearsButtons: Bool { isButtonWanted || !swallowedButtons.isEmpty }
+    /// Sees to the taps now, as it's done every few seconds anyway: after a wake, an unlock or a change to the
+    /// permission's list (`reason`, for the log).
+    func checkTap(reason: String) { taps.look(after: reason) }
 
     /// Listens to the mouse's buttons, the system's and Logitech's own, exactly while one is a shortcut or is being recorded.
     private func updateButtonListening() {
-        let wanted = isButtonWanted
-        let hears = hearsButtons
-        if let buttonTap, buttonTap.isEnabled != hears { buttonTap.enable(hears) }
-        // The releases of any held now go by unseen; none of them holds anything.
-        if !hears { _ = buttons.lost(.system) }
+        taps.update()
+        let wanted = shortcuts.usesMouse || mouseRecorder != nil
         if wanted, LogitechMouse.shared.onButton == nil {
             LogitechMouse.shared.onButton = { [weak self] code, down, time in
-                _ = self?.mouseButton(code, down: down, from: .logitech,
-                                      flags: CGEventSource.flagsState(.combinedSessionState), at: time)
+                _ = self?.desk.button(code, down: down, from: .logitech,
+                                      flags: CGEventSource.flagsState(.combinedSessionState).rawValue, at: time)
             }
         }
         LogitechMouse.shared.isWanted = wanted
     }
 
-    /// As `checkTap` does for the keys: a tap of the mouse's that macOS turned off without a word goes back on. Returns
-    /// false when one that's wanted stays off.
-    private func areSideTapsOn(after: String) -> Bool {
-        if let mouseTap, !suppressedModifiers.isEmpty {
-            updateMouseTap()
-            if !mouseTap.isEnabled { return false }
+    /// On the main thread, each marked as its step (see `AppLog.step`): a press that hangs the app (starting the
+    /// microphone, say) is named by the hang watch.
+    private func carryOut(_ event: HotkeyEvent) {
+        switch event {
+        case let .press(time): AppLog.during("hotkey.press") { onPress?(time) }
+        case let .release(time): AppLog.during("hotkey.release") { onRelease?(time) }
+        case let .otherKey(key, time): AppLog.during("hotkey.other-key") { onOtherKey?(key, time) }
+        case .escape: AppLog.during("hotkey.escape") { onEscape?() }
+        case .sendKey: AppLog.during("hotkey.send") { onSendKey?() }
+        case let .action(action): AppLog.during("shortcut." + action.rawValue) { onAction?(action) }
+        case let .askPress(time): AppLog.during("shortcut.ask.press") { onAskPress?(time) }
+        case let .askRelease(time): AppLog.during("shortcut.ask.release") { onAskRelease?(time) }
+        case let .askOtherKey(time): AppLog.during("shortcut.ask.other") { onAskOtherKey?(time) }
+        case let .modePress(slot, time): AppLog.during("shortcut.mode.press") { onModePress?(slot, time) }
+        case let .modeRelease(slot, time): AppLog.during("shortcut.mode.release") { onModeRelease?(slot, time) }
+        case let .modeOtherKey(slot, time): AppLog.during("shortcut.mode.other") { onModeOtherKey?(slot, time) }
+        case let .modeDigit(digit, time): AppLog.during("hotkey.mode-digit") { onModeDigit?(digit, time) }
+        case let .recorded(code, flags): mouseRecorder?(code, CGEventFlags(rawValue: flags))
         }
-        guard let buttonTap, hearsButtons, !buttonTap.isEnabled else { return true }
-        buttonTap.enable(true)
-        guard buttonTap.isEnabled else { return false }
-        AppLog.info("hotkey", "mouse button tap was off without notice" + after + ", re-enabled")
-        resyncButtons()
-        return true
-    }
-
-    /// Returns true when the event should be swallowed.
-    private func handleButton(type: CGEventType, event: CGEvent) -> Bool {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            // Turning it off here says so too.
-            if hearsButtons, turnBackOn(buttonTap, why: "the mouse buttons' tap was turned off") { resyncButtons() }
-            return false
-        }
-        guard event.getIntegerValueField(.eventSourceUserData) != TextInserter.eventSignature,
-              let code = MouseButton.code(number: Int(event.getIntegerValueField(.mouseEventButtonNumber)) + 1) else { return false }
-        if type == .otherMouseDragged {
-            // The app never saw the button go down: to it, the pointer only moves.
-            if swallowedButtons.contains(code) { event.type = .mouseMoved }
-            return false
-        }
-        return mouseButton(code, down: type == .otherMouseDown, from: .system, flags: event.flags, at: Self.time(of: event))
-    }
-
-    /// A mouse button went down or up. Returns whether its event, when it has one, should be swallowed.
-    private func mouseButton(_ code: Int64, down: Bool, from source: MouseButtonTracker.Source, flags: CGEventFlags,
-                             at time: TimeInterval) -> Bool {
-        let outcome = buttons.note(code, down: down, from: source, at: time)
-        guard down else {
-            if outcome == .release { letGo(of: code, at: time) }
-            guard source == .system, swallowedButtons.remove(code) != nil else { return false }
-            if swallowedButtons.isEmpty { updateButtonListening() }
-            return true
-        }
-        if let mouseRecorder {
-            if source == .system { swallowedButtons.insert(code) }
-            if outcome == .press { DispatchQueue.main.async { mouseRecorder(code, flags) } }
-            return true
-        }
-        if isSuspended { return false }
-        let modifiers = CGEventFlags(rawValue: suppressedModifiers.strip(flags.rawValue)).intersection(Hotkey.comboModifiers)
-        guard let action = shortcuts.action(keyCode: code, modifiers: modifiers.rawValue) else { return false }
-        if source == .system { swallowedButtons.insert(code) }
-        if outcome == .press { perform(action, key: code, at: time) }
-        return true
-    }
-
-    /// While the buttons' tap was off a release may have gone by: a button that's up by now gets it.
-    private func resyncButtons() {
-        for code in buttons.held(by: .system) {
-            guard let number = MouseButton.number(of: code), let button = CGMouseButton(rawValue: UInt32(number - 1)),
-                  !CGEventSource.buttonState(.hidSystemState, button: button) else { continue }
-            _ = mouseButton(code, down: false, from: .system, flags: [], at: ProcessInfo.processInfo.systemUptime)
-        }
-    }
-
-    /// The auto-repeats and release of a key whose press was swallowed, and the release of a suppressed modifier: true
-    /// (swallowed). nil for any other event, including a new press of a suppressed modifier, whose last release went by
-    /// while the tap was off: it's no longer suppressed, and is read as any press.
-    private func restOfSwallowedPress(type: CGEventType, keyCode: Int64, event: CGEvent) -> Bool? {
-        switch type {
-        case .flagsChanged:
-            guard suppressedModifiers.contains(keyCode) else { return nil }
-            suppressedModifiers.remove(keyCode)
-            updateMouseTap()
-            return Hotkey(keyCode: keyCode, isModifierOnly: true).isHeld(in: event.flags) ? nil : true
-        case .keyDown:
-            guard event.getIntegerValueField(.keyboardEventAutorepeat) != 0 else { return nil }
-            if keyCode == 53, escapeSwallowed { return true }
-            return swallowedKeys.contains(keyCode) ? true : nil
-        case .keyUp:
-            if keyCode == 53, escapeSwallowed {
-                escapeSwallowed = false
-                return true
-            }
-            // The key-combination hotkey's own release is read below.
-            if !hotkey.isModifierOnly, keyCode == hotkey.keyCode, isDown { return nil }
-            return swallowedKeys.remove(keyCode) != nil ? true : nil
-        default:
-            return nil
-        }
-    }
-
-    /// A modifier registered as a mode chord (Shift, for translation) went down or up. Pressed while the hotkey is held,
-    /// it switches the recording's mode, and its press and release are kept from the focused app, where Shift on its own
-    /// would switch a Chinese or Japanese input method between its own letters and English; until it's let go, it's
-    /// suppressed from the flags of everything else (see `suppressedModifiers`). Otherwise it's an ordinary modifier. Its
-    /// own side's flag says which way it went (see `Hotkey.isHeld`); a suppressed one's release was read above.
-    private func handleModifierChord(_ keyCode: Int64, event: CGEvent) -> Bool {
-        guard isDictationHeld, Hotkey(keyCode: keyCode, isModifierOnly: true).isHeld(in: event.flags) else { return false }
-        HotkeyLog.debug("chord key (code \(keyCode)) with \(hotkey.displayName) · \(HotkeyLog.describe(event))")
-        AppLog.info("hotkey", "chord key \(keyCode)")
-        fire(onOtherKey, key: keyCode, at: Self.time(of: event))
-        suppressedModifiers.insert(keyCode)
-        updateMouseTap()
-        return true
-    }
-
-    /// Ask's key, a modifier on its own (WO-105), went down or up: held like a modifier-only hotkey, its press starts a
-    /// question and its release ends it. Let through to the focused app, as a modifier-only hotkey is. Its own side's
-    /// flag says which way it went (see `Hotkey.isHeld`).
-    private func handleAskModifier(_ keyCode: Int64, event: CGEvent) {
-        let down = Hotkey(keyCode: keyCode, isModifierOnly: true).isHeld(in: event.flags)
-        if down, askHeldKey == nil {
-            askHeldKey = keyCode
-            HotkeyLog.debug("ask key down · \(HotkeyLog.describe(event))")
-            AppLog.info("hotkey", "ask press")
-            fire(onAskPress, at: Self.time(of: event), step: "shortcut.ask.press")
-        } else if !down, askHeldKey == keyCode {
-            askHeldKey = nil
-            HotkeyLog.debug("ask key up")
-            AppLog.info("hotkey", "ask release")
-            fire(onAskRelease, at: Self.time(of: event), step: "shortcut.ask.release")
-        }
-    }
-
-    /// A custom mode's key, a modifier on its own (WO-124), went down or up: read as Ask's is (see `handleAskModifier`).
-    private func handleModeModifier(_ slot: Int, _ keyCode: Int64, event: CGEvent) {
-        let down = Hotkey(keyCode: keyCode, isModifierOnly: true).isHeld(in: event.flags)
-        if down, modeHeld == nil {
-            modeHeld = (slot: slot, key: keyCode)
-            AppLog.info("hotkey", "mode \(slot) press")
-            fire(onModePress, slot: slot, at: Self.time(of: event), step: "shortcut.mode.press")
-        } else if !down, let held = modeHeld, held.key == keyCode {
-            modeHeld = nil
-            AppLog.info("hotkey", "mode \(held.slot) release")
-            fire(onModeRelease, slot: held.slot, at: Self.time(of: event), step: "shortcut.mode.release")
-        }
-    }
-
-    /// While the tap was off its events were lost, the hotkey's release among them: a hotkey still marked down that no
-    /// longer is gets its release now, or the recording would go on as if the key were held. Swallowed presses let go of
-    /// meanwhile are forgotten, and a suppressed modifier no longer held is no longer cleared from what goes through.
-    private func resyncAfterOutage() {
-        suppressedModifiers.keepHeld(in: CGEventSource.flagsState(.hidSystemState).rawValue)
-        updateMouseTap()
-        swallowedKeys = swallowedKeys.filter { CGEventSource.keyState(.hidSystemState, key: CGKeyCode($0)) }
-        if escapeSwallowed, !CGEventSource.keyState(.hidSystemState, key: 53) { escapeSwallowed = false }
-        // A mouse button's release comes from elsewhere (see `resyncButtons`).
-        if let held = dictateHeldKey, !MouseButton.isMouse(held), !CGEventSource.keyState(.hidSystemState, key: CGKeyCode(held)) {
-            letGo(of: held, at: ProcessInfo.processInfo.systemUptime)
-        }
-        if let held = askHeldKey, !MouseButton.isMouse(held), !CGEventSource.keyState(.hidSystemState, key: CGKeyCode(held)) {
-            askHeldKey = nil
-            AppLog.info("hotkey", "ask release missed while the tap was off, released now")
-            fire(onAskRelease, at: ProcessInfo.processInfo.systemUptime, step: "shortcut.ask.release")
-        }
-        if let held = modeHeld, !MouseButton.isMouse(held.key), !CGEventSource.keyState(.hidSystemState, key: CGKeyCode(held.key)) {
-            modeHeld = nil
-            AppLog.info("hotkey", "mode release missed while the tap was off, released now")
-            fire(onModeRelease, slot: held.slot, at: ProcessInfo.processInfo.systemUptime, step: "shortcut.mode.release")
-        }
-        guard isDown, !isSuspended else { return }
-        let held = hotkey.isModifierOnly
-            ? hotkey.isHeld(in: CGEventSource.flagsState(.hidSystemState))
-            : CGEventSource.keyState(.hidSystemState, key: CGKeyCode(hotkey.keyCode))
-        guard !held else { return }
-        isDown = false
-        HotkeyLog.debug("\(hotkey.displayName) was released while the tap was off — released now")
-        AppLog.info("hotkey", "release missed while the tap was off, released now")
-        fireRelease(at: ProcessInfo.processInfo.systemUptime, by: .hotkey)
     }
 
     /// Waits until none of `shortcut`'s keys is physically held any more (its key, and any of ⌃⌥⇧⌘), so that what is
@@ -1045,69 +406,322 @@ final class HotkeyMonitor {
         }
         return false
     }
+}
 
-    /// When the key event happened, on the `ProcessInfo.systemUptime` clock (NSEvent converts the event's stamp).
-    private static func time(of event: CGEvent) -> TimeInterval {
-        HotkeyPress.eventTime(NSEvent(cgEvent: event)?.timestamp ?? 0, now: ProcessInfo.processInfo.systemUptime)
+/// The event taps, on a thread of their own. What a tap does with an event is `HotkeyDesk`'s to say; here they're made, kept
+/// on and taken down. The taps and everything about them belong to that thread. The permission is asked for on a queue
+/// beside it, since the system may take its time to answer, and not on the main thread, which may be busy: an active tap
+/// has to go as soon as the permission does.
+private final class HotkeyTaps: @unchecked Sendable {
+    private let desk: HotkeyDesk
+    private let thread = RunLoopThread(name: "OpenTypeless.Hotkey")
+
+    /// The looks at the taps, one at a time.
+    private let watch = DispatchQueue(label: "OpenTypeless.HotkeyTaps", qos: .userInitiated)
+    private let timer: DispatchSourceTimer
+    /// How often the taps are looked at on their own, and how often making them is tried while there are none.
+    private static let healthInterval: TimeInterval = 3
+    private static let retryInterval: TimeInterval = 2
+
+    private let running = OSAllocatedUnfairLock(initialState: false)
+    var isRunning: Bool { running.withLock { $0 } }
+
+    // On the taps' thread only, from here on.
+
+    private var isStarted = false
+    private var keyTap: EventTap?
+    /// Mouse events go through this tap only while a modifier is suppressed, to have their flags cleared of it (a ⇧-click
+    /// extends a selection, ⇧-scrolling goes sideways): there's nothing to do with them otherwise.
+    private var mouseTap: EventTap?
+    /// The mouse's buttons go through this tap while one of them is a shortcut, or one is being recorded; only presses and
+    /// releases, and drags with a button held, so never a mere move.
+    private var buttonTap: EventTap?
+    /// What the mouse's taps were last turned on or off for.
+    private var wants = HotkeyDesk.Wants()
+    /// The permission there was when the taps were made (see `EventTapHealth`).
+    private var access = InputAccess.none
+    /// The taps were made again and are still off: said in the log once, not at every look.
+    private var isFailing = false
+
+    init(desk: HotkeyDesk) {
+        self.desk = desk
+        timer = DispatchSource.makeTimerSource(queue: watch)
+        timer.setEventHandler { [weak self] in self?.askAndSee(.onItsOwn) }
     }
 
-    // The callbacks run on the main thread a moment after the tap returns, each marked as the main thread's step (see
-    // `AppLog.step`): a press that hangs the app (starting the microphone, say) is named by the hang watch.
-
-    private func fire(_ callback: (() -> Void)?, step: String) {
-        DispatchQueue.main.async { AppLog.during(step) { callback?() } }
-    }
-
-    /// The press of the hotkey, or of the other way to dictate, and once the session has had it, that it has. Nothing while
-    /// the other one is held: one press at a time.
-    private func firePress(at time: TimeInterval, by key: Presser) {
-        guard presser == nil else {
-            AppLog.info("hotkey", "ignored: already held the other way")
-            return
+    /// Makes the taps, before it returns when the permission is there.
+    func start() {
+        let access = Permissions.inputAccess
+        thread.performAndWait {
+            guard !self.isStarted else { return }
+            self.isStarted = true
+            self.install(access)
+            self.timer.activate()
         }
-        presser = key
-        pressedAt = time
-        pressWaits = true
-        fire(onPress, at: time, step: "hotkey.press")
-        DispatchQueue.main.async { self.pressWaits = false }
     }
 
-    private func fireRelease(at time: TimeInterval, by key: Presser) {
-        guard presser == key else { return }
-        presser = nil
-        fire(onRelease, at: time, step: "hotkey.release")
+    /// The desk may want something else of the mouse's taps now.
+    func update() {
+        thread.perform { self.apply(self.desk.wants) }
     }
 
-    private func fire(_ callback: ((TimeInterval) -> Void)?, at time: TimeInterval, step: String) {
-        DispatchQueue.main.async { AppLog.during(step) { callback?(time) } }
+    /// Why the taps are looked at.
+    private enum Reason {
+        case onItsOwn
+        /// Something happened after which they may be off.
+        case after(String)
+        /// macOS said that it turned one off.
+        case turnedOff(String)
     }
 
-    private func fire(_ callback: ((Int64, TimeInterval) -> Void)?, key: Int64, at time: TimeInterval) {
-        DispatchQueue.main.async { AppLog.during("hotkey.other-key") { callback?(key, time) } }
+    func look(after reason: String) {
+        watch.async { self.askAndSee(.after(reason)) }
     }
 
-    private func fire(_ callback: ((Int, TimeInterval) -> Void)?, slot: Int, at time: TimeInterval, step: String) {
-        DispatchQueue.main.async { AppLog.during(step) { callback?(slot, time) } }
+    private func askAndSee(_ reason: Reason) {
+        let access = Permissions.inputAccess
+        thread.perform { self.see(access, reason) }
     }
 
-    private func fire(_ callback: ((ShortcutAction) -> Void)?, _ action: ShortcutAction) {
-        DispatchQueue.main.async { AppLog.during("shortcut." + action.rawValue) { callback?(action) } }
+    /// Sees to the taps (`EventTapHealth`). Turns one macOS has turned off back on: macOS sends `tapDisabledByTimeout` when
+    /// it does, but not at all after some wakes and fast user switches: then every key on the Mac would go by unseen and
+    /// the hotkey would look dead. One that stays off is made again. And once the permission is taken away they're all
+    /// taken down at once: an active tap nobody may answer for holds up every key and click on the Mac.
+    private func see(_ access: InputAccess, _ reason: Reason) {
+        guard isStarted else { return }
+        guard let keyTap else { return install(access) }
+        var after = ""
+        if case let .after(what) = reason { after = " after " + what }
+        switch EventTapHealth.step(access: access, madeWith: self.access, isEnabled: keyTap.isEnabled) {
+        case .leave:
+            guard areSideTapsOn(after: after) else { return rebuild(access, "a mouse event tap stays off" + after) }
+            if isFailing { AppLog.info("hotkey", "event taps are on again") }
+            isFailing = false
+        case .enable:
+            keyTap.enable(true)
+            guard EventTapHealth.afterEnabling(isEnabled: keyTap.isEnabled) == .leave else {
+                return rebuild(access, "event tap stays off" + after)
+            }
+            if case let .turnedOff(why) = reason {
+                AppLog.info("hotkey", "event tap disabled by macOS (\(why)), re-enabled")
+            } else {
+                AppLog.info("hotkey", "event tap was off without notice" + after + ", re-enabled")
+            }
+            catchUpOnKeys()
+            _ = areSideTapsOn(after: after)
+        case .rebuild:
+            rebuild(access, "permission changed" + after)
+        case .remove:
+            AppLog.info("hotkey", "no permission any more" + after + ", event taps removed")
+            remove()
+            desk.update { $0.letGoOfEverything(now: Self.now) }
+        }
+    }
+
+    private func install(_ access: InputAccess) {
+        defer { schedule() }
+        // Without the permission a tap isn't made, or worse, is made and then holds up every key.
+        guard access != .none, let tap = EventTap([.flagsChanged, .keyDown, .keyUp], on: thread.runLoop, refcon: context, callback: { _, type, event, refcon in
+            HotkeyTaps.passing(event, refcon) { $0.key(type, event) }
+        }) else { return }
+        keyTap = tap
+        self.access = access
+        tap.enable(true)
+        // Without it (not created), only the key events' flags are cleared.
+        mouseTap = EventTap([.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged,
+                             .otherMouseDown, .otherMouseUp, .otherMouseDragged, .mouseMoved, .scrollWheel],
+                            on: thread.runLoop, refcon: context, callback: { _, type, event, refcon in
+            HotkeyTaps.passing(event, refcon) { $0.mouse(type, event) }
+        })
+        buttonTap = EventTap([.otherMouseDown, .otherMouseUp, .otherMouseDragged], on: thread.runLoop, refcon: context, callback: { _, type, event, refcon in
+            HotkeyTaps.passing(event, refcon) { $0.button(type, event) }
+        })
+        if buttonTap == nil { AppLog.info("hotkey", "no event tap for mouse buttons") }
+        mouseTap?.enable(false)
+        buttonTap?.enable(false)
+        running.withLock { $0 = true }
+        if !isFailing {
+            AppLog.info("hotkey", "event tap installed" + (access == .chosenApps ? " (chosen apps only: no key may reach it)" : ""))
+        }
+        // Made again after an outage: whatever was let go of meanwhile (nothing, at launch).
+        catchUpOnKeys()
+        catchUpOnButtons()
+        apply(desk.wants)
+    }
+
+    /// The taps taken down and made again; when they can't be made now, it's tried again. Never from a tap's own callback,
+    /// which still needs its port.
+    private func rebuild(_ access: InputAccess, _ why: String) {
+        if !isFailing { AppLog.info("hotkey", why + ", made again") }
+        isFailing = true
+        remove()
+        install(access)
+        if keyTap == nil { desk.update { $0.letGoOfEverything(now: Self.now) } }
+    }
+
+    /// Disabled, off the run loop and invalidated: a tap that's only disabled still stands in the events' way.
+    private func remove() {
+        for tap in [keyTap, mouseTap, buttonTap] { tap?.remove() }
+        keyTap = nil
+        mouseTap = nil
+        buttonTap = nil
+        wants = HotkeyDesk.Wants()
+        running.withLock { $0 = false }
+        schedule()
+    }
+
+    private func schedule() {
+        let interval = keyTap == nil ? Self.retryInterval : Self.healthInterval
+        // A second either way changes nothing for a check every few seconds, and lets the wake share others' (a wake and
+        // an unlock still check at once).
+        timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .seconds(1))
+    }
+
+    /// The mouse's taps are on exactly while there's something for them to do.
+    private func apply(_ wants: HotkeyDesk.Wants) {
+        self.wants = wants
+        if let mouseTap, mouseTap.isEnabled != wants.mouse { mouseTap.enable(wants.mouse) }
+        if let buttonTap, buttonTap.isEnabled != wants.buttons { buttonTap.enable(wants.buttons) }
+    }
+
+    /// As `see` does for the keys: a tap of the mouse's that macOS turned off goes back on. Returns false when one that's
+    /// wanted stays off.
+    private func areSideTapsOn(after: String) -> Bool {
+        let wants = desk.wants
+        let wasOff = wants.buttons && buttonTap?.isEnabled == false
+        apply(wants)
+        if wants.mouse, mouseTap?.isEnabled == false { return false }
+        guard wasOff else { return true }
+        guard buttonTap?.isEnabled == true else { return false }
+        AppLog.info("hotkey", "mouse button tap was off" + after + ", re-enabled")
+        catchUpOnButtons()
+        return true
+    }
+
+    /// The keys' events were lost for a while.
+    private func catchUpOnKeys() {
+        desk.update {
+            $0.keysMissed(flags: CGEventSource.flagsState(.hidSystemState).rawValue,
+                          isKeyDown: { CGEventSource.keyState(.hidSystemState, key: CGKeyCode($0)) }, now: Self.now)
+        }
+        apply(desk.wants)
+    }
+
+    private func catchUpOnButtons() {
+        desk.update {
+            $0.buttonsMissed(isButtonDown: { number in
+                CGMouseButton(rawValue: UInt32(number - 1)).map { CGEventSource.buttonState(.hidSystemState, button: $0) } ?? true
+            }, now: Self.now)
+        }
+        apply(desk.wants)
+    }
+
+    private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    // MARK: Events
+
+    // Every key, and while they're on every click and move, on the Mac waits for these: nothing in them may wait for the
+    // main thread, another process or a file, nor use AppKit, which may ask for the main thread.
+
+    private var context: UnsafeMutableRawPointer { Unmanaged.passUnretained(self).toOpaque() }
+
+    /// `event` as it goes on: nil when `isSwallowed` says so.
+    private static func passing(_ event: CGEvent, _ refcon: UnsafeMutableRawPointer?,
+                                _ isSwallowed: (HotkeyTaps) -> Bool) -> Unmanaged<CGEvent>? {
+        guard let refcon else { return Unmanaged.passUnretained(event) }
+        let taps = Unmanaged<HotkeyTaps>.fromOpaque(refcon).takeUnretainedValue()
+        return autoreleasepool { isSwallowed(taps) } ? nil : Unmanaged.passUnretained(event)
+    }
+
+    /// macOS turned a tap off, because it was slow or the user's input said so: on again, where it may listen. Turning
+    /// one off here says so too, so only one that's wanted counts.
+    private func isTurnedOff(_ type: CGEventType, isWanted: Bool) -> Bool {
+        guard type == .tapDisabledByTimeout || type == .tapDisabledByUserInput else { return false }
+        if isWanted {
+            let why = type == .tapDisabledByTimeout ? "timeout" : "user input"
+            watch.async { self.askAndSee(.turnedOff(why)) }
+        }
+        return true
+    }
+
+    private func key(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        if isTurnedOff(type, isWanted: true) { return false }
+        // Keys this app posts itself (a paste's ⌘V, ⌘C, Return) are never the hotkey or a shortcut, even when one is set
+        // to the same keys, and leave the bookkeeping of the user's own keys alone.
+        if event.getIntegerValueField(.eventSourceUserData) == TextInserter.eventSignature {
+            clearFlags(of: event)
+            return false
+        }
+        let kind: KeyEvent.Kind = type == .keyDown ? .down : type == .keyUp ? .up : .modifier
+        let key = KeyEvent(kind, event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags.rawValue,
+                           isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0, at: Self.time(of: event))
+        let answer = desk.key(key) {
+            CGEventSource.keyState(.hidSystemState, key: CGKeyCode($0)) || CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0))
+        }
+        if answer.isTold || answer.isSwallowed {
+            HotkeyLog.debug("key \(key.key) \(kind)\(answer.isSwallowed ? ", kept from the app" : "") · \(HotkeyLog.describe(event))")
+        }
+        return carryOut(answer, on: event)
+    }
+
+    private func mouse(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        if !isTurnedOff(type, isWanted: desk.wants.mouse) { clearFlags(of: event) }
+        return false
+    }
+
+    private func button(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        if isTurnedOff(type, isWanted: desk.wants.buttons) { return false }
+        guard event.getIntegerValueField(.eventSourceUserData) != TextInserter.eventSignature,
+              let code = MouseButton.code(number: Int(event.getIntegerValueField(.mouseEventButtonNumber)) + 1) else { return false }
+        if type == .otherMouseDragged {
+            // The app never saw the button go down: to it, the pointer only moves.
+            if desk.isSwallowed(button: code) { event.type = .mouseMoved }
+            return false
+        }
+        let answer = desk.button(code, down: type == .otherMouseDown, from: .system, flags: event.flags.rawValue, at: Self.time(of: event))
+        return carryOut(answer, on: event)
+    }
+
+    private func carryOut(_ answer: HotkeyDesk.Answer, on event: CGEvent) -> Bool {
+        if answer.wants != wants { apply(answer.wants) }
+        if let flags = answer.flags { event.flags = CGEventFlags(rawValue: flags) }
+        return answer.isSwallowed
+    }
+
+    private func clearFlags(of event: CGEvent) {
+        if let flags = desk.flags(event.flags.rawValue) { event.flags = CGEventFlags(rawValue: flags) }
+    }
+
+    /// When the event happened, on the `ProcessInfo.systemUptime` clock.
+    private static func time(of event: CGEvent) -> TimeInterval {
+        HotkeyPress.eventTime(stamp: event.timestamp, secondsPerTick: MachTime.secondsPerTick, now: now)
     }
 }
 
-/// An active event tap of this login session, heard on the main run loop, with its source, so it can be taken down whole.
+/// The clock of the system's own stamps (`mach_absolute_time`), which `ProcessInfo.systemUptime` counts in seconds.
+enum MachTime {
+    static let secondsPerTick: Double = {
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        return Double(timebase.numer) / Double(max(timebase.denom, 1)) / 1e9
+    }()
+}
+
+/// An active event tap of this login session, heard on `runLoop`, with its source, so it can be taken down whole.
 private struct EventTap {
     private let port: CFMachPort
     private let source: CFRunLoopSource?
+    private let runLoop: CFRunLoop
 
     /// nil when macOS doesn't let the app have one.
-    init?(_ types: [CGEventType], refcon: UnsafeMutableRawPointer, callback: CGEventTapCallBack) {
+    init?(_ types: [CGEventType], on runLoop: CFRunLoop, refcon: UnsafeMutableRawPointer, callback: CGEventTapCallBack) {
         guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                            eventsOfInterest: types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) },
                                            callback: callback, userInfo: refcon) else { return nil }
         self.port = port
+        self.runLoop = runLoop
         source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CFRunLoopAddSource(runLoop, source, .commonModes)
     }
 
     var isEnabled: Bool { CGEvent.tapIsEnabled(tap: port) }
@@ -1116,7 +730,7 @@ private struct EventTap {
 
     func remove() {
         enable(false)
-        CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        CFRunLoopRemoveSource(runLoop, source, .commonModes)
         CFMachPortInvalidate(port)
     }
 }

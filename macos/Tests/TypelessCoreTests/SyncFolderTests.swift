@@ -74,10 +74,68 @@ import Testing
         }
     }
 
+    @Test func keysFoldAsInTheSharedCases() throws {
+        for item in try #require(try Self.cases()["folds"]?.array) {
+            let text = item["text"]?.string ?? "", expected = item["key"]?.string ?? ""
+            let key = SyncFolder.key("forgotten", SyncFolder.forgottenValue(text)) ?? ""
+            // By scalars: Swift's == takes İ and I with a combining dot for the same.
+            #expect(Array(key.unicodeScalars) == Array(expected.unicodeScalars), "\(text)")
+            #expect(Array(KeyFold.lower(key).unicodeScalars) == Array(key.unicodeScalars), "\(text): folded twice")
+        }
+    }
+
+    @Test func aWordWithADottedCapitalISettlesOnTwoComputers() {
+        typealias Values = [String: [SyncJSON]]
+        struct Computer {
+            let device: String, platform: String
+            var values: Values
+            var state: SyncFolder.Entries = [:]
+
+            /// One sync with `folder`: returns what it changed here.
+            mutating func sync(_ folder: inout SyncFolder.Entries, now: Int64) -> SyncFolder.Changes {
+                let snapshot = values.reduce(into: SyncFolder.Snapshot()) { $0[$1.key] = SyncFolder.items($1.key, $1.value) }
+                let plan = SyncFolder.plan(snapshot: snapshot, state: state, remotes: [folder], device: device, platform: platform, now: now)
+                values = plan.live.mapValues { $0.map(\.value) }
+                state = plan.state
+                folder = plan.entries
+                return plan.changes
+            }
+        }
+        var folder: SyncFolder.Entries = [:]
+        var mac = Computer(device: "mac", platform: "macOS",
+                           values: ["vocabulary": [SyncFolder.vocabularyValue("İstanbul")], "starred": [SyncFolder.starredValue("İstanbul")],
+                                    "forgotten": [SyncFolder.forgottenValue("İzmir")]])
+        var windows = Computer(device: "win", platform: "Windows",
+                               values: ["vocabulary": [SyncFolder.vocabularyValue("İSTANBUL")], "starred": [], "forgotten": []])
+        _ = mac.sync(&folder, now: 1000)
+        _ = windows.sync(&folder, now: 2000)
+        _ = mac.sync(&folder, now: 3000)
+        _ = windows.sync(&folder, now: 4000)
+        #expect(mac.values == windows.values)
+        #expect(mac.values["vocabulary"]?.count == 1 && mac.values["starred"]?.count == 1 && mac.values["forgotten"]?.count == 1)
+        let settled = folder
+        #expect(mac.sync(&folder, now: 5000).isEmpty && windows.sync(&folder, now: 6000).isEmpty)
+        #expect(folder == settled)
+        // Removed on one, it goes from the other, star and all.
+        windows.values["vocabulary"] = []
+        _ = windows.sync(&folder, now: 7000)
+        #expect(mac.sync(&folder, now: 8000).removed == 2)
+        #expect(mac.values["vocabulary"]?.isEmpty == true && mac.values["starred"]?.isEmpty == true)
+    }
+
     @Test func namesMatchSharedCases() throws {
         for item in try #require(try Self.cases()["names"]?.array) {
             let name = item["name"]?.string ?? ""
             #expect(SyncFolder.kind(ofFileNamed: name).rawValue == item["kind"]?.string, "\(name)")
+        }
+    }
+
+    @Test func stepsMatchSharedCases() throws {
+        for item in try #require(try Self.cases()["steps"]?.array) {
+            let name = item["name"]?.string ?? ""
+            let state = try #require(SyncFolder.FileState(rawValue: item["state"]?.string ?? ""), "\(name)")
+            let step = SyncFolder.step(state, unreadableFor: item["unreadableFor"]?.int.map(Double.init))
+            #expect(step.rawValue == item["step"]?.string, "\(name)")
         }
     }
 

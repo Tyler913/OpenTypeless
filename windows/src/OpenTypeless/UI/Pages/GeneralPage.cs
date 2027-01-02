@@ -241,6 +241,9 @@ public sealed class GeneralPage : PageBase
         _micPicker.SelectionChanged += (_, _) =>
         {
             if (_fillingPicker || _micPicker.SelectedItem is not ComboBoxItem { Tag: string id }) return;
+            // The one chosen until now too: it may be from before these were remembered.
+            _settings.RecentMicrophones = MicrophoneChoice.Remembering(id,
+                MicrophoneChoice.Remembering(_settings.MicrophoneId, _settings.RecentMicrophones));
             _settings.MicrophoneId = id;
             if (_tester.IsRunning) _tester.Start(SelectedMicrophoneId);
             RefreshInputSubtitle();
@@ -959,6 +962,14 @@ public sealed class GeneralPage : PageBase
             return;
         }
         var device = _microphones.FirstOrDefault(m => m.Id == chosen);
+        if (device == null
+            && MicrophoneChoice.Pick(chosen, _settings.RecentMicrophones, id => _microphones.Any(m => m.Id == id)) is { } standInId
+            && _microphones.FirstOrDefault(m => m.Id == standInId) is { } standIn)
+        {
+            _microphone.Footer = L($"选中的麦克风没有连接，暂时使用“{standIn.Name}”。",
+                                   $"The chosen microphone isn't connected, so “{standIn.Name}” is used until it's back.");
+            return;
+        }
         _microphone.Footer = device == null
             ? L("选中的麦克风没有连接，暂时使用系统默认输入。", "The chosen microphone isn't connected, so the default input is used until it's back.")
             : device.IsVirtual

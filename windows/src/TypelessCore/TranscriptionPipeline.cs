@@ -12,6 +12,12 @@ public interface ISpeechTranscriber
     Task<TranscriptionResult> TranscribeDetailedWithRetry(short[] samples, TranscriptionOptions options, RetryPolicy? policy = null,
                                                           Action<int, ApiException>? onRetry = null,
                                                           CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether a request would only wait for now, the provider having asked for that (see <see cref="RateLimitCooldown"/>):
+    /// nothing is sent ahead of time then.
+    /// </summary>
+    bool IsHeldBack(TranscriptionOptions options) => false;
 }
 
 /// <summary>A provider/model to transcribe with.</summary>
@@ -44,9 +50,12 @@ public sealed class PipelineFailure : Exception
     public string PartialText { get; }
     public IReadOnlyList<int> FailedChunks { get; }
     public string Underlying { get; }
+    /// <summary>What each of them failed with, for whether time can mend it (see <see cref="AutoRetry"/>).</summary>
+    public IReadOnlyList<ApiException> Errors { get; }
 
-    public PipelineFailure(string partialText, IReadOnlyList<int> failedChunks, string underlying)
+    public PipelineFailure(string partialText, IReadOnlyList<int> failedChunks, string underlying, IReadOnlyList<ApiException>? errors = null)
     {
+        Errors = errors ?? [];
         PartialText = partialText;
         FailedChunks = failedChunks;
         Underlying = underlying;
@@ -100,6 +109,12 @@ public sealed class TranscriptionPipeline
     private int _failureStreak;
     /// <summary>Failed chunks the provider turned down as it would any request (see <see cref="TypelessCore.ChunkCounts.Refused"/>).</summary>
     private readonly HashSet<int> _refusals = new();
+    /// <summary>Chunks whose last failure was the provider's rate limit: Finish's last round sends each just once more.</summary>
+    private readonly HashSet<int> _rateLimited = new();
+    /// <summary>What a chunk last failed with (one transcribed since may still be in here).</summary>
+    private readonly Dictionary<int, ApiException> _lastErrors = new();
+    /// <summary>Chunks that waited for the provider's rate limit: how long they took says nothing about how fast it answers.</summary>
+    private readonly HashSet<int> _heldBack = new();
     private readonly Dictionary<int, Task> _tasks = new();
     /// <summary>Usage of every successful request, retries of the same chunk included (each one was billed).</summary>
     private readonly List<RequestUsage> _usages = new();
@@ -365,7 +380,8 @@ public sealed class TranscriptionPipeline
 
     /// <summary>
     /// Flushes the remaining audio (<see cref="EndRecording"/>) and waits for every chunk. Failed chunks get one more full
-    /// retry round before giving up, so a brief network blip during a long dictation doesn't lose it.
+    /// retry round before giving up, so a brief network blip during a long dictation doesn't lose it; one that
+    /// failed on the provider's rate limit gets one more attempt, once that has passed, rather than four more uploads into it.
     /// </summary>
     public async Task<string> Finish()
     {
@@ -376,13 +392,13 @@ public sealed class TranscriptionPipeline
         var failed = FailedIndices().Where(index => { lock (_lock) return !_permanentFailures.Contains(index); }).ToList();
         if (failed.Count > 0 && !IsCancelled)
         {
-            foreach (var index in failed) Restart(index);
+            foreach (var index in failed) Restart(index, lastRound: true);
             await WaitForAll().ConfigureAwait(false);
         }
         if (IsCancelled) throw ApiException.Cancelled();
 
         var (text, stillFailed, lastError) = Snapshot();
-        if (stillFailed.Count > 0) throw new PipelineFailure(text, stillFailed, lastError ?? "unknown");
+        if (stillFailed.Count > 0) throw new PipelineFailure(text, stillFailed, lastError ?? "unknown", ErrorsOf(stillFailed));
         return text;
     }
 
@@ -467,7 +483,7 @@ public sealed class TranscriptionPipeline
     {
         Cancel();
         var (text, failed, lastError) = Snapshot();
-        return new PipelineFailure(text, failed, lastError ?? "unknown");
+        return new PipelineFailure(text, failed, lastError ?? "unknown", ErrorsOf(failed));
     }
 
     /// <summary>How many chunks' audio is still held (to be sent, or sent again in Finish's last round).</summary>
@@ -494,7 +510,7 @@ public sealed class TranscriptionPipeline
     /// <summary>How many chunks the backup route transcribed.</summary>
     public int BackupChunkCount()
     {
-        lock (_lock) return _backupUsages.Count;
+        lock (_lock) return _answeredByBackup.Values.Count(usedBackup => usedBackup);
     }
 
     /// <summary>
@@ -538,7 +554,7 @@ public sealed class TranscriptionPipeline
         Restart(chunk.Index);
     }
 
-    private void Restart(int index)
+    private void Restart(int index, bool lastRound = false)
     {
         Monitor.Enter(_lock);
         if (!_chunks.TryGetValue(index, out var chunk))
@@ -546,7 +562,7 @@ public sealed class TranscriptionPipeline
             Monitor.Exit(_lock);
             return;
         }
-        if (AudioLevel.IsSilent(chunk.Samples) || chunk.Duration < 0.3 || IsOnlyThePauseBeforeRelease(chunk))
+        if (AudioLevel.IsSilent(chunk.Samples) || chunk.Duration < 0.3 || IsOnlyThePauseBeforeRelease(chunk) || IsOnlyNoise(chunk))
         {
             _results[index] = new ChunkState.SkippedSilence();
             _chunks.Remove(index);
@@ -556,6 +572,7 @@ public sealed class TranscriptionPipeline
         }
         _results[index] = new ChunkState.Queued();
         _asked = true;
+        var once = lastRound && _rateLimited.Contains(index);
         var token = _cancellation.Token;
         var task = Task.Run(async () =>
         {
@@ -571,7 +588,7 @@ public sealed class TranscriptionPipeline
             }
             try
             {
-                outcome = await Run(chunk, token).ConfigureAwait(false);
+                outcome = await Run(chunk, token, once: once).ConfigureAwait(false);
             }
             finally
             {
@@ -662,6 +679,14 @@ public sealed class TranscriptionPipeline
         chunk.Index > 0 && chunk.Index == _tailIndex
         && !VoiceActivity.ContainsSpeech(chunk.Samples, AudioFormat.SampleCount(ReleaseSeconds), _stopPressedAt - chunk.StartSample);
 
+    /// <summary>
+    /// A chunk of a long silence in the middle of a dictation, holding nothing but the room's even noise: nothing to send
+    /// either. Not while nothing before it was sent: then it may be all there is, and the model decides. Called under the lock.
+    /// </summary>
+    private bool IsOnlyNoise(AudioChunk chunk) =>
+        _results.Any(result => result.Key < chunk.Index && result.Value is not ChunkState.SkippedSilence)
+        && VoiceActivity.IsSteadyNoise(chunk.Samples);
+
     // MARK: - Speculative tail
 
     /// <summary>Whether anything was said since <paramref name="speculation"/>'s audio, the key's clicks aside. Under the lock.</summary>
@@ -682,6 +707,8 @@ public sealed class TranscriptionPipeline
         }
         if (_pauses.LastSpeechEnd(_stopPressedAt) is not { } lastSpeech
             || _pauses.SampleCount - lastSpeech < AudioFormat.SampleCount(PauseSeconds)) return;
+        // It would only wait, and add to what the provider counts; once that has passed, the pause may still be on.
+        if (_client.IsHeldBack(_options)) return;
         if (_chunker.Peek() is not { } chunk || chunk.Duration < 0.3 || AudioLevel.IsSilent(chunk.Samples)) return;
         if (_results.TryGetValue(chunk.Index, out var existing) && existing is ChunkState.Done) return;
 
@@ -783,46 +810,126 @@ public sealed class TranscriptionPipeline
     // MARK: - Requests
 
     /// <param name="report">False for a speculative tail: nothing is waiting on it yet, so the observer isn't told.</param>
-    private async Task<Outcome> Run(AudioChunk chunk, CancellationToken token, bool report = true)
+    /// <param name="once">A single attempt, with no retries.</param>
+    private async Task<Outcome> Run(AudioChunk chunk, CancellationToken token, bool report = true, bool once = false)
     {
         if (token.IsCancellationRequested) return new Outcome(new ChunkState.Failed(ApiException.Cancelled().Message), Permanent: true);
         if (report) _observer?.Invoke(chunk.Index, new ChunkState.Transcribing(1));
+        var whole = chunk;
         if (_trimSilence) chunk = chunk.Trimmed();
         try
         {
-            var (result, route) = await Transcribe(chunk, token, report).ConfigureAwait(false);
-            // The model on this PC bills nothing: its chunks cost nothing at the provider's price.
-            if (result.Usage is { } usage && route != Answerer.Offline)
-            {
-                lock (_lock) (route == Answerer.Backup ? _backupUsages : _usages).Add(usage);
-            }
-            return new Outcome(new ChunkState.Done(result.Text), Permanent: false, Backup: route == Answerer.Backup,
+            var (result, route) = await Transcribe(chunk, token, report, once).ConfigureAwait(false);
+            NoteUsage(result, route);
+            (var text, route) = await Checked(result.Text, route, whole, chunk, token, report).ConfigureAwait(false);
+            return new Outcome(new ChunkState.Done(text), Permanent: false, Backup: route == Answerer.Backup,
                                Offline: route == Answerer.Offline);
         }
         catch (Exception error)
         {
             var apiError = ApiException.From(error);
-            if (apiError.RefusesEveryRequest)
+            lock (_lock)
             {
-                lock (_lock) _refusals.Add(chunk.Index);
+                if (apiError.RefusesEveryRequest) _refusals.Add(chunk.Index);
+                if (apiError.IsRateLimit) _rateLimited.Add(chunk.Index); else _rateLimited.Remove(chunk.Index);
+                if (!apiError.IsCancelled) _lastErrors[chunk.Index] = apiError;
             }
             return new Outcome(new ChunkState.Failed(apiError.Message), Permanent: !apiError.IsRetryable);
         }
     }
 
+    /// <summary>The model on this PC bills nothing: its chunks cost nothing at the provider's price.</summary>
+    private void NoteUsage(TranscriptionResult result, Answerer route)
+    {
+        if (result.Usage is not { } usage || route == Answerer.Offline) return;
+        lock (_lock) (route == Answerer.Backup ? _backupUsages : _usages).Add(usage);
+    }
+
+    /// <summary>How long a second answer may take, besides half the audio's length: the first one is there, and the text waits.</summary>
+    private const double SecondAnswerSeconds = 8;
+    /// <summary>
+    /// Blank answers a second request confirmed, after which the others are believed (a recording of music, say). Under the
+    /// lock.
+    /// </summary>
+    private int _confirmedBlanks;
+    private const int MaxConfirmedBlanks = 2;
+
+    /// <summary>
+    /// A provider's answer to a chunk, if it's believable for its audio (see <see cref="AnswerCheck"/>). One that isn't is
+    /// asked for once more: a blank one on the other route where there is one, the vocabulary read back on the same one
+    /// without it. What goes wrong with the second request leaves the first answer.
+    /// </summary>
+    /// <param name="whole">The chunk as recorded, where <paramref name="chunk"/>, what was sent, is without the silence around it.</param>
+    private async Task<(string Text, Answerer Route)> Checked(string answer, Answerer route, AudioChunk whole, AudioChunk chunk,
+                                                              CancellationToken token, bool report)
+    {
+        if (route == Answerer.Offline || _client is OnDeviceTranscriber) return (answer, route);
+        var asked = RequestRoute(route);
+        var hints = (asked.Client as ApiClient)?.PromptedTerms(asked.Options) ?? [];
+        if (!AnswerCheck.IsBlank(answer) && !AnswerCheck.IsKnownInvention(answer) && !AnswerCheck.IsHintEcho(answer, hints)) return (answer, route);
+        var evidence = AnswerCheck.EvidenceIn(whole.Samples);
+        var first = AnswerCheck.WithoutInvention(answer, evidence);
+        if (AnswerCheck.DoubtOf(first, hints, evidence) is not { } doubt) return (first, route);
+        if (doubt == AnswerCheck.Doubt.Blank)
+        {
+            lock (_lock)
+            {
+                if (_confirmedBlanks >= MaxConfirmedBlanks) return (first, route);
+            }
+        }
+        // Nothing waits on a speculative tail, and most are dropped as the speaker goes on: only once it's the last chunk.
+        if (!report) await _recordingEnded.Task.WaitAsync(token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+
+        var again = doubt == AnswerCheck.Doubt.HintEcho || _backup is null ? route
+            : route == Answerer.Backup ? Answerer.Primary : Answerer.Backup;
+        var (client, options) = RequestRoute(again);
+        // A prompt can be what silenced the model, too.
+        if (client is ApiClient api && api.PromptedTerms(options).Count > 0) options = options with { Vocabulary = null };
+        TranscriptionResult result;
+        try
+        {
+            result = await Timeouts.WithTimeout(SecondAnswerSeconds + chunk.Duration / 2,
+                                                ct => Attempt(client, options, chunk, ct, report: false, new RetryPolicy(MaxAttempts: 1)),
+                                                token).ConfigureAwait(false);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            return (first, route);
+        }
+        NoteUsage(result, again);
+        var second = AnswerCheck.WithoutInvention(result.Text, evidence);
+        var takes = AnswerCheck.TakesSecond(second, first, doubt, evidence);
+        NetLog.Write($"stt chunk {chunk.Index}: asked again ({(doubt == AnswerCheck.Doubt.Blank ? "blank" : "hintEcho")}), "
+                     + (takes ? "second answer used" : "first answer kept"));
+        if (takes) return (second, again);
+        if (doubt == AnswerCheck.Doubt.Blank)
+        {
+            lock (_lock) _confirmedBlanks++;
+        }
+        return (first, route);
+    }
+
+    private TranscriptionRoute RequestRoute(Answerer route) =>
+        route == Answerer.Backup && _backup is { } backup ? backup : new TranscriptionRoute(_client, _options);
+
     private Task<TranscriptionResult> Attempt(ISpeechTranscriber client, TranscriptionOptions options, AudioChunk chunk, CancellationToken token,
-                                              bool report, RetryPolicy? policy = null) =>
-        client.TranscribeDetailedWithRetry(
-            chunk.Samples, options, policy ?? ProviderPolicy,
+                                              bool report, RetryPolicy? policy = null, bool once = false)
+    {
+        policy ??= ProviderPolicy;
+        return client.TranscribeDetailedWithRetry(
+            chunk.Samples, options, once ? policy with { MaxAttempts = 1 } : policy,
             onRetry: (attempt, error) =>
             {
                 if (Environment.GetEnvironmentVariable("OPENTYPELESS_DEBUG") != null)
                 {
                     Console.Error.WriteLine($"  chunk {chunk.Index} attempt {attempt} failed: {error}");
                 }
+                if (error.IsRateLimit) NoteHeldBack(chunk);
                 if (report) _observer?.Invoke(chunk.Index, new ChunkState.Transcribing(attempt + 1));
             },
             cancellationToken: token);
+    }
 
     /// <summary>
     /// The policy, and with the model on this PC to take over, no more retries once they can't help (see
@@ -848,16 +955,16 @@ public sealed class TranscriptionPipeline
     /// down or once the dictation has gone over to it, and on it too when the provider can't be reached for it: the rest
     /// of the dictation then goes there too, without waiting on the network again.
     /// </summary>
-    private async Task<(TranscriptionResult Result, Answerer Route)> Transcribe(AudioChunk chunk, CancellationToken token, bool report)
+    private async Task<(TranscriptionResult Result, Answerer Route)> Transcribe(AudioChunk chunk, CancellationToken token, bool report, bool once)
     {
-        if (_offline is not { } offline) return await TranscribeOnProvider(chunk, token, report).ConfigureAwait(false);
+        if (_offline is not { } offline) return await TranscribeOnProvider(chunk, token, report, once).ConfigureAwait(false);
         bool switched;
         lock (_lock) switched = _switchedOffline;
         if (!OfflineFallback.SkipsProvider(switched, offline.NetworkDown(), _offlineReady))
         {
             try
             {
-                return await TranscribeOnProvider(chunk, token, report).ConfigureAwait(false);
+                return await TranscribeOnProvider(chunk, token, report, once).ConfigureAwait(false);
             }
             catch (Exception failure) when (!token.IsCancellationRequested
                                             && OfflineFallback.TakesOver(ApiException.From(failure), retriesLeft: false,
@@ -880,18 +987,20 @@ public sealed class TranscriptionPipeline
     /// late (see <see cref="TranscriptionLatency"/>, and <see cref="RaceSeconds"/> for a chunk sent after the recording
     /// ended) and the recording has ended, and whichever answers first is used; the other is cancelled.
     /// </summary>
-    private async Task<(TranscriptionResult Result, Answerer Route)> TranscribeOnProvider(AudioChunk chunk, CancellationToken token, bool report)
+    private async Task<(TranscriptionResult Result, Answerer Route)> TranscribeOnProvider(AudioChunk chunk, CancellationToken token, bool report,
+                                                                                                 bool once)
     {
         var clock = Stopwatch.StartNew();
+        if (_client.IsHeldBack(_options)) NoteHeldBack(chunk);
         if (_backup is not { } backup)
         {
-            var only = await Attempt(_client, _options, chunk, token, report).ConfigureAwait(false);
-            _latency.Record(clock.Elapsed.TotalSeconds, chunk.Duration);
+            var only = await Attempt(_client, _options, chunk, token, report, once: once).ConfigureAwait(false);
+            RecordLatency(clock.Elapsed.TotalSeconds, chunk);
             return (only, Answerer.Primary);
         }
         using var race = CancellationTokenSource.CreateLinkedTokenSource(token);
         // Each on the thread pool, so neither can hold up the other (or the timer) before its first await.
-        var primary = Task.Run(() => Attempt(_client, _options, chunk, race.Token, report), CancellationToken.None);
+        var primary = Task.Run(() => Attempt(_client, _options, chunk, race.Token, report, once: once), CancellationToken.None);
         var late = Late(HedgeDelay(chunk), race.Token);
         Task<TranscriptionResult>? second = null;
         Exception? primaryError = null;
@@ -912,7 +1021,7 @@ public sealed class TranscriptionPipeline
                 {
                     if (primary.IsCompletedSuccessfully)
                     {
-                        _latency.Record(clock.Elapsed.TotalSeconds, chunk.Duration);
+                        RecordLatency(clock.Elapsed.TotalSeconds, chunk);
                         return (primary.Result, Answerer.Primary);
                     }
                     var error = primary.Exception?.InnerException ?? ApiException.Cancelled();
@@ -928,7 +1037,7 @@ public sealed class TranscriptionPipeline
                 }
                 if (askBackup && second == null)
                 {
-                    second = Task.Run(() => Attempt(backup.Client, backup.Options, chunk, race.Token, report), CancellationToken.None);
+                    second = Task.Run(() => Attempt(backup.Client, backup.Options, chunk, race.Token, report, once: once), CancellationToken.None);
                     pending.Add(second);
                 }
             }
@@ -955,10 +1064,24 @@ public sealed class TranscriptionPipeline
     /// <summary>
     /// How long the primary route has for a chunk before the backup is asked too: nothing for a short chunk sent once the
     /// recording has ended (see <see cref="RaceSeconds"/>), or while the key that ends it is down (the backup is asked at the
-    /// release then, see <see cref="Late"/>), else until it's late.
+    /// release then, see <see cref="Late"/>), or while its provider has asked to be left alone, else until it's late.
     /// </summary>
     private double HedgeDelay(AudioChunk chunk) =>
-        IsEnding && chunk.Duration <= RaceSeconds ? 0 : _latency.HedgeDelay(chunk.Duration);
+        (IsEnding && chunk.Duration <= RaceSeconds) || _client.IsHeldBack(_options) ? 0 : _latency.HedgeDelay(chunk.Duration);
+
+    private void NoteHeldBack(AudioChunk chunk)
+    {
+        lock (_lock) _heldBack.Add(chunk.Index);
+    }
+
+    private void RecordLatency(double seconds, AudioChunk chunk)
+    {
+        lock (_lock)
+        {
+            if (_heldBack.Contains(chunk.Index)) return;
+        }
+        _latency.Record(seconds, chunk.Duration);
+    }
 
     private async Task WaitForAll()
     {
@@ -998,6 +1121,12 @@ public sealed class TranscriptionPipeline
         {
             return _results.Where(r => r.Value is ChunkState.Failed).Select(r => r.Key).Order().ToList();
         }
+    }
+
+    private List<ApiException> ErrorsOf(List<int> failed)
+    {
+        // One that isn't known is as good as one that can't be mended.
+        lock (_lock) return failed.Select(index => _lastErrors.GetValueOrDefault(index) ?? ApiException.BadResponse("unknown")).ToList();
     }
 
     private (string Text, List<int> Failed, string? LastError) Snapshot()

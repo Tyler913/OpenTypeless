@@ -36,9 +36,11 @@ public sealed class ApiException : Exception, IEquatable<ApiException>
     public double Seconds { get; }
     /// <summary>For a network error, why the network kept the request from the provider, when it did (macOS: <c>.offline</c>).</summary>
     public NetworkFailure? Offline { get; }
+    /// <summary>For an HTTP error, how many seconds the provider asked to be left alone for (see <see cref="RetryAfterHeader"/>), when it said.</summary>
+    public double? RetryAfter { get; }
 
     private ApiException(ApiErrorKind kind, string detail = "", int status = 0, double seconds = 0, Exception? inner = null,
-                         NetworkFailure? offline = null)
+                         NetworkFailure? offline = null, double? retryAfter = null)
         : base(null, inner)
     {
         Kind = kind;
@@ -46,10 +48,12 @@ public sealed class ApiException : Exception, IEquatable<ApiException>
         Status = status;
         Seconds = seconds;
         Offline = offline;
+        RetryAfter = retryAfter;
     }
 
     public static ApiException MissingApiKey(string provider) => new(ApiErrorKind.MissingApiKey, provider);
-    public static ApiException Http(int status, string message) => new(ApiErrorKind.Http, message, status);
+    public static ApiException Http(int status, string message, double? retryAfter = null) =>
+        new(ApiErrorKind.Http, message, status, retryAfter: retryAfter);
     public static ApiException Network(string message, Exception? inner = null, NetworkFailure? offline = null) =>
         new(ApiErrorKind.Network, message, inner: inner, offline: offline);
     public static ApiException TimedOut(double seconds) => new(ApiErrorKind.Timeout, seconds: seconds);
@@ -114,12 +118,19 @@ public sealed class ApiException : Exception, IEquatable<ApiException>
 
     public bool IsTimeout => Kind == ApiErrorKind.Timeout;
 
+    /// <summary>The provider's rate limit: asking again soon is turned down again.</summary>
+    public bool IsRateLimit => Kind == ApiErrorKind.Http && Status == 429;
+
     public static ApiException From(Exception error)
     {
         switch (error)
         {
             case ApiException api:
                 return api;
+            case OperationCanceledException { InnerException: TimeoutException } unconnected:
+                // How SocketsHttpHandler reports that its ConnectTimeout ran out. Nobody cancelled anything: a cancelled
+                // request's inner exception, when it has one, is the cancellation's own.
+                return Network(L("连接超时", "connection timed out"), unconnected);
             case OperationCanceledException:
                 return Cancelled();
             case AggregateException { InnerExceptions.Count: 1 } aggregate:
@@ -174,7 +185,8 @@ public sealed class ApiException : Exception, IEquatable<ApiException>
     }
 
     public bool Equals(ApiException? other) =>
-        other is not null && Kind == other.Kind && Detail == other.Detail && Status == other.Status && Seconds.Equals(other.Seconds);
+        other is not null && Kind == other.Kind && Detail == other.Detail && Status == other.Status && Seconds.Equals(other.Seconds)
+        && Nullable.Equals(RetryAfter, other.RetryAfter);
 
     public override bool Equals(object? obj) => Equals(obj as ApiException);
 
@@ -191,14 +203,31 @@ public sealed class ApiException : Exception, IEquatable<ApiException>
 /// True for an error after which trying again isn't worth it here: the network is known to be down and something else
 /// can take over (see <see cref="OfflineFallback"/>).
 /// </param>
+/// <param name="LongestWait">
+/// The most, in all, that a provider's <c>Retry-After</c> is waited for. One that asks for more gets no more attempts: the
+/// backup or the failure comes at once.
+/// </param>
 public sealed record RetryPolicy(int MaxAttempts = 4, double BaseDelay = 1.0, bool RetriesTimeouts = true,
-                                 Func<ApiException, bool>? StopsEarly = null)
+                                 Func<ApiException, bool>? StopsEarly = null, double LongestWait = 20)
 {
-    /// <summary>1s, 2s, 4s … with ±20% jitter so parallel chunks don't retry in lockstep.</summary>
-    public double Delay(int afterAttempt)
+    /// <summary><see cref="LongestWait"/> for the clean-up, whose transcript can go in as spoken instead.</summary>
+    public const double CleanUpLongestWait = 5;
+
+    /// <summary>1s, 2s, 4s …</summary>
+    internal double Backoff(int afterAttempt) => BaseDelay * Math.Pow(2, afterAttempt - 1);
+
+    /// <summary><see cref="Backoff"/> with ±20% jitter so parallel chunks don't retry in lockstep.</summary>
+    public double Delay(int afterAttempt) => Backoff(afterAttempt) * (0.8 + Random.Shared.NextDouble() * 0.4);
+
+    /// <summary>
+    /// How long to wait before the next attempt: <paramref name="backoff"/>, or as long as the provider asked for
+    /// (<paramref name="retryAfter"/>) when that's more. Null when it asks for more than is waited in all
+    /// (<paramref name="longest"/>, of which <paramref name="waited"/> is spent): don't ask again.
+    /// </summary>
+    public static double? Wait(double backoff, double? retryAfter, double waited, double longest)
     {
-        var baseDelay = BaseDelay * Math.Pow(2, afterAttempt - 1);
-        return baseDelay * (0.8 + Random.Shared.NextDouble() * 0.4);
+        if (retryAfter is not { } asked) return backoff;
+        return waited + asked <= longest ? Math.Max(backoff, asked) : null;
     }
 
     public async Task<T> Run<T>(Func<int, CancellationToken, Task<T>> operation,
@@ -206,6 +235,8 @@ public sealed record RetryPolicy(int MaxAttempts = 4, double BaseDelay = 1.0, bo
                                 CancellationToken cancellationToken = default)
     {
         var attempt = 1;
+        // What the provider's Retry-Afters added up to so far.
+        var waited = 0.0;
         while (true)
         {
             try
@@ -216,14 +247,16 @@ public sealed record RetryPolicy(int MaxAttempts = 4, double BaseDelay = 1.0, bo
             {
                 var apiError = ApiException.From(error);
                 if (!apiError.IsRetryable || (!RetriesTimeouts && apiError.IsTimeout) || attempt >= MaxAttempts
-                    || StopsEarly?.Invoke(apiError) == true || cancellationToken.IsCancellationRequested)
+                    || StopsEarly?.Invoke(apiError) == true || cancellationToken.IsCancellationRequested
+                    || Wait(Delay(attempt), apiError.RetryAfter, waited, LongestWait) is not { } wait)
                 {
                     throw apiError;
                 }
+                waited += apiError.RetryAfter ?? 0;
                 onRetry?.Invoke(attempt, apiError);
                 try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(Delay(attempt)), cancellationToken).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromSeconds(wait), cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {

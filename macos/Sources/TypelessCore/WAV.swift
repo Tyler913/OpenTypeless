@@ -81,44 +81,79 @@ public enum WAV {
 
 /// Streams samples to disk as they arrive so a crash mid-recording never loses audio.
 public final class WAVFileWriter {
-    private let handle: FileHandle
+    /// nil when the file couldn't be made (see `init(url:failure:)`).
+    private let handle: FileHandle?
     private var dataBytes = 0
     public let url: URL
+    private var firstFailure: Error?
+    /// Where the writing happens when appending mustn't wait for it; nil when it happens on the spot.
+    private let queue: DispatchQueue?
+    /// Nothing that was said reached the file, for want of room or permission: what there is of it is no recording.
+    public var isEmptyHanded: Bool { onQueue { firstFailure != nil && dataBytes == 0 } }
     /// The first write that failed (the disk filled up, the drive went away). Nothing more is written after it: the
     /// dictation goes on from the audio in memory, and the file keeps what reached it.
-    public private(set) var failure: Error?
+    public var failure: Error? { onQueue { firstFailure } }
 
-    public init(url: URL) throws {
+    /// `appendsLater`: for a recording, whose samples come on the audio thread: a disk that stalls (one waking up, a
+    /// network volume, a full cache) would hold that thread up, and the microphone's buffers would be lost meanwhile. Each
+    /// block is then written by a queue of the file's own, in order, and everything else here waits for what's queued.
+    public init(url: URL, appendsLater: Bool = false) throws {
         self.url = url
-        FileManager.default.createFile(atPath: url.path, contents: WAV.header(dataByteCount: 0))
-        handle = try FileHandle(forWritingTo: url)
+        queue = appendsLater ? DispatchQueue(label: "OpenTypeless.recordingFile", qos: .userInitiated) : nil
+        // On a full disk it can be there without the header.
+        guard FileManager.default.createFile(atPath: url.path, contents: WAV.header(dataByteCount: 0)) else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path])
+        }
+        let handle = try FileHandle(forWritingTo: url)
         try handle.seekToEnd()
+        self.handle = handle
+    }
+
+    /// Stands in for a file that couldn't be made, so a dictation goes on without one: everything given to it is dropped.
+    public init(url: URL, failure: Error) {
+        self.url = url
+        firstFailure = failure
+        queue = nil
+        handle = nil
+    }
+
+    private func onQueue<T>(_ work: () -> T) -> T {
+        if let queue { return queue.sync(execute: work) }
+        return work()
     }
 
     public func append(_ samples: [Int16]) {
-        guard !samples.isEmpty, failure == nil else { return }
+        guard !samples.isEmpty else { return }
+        if let queue { queue.async { self.write(samples) } } else { write(samples) }
+    }
+
+    private func write(_ samples: [Int16]) {
+        guard firstFailure == nil, let handle else { return }
         let bytes = samples.withUnsafeBytes { Data($0) }
         // The throwing calls: the old `write(_:)` raises an Objective-C exception on a full disk, which kills the app.
         do {
             try handle.write(contentsOf: bytes)
             dataBytes += bytes.count
         } catch {
-            failure = error
+            firstFailure = error
         }
     }
 
     /// Patches the RIFF/data sizes so the file is valid. Safe to call more than once.
     public func finalize() {
-        writeSizes()
-        do {
-            try handle.synchronize()
-        } catch {
-            if failure == nil { failure = error }
+        onQueue {
+            writeSizes()
+            do {
+                try handle?.synchronize()
+            } catch {
+                if firstFailure == nil { firstFailure = error }
+            }
         }
     }
 
     /// The sizes in the header, as far as the file has got.
     private func writeSizes() {
+        guard let handle else { return }
         do {
             try handle.seek(toOffset: 4)
             try handle.write(contentsOf: Data(le: UInt32(36 + dataBytes)))
@@ -127,20 +162,20 @@ public final class WAVFileWriter {
             try handle.seekToEnd()
         } catch {
             // The header keeps saying 0 bytes, which `WAV.decodeSamples` reads as "to the end of the file".
-            if failure == nil { failure = error }
+            if firstFailure == nil { firstFailure = error }
         }
     }
 
     public func close() {
         finalize()
-        try? handle.close()
+        try? handle?.close()
     }
 
     /// `close` without holding up the caller (WO-208): the header is right once this returns, but waiting for the disk to
     /// take the file, and letting go of it, happen on another thread. Nothing is appended after it.
     public func closeLater() {
-        writeSizes()
-        let handle = self.handle
+        onQueue { writeSizes() }
+        guard let handle else { return }
         DispatchQueue.global(qos: .utility).async {
             try? handle.synchronize()
             try? handle.close()

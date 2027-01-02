@@ -6,6 +6,7 @@ import Testing
 final class MockTranscriber: URLProtocol {
     nonisolated(unsafe) static var bodies: [Data] = []
     nonisolated(unsafe) static var rejectHints = false
+    nonisolated(unsafe) static var refusal = "Provider returned 400"
     static let lock = NSLock()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -24,13 +25,13 @@ final class MockTranscriber: URLProtocol {
             }
             stream.close()
         }
-        let reject = Self.lock.withLock {
+        let (reject, refusal) = Self.lock.withLock {
             Self.bodies.append(body)
-            return Self.rejectHints && (body.range(of: Data("\"provider\"".utf8)) != nil
-                || body.range(of: Data("name=\"prompt\"".utf8)) != nil)
+            return (Self.rejectHints && (body.range(of: Data("\"provider\"".utf8)) != nil
+                || body.range(of: Data("name=\"prompt\"".utf8)) != nil), Self.refusal)
         }
         let status = reject ? 400 : 200
-        let data = reject ? Data(#"{"error":{"message":"Provider returned 400"}}"#.utf8) : Data(#"{"text":"ok"}"#.utf8)
+        let data = reject ? Data(#"{"error":{"message":"\#(refusal)"}}"#.utf8) : Data(#"{"text":"ok"}"#.utf8)
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!,
                             cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
@@ -129,6 +130,36 @@ final class MockTranscriber: URLProtocol {
         #expect(bodies.count == 2)
         let retry = try #require(JSONSerialization.jsonObject(with: bodies[1]) as? [String: Any])
         #expect(retry["provider"] == nil)
+    }
+
+    @Test func hintsAModelTurnedDownAreNotSentAgain() async throws {
+        defer { MockTranscriber.lock.withLock { MockTranscriber.rejectHints = false; MockTranscriber.refusal = "Provider returned 400" } }
+        // How many requests three chunks take, when the refusal says `refusal`.
+        func requests(_ refusal: String, model: String, _ vocabulary: [String]) async throws -> Int {
+            MockTranscriber.lock.withLock { MockTranscriber.bodies = []; MockTranscriber.rejectHints = true; MockTranscriber.refusal = refusal }
+            let client = APIClient(endpoint: .openRouter(apiKey: "test"), session: MockTranscriber.session())
+            for _ in 0..<3 {
+                #expect(try await client.transcribe(wav: Data([0]), options: .init(model: model, vocabulary: vocabulary), timeout: 10) == "ok")
+            }
+            return MockTranscriber.lock.withLock { MockTranscriber.bodies.count }
+        }
+        #expect(try await requests("Unknown parameter: 'prompt'", model: "openai/whisper-1", ["Kwazara"]) == 4)
+        // Another list is tried again, and so is one whose refusal could be about anything.
+        #expect(try await requests("Unknown parameter: 'prompt'", model: "openai/whisper-1", ["Kwazara", "Zorblax"]) == 4)
+        #expect(try await requests("Invalid request", model: "openai/gpt-4o-transcribe", ["Kwazara"]) == 6)
+    }
+
+    @Test func refusalsMatchSharedCases() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/vocabulary-hint-cases.json"))
+        let cases = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for item in try #require(cases["refusals"] as? [[String: Any]]) {
+            let provider = try #require(ProviderID(rawValue: item["provider"] as! String)), model = item["model"] as! String
+            let style = try #require(VocabularyHints.style(provider: provider, model: model))
+            let message = item["message"] as! String
+            #expect(VocabularyHints.isNamed(in: message, style: style) == item["named"] as! Bool, "\(model): \(message)")
+        }
     }
 
     @Test func aRequestWithoutHintsIsNotRepeated() async throws {

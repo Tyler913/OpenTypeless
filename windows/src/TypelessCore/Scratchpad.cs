@@ -64,7 +64,7 @@ public sealed class Scratchpad
 
     /// <summary>
     /// The file is there but couldn't be read (or a damaged one couldn't be moved aside): the notes standing in for it
-    /// this session are never saved over it.
+    /// are never saved over it (see <see cref="JoinSaved"/>).
     /// </summary>
     public bool IsUnreadable { get; set; }
 
@@ -251,15 +251,15 @@ public sealed class Scratchpad
     /// The saved notes, without those deleted too long ago; none when there's no file yet. A file that isn't a notes file
     /// is moved aside (see <see cref="SafeFile"/>) before an empty Scratchpad takes its place, so the next save doesn't
     /// overwrite it. One that still can't be read after a few tries is held by another program, not damaged: it stays,
-    /// and the notes standing in for it this session are never saved.
+    /// and the notes standing in for it are never saved over it (see <see cref="JoinSaved"/>).
     /// </summary>
-    public static Scratchpad Load(string path, DateTimeOffset? now = null)
+    public static Scratchpad Load(string path, DateTimeOffset? now = null, int attempts = 3)
     {
         if (!File.Exists(path)) return new Scratchpad();
         string text;
         try
         {
-            text = SafeFile.ReadAllText(path);
+            text = SafeFile.ReadAllText(path, attempts);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -272,6 +272,20 @@ public sealed class Scratchpad
         }
         // Not moved aside (the folder is read-only, say): then it's the only copy, and isn't saved over either.
         return new Scratchpad { IsUnreadable = SafeFile.MoveAside(path) == null };
+    }
+
+    /// <summary>
+    /// Reads the saved notes again when they couldn't be read: they go before the ones made meanwhile, which can then be
+    /// saved with them. False while they still can't be read.
+    /// </summary>
+    public bool JoinSaved(string path, DateTimeOffset? now = null)
+    {
+        if (!IsUnreadable) return true;
+        var saved = Load(path, now, attempts: 1);
+        if (saved.IsUnreadable) return false;
+        _entries.InsertRange(0, saved._entries);
+        IsUnreadable = false;
+        return true;
     }
 
     /// <summary>Writes the file whole (see <see cref="SafeFile.WriteAllText"/>). False when it wasn't written.</summary>

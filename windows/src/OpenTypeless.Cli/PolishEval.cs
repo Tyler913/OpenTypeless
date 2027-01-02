@@ -95,7 +95,7 @@ public static class PolishEval
             if (segmented && asks) throw ApiException.BadResponse("--segmented and --ask don't go together");
             // Opt-in: `--key-from-credential-store` uses the key saved by the app instead of the environment.
             var key = args.Contains("--key-from-credential-store") || args.Contains("--key-from-keychain")
-                ? Credentials.Load().GetValueOrDefault("openrouter", "")
+                ? Credentials.Load(attempts: 4)?.GetValueOrDefault("openrouter", "") ?? ""
                 : Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") ?? "";
             if (!dryRun && key.Trim().Length == 0) throw ApiException.MissingApiKey("OPENROUTER_API_KEY environment variable");
 

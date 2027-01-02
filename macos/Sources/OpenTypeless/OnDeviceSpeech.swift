@@ -14,17 +14,25 @@ final class NetworkStatus: @unchecked Sendable {
     private let monitor = NWPathMonitor()
     private let lock = NSLock()
     private var down = false
+    private var changed: (@Sendable () -> Void)?
 
     private init() {
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self else { return }
             // `.requiresConnection` (a VPN on demand, say) may come up as the request goes out: not down.
-            self.lock.withLock { self.down = path.status == .unsatisfied }
+            let changed = self.lock.withLock { () -> (@Sendable () -> Void)? in
+                self.down = path.status == .unsatisfied
+                return self.changed
+            }
+            changed?()
         }
         monitor.start(queue: DispatchQueue(label: "local.opentypeless.network-status"))
     }
 
     var isDown: Bool { lock.withLock { down } }
+
+    /// Called, on a background thread, whenever the network changes: up or down, another Wi-Fi, a VPN.
+    func onChange(_ handler: @escaping @Sendable () -> Void) { lock.withLock { changed = handler } }
 }
 
 /// The speech models of the recognizer on this Mac: which language each dictation is recognised in, and downloading a
@@ -170,16 +178,18 @@ final class AppleSpeechRecognizer: OnDeviceRecognizer {
         continuation.finish()
         let seconds = AudioFormat.seconds(forSampleCount: samples.count)
         do {
-            try await withTaskCancellationHandler {
-                try await withTimeout(max(30, seconds * 2 + 15)) {
+            try await withTimeout(max(30, seconds * 2 + 15)) {
+                // Inside the time limit, which cancels this and then waits for it to end: an analyzer that's stuck ends only
+                // when it's told to, so told afterwards it kept the chunk waiting for good.
+                try await withTaskCancellationHandler {
                     if let end = try await analyzer.analyzeSequence(stream) {
                         try await analyzer.finalizeAndFinish(through: end)
                     } else {
                         await analyzer.cancelAndFinishNow()
                     }
+                } onCancel: {
+                    Task { await analyzer.cancelAndFinishNow() }
                 }
-            } onCancel: {
-                Task { await analyzer.cancelAndFinishNow() }
             }
             return TranscriptJoiner.join(try await results.value)
         } catch {

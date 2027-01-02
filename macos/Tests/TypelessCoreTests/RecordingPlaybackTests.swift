@@ -43,6 +43,18 @@ import Testing
         }
     }
 
+    /// A recording's file that can't be made (the disk is full, no permission): the dictation goes on with a writer that has none.
+    @Test func aWriterWithoutAFileTakesWhatItsGiven() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("audio.wav")
+        #expect(throws: (any Error).self) { try WAVFileWriter(url: url) }
+        let writer = WAVFileWriter(url: url, failure: CocoaError(.fileWriteOutOfSpace))
+        writer.append([1, 2, 3])
+        writer.close()
+        writer.closeLater()
+        #expect(writer.isEmptyHanded)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
     /// The file WAVFileWriter leaves, finalized or not (the app quit while recording), and what a player is then given.
     @Test func recordingsAsTheWriterLeavesThem() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

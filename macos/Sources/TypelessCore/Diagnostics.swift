@@ -244,6 +244,41 @@ public enum Diagnostics {
         }
     }
 
+    /// The app's last crash by the system's own report of it (`CrashReport`; on Windows the event log's): what stopped it
+    /// and where, in the system's words and the modules' names, never the app's messages.
+    public struct Crash: Equatable {
+        public var epochMilliseconds: Int64?
+        public var version: String?
+        public var exception: String?
+        public var termination: String?
+        /// What `frames` is the top of: "main thread", "thread 4", "thrown at".
+        public var stack: String?
+        public var frames: [String]
+
+        public init(epochMilliseconds: Int64? = nil, version: String? = nil, exception: String? = nil, termination: String? = nil,
+                    stack: String? = nil, frames: [String] = []) {
+            self.epochMilliseconds = epochMilliseconds
+            self.version = version
+            self.exception = exception
+            self.termination = termination
+            self.stack = stack
+            self.frames = frames
+        }
+    }
+
+    private static func crashLines(_ crash: Crash?) -> [String] {
+        guard let crash else { return ["Last crash: none found"] }
+        let about = [crash.epochMilliseconds.map { timestamp(epochMilliseconds: $0) }, crash.version.map { "version " + $0 }].compactMap { $0 }
+        var lines = ["Last crash: " + (about.isEmpty ? "unknown when" : about.joined(separator: ", "))]
+        if let exception = crash.exception { lines.append("  exception: " + exception) }
+        if let termination = crash.termination { lines.append("  termination: " + termination) }
+        if !crash.frames.isEmpty {
+            lines.append("  " + (crash.stack ?? "stack") + ":")
+            lines.append(contentsOf: crash.frames.map { "    " + $0 })
+        }
+        return lines
+    }
+
     /// One dictation as the report shows it: its status and timings, never its text.
     public struct Dictation: Equatable {
         public var id: String
@@ -300,6 +335,8 @@ public enum Diagnostics {
         /// `SecureInputWatch.summary`: times and counts. nil where there's no such thing (Windows, whose report has no line).
         public var secureInput: String?
         public var uncleanExit: UncleanExit?
+        /// The last one the system has a report of, copied before or not.
+        public var crash: Crash?
         /// How dictations went lately (`Reliability`); empty while History is still being read.
         public var reliability: [Reliability.Figures] = []
         /// How long History keeps its dictations ("month"), which the figures can't see past.
@@ -336,6 +373,7 @@ public enum Diagnostics {
         } else {
             lines.append("Quit unexpectedly: no")
         }
+        lines.append(contentsOf: crashLines(input.crash))
         lines.append("")
         if input.reliability.isEmpty {
             lines.append("Reliability: unknown, History isn't read yet")

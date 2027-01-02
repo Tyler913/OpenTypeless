@@ -249,6 +249,38 @@ public static class Diagnostics
 
     public sealed record Permission(string Name, string State);
 
+    /// <summary>
+    /// The app's last crash by the system's own report of it (the event log's, <see cref="CrashEvent"/>; on macOS the crash
+    /// report): what stopped it and where, in the system's words and the modules' names, never the app's messages.
+    /// </summary>
+    public sealed record Crash
+    {
+        public long? EpochMilliseconds { get; init; }
+        public string? Version { get; init; }
+        public string? Exception { get; init; }
+        public string? Termination { get; init; }
+        /// <summary>What <see cref="Frames"/> is the top of: "main thread", "thread 4", "module".</summary>
+        public string? Stack { get; init; }
+        public IReadOnlyList<string> Frames { get; init; } = [];
+    }
+
+    private static List<string> CrashLines(Crash? crash)
+    {
+        if (crash == null) return ["Last crash: none found"];
+        var about = new List<string>();
+        if (crash.EpochMilliseconds is { } at) about.Add(Timestamp(at));
+        if (crash.Version is { } version) about.Add("version " + version);
+        List<string> lines = ["Last crash: " + (about.Count == 0 ? "unknown when" : string.Join(", ", about))];
+        if (crash.Exception is { } exception) lines.Add("  exception: " + exception);
+        if (crash.Termination is { } termination) lines.Add("  termination: " + termination);
+        if (crash.Frames.Count > 0)
+        {
+            lines.Add("  " + (crash.Stack ?? "stack") + ":");
+            lines.AddRange(crash.Frames.Select(frame => "    " + frame));
+        }
+        return lines;
+    }
+
     /// <summary>One dictation as the report shows it: its status and timings, never its text.</summary>
     public sealed record Dictation(string Id, string Status, double Duration)
     {
@@ -284,6 +316,8 @@ public static class Diagnostics
         public string Hotkey { get; set; } = "";
         public List<Permission> Permissions { get; set; } = [];
         public UncleanExit? UncleanExit { get; set; }
+        /// <summary>The last one the system has a record of, copied before or not.</summary>
+        public Crash? Crash { get; set; }
         /// <summary>How dictations went lately (<see cref="TypelessCore.Reliability"/>); empty while History is still being read.</summary>
         public List<Reliability.Figures> Reliability { get; set; } = [];
         /// <summary>How long History keeps its dictations ("month"), which the figures can't see past.</summary>
@@ -321,6 +355,7 @@ public static class Diagnostics
         {
             lines.Add("Quit unexpectedly: no");
         }
+        lines.AddRange(CrashLines(input.Crash));
         lines.Add("");
         if (input.Reliability.Count == 0)
         {

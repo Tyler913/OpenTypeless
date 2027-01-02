@@ -174,7 +174,9 @@ import Testing
         let input = Mirror(reflecting: Diagnostics.Input()).children.compactMap(\.label)
         #expect(input == ["generated", "appVersion", "build", "os", "architecture", "uiLanguage", "speechEngine", "sttProvider",
                           "sttModel", "sttKeySet", "cleanupEnabled", "cleanupProvider", "cleanupModel", "cleanupKeySet",
-                          "hotkey", "permissions", "secureInput", "uncleanExit", "reliability", "historyKept", "dictations", "log", "home"])
+                          "hotkey", "permissions", "secureInput", "uncleanExit", "crash", "reliability", "historyKept", "dictations", "log", "home"])
+        let crash = Mirror(reflecting: Diagnostics.Crash()).children.compactMap(\.label)
+        #expect(crash == ["epochMilliseconds", "version", "exception", "termination", "stack", "frames"])
         let figures = Mirror(reflecting: Reliability.Figures(days: 7)).children.compactMap(\.label)
         #expect(figures == ["days", "finished", "recovered", "withoutCleanup", "copied", "failures", "medianWait", "slowWait"])
         let dictation = Mirror(reflecting: Diagnostics.Dictation(id: "", status: "", duration: 0)).children.compactMap(\.label)
@@ -205,6 +207,11 @@ import Testing
         if let exit = json["uncleanExit"] as? [String: Any] {
             input.uncleanExit = Diagnostics.UncleanExit(epochMilliseconds: try #require(int64(exit["ms"])),
                                                         detail: string(exit["detail"]), lastResponsive: int64(exit["responsive"]))
+        }
+        if let crash = json["crash"] as? [String: Any] {
+            input.crash = Diagnostics.Crash(epochMilliseconds: int64(crash["ms"]), version: string(crash["version"]),
+                                            exception: string(crash["exception"]), termination: string(crash["termination"]),
+                                            stack: string(crash["stack"]), frames: crash["frames"] as? [String] ?? [])
         }
         input.historyKept = string(json["historyKept"]) ?? ""
         input.reliability = try (json["reliability"] as? [[String: Any]] ?? []).map { f in

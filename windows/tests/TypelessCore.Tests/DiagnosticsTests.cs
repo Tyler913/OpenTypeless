@@ -207,8 +207,11 @@ public class DiagnosticsTests
         [
             "Generated", "AppVersion", "Build", "Os", "Architecture", "UiLanguage", "SpeechEngine", "SttProvider", "SttModel",
             "SttKeySet", "CleanupEnabled", "CleanupProvider", "CleanupModel", "CleanupKeySet", "Hotkey", "Permissions",
-            "UncleanExit", "Reliability", "HistoryKept", "Dictations", "Log", "Home",
+            "UncleanExit", "Crash", "Reliability", "HistoryKept", "Dictations", "Log", "Home",
         ];
+        string[] crash = ["EpochMilliseconds", "Version", "Exception", "Termination", "Stack", "Frames"];
+        Assert.Equal(crash.Order(StringComparer.Ordinal).ToArray(),
+                     typeof(Diagnostics.Crash).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
         string[] figures = ["Days", "Finished", "Recovered", "WithoutCleanup", "Copied", "Failures", "MedianWait", "SlowWait"];
         Assert.Equal(figures.Order(StringComparer.Ordinal).ToArray(),
                      typeof(Reliability.Figures).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
@@ -252,6 +255,18 @@ public class DiagnosticsTests
         if (json["uncleanExit"] is JsonObject exit)
         {
             input.UncleanExit = new Diagnostics.UncleanExit((long)exit["ms"]!, (string?)exit["detail"], (long?)exit["responsive"]);
+        }
+        if (json["crash"] is JsonObject crash)
+        {
+            input.Crash = new Diagnostics.Crash
+            {
+                EpochMilliseconds = (long?)crash["ms"],
+                Version = (string?)crash["version"],
+                Exception = (string?)crash["exception"],
+                Termination = (string?)crash["termination"],
+                Stack = (string?)crash["stack"],
+                Frames = crash["frames"]!.AsArray().Select(frame => (string)frame!).ToList(),
+            };
         }
         foreach (var f in json["reliability"]?.AsArray() ?? new JsonArray())
         {

@@ -35,6 +35,7 @@ public static partial class AppLog
             Hotkey = settings.Hotkey.DisplayName,
             Permissions = [new Diagnostics.Permission("microphone", Permissions.MicrophoneGranted ? "granted" : "not granted")],
             UncleanExit = UncleanExit(),
+            Crash = CrashEvents.Last(),
             Reliability = ReliabilityFigures(),
             HistoryKept = settings.HistoryRetention.ToString().ToLowerInvariant(),
             Log = Lines(),

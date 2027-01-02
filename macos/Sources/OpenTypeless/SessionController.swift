@@ -2750,15 +2750,15 @@ final class SessionController: ObservableObject {
         guard state == .recording, mode == .dictation, record?.translation == nil, record?.isCustom != true,
               let dictation = dictationSettings,
               dictation.polishEnabled, cursorRead == nil,
-              EarlyPolish.allowed(recordedSeconds: recordedSeconds, spend: UsageStore.shared.monthlySpend),
-              let routes = polishRoutes(dictation: dictation, translation: nil, context: cursorContext, sent: contextSent,
-                                        dictatedLineBreaks: laidOutTranscript(settled).dictatedBreaks, forFile: false)
-        else { return }
+              EarlyPolish.allowed(recordedSeconds: recordedSeconds, spend: UsageStore.shared.monthlySpend) else { return }
         // As the clean-up would be given it once the key is released (see `process`).
+        let layout = laidOutTranscript(settled)
+        guard let routes = polishRoutes(dictation: dictation, translation: nil, context: cursorContext, sent: contextSent,
+                                        dictatedLineBreaks: layout.dictatedBreaks, forFile: false) else { return }
         let early = earlyPolish ?? EarlyPolish(log: { [log] text in log.debug("\(text, privacy: .public)") })
         earlyPolish = early
         settledCount += 1
-        let number = settledCount, body = laidOutTranscript(settled).body
+        let number = settledCount, body = layout.body
         let primary = routes.primary, backup = routes.backup
         // Off the main thread: the requests' keys are each part's whole body. The number keeps an older transcript from
         // overtaking a newer one.

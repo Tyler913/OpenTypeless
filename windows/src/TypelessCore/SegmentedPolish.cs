@@ -303,14 +303,22 @@ public static class SegmentedPolish
     /// </summary>
     public static List<(string Text, SurroundingParts? Surrounding)> SettledParts(string settled)
     {
-        var text = settled.TrimStart();
-        var pieces = Pieces(text);
+        var texts = SettledTexts(settled);
+        return Enumerable.Range(0, Math.Max(0, texts.Count - 1)).Select(index => (texts[index], Surrounding(texts, index))).ToList();
+    }
+
+    /// <summary>
+    /// The settled parts' texts (see <see cref="SettledParts"/>), and after them the one that follows the last, which may be
+    /// balanced yet and is only there as what comes after it. Empty while none is settled.
+    /// </summary>
+    internal static List<string> SettledTexts(string settled)
+    {
+        var pieces = Pieces(settled.TrimStart());
         if (pieces.Count < 2) return [];
         var filled = Fill(pieces.Take(pieces.Count - 1), PartSize);
         // The open part, and the one before it.
         if (filled.Count < 3) return [];
-        var texts = filled.Take(filled.Count - 1).Select(part => Joined(part).Text.Trim()).ToList();
-        return Enumerable.Range(0, texts.Count - 1).Select(index => (texts[index], Surrounding(texts, index))).ToList();
+        return filled.Take(filled.Count - 1).Select(part => Joined(part).Text.Trim()).ToList();
     }
 
     /// <summary>The line breaks among the spaces at the end of <paramref name="text"/>, a "\r\n" counting as one (as on macOS).</summary>

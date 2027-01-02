@@ -278,14 +278,19 @@ public enum SegmentedPolish {
     /// transcript starts with these. Its last piece may still go on in what follows, the part it is in may still grow, and
     /// the part before that may be among the last two, which are balanced once the speaker stops: none of those is here.
     public static func settledParts(_ settled: String) -> [(text: String, surrounding: SurroundingParts?)] {
-        let text = String(settled.drop { $0.isWhitespace })
-        let all = pieces(of: text)
+        let texts = settledTexts(settled)
+        return texts.indices.dropLast().map { (text: texts[$0], surrounding: surrounding(texts, $0)) }
+    }
+
+    /// The settled parts' texts (see `settledParts`), and after them the one that follows the last, which may be balanced yet
+    /// and is only there as what comes after it. Empty while none is settled.
+    static func settledTexts(_ settled: String) -> [String] {
+        let all = pieces(of: String(settled.drop { $0.isWhitespace }))
         guard all.count > 1 else { return [] }
         let filled = fill(all.dropLast(), target: Double(partSize))
         // The open part, and the one before it.
         guard filled.count > 2 else { return [] }
-        let texts = filled.dropLast().map { merged($0).text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        return (0..<(texts.count - 1)).map { (text: texts[$0], surrounding: surrounding(texts, $0)) }
+        return filled.dropLast().map { merged($0).text.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
     /// Joins the parts' clean-ups the way transcripts are joined (see TranscriptJoiner), except that where either side

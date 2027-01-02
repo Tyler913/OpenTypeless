@@ -381,6 +381,33 @@ final class EarlyPolishServer: URLProtocol {
         _ = early.drop()
     }
 
+    /// The requests kept from one settled transcript to the next are the ones built anew each time: a few sentences at a
+    /// time, with the vocabulary and the line breaks' note changing on the way and changing back, the same ones are sent and
+    /// thrown away.
+    @Test func keptRequestsAreTheOnesBuiltAnew() async throws {
+        for item in try Self.cases().settled {
+            let keptSent = Recorded<String>(), builtSent = Recorded<String>()
+            let kept = EarlyPolish(send: { keptSent.add($0.key); return Self.answer($0) })
+            let built = EarlyPolish(send: { builtSent.add($0.key); return Self.answer($0) })
+            let sentences = item.sentences
+            for said in stride(from: 1, through: sentences.count, by: 3) {
+                let settled = sentences.prefix(said).joined(separator: item.joiner)
+                var route = EarlyPolishServer.route(vocabulary: said % 50 < 40 ? ["缓存"] : ["缓存", "Typeless"])
+                route.options.dictatedLineBreaks = said > sentences.count / 2
+                let anew = SegmentedPolish.settledParts(settled).map {
+                    PartRequest.of($0.text, surrounding: $0.surrounding, primary: route, backup: route)
+                }
+                let sent = kept.update(settled: settled, primary: route, backup: route, number: said)
+                #expect(sent == built.update(anew, number: said), "\(item.id): \(said) sentences")
+                #expect(kept.discarded == built.discarded, "\(item.id): \(said) sentences")
+            }
+            try await Self.waitFor("\(item.id): everything sent") { keptSent.all.count == kept.started && builtSent.all.count == built.started }
+            #expect(Set(keptSent.all) == Set(builtSent.all), "\(item.id)")
+            _ = kept.drop()
+            _ = built.drop()
+        }
+    }
+
     /// Esc throws the early answers away: the requests still out are cancelled, and nothing more is sent.
     @Test func dropCancelsWhatIsStillOut() async throws {
         let item = try #require(try Self.cases().settled.first { $0.id == "zh: full stops, cut mid-sentence" })

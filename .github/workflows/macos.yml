@@ -26,7 +26,7 @@ jobs:
   build:
     name: Build (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 55 # an Intel runner takes 32 to 35; what hangs is stopped by its own step
+    timeout-minutes: 75 # an Intel runner takes 32 to 35, a slow one over 50; what hangs is stopped by its own step
     strategy:
       fail-fast: false
       matrix:
@@ -122,7 +122,7 @@ jobs:
           echo "OPENTYPELESS_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
 
       - name: Build and package
-        timeout-minutes: 10 # 1.5-2 minutes on Apple silicon, 2.5-4 on Intel
+        timeout-minutes: 20 # about 5 minutes on Apple silicon, 5-8.5 on Intel, and over 10 on a slow runner
         run: scripts/build-app.sh --package
 
       # What a user gets: the disk image holds a valid, signed app for this processor and a link to Applications, the

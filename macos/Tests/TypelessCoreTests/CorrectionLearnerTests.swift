@@ -109,6 +109,24 @@ import Testing
         #expect(CorrectionLearner.editedRegion(inserted: "我在用 TypeList 写东西", before: "我在用 TypeList 写东西", after: "\n") == nil)
     }
 
+    @Test func aReviewInTwoHalvesIsTheSameReview() {
+        let common: (String) -> Bool = { ["store", "there", "their"].contains($0.lowercased()) }
+        for (original, edited) in [("我在用 TypeList 写东西", "我在用 Typeless 写东西"), ("我的罗级鼠标", "我的罗技鼠标"),
+                                   ("好的，明天见", "好的。明天见"), ("their house", "there house"), ("same", "same"),
+                                   ("我用克劳德", "你用 Claude 吗")] {
+            let halves = CorrectionLearner.judge(CorrectionLearner.compare(original: original, edited: edited), isCommonWord: common)
+            #expect(halves == CorrectionLearner.review(original: original, edited: edited, isCommonWord: common))
+        }
+        #expect(CorrectionLearner.compare(original: "same", edited: "same") == .skipped("unchanged"))
+    }
+
+    @Test func onlyLongTextsAreComparedLater() {
+        let sentence = String(repeating: "a", count: 500)
+        #expect(CorrectionLearner.isQuick(original: sentence, edited: sentence))
+        #expect(!CorrectionLearner.isQuick(original: sentence, edited: sentence + "b"))
+        #expect(CorrectionLearner.isQuick(original: "", edited: String(repeating: "a", count: 50_000)))
+    }
+
     @Test func tokenizesTechnicalWords() {
         #expect(CorrectionLearner.tokens("用 Node.js 和 C++ 写").map(\.text) == ["用", "Node.js", "和", "C++", "写"])
     }

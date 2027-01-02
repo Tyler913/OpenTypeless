@@ -122,6 +122,9 @@ public static partial class Win32
     [DllImport("user32.dll")]
     public static extern nuint SetTimer(nint hWnd, nuint nIDEvent, uint uElapse, nint lpTimerFunc);
 
+    [DllImport("user32.dll")]
+    public static extern bool KillTimer(nint hWnd, nuint uIDEvent);
+
     [DllImport("kernel32.dll")]
     public static extern uint GetCurrentThreadId();
 
@@ -237,6 +240,10 @@ public static partial class Win32
 
     [DllImport("user32.dll")]
     public static extern bool IsClipboardFormatAvailable(uint format);
+
+    /// <summary>Whether the window's app has stopped answering (no message taken for five seconds).</summary>
+    [DllImport("user32.dll")]
+    public static extern bool IsHungAppWindow(nint hWnd);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern nint GlobalAlloc(uint uFlags, nuint dwBytes);
@@ -520,6 +527,10 @@ public static partial class Win32
     // MARK: Session and power
 
     public const uint WM_WTSSESSION_CHANGE = 0x02B1;
+    public const int WTS_CONSOLE_CONNECT = 0x1;
+    public const int WTS_CONSOLE_DISCONNECT = 0x2;
+    public const int WTS_REMOTE_CONNECT = 0x3;
+    public const int WTS_REMOTE_DISCONNECT = 0x4;
     public const int WTS_SESSION_LOCK = 0x7;
     public const int WTS_SESSION_UNLOCK = 0x8;
     public const uint NOTIFY_FOR_THIS_SESSION = 0;

@@ -1,4 +1,5 @@
 using Microsoft.UI.Dispatching;
+using OpenTypeless.Services;
 using TypelessCore;
 
 namespace OpenTypeless.Input;
@@ -86,7 +87,7 @@ public sealed class HotkeyRecorder
                     else
                     {
                         _pendingModifier = null;
-                        _dispatcher.TryEnqueue(() =>
+                        _dispatcher.TryRun("hotkey.recorder", () =>
                         {
                             Message = new ShortcutConflict.ModifierOnly().Message();
                             Changed?.Invoke();
@@ -104,12 +105,12 @@ public sealed class HotkeyRecorder
         if (code == Hotkey.VK_ESCAPE && mods == HotkeyModifiers.None)
         {
             HotkeyMonitor.Shared.Recorder = null;
-            _dispatcher.TryEnqueue(Stop);
+            _dispatcher.TryRun("hotkey.recorder", Stop);
             return true;
         }
         if (mods == HotkeyModifiers.None && !Hotkey.IsFunctionKey(code))
         {
-            _dispatcher.TryEnqueue(() =>
+            _dispatcher.TryRun("hotkey.recorder", () =>
             {
                 Message = AllowsModifierOnly
                     ? L("单独的字母键会影响正常打字，请搭配 Ctrl / Alt / Shift / Win 使用，或者只按一个修饰键 / F1–F24。",
@@ -133,7 +134,7 @@ public sealed class HotkeyRecorder
             Finish(Hotkey.Mouse(code, _heldModifiers.Aggregate(HotkeyModifiers.None, (mods, held) => mods | Hotkey.ModifierKeys[held])));
             return true;
         }
-        _dispatcher.TryEnqueue(() =>
+        _dispatcher.TryRun("hotkey.recorder", () =>
         {
             Message = L("鼠标的按键请在下面的「鼠标按键」里录制，键盘快捷键会继续可用。",
                         "Record a mouse button under “Mouse button” below; the keyboard shortcut then keeps working too.");
@@ -145,7 +146,7 @@ public sealed class HotkeyRecorder
     private void Finish(Hotkey hotkey)
     {
         HotkeyMonitor.Shared.Recorder = null; // stop swallowing right away, on the hook thread
-        _dispatcher.TryEnqueue(() =>
+        _dispatcher.TryRun("hotkey.recorder", () =>
         {
             Stop();
             OnRecorded?.Invoke(hotkey);

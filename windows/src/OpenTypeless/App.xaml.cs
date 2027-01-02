@@ -204,6 +204,8 @@ public partial class App : Application
             DeletedDictations.Trash.Empty();
         };
         _controller.UpdateWarmMicrophone();
+        AudioDevices.Changed += () => _dispatcher?.TryEnqueue(_controller.DevicesChanged);
+        AudioDevices.Start();
         // Read now, off the UI thread, so the General page has its microphone list the first time it opens.
         _ = MicrophoneList.ReadAsync();
         PriceStore.Shared.RefreshIfStale();

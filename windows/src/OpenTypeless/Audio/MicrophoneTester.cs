@@ -22,6 +22,7 @@ public sealed class MicrophoneTester
     {
         Stop();
         _recorder.DeviceId = deviceId;
+        _recorder.StandInIds = Services.AppSettings.Shared.RecentMicrophones;
         _recorder.OnLevel = level => _dispatcher.TryEnqueue(() => Push(level));
         try
         {

@@ -2939,7 +2939,7 @@
     "es": "El micrófono elegido no está conectado, así que se usa «{0}» hasta que vuelva.",
     "pt": "O microfone escolhido não está conectado, então “{0}” é usado até ele voltar.",
     "ru": "Выбранный микрофон не подключён, поэтому до его возвращения используется «{0}».",
-    "fr": "Le micro choisi n’est pas connecté : « {0} » est utilisé jusqu’à son retour.",
+    "fr": "Le micro choisi n’est pas connecté : « {0} » est utilisé jusqu’à son retour.",
     "de": "Das gewählte Mikrofon ist nicht verbunden, daher wird bis zu seiner Rückkehr „{0}“ verwendet."
   },
   "The chosen microphone isn't connected, so the default input is used until it's back.": {

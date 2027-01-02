@@ -33,10 +33,11 @@ public static class AudioLoader
         if (await HasNoAudioTrack(file)) throw new FileTranscriptionException(FileTranscriptionException.Kind.NoAudioTrack);
         try
         {
+            var bytes = new FileInfo(file.Path).Length;
             var music = await file.Properties.GetMusicPropertiesAsync();
-            if (music.Duration > TimeSpan.Zero) return music.Duration.TotalSeconds;
+            if (music.Duration > TimeSpan.Zero) return FileTranscription.BelievableSeconds(music.Duration.TotalSeconds, bytes);
             var video = await file.Properties.GetVideoPropertiesAsync();
-            return Math.Max(0, video.Duration.TotalSeconds);
+            return FileTranscription.BelievableSeconds(video.Duration.TotalSeconds, bytes);
         }
         catch (Exception)
         {
@@ -96,6 +97,7 @@ public static class AudioLoader
         }
         catch (Exception error)
         {
+            if (IsGone(file.Path)) throw new FileTranscriptionException(FileTranscriptionException.Kind.NotFound, inner: error);
             throw FileTranscription.IsDiskFull(error) ? FileTranscriptionException.Writing(error) : FileTranscriptionException.Reading(error);
         }
     }
@@ -169,9 +171,16 @@ public static class AudioLoader
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            if (IsGone(source)) throw new FileTranscriptionException(FileTranscriptionException.Kind.NotFound, inner: error);
             throw FileTranscriptionException.Writing(error);
         }
     }
+
+    /// <summary>
+    /// Whether a file that was being read isn't there any more: its drive went away, or it was deleted. That's neither a
+    /// damaged file nor a recording that couldn't be written, as the error alone would have it.
+    /// </summary>
+    private static bool IsGone(string path) => !File.Exists(path);
 
     /// <summary>
     /// Whether a video has no audio track: the transcoder would only say it can't transcode it. An audio file, or a video

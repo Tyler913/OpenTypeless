@@ -72,6 +72,36 @@
     { "backoff": 4, "retryAfter": 8, "waited": 16, "longest": 20, "wait": null },
     { "backoff": 1, "retryAfter": 6, "waited": 0, "longest": 5, "wait": null }
   ],
+  "_retryNext": "After an attempt: what it failed with (status 0: a dropped connection), which attempt it was, how many of the policy's count as used and how long was waited, and what follows, null for no more. The policy is a dictation's unless patient: then a file's (FileTranscription.retryPolicy), which waits out a limit. No jitter.",
+  "retryNext": [
+    { "name": "a dropped connection", "status": 0, "retryAfter": null, "attempt": 1, "counted": 1, "waited": 0, "patient": false, "next": { "wait": 1, "counted": 2, "waited": 0 } },
+    { "name": "the last attempt there is", "status": 500, "retryAfter": null, "attempt": 4, "counted": 4, "waited": 0, "patient": false, "next": null },
+    { "name": "a dictation waits as long as it's asked to", "status": 429, "retryAfter": 12, "attempt": 1, "counted": 1, "waited": 0, "patient": false, "next": { "wait": 12, "counted": 2, "waited": 12 } },
+    { "name": "but not for a minute", "status": 429, "retryAfter": 60, "attempt": 1, "counted": 1, "waited": 0, "patient": false, "next": null },
+    { "name": "a file does", "status": 429, "retryAfter": 60, "attempt": 1, "counted": 1, "waited": 0, "patient": true, "next": { "wait": 60, "counted": 1, "waited": 60 } },
+    { "name": "again and again", "status": 429, "retryAfter": 60, "attempt": 5, "counted": 1, "waited": 240, "patient": true, "next": { "wait": 60, "counted": 1, "waited": 300 } },
+    { "name": "for five minutes in all", "status": 429, "retryAfter": 60, "attempt": 6, "counted": 1, "waited": 300, "patient": true, "next": null },
+    { "name": "a day's allowance: at once", "status": 429, "retryAfter": 3600, "attempt": 1, "counted": 1, "waited": 0, "patient": true, "next": null },
+    { "name": "a limit that doesn't say how long: the backoff is the waiting", "status": 429, "retryAfter": null, "attempt": 4, "counted": 1, "waited": 7, "patient": true, "next": { "wait": 8, "counted": 1, "waited": 15 } },
+    { "name": "at most half a minute between two", "status": 429, "retryAfter": null, "attempt": 9, "counted": 1, "waited": 121, "patient": true, "next": { "wait": 30, "counted": 1, "waited": 151 } },
+    { "name": "told to come back at once, for ever: it ends", "status": 429, "retryAfter": 0, "attempt": 14, "counted": 1, "waited": 271, "patient": true, "next": null },
+    { "name": "busy, and says for how long", "status": 503, "retryAfter": 45, "attempt": 4, "counted": 4, "waited": 0, "patient": true, "next": { "wait": 45, "counted": 4, "waited": 45 } },
+    { "name": "a file's own failures count as a dictation's", "status": 500, "retryAfter": null, "attempt": 6, "counted": 4, "waited": 60, "patient": true, "next": null },
+    { "name": "after a limit, a dropped connection still has its attempts", "status": 0, "retryAfter": null, "attempt": 3, "counted": 1, "waited": 60, "patient": true, "next": { "wait": 4, "counted": 2, "waited": 60 } },
+    { "name": "a bad key", "status": 401, "retryAfter": null, "attempt": 1, "counted": 1, "waited": 0, "patient": true, "next": null }
+  ],
+  "classified": [
+    { "name": "OpenAI, out of credit", "status": 429, "body": { "error": { "message": "You exceeded your current quota", "type": "insufficient_quota", "param": null, "code": "insufficient_quota" } }, "as": 402 },
+    { "name": "OpenAI, too many requests", "status": 429, "body": { "error": { "message": "Rate limit reached", "type": "requests", "param": null, "code": "rate_limit_exceeded" } }, "as": 429 },
+    { "name": "only the type says so", "status": 429, "body": { "error": { "message": "Your account is suspended", "type": "exceeded_current_quota_error" } }, "as": 402 },
+    { "name": "Zhipu, out of credit", "status": 429, "body": { "error": { "code": "1113", "message": "Your account is in arrears" } }, "as": 402 },
+    { "name": "Zhipu, too many requests", "status": 429, "body": { "error": { "code": "1302", "message": "Too many requests" } }, "as": 429 },
+    { "name": "a code that is a number", "status": 429, "body": { "error": { "code": 429, "message": "slow down" } }, "as": 429 },
+    { "name": "ElevenLabs, out of credit", "status": 401, "body": { "detail": { "status": "quota_exceeded", "message": "quota" } }, "as": 402 },
+    { "name": "ElevenLabs, a bad key", "status": 401, "body": { "detail": { "status": "invalid_api_key", "message": "no" } }, "as": 401 },
+    { "name": "a server's error stays one", "status": 500, "body": { "error": { "code": "insufficient_quota" } }, "as": 500 },
+    { "name": "an error that is only a text", "status": 429, "body": { "error": "insufficient_quota" }, "as": 429 }
+  ],
   "heldBack": [
     { "status": 429, "retryAfter": 7, "backoff": 1, "seconds": 7 },
     { "status": 429, "retryAfter": null, "backoff": 2, "seconds": 2 },

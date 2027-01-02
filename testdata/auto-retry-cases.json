@@ -30,6 +30,8 @@
     {"name": "one segment the provider won't take: never", "errors": [{"kind": "timeout"}, {"kind": "http400"}], "before": null, "expected": null},
     {"name": "several: what takes longest to pass", "errors": [{"kind": "network"}, {"kind": "http429", "retryAfter": 10}, {"kind": "http503", "retryAfter": 40}], "before": null, "expected": {"cause": "busy", "tries": 0, "notBefore": 40}},
     {"name": "the attempts it has had stay counted", "errors": [{"kind": "http500"}], "before": {"cause": "network", "failedAt": 5, "tries": 3}, "expected": {"cause": "server", "tries": 3}},
+    {"name": "a file that got further has its attempts anew", "errors": [{"kind": "http500"}], "before": {"cause": "network", "failedAt": 5, "tries": 3}, "gained": true, "expected": {"cause": "server", "tries": 0}},
+    {"name": "further, then something time can't mend", "errors": [{"kind": "http401"}], "before": {"cause": "network", "failedAt": 5, "tries": 3}, "gained": true, "expected": null},
     {"name": "a Retry-After from before is over", "errors": [{"kind": "network"}], "before": {"cause": "busy", "failedAt": 5, "notBefore": 900, "tries": 1}, "expected": {"cause": "network", "tries": 1}}
   ],
   "next": [
@@ -63,6 +65,8 @@
     {"name": "one asked to wait: the others would be told the same", "entries": [{"date": 99700, "cause": "busy", "failedAt": 99700, "tries": 0, "notBefore": 100900}, {"date": 92800, "cause": "server", "failedAt": 92800, "tries": 0}], "networkDown": false, "networkBackAt": 50000, "freeSince": 96400, "overLimit": false, "expected": {"wait": 100900}},
     {"name": "an old cause this version doesn't know", "entries": [{"date": 99400, "cause": "sunspots", "failedAt": 99400, "tries": 0}], "networkDown": false, "networkBackAt": 50000, "freeSince": 96400, "overLimit": false, "expected": {}},
     {"name": "the day runs out while it waits: asked again then, and gone", "entries": [{"date": 13590, "cause": "server", "failedAt": 99600, "tries": 1}], "networkDown": false, "networkBackAt": 50000, "freeSince": 96400, "overLimit": false, "expected": {}},
+    {"name": "a file that has to wait for hours holds no dictation back", "entries": [{"date": 99500, "cause": "busy", "failedAt": 99500, "tries": 0, "notBefore": 110000, "isFile": true}, {"date": 99400, "cause": "server", "failedAt": 99400, "tries": 0}], "networkDown": false, "networkBackAt": 50000, "freeSince": 96400, "overLimit": false, "expected": {"run": 1}},
+    {"name": "a file waits for what a dictation ran into, and the dictation too", "entries": [{"date": 99500, "cause": "busy", "failedAt": 99500, "tries": 0, "notBefore": 103000}, {"date": 99400, "cause": "server", "failedAt": 99400, "tries": 0, "isFile": true}], "networkDown": false, "networkBackAt": 50000, "freeSince": 96400, "overLimit": false, "expected": {"wait": 103000}},
     {"name": "the clock was set back", "entries": [{"date": 100500, "cause": "network", "failedAt": 99400, "tries": 0}], "networkDown": false, "networkBackAt": 50000, "freeSince": 96400, "overLimit": false, "expected": {"run": 0}}
   ]
 }

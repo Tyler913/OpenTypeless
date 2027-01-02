@@ -5,9 +5,10 @@ using TypelessCore;
 namespace OpenTypeless.Session;
 
 /// <summary>
-/// Has failed dictations transcribed by themselves once the network or the provider is back. <see cref="AutoRetry"/>
-/// decides which, when and how often; <see cref="SessionController.Recover"/> does it. This only asks again whenever the
-/// answer may have changed: a dictation ended, the network changed, the session was unlocked, or the time it gave has come.
+/// Has failed dictations, and files, transcribed by themselves once the network or the provider is back.
+/// <see cref="AutoRetry"/> decides which, when and how often; <see cref="SessionController.Recover"/> does it,
+/// <see cref="FileTranscriber.Resume"/> for a file. This only asks again whenever the answer may have changed: a dictation or
+/// a file ended, the network changed, the session was unlocked, or the time it gave has come.
 /// UI-thread only.
 /// </summary>
 public sealed class AutoRetrier(SessionController controller)
@@ -76,10 +77,17 @@ public sealed class AutoRetrier(SessionController controller)
         var waiting = Waiting(now);
         var over = UsageStore.Shared.MonthlySpend is { } month && SpendLimit.LevelOf(month.Spent, month.Limit) == SpendLimit.Level.Reached;
         var decision = AutoRetry.Next(
-            waiting.Select(record => new AutoRetry.Entry(record.Date, record.Failure!)).ToList(), now,
+            waiting.Select(record => new AutoRetry.Entry(record.Date, record.Failure!, record.IsFile)).ToList(), now,
             new AutoRetry.Conditions(controller.SpeechNeedsNetwork && NetworkStatus.IsDown, _networkBackAt, _freeSince, over));
         if (decision is AutoRetry.Decision.Run run && controller.CanRecover)
         {
+            if (waiting[run.Index].IsFile)
+            {
+                // Alongside dictating, as any file: a dictation that waits needn't wait for it too.
+                controller.Files.Resume(waiting[run.Index]);
+                Consider();
+                return;
+            }
             controller.Recover(waiting[run.Index].Id, recovered =>
             {
                 if (recovered) _recovered++;
@@ -114,12 +122,13 @@ public sealed class AutoRetrier(SessionController controller)
     }
 
     /// <summary>
-    /// The failed dictations Re-transcribe could run that say time can mend it. History is newest first, so only the last
-    /// day's are looked at, and only theirs looked for on disk.
+    /// The failed dictations and files Re-transcribe could run that say time can mend it; a file only once no other is being
+    /// transcribed. History is newest first, so only the last day's are looked at, and only theirs looked for on disk.
     /// </summary>
     private List<DictationRecord> Waiting(DateTimeOffset now) => _history.Records
         .TakeWhile(record => now - record.Date < AutoRetry.MaxAge)
-        .Where(record => record is { Status: DictationStatus.Failed, Failure: not null, IsFile: false, IsRequest: false } && record.HasAudio
+        .Where(record => record is { Status: DictationStatus.Failed, Failure: not null, IsRequest: false } && !(record.IsFile && controller.Files.IsBusy)
+                         && record.HasAudio
                          // What it has so far may be more than such a recording holds: the user's to decide.
                          && (record.FinalText.Length == 0 || !record.IsRecordingCutShort))
         .ToList();

@@ -45,6 +45,11 @@ public sealed class RateLimitCooldown
 
     /// <summary>A longer wait is kept for this long only, then the provider is asked again: the user may have raised the limit.</summary>
     public const double LongestKept = 60;
+    /// <summary>
+    /// How long a limit that doesn't say when it ends holds back everything else, at most: a file's backoff grows to half a
+    /// minute, and a dictation started meanwhile would be turned down without having been sent.
+    /// </summary>
+    internal const double LongestGuess = 8;
 
     private readonly Func<double> _clock;
     private readonly ConcurrentDictionary<string, (double Until, ApiException Error)> _held = new();
@@ -70,7 +75,7 @@ public sealed class RateLimitCooldown
 
     internal void Note(string key, ApiException error, double backoff)
     {
-        if (Seconds(error, backoff) is not { } seconds) return;
+        if (Seconds(error, Math.Min(backoff, LongestGuess)) is not { } seconds) return;
         var held = (Until: _clock() + seconds, Error: error);
         _held.AddOrUpdate(key, held, (_, earlier) => earlier.Until > held.Until ? earlier : held);
     }
@@ -89,13 +94,17 @@ public sealed class RateLimitCooldown
     /// </summary>
     internal async Task WaitOut(string key, double longest, CancellationToken cancellationToken)
     {
-        var waited = 0.0;
-        while (Remaining(key) is { } held)
+        var began = _clock();
+        while (true)
         {
+            // Read from the clock, not added up from what each pass was to wait: Windows' clock stands still for some 15 ms at
+            // a time, and thousands of passes that waited for nothing added up to `longest`.
+            var waited = _clock() - began;
+            if (Remaining(key) is not { } held) return;
             // Asks for more than `longest`, so the retries stop here too.
             if (waited + held.Seconds > longest) throw ApiException.Http(held.Error.Status, held.Error.Detail, waited + held.Seconds);
-            await Task.Delay(TimeSpan.FromSeconds(held.Seconds), cancellationToken).ConfigureAwait(false);
-            waited += held.Seconds;
+            // Rounded up: a delay drops the fraction of a millisecond, so one shorter than that doesn't wait at all.
+            await Task.Delay((int)Math.Ceiling(held.Seconds * 1000), cancellationToken).ConfigureAwait(false);
         }
     }
 }

@@ -124,14 +124,19 @@ public struct APIClient: Sendable {
     }
 
     /// The status a failed response is classified by: its own, except where the body says the account is out of credit
-    /// under another status (ElevenLabs answers 401 `quota_exceeded`), which is a 402 so it reads as billing.
+    /// under another status (ElevenLabs answers 401 `quota_exceeded`, OpenAI 429 `insufficient_quota`), which is a 402 so it
+    /// reads as billing and isn't waited out like a rate limit.
     static func httpStatus(_ status: Int, body data: Data) -> Int {
         guard status == 401 || status == 403 || status == 429,
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let detail = object["detail"] as? [String: Any],
-              let code = detail["status"] as? String else { return status }
-        return ["quota_exceeded", "payment_required", "insufficient_credits"].contains(code) ? 402 : status
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return status }
+        let detail = object["detail"] as? [String: Any], error = object["error"] as? [String: Any]
+        let codes = [detail?["status"], error?["code"], error?["type"]].compactMap { $0 as? String }
+        return codes.contains(where: outOfCredit.contains) ? 402 : status
     }
+
+    /// ElevenLabs', OpenAI's (and those who copy it), Moonshot's and Zhipu's words for an empty account.
+    private static let outOfCredit: Set<String> = ["quota_exceeded", "payment_required", "insufficient_credits",
+                                                   "insufficient_quota", "exceeded_current_quota_error", "1113"]
 
     /// The HTTP status an error body carries in `error.code` (OpenRouter puts 401, 402, 429… there, also inside a 200
     /// response or a stream), so the error is classified like that status and e.g. a 402 isn't retried. Nil for string
@@ -181,7 +186,8 @@ extension APIClient {
         if Self.refusedHints.contains(key) { return try await transcribeOnce(wav: wav, options: plain, timeout: timeout) }
         do {
             return try await transcribeOnce(wav: wav, options: options, timeout: timeout)
-        } catch let APIError.http(status, message, _) where status == 400 || status == 422 {
+        } catch let APIError.http(status, message, _)
+            where (status == 400 || status == 422) && !ModelRetirement.isMissing(status: status, message: message) {
             // A provider that stopped taking the hints mustn't stop dictation: the same request without them. (A field
             // that fails validation is a 422 at ElevenLabs.)
             let result = try await transcribeOnce(wav: wav, options: plain, timeout: timeout)
@@ -411,7 +417,10 @@ public struct MultipartForm {
         var form = MultipartForm()
         form.addFile("file", filename: "audio.wav", mimeType: "audio/wav", data: wav)
         form.addField("model", options.model)
-        if let language = options.language, !language.isEmpty { form.addField("language", language) }
+        if let language = options.language, !language.isEmpty {
+            // OpenAI's gpt-transcribe takes a list instead, and not the two together.
+            form.addField(options.model.lowercased().hasPrefix("gpt-transcribe") ? "languages[]" : "language", language)
+        }
         switch hints {
         case let .prompt(prompt)?: form.addField("prompt", prompt)
         // Mistral: the field once per term.

@@ -818,6 +818,13 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("silentUpdateFailures", value);
     }
 
+    /// <summary>Downloads that need a newer Windows (<see cref="UpdateCheck.NeedingNewerSystem"/>).</summary>
+    public string UpdatesNeedingNewerSystem
+    {
+        get => GetString("updatesNeedingNewerSystem", "");
+        set => SetValue("updatesNeedingNewerSystem", value);
+    }
+
     /// <summary>The version that came by itself, until Home has said so.</summary>
     public string SilentlyUpdatedTo
     {
@@ -1965,6 +1972,15 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     public IReadOnlyDictionary<string, JsonNode?> StoredValues()
     {
         lock (_lock) return _store.ToDictionary(pair => pair.Key, pair => pair.Value?.DeepClone());
+    }
+
+    /// <summary>
+    /// <see cref="StoredValues"/> for a copy the app makes by itself (see <see cref="SettingsBackup"/>); null while what runs
+    /// isn't what's saved: stand-ins for a file that's in use, or the defaults beside a damaged one.
+    /// </summary>
+    public IReadOnlyDictionary<string, JsonNode?>? SavedValues()
+    {
+        lock (_lock) return _standIn == null && _writable ? StoredValues() : null;
     }
 
     /// <summary>

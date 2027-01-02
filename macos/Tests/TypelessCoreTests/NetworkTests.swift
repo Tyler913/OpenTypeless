@@ -83,6 +83,29 @@ import Testing
         #expect(RateLimitCooldown.seconds(after: .timeout(seconds: 3), backoff: 1) == nil)
     }
 
+    @Test func whatFollowsAnAttemptAsTheSharedCasesSay() throws {
+        for item in try Self.cases("retryNext") {
+            let status = (item["status"] as! NSNumber).intValue
+            let error = status == 0 ? APIError.network("The network connection was lost.")
+                : .http(status: status, message: "", retryAfter: Self.number(item["retryAfter"]))
+            let policy = item["patient"] as! Bool ? FileTranscription.retryPolicy : RetryPolicy()
+            let next = policy.next(after: error, attempt: (item["attempt"] as! NSNumber).intValue,
+                                   counted: (item["counted"] as! NSNumber).intValue, waited: Self.number(item["waited"])!)
+            let expected = item["next"] as? [String: Any]
+            #expect(next?.wait == Self.number(expected?["wait"]), "\(item)")
+            #expect(next?.counted == (expected?["counted"] as? NSNumber)?.intValue, "\(item)")
+            #expect(next?.waited == Self.number(expected?["waited"]), "\(item)")
+        }
+    }
+
+    @Test func anEmptyAccountIsNoRateLimit() throws {
+        for item in try Self.cases("classified") {
+            let body = try JSONSerialization.data(withJSONObject: item["body"]!)
+            #expect(APIClient.httpStatus((item["status"] as! NSNumber).intValue, body: body) == (item["as"] as! NSNumber).intValue,
+                    "\(item)")
+        }
+    }
+
     @Test func transcriptionTimeoutsAsTheSharedCasesSay() throws {
         for item in try Self.cases("transcriptionTimeout") {
             let seconds = APIClient.transcriptionTimeout(
@@ -103,6 +126,9 @@ import Testing
         let limited = APIError.http(status: 429, message: "slow down", retryAfter: 10)
         cooldown.note("a", after: limited, backoff: 1)
         cooldown.note("a", after: .http(status: 429, message: "", retryAfter: 2), backoff: 1)
+        // A limit that doesn't say when it ends: a file waits half a minute, but holds a dictation back for less than that waits.
+        cooldown.note("file", after: .http(status: 429, message: ""), backoff: 30)
+        #expect(cooldown.remaining("file")?.seconds == 8)
         #expect(cooldown.remaining("a")?.seconds == 10 && cooldown.remaining("a")?.error == limited)
         // Another model, or key, isn't held back.
         #expect(cooldown.remaining("b") == nil)
@@ -190,6 +216,33 @@ extension PipelineTests {
         pipeline.append(tone(seconds: 3))
         await #expect(throws: PipelineFailure.self) { try await pipeline.finish() }
         #expect(calls.value == 5)
+    }
+
+    /// A dictation would have given up after four attempts; a file keeps asking until its waiting is used up.
+    @Test func aFileWaitsARateLimitOut() async throws {
+        let calls = NetworkClock(0)
+        MockOpenRouter.handler = { _, _ in
+            MockOpenRouter.lock.withLock {
+                calls.value += 1
+                return calls.value <= 6 ? (429, Self.limited) : (200, Data(#"{"text":"ok"}"#.utf8))
+            }
+        }
+        func pipeline(longestWait: Double) -> TranscriptionPipeline {
+            TranscriptionPipeline(client: limitedClient(), options: .init(model: "m"),
+                                  policy: RetryPolicy(baseDelay: 0.01, longestWait: longestWait, waitsOutLimits: true), speculate: false)
+        }
+        let patient = pipeline(longestWait: 10)
+        patient.append(tone(seconds: 3))
+        #expect(try await patient.finish() == "ok")
+        #expect(calls.value == 7)
+
+        // Once it is used up the chunk counts as kept out, and the file stops there.
+        calls.value = -1_000
+        let spent = pipeline(longestWait: 0.05)
+        spent.append(tone(seconds: 3))
+        await #expect(throws: PipelineFailure.self) { try await spent.finish() }
+        #expect(spent.chunkCounts().limited == 1 && FileTranscription.shouldGiveUp(spent.chunkCounts()))
+        #expect(calls.value < -990)
     }
 
     @Test func theTimeARateLimitTookIsNotTheProvidersSpeed() async throws {

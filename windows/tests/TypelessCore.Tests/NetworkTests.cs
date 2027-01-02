@@ -96,6 +96,32 @@ public class NetworkTests
     }
 
     [Fact]
+    public void WhatFollowsAnAttemptAsTheSharedCasesSay()
+    {
+        foreach (var node in Cases()["retryNext"]!.AsArray())
+        {
+            var status = (int)node!["status"]!;
+            var error = status == 0 ? ApiException.Network("The network connection was lost.")
+                : ApiException.Http(status, "", Number(node["retryAfter"]));
+            var policy = (bool)node["patient"]! ? FileTranscription.RetryPolicy : new RetryPolicy();
+            var next = policy.Next(error, (int)node["attempt"]!, (int)node["counted"]!, (double)node["waited"]!);
+            RetryPolicy.Step? expected = node["next"] is { } step
+                ? new RetryPolicy.Step((double)step["wait"]!, (int)step["counted"]!, (double)step["waited"]!) : null;
+            Assert.True(next == expected, node.ToJsonString());
+        }
+    }
+
+    [Fact]
+    public void AnEmptyAccountIsNoRateLimit()
+    {
+        foreach (var node in Cases()["classified"]!.AsArray())
+        {
+            var body = MockOpenRouter.Utf8(node!["body"]!.ToJsonString());
+            Assert.True(ApiClient.HttpStatus((int)node["status"]!, body) == (int)node["as"]!, node.ToJsonString());
+        }
+    }
+
+    [Fact]
     public void TranscriptionTimeoutsAsTheSharedCasesSay()
     {
         foreach (var node in Cases()["transcriptionTimeout"]!.AsArray())
@@ -118,6 +144,9 @@ public class NetworkTests
         var limited = ApiException.Http(429, "slow down", 10);
         cooldown.Note("a", limited, 1);
         cooldown.Note("a", ApiException.Http(429, "", 2), 1);
+        // A limit that doesn't say when it ends: a file waits half a minute, but holds a dictation back for less than that waits.
+        cooldown.Note("file", ApiException.Http(429, ""), 30);
+        Assert.Equal(8, cooldown.Remaining("file")!.Value.Seconds);
         Assert.Equal(10, cooldown.Remaining("a")!.Value.Seconds);
         Assert.Equal(limited, cooldown.Remaining("a")!.Value.Error);
         // Another model, or key, isn't held back.
@@ -195,6 +224,47 @@ public class NetworkTests
             await Assert.ThrowsAsync<PipelineFailure>(() => pipeline.Finish());
         });
         Assert.Equal(5, calls);
+    }
+
+    [Fact]
+    public async Task TheEndOfACooldownIsWaitedForNotCountedUp()
+    {
+        // The clock stands still, as Windows' does for some 15 ms at a time, with less than a millisecond of the wait left on it.
+        var now = 100.0;
+        var cooldown = new RateLimitCooldown(() => Volatile.Read(ref now));
+        cooldown.Note("a", ApiException.Http(429, "slow down", 0.0009), 1);
+        var wait = cooldown.WaitOut("a", 5, CancellationToken.None);
+        await Task.Delay(50);
+        Assert.False(wait.IsCompleted);
+        Volatile.Write(ref now, 101);
+        await wait;
+    }
+
+    /// <summary>A dictation would have given up after four attempts; a file keeps asking until its waiting is used up.</summary>
+    [Fact]
+    public async Task AFileWaitsARateLimitOut()
+    {
+        static TranscriptionPipeline Patient(double longestWait) =>
+            new(LimitedClient(), new TranscriptionOptions("m"),
+                policy: new RetryPolicy(BaseDelay: 0.01, LongestWait: longestWait, WaitsOutLimits: true), speculate: false);
+        var calls = await Serving(n => n <= 6 ? (429, Limited) : (200, MockOpenRouter.Utf8("""{"text":"ok"}""")), null, async () =>
+        {
+            var pipeline = Patient(10);
+            pipeline.Append(Tone(3));
+            Assert.Equal("ok", await pipeline.Finish());
+        });
+        Assert.Equal(7, calls);
+
+        // Once it is used up the chunk counts as kept out, and the file stops there.
+        calls = await Serving(_ => (429, Limited), null, async () =>
+        {
+            var pipeline = Patient(0.05);
+            pipeline.Append(Tone(3));
+            await Assert.ThrowsAsync<PipelineFailure>(() => pipeline.Finish());
+            Assert.Equal(1, pipeline.ChunkCounts().Limited);
+            Assert.True(FileTranscription.ShouldGiveUp(pipeline.ChunkCounts()));
+        });
+        Assert.InRange(calls, 2, 9);
     }
 
     [Fact]

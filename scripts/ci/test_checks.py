@@ -293,8 +293,8 @@ class SnapshotChecks(unittest.TestCase):
         batch_c |= {"search-none-en.png", "scratchpad-empty-en.png"}
         self.assertIn("popover-en-modes.png", expected_files("en"))
         # 85 with the keys' pane and its mouse button (`modes-keys-mouse-en.png`, 4.12); 86 with the dictations transcribed
-        # by themselves (`hud-recovered.png`).
-        self.assertEqual(len(expected_files("en") - batch_c), 86)
+        # by themselves (`hud-recovered.png`); 87 with the minute before the longest recording (`hud-ends-soon.png`).
+        self.assertEqual(len(expected_files("en") - batch_c), 87)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "modes-own-en.png",
                        "modes-mode-model-picker-en.png", "modes-custom-modes-full-en.png",
@@ -315,8 +315,9 @@ class SnapshotChecks(unittest.TestCase):
         # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88; 46 with
         # `hud-answer-followup-listening.png`, WO-96; 49 with nine pages and the README's `opening-en-models.png`, WO-100;
         # 50 with `hud-finishing.png`, WO-115; 51 with `hud-custom.png`, WO-125; 52 with
-        # `hud-mode.png`, WO-207; 53 with `hud-check.png`, WO-219; 54 with `hud-recovered.png`).
-        self.assertEqual(len(inventory("en", live=True)), 54)
+        # `hud-mode.png`, WO-207; 53 with `hud-check.png`, WO-219; 54 with `hud-recovered.png`; 55 with
+        # `hud-ends-soon.png`).
+        self.assertEqual(len(inventory("en", live=True)), 55)
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -1081,6 +1082,12 @@ class SnapshotChecks(unittest.TestCase):
             text = (ROOT / path).read_text()
             self.assertIn('"hud-finishing"', text, path)
             self.assertGreater(text.index('"hud-finishing"'), text.index('"hud-nosound"'), path)
+
+    def test_minute_before_the_longest_recording_is_pictured_by_both_apps(self):
+        for language in ("en", "zh", "de"):
+            self.assertIn("hud-ends-soon.png", inventory(language))
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            self.assertIn('"hud-ends-soon"', (ROOT / path).read_text(), path)
 
     def test_answer_card_is_pictured_by_both_apps(self):
         # WO-75: a question's answer card, after the capsule's pictures, in every language, with made-up text.
@@ -2210,7 +2217,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 54)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 55)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

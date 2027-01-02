@@ -377,30 +377,25 @@ public static class PolishMetrics
         return 1 - (double)EditDistance(x, y) / Math.Max(x.Count, y.Count);
     }
 
-    internal static int EditDistance<T>(IReadOnlyList<T> x, IReadOnlyList<T> y)
+    internal static int EditDistance<T>(IReadOnlyList<T> x, IReadOnlyList<T> y) where T : notnull
+    {
+        var (start, n, m) = Between(x, y);
+        return new EditTable<T>(x, y, start, n, m).Distance;
+    }
+
+    /// <summary>
+    /// What is left of two texts between the start and the end they share, which never change the distance and after a
+    /// small fix to a long text are nearly all of it: where it starts, and how long it is in <paramref name="x"/> and in
+    /// <paramref name="y"/>.
+    /// </summary>
+    private static (int Start, int N, int M) Between<T>(IReadOnlyList<T> x, IReadOnlyList<T> y)
     {
         var comparer = EqualityComparer<T>.Default;
-        // A shared start and end never change the distance, and after a small fix to a long text they are nearly all
-        // of it: only the part in between needs the quadratic table (the learner runs this on the UI thread).
         var start = 0;
         while (start < x.Count && start < y.Count && comparer.Equals(x[start], y[start])) start++;
         var end = 0;
         while (end < x.Count - start && end < y.Count - start && comparer.Equals(x[x.Count - 1 - end], y[y.Count - 1 - end])) end++;
-        int n = x.Count - start - end, m = y.Count - start - end;
-        var previous = Enumerable.Range(0, m + 1).ToArray();
-        var current = new int[m + 1];
-        for (var i = 1; i <= n; i++)
-        {
-            current[0] = i;
-            for (var j = 1; j <= m; j++)
-            {
-                current[j] = comparer.Equals(x[start + i - 1], y[start + j - 1])
-                    ? previous[j - 1]
-                    : 1 + Math.Min(previous[j - 1], Math.Min(previous[j], current[j - 1]));
-            }
-            (previous, current) = (current, previous);
-        }
-        return previous[m];
+        return (start, x.Count - start - end, y.Count - start - end);
     }
 
     /// <summary>Four letters in a row of a normalised text.</summary>
@@ -427,42 +422,9 @@ public static class PolishMetrics
     /// </summary>
     internal static List<Edit>? Edits(int[] x, int[] y, long maxCells = 8_000_000)
     {
-        var start = 0;
-        while (start < x.Length && start < y.Length && x[start] == y[start]) start++;
-        var end = 0;
-        while (end < x.Length - start && end < y.Length - start && x[x.Length - 1 - end] == y[y.Length - 1 - end]) end++;
-        int n = x.Length - start - end, m = y.Length - start - end;
+        var (start, n, m) = Between(x, y);
         if ((long)n * m > maxCells) return null;
-        // How each cell was reached: 0 the same letter, 1 another letter in its place, 2 a letter of x left out, 3 a letter
-        // of y added. Ties go in that order, as on macOS.
-        var moves = new byte[(n + 1) * (m + 1)];
-        var previous = Enumerable.Range(0, m + 1).ToArray();
-        var current = new int[m + 1];
-        for (var i = 1; i <= n; i++)
-        {
-            current[0] = i;
-            for (var j = 1; j <= m; j++)
-            {
-                var same = x[start + i - 1] == y[start + j - 1];
-                int diagonal = previous[j - 1] + (same ? 0 : 1), leftOut = previous[j] + 1, added = current[j - 1] + 1;
-                if (diagonal <= leftOut && diagonal <= added)
-                {
-                    current[j] = diagonal;
-                    moves[i * (m + 1) + j] = same ? (byte)0 : (byte)1;
-                }
-                else if (leftOut <= added)
-                {
-                    current[j] = leftOut;
-                    moves[i * (m + 1) + j] = 2;
-                }
-                else
-                {
-                    current[j] = added;
-                    moves[i * (m + 1) + j] = 3;
-                }
-            }
-            (previous, current) = (current, previous);
-        }
+        var table = new EditTable<int>(x, y, start, n, m, traced: true);
         // Back from the end; a run of changes ends at the next shared letter.
         var runs = new List<Edit>();
         int row = n, column = m;
@@ -470,8 +432,11 @@ public static class PolishMetrics
         var replaced = 0;
         while (row > 0 || column > 0)
         {
-            int move = row == 0 ? 3 : column == 0 ? 2 : moves[row * (m + 1) + column];
-            if (move == 0)
+            var move = row == 0 ? EditMove.Added
+                : column == 0 ? EditMove.LeftOut
+                : x[start + row - 1] == y[start + column - 1] ? EditMove.Same
+                : table.Change(row, column);
+            if (move == EditMove.Same)
             {
                 if (runEnd is { } runStop) runs.Add(new Edit(start + column, start + runStop, replaced));
                 runEnd = null;
@@ -483,12 +448,12 @@ public static class PolishMetrics
             runEnd ??= column;
             switch (move)
             {
-                case 1:
+                case EditMove.Replaced:
                     row--;
                     column--;
                     replaced++;
                     break;
-                case 2:
+                case EditMove.LeftOut:
                     row--;
                     replaced++;
                     break;
@@ -531,6 +496,106 @@ public static class PolishMetrics
             if (i > start) yield return text[start..i];
             start = i + 1;
         }
+    }
+}
+
+/// <summary>
+/// How a cell of an edit-distance table was reached: the same letter, another in its place, a letter of <c>x</c> left out,
+/// or one of <c>y</c> added.
+/// </summary>
+internal enum EditMove { Same, Replaced, LeftOut, Added }
+
+/// <summary>
+/// The edit-distance table of <c>x</c> (its rows) and <c>y</c> (its columns), worked out 64 cells at a time (Myers 1999):
+/// two cells next to each other differ by at most one, so a column is kept as one bit per row for where it goes up by one
+/// and one for where it goes down. The guards compare every part of a long dictation once its last answer is in, and cell
+/// by cell two hours of it took most of a second on macOS before the text went in.
+/// </summary>
+internal sealed class EditTable<T> where T : notnull
+{
+    public int Distance { get; }
+    /// <summary>Numbers of 64 bits in a column.</summary>
+    private readonly int _words;
+    /// <summary>For <see cref="Change"/>, a bit per cell, column by column: reached by putting another letter in its place.</summary>
+    private readonly ulong[] _replaces = [];
+    /// <summary>The same, for leaving a letter out.</summary>
+    private readonly ulong[] _leavesOut = [];
+
+    /// <summary>
+    /// The <paramref name="rows"/> letters of <paramref name="x"/> and the <paramref name="columns"/> of
+    /// <paramref name="y"/> from <paramref name="start"/> on.
+    /// </summary>
+    /// <param name="traced">Keeps what <see cref="Change"/> needs.</param>
+    public EditTable(IReadOnlyList<T> x, IReadOnlyList<T> y, int start, int rows, int columns, bool traced = false)
+    {
+        _words = (rows + 63) / 64;
+        var distance = rows == 0 ? columns : rows;
+        Distance = distance;
+        if (rows == 0 || columns == 0) return;
+        // Where in x each of its letters is, a bit per row.
+        var places = new Dictionary<T, ulong[]>();
+        for (var row = 0; row < rows; row++)
+        {
+            var letter = x[start + row];
+            if (!places.TryGetValue(letter, out var bits)) places[letter] = bits = new ulong[_words];
+            bits[row / 64] |= 1UL << (row % 64);
+        }
+        var nowhere = new ulong[_words];
+        if (traced)
+        {
+            _replaces = new ulong[_words * columns];
+            _leavesOut = new ulong[_words * columns];
+        }
+        // Where the column goes up by one from the row above, and down by one; the first one counts the rows.
+        var up = new ulong[_words];
+        var down = new ulong[_words];
+        Array.Fill(up, ulong.MaxValue);
+        var lastRow = 1UL << ((rows - 1) % 64);
+        for (var column = 0; column < columns; column++)
+        {
+            var place = places.GetValueOrDefault(y[start + column], nowhere);
+            // The same from the column before, for the row above each one: the top row goes up by one every column.
+            ulong carriedUp = 1, carriedDown = 0;
+            for (var word = 0; word < _words; word++)
+            {
+                ulong same = place[word], before = up[word], beforeDown = down[word];
+                var matched = same | carriedDown;
+                var level = (unchecked((matched & before) + before) ^ before) | matched | beforeDown;
+                var right = beforeDown | ~(level | before);
+                var rightDown = before & level;
+                if (word == _words - 1)
+                {
+                    if ((right & lastRow) != 0) distance++;
+                    if ((rightDown & lastRow) != 0) distance--;
+                }
+                ulong nextUp = right >> 63, nextDown = rightDown >> 63;
+                right = (right << 1) | carriedUp;
+                rightDown = (rightDown << 1) | carriedDown;
+                (carriedUp, carriedDown) = (nextUp, nextDown);
+                var steady = same | beforeDown;
+                up[word] = rightDown | ~(steady | right);
+                down[word] = right & steady;
+                if (!traced) continue;
+                // Another letter in its place costs one more than the cell up and to the left: one step of the two from
+                // there goes up by one and the other stays.
+                _replaces[column * _words + word] = (up[word] & ~(right | rightDown)) | (right & ~(up[word] | down[word]));
+                _leavesOut[column * _words + word] = up[word];
+            }
+        }
+        Distance = distance;
+    }
+
+    /// <summary>
+    /// How the cell of row <paramref name="i"/> and column <paramref name="j"/> (from 1), whose letters differ, was reached.
+    /// Ties go in the order of <see cref="EditMove"/>, as on macOS.
+    /// </summary>
+    public EditMove Change(int i, int j)
+    {
+        var word = (j - 1) * _words + (i - 1) / 64;
+        var bit = 1UL << ((i - 1) % 64);
+        return (_replaces[word] & bit) != 0 ? EditMove.Replaced
+            : (_leavesOut[word] & bit) != 0 ? EditMove.LeftOut
+            : EditMove.Added;
     }
 }
 

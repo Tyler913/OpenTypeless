@@ -96,7 +96,15 @@ def main():
     failed = False
     for monitor, target in SCENARIOS:
         try:
-            runs, landed, reads = scenario(args.executable.resolve(strict=True), args.output, monitor, target)
+            try:
+                runs, landed, reads = scenario(args.executable.resolve(strict=True), args.output, monitor, target)
+            except RuntimeError as error:
+                # Another window kept the front (the runner's terminal, now and then): nothing was pasted yet, so nothing was
+                # found out. Once more, with a new window.
+                if f'no window "{TITLE}" in front' not in str(error):
+                    raise
+                print(f"  once more: {str(error).splitlines()[0]}", flush=True)
+                runs, landed, reads = scenario(args.executable.resolve(strict=True), args.output, monitor, target)
             errors = problems(monitor, target, runs, landed, reads)
             for run in runs:
                 print(f"  {run['outcome']} in {run['milliseconds']} ms, text in: {run['text'] in landed}, clipboard after: {run['after']!r}")

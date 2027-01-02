@@ -191,6 +191,8 @@ final class SessionController: ObservableObject {
     private var keptInBackground: Set<String> = []
     private var processingTask: Task<Void, Never>?
     private var maxDurationTimer: Timer?
+    /// Says that the recording is about to end by itself, and takes that away again (see `RecordingLimit`).
+    private var endsSoonTimer: Timer?
     /// Ends a hands-free dictation after the pause chosen in Recording & text (WO-115, see `SilenceStop`): fed from the
     /// sink's handler, under its lock; nil while the setting is Off and between dictations. The main thread only compares
     /// it, to know that what it hears from it is about this dictation.
@@ -1217,13 +1219,14 @@ final class SessionController: ObservableObject {
         outputMute.start(settings.otherAudio, after: .milliseconds(settings.playSounds ? 300 : 0))
 
         maxDurationTimer = Timer.scheduledTimer(
-            withTimeInterval: TimeInterval(max(1, settings.maxRecordingMinutes) * 60), repeats: false
+            withTimeInterval: RecordingLimit.seconds(minutes: settings.maxRecordingMinutes), repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
                 self.carryOut(self.session.finishRequested())
             }
         }
+        if let warnsAt = RecordingLimit.warnsAt(minutes: settings.maxRecordingMinutes) { warnOfTheEnd(in: warnsAt) }
         // A long dictation keeps the clean-up's connection (idle while speech-to-text works) from timing out.
         warmTimer = Timer.scheduledTimer(withTimeInterval: 25, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -1344,6 +1347,7 @@ final class SessionController: ObservableObject {
         return TranscriptionPipeline(
             client: forFile ? APIClient.forFiles(endpoint: endpoint) : APIClient(endpoint: endpoint),
             options: .init(model: settings.sttModel, language: language, vocabulary: settings.dictationVocabulary),
+            policy: forFile ? FileTranscription.retryPolicy : RetryPolicy(),
             preset: preset,
             backup: backup,
             latency: latency,
@@ -1375,6 +1379,19 @@ final class SessionController: ObservableObject {
         return offlineFallback(language: language.isEmpty ? nil : language, endpoint: endpoint)
     }
 
+    /// "1 minute left" on the capsule in `seconds`, for a moment.
+    private func warnOfTheEnd(in seconds: TimeInterval) {
+        endsSoonTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.hud.model.showEndsSoon(true)
+                self.endsSoonTimer = Timer.scheduledTimer(withTimeInterval: RecordingLimit.shownFor, repeats: false) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.hud.model.showEndsSoon(false) }
+                }
+            }
+        }
+    }
+
     /// `audioEnded` is called as soon as the last of the audio is in, before anything that takes a moment (WO-208): the
     /// release's, which sends the last chunk then. True when the recording goes on to be processed, so that nobody deletes
     /// its file right away: it's closed without waiting for the disk.
@@ -1385,6 +1402,9 @@ final class SessionController: ObservableObject {
     private func stopCapture(waits: Bool = false, audioEnded: (() -> Bool)? = nil, stopped: (() -> Void)? = nil) {
         maxDurationTimer?.invalidate()
         maxDurationTimer = nil
+        endsSoonTimer?.invalidate()
+        endsSoonTimer = nil
+        hud.model.showEndsSoon(false)
         silenceWatch = nil
         hud.model.showFinishing(nil)
         warmTimer?.invalidate()
@@ -1583,6 +1603,7 @@ final class SessionController: ObservableObject {
             guard isCurrent(generation) else { return }
             bar?.reach(.transcribed)
             record.timing = DictationRecord.Timing(transcription: ProcessInfo.processInfo.systemUptime - started)
+            if before != nil { record.timing?.rerun = (quietly ? Reliability.Rerun.itself : .user).rawValue }
             let backupChunks = pipeline.backupChunkCount()
             if backupChunks > 0 { record.timing?.transcriptionBackupChunks = backupChunks }
             record.timing?.speculativeTail = pipeline.tailWasSpeculative
@@ -2750,15 +2771,15 @@ final class SessionController: ObservableObject {
         guard state == .recording, mode == .dictation, record?.translation == nil, record?.isCustom != true,
               let dictation = dictationSettings,
               dictation.polishEnabled, cursorRead == nil,
-              EarlyPolish.allowed(recordedSeconds: recordedSeconds, spend: UsageStore.shared.monthlySpend),
-              let routes = polishRoutes(dictation: dictation, translation: nil, context: cursorContext, sent: contextSent,
-                                        dictatedLineBreaks: laidOutTranscript(settled).dictatedBreaks, forFile: false)
-        else { return }
+              EarlyPolish.allowed(recordedSeconds: recordedSeconds, spend: UsageStore.shared.monthlySpend) else { return }
         // As the clean-up would be given it once the key is released (see `process`).
+        let layout = laidOutTranscript(settled)
+        guard let routes = polishRoutes(dictation: dictation, translation: nil, context: cursorContext, sent: contextSent,
+                                        dictatedLineBreaks: layout.dictatedBreaks, forFile: false) else { return }
         let early = earlyPolish ?? EarlyPolish(log: { [log] text in log.debug("\(text, privacy: .public)") })
         earlyPolish = early
         settledCount += 1
-        let number = settledCount, body = laidOutTranscript(settled).body
+        let number = settledCount, body = layout.body
         let primary = routes.primary, backup = routes.backup
         // Off the main thread: the requests' keys are each part's whole body. The number keeps an older transcript from
         // overtaking a newer one.

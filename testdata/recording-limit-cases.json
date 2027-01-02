@@ -1,0 +1,11 @@
+{
+  "_comment": "When a recording ends by itself, and when the capsule says that it will (RecordingLimit), shared by the macOS and Windows core tests. 'minutes': General › Maximum recording; 'ends' and 'warns' in seconds from the start, null for no warning.",
+  "cases": [
+    {"minutes": 20, "ends": 1200, "warns": 1140},
+    {"minutes": 60, "ends": 3600, "warns": 3540},
+    {"minutes": 2, "ends": 120, "warns": 60},
+    {"minutes": 1, "ends": 60, "warns": null},
+    {"minutes": 0, "ends": 60, "warns": null},
+    {"minutes": -5, "ends": 60, "warns": null}
+  ]
+}

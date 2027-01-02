@@ -194,6 +194,8 @@ public sealed partial class SessionController
     private readonly HashSet<string> _keptInBackground = new();
     private CancellationTokenSource? _processing;
     private DispatcherQueueTimer? _maxDurationTimer;
+    /// <summary>Says that the recording is about to end by itself, and takes that away again (see <see cref="RecordingLimit"/>).</summary>
+    private DispatcherQueueTimer? _endsSoonTimer;
     /// <summary>
     /// Ends a hands-free dictation after the pause chosen in Recording &amp; text (WO-115, see <see cref="SilenceStop"/>):
     /// fed from the sink's handler, under its lock; null while the setting is Off and between dictations. The UI thread
@@ -1349,10 +1351,11 @@ public sealed partial class SessionController
         _outputMute.Start(_settings.OtherAudio, TimeSpan.FromMilliseconds(_settings.PlaySounds ? 300 : 0));
 
         _maxDurationTimer = _dispatcher.CreateTimer();
-        _maxDurationTimer.Interval = TimeSpan.FromMinutes(Math.Max(1, _settings.MaxRecordingMinutes));
+        _maxDurationTimer.Interval = TimeSpan.FromSeconds(RecordingLimit.Seconds(_settings.MaxRecordingMinutes));
         _maxDurationTimer.IsRepeating = false;
         _maxDurationTimer.Tick += (_, _) => GuardedDispatch.Run("session.max-duration", () => CarryOut(_session.FinishRequested()));
         _maxDurationTimer.Start();
+        if (RecordingLimit.WarnsAt(_settings.MaxRecordingMinutes) is { } warnsAt) WarnOfTheEnd(warnsAt);
 
         // A long dictation keeps the clean-up's connection (idle while speech-to-text works) from timing out.
         _warmTimer = _dispatcher.CreateTimer();
@@ -1361,6 +1364,26 @@ public sealed partial class SessionController
         _warmTimer.Tick += (_, _) => WarmConnections((_dictationSettings ?? dictation).PolishEnabled);
         _warmTimer.Start();
         if (site is not null) _ = TakeSite(site, app);
+    }
+
+    /// <summary>"1 minute left" on the capsule in <paramref name="seconds"/>, for a moment.</summary>
+    private void WarnOfTheEnd(double seconds)
+    {
+        var timer = _dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(seconds);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => GuardedDispatch.Run("session.ends-soon", () =>
+        {
+            // The second time it's over.
+            if (_endsSoonTimer != timer) return;
+            var shows = !Hud.Model.EndsSoon;
+            Hud.Model.ShowEndsSoon(shows);
+            if (!shows) return;
+            timer.Interval = TimeSpan.FromSeconds(RecordingLimit.ShownFor);
+            timer.Start();
+        });
+        _endsSoonTimer = timer;
+        timer.Start();
     }
 
     /// <summary>
@@ -1485,7 +1508,8 @@ public sealed partial class SessionController
         if (!forFile) _latencies[key] = latency;
         // A dictation's chunks go to the model on this PC while the network is down (see OfflineFallback); a file's don't.
         var offline = forFile ? null : OfflineRouteFor(spoken);
-        return new TranscriptionPipeline(Client(endpoint, forFile), new TranscriptionOptions(_settings.SttModel, hint, _settings.DictationVocabulary), preset: preset,
+        return new TranscriptionPipeline(Client(endpoint, forFile), new TranscriptionOptions(_settings.SttModel, hint, _settings.DictationVocabulary),
+                                         policy: forFile ? FileTranscription.RetryPolicy : null, preset: preset,
                                          backup: backup, latency: latency, speculate: !forFile && speculate, onSpeculation: onSpeculation,
                                          maxConcurrentRequests: forFile ? FileTranscription.MaxConcurrentRequests : 3,
                                          offline: offline);
@@ -1521,6 +1545,9 @@ public sealed partial class SessionController
     {
         _maxDurationTimer?.Stop();
         _maxDurationTimer = null;
+        _endsSoonTimer?.Stop();
+        _endsSoonTimer = null;
+        Hud.Model.ShowEndsSoon(false);
         _silenceWatch = null;
         Hud.Model.ShowFinishing(null);
         _warmTimer?.Stop();
@@ -1813,6 +1840,7 @@ public sealed partial class SessionController
             if (!IsCurrent(generation, token)) return;
             if (!quietly) progress.Reach(new ProcessingProgress.Milestone.Transcribed());
             record.Timing = new DictationTiming { Transcription = started.Elapsed.TotalSeconds };
+            if (before != null) record.Timing.Rerun = quietly ? Reliability.RerunByItself : Reliability.RerunByUser;
             if (pipeline.BackupChunkCount() is var backupChunks and > 0) record.Timing.TranscriptionBackupChunks = backupChunks;
             record.Timing.SpeculativeTail = pipeline.TailWasSpeculative;
             record.Timing.LastChunkRoute = pipeline.LastChunkUsedBackup is { } backup ? backup ? "backup" : "primary" : null;

@@ -22,12 +22,14 @@ The whole list. The [README](../README.md) shows only what makes OpenTypeless wo
 ## Keep track
 
 - **History and files.** Every dictation is searchable, exportable and can be played back, and audio or video files can be transcribed too.
-- **Failed dictations come back.** One that failed because the network or the provider was down is transcribed by itself once that has passed, and its text waits in History.
+- **Failed dictations come back.** One that failed because the network or the provider was down is transcribed by itself once that has passed, and its text waits in History. A file that stopped part-way goes on the same way, from where it was.
+- **Back after a crash (Windows).** Should the app ever crash, Windows opens it again in the tray, with the hotkey working.
 - **See what clean-up changed.** Under each dictation, the words it dropped are struck in red and the ones it wrote stand on amber, counted, however long the dictation.
 - **Subtitles and timestamps.** Save a transcribed file as SRT or VTT, or as text with timestamps.
 - **Scratchpad.** A notepad to dictate into, where a dictation with nowhere to go is kept too.
 - **Know your spend.** Words, time saved and cost on the Home page, with an optional monthly limit.
 - **Sync folder.** Your words, snippets, modes and settings stay the same on every computer that shares a folder such as iCloud Drive or OneDrive. API keys never go in.
+- **Copies of your settings.** The app keeps the last seven on your computer, words, snippets and modes included, so a mistake can be undone with Import. API keys never go in.
 - **Links.** `opentypeless://` links start a dictation, redo the last one or open a page, from Shortcuts, a launcher or a script.
 - **Nine languages, automatic updates.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 

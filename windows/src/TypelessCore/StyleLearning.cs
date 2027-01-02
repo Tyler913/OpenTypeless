@@ -289,7 +289,7 @@ public sealed partial class ApiClient
         {
             return await StyleRequest(sample, options, true, cancellationToken).ConfigureAwait(false);
         }
-        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422)
+        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422 && !error.IsModelMissing)
         {
             return await StyleRequest(sample, options, false, cancellationToken).ConfigureAwait(false);
         }

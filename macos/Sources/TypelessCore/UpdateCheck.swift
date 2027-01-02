@@ -138,13 +138,16 @@ public enum UpdateCheck {
         return AppVersion(String(name.dropFirst(prefix.count).dropLast(suffix.count)))
     }
 
-    /// The newest published, non-prerelease release that has a zip for `platform` and is newer than `current`.
-    public static func newest(in releases: [GitHubRelease], platform: String, current: AppVersion) -> AvailableUpdate? {
+    /// The newest published, non-prerelease release that has a zip for `platform` and is newer than `current`. `without`: the
+    /// SHA-256 of zips known not to run on this system (`needingNewerSystem`).
+    public static func newest(in releases: [GitHubRelease], platform: String, current: AppVersion, without: Set<String> = []) -> AvailableUpdate? {
         var best: AvailableUpdate?
         for release in releases where !release.draft && !release.prerelease {
             for asset in release.assets {
                 guard let version = assetVersion(asset.name, platform: platform), version > current,
                       best.map({ version > $0.version }) ?? true else { continue }
+                let hash = sha256(fromDigest: asset.digest)
+                if let hash, without.contains(hash) { continue }
                 let title = (release.name ?? "").trimmingCharacters(in: .whitespaces)
                 best = AvailableUpdate(
                     version: version,
@@ -154,12 +157,31 @@ public enum UpdateCheck {
                     assetName: asset.name,
                     downloadURL: asset.browserDownloadURL,
                     size: asset.size,
-                    sha256: sha256(fromDigest: asset.digest),
+                    sha256: hash,
                     publishedAt: release.publishedAt
                 )
             }
         }
         return best
+    }
+
+    // A release doesn't say which system it needs; the app in its zip does, once it's downloaded. What one needs is kept by the
+    // zip's SHA-256, so it's downloaded once, the same version uploaded again is looked at anew, and a newer system gets it.
+
+    /// The zips that need a newer system than `system`, by their SHA-256, out of what was saved: `<sha256>:27.0`, one after
+    /// another with spaces between.
+    public static func needingNewerSystem(stored: String, system: AppVersion) -> Set<String> {
+        Set(stored.split(separator: " ").compactMap { entry in
+            let parts = entry.split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2, let minimum = AppVersion(String(parts[1])), minimum > system else { return nil }
+            return String(parts[0])
+        })
+    }
+
+    /// What's saved once the zip with this SHA-256 turned out to need `minimum`: the last 50, more than one list of releases holds.
+    public static func addingMinimum(_ minimum: AppVersion, of sha256: String, to stored: String) -> String {
+        let others = stored.split(separator: " ").filter { !$0.hasPrefix(sha256 + ":") }
+        return (others.suffix(49).map(String.init) + ["\(sha256):\(minimum)"]).joined(separator: " ")
     }
 
     /// `sha256:ABC…` → `abc…`; nil for other algorithms or malformed values.

@@ -43,7 +43,8 @@ public abstract record ChunkState
 /// <see cref="ApiException.RefusesEveryRequest"/>).
 /// </param>
 /// <param name="FailureStreak">How many chunks failed since the last one that was transcribed, in the order their answers came.</param>
-public readonly record struct ChunkCounts(int Answered, int Failed, int Outstanding, int Refused = 0, int FailureStreak = 0);
+/// <param name="Limited">Of the failed ones, those the provider's rate limit kept out for longer than the policy waits.</param>
+public readonly record struct ChunkCounts(int Answered, int Failed, int Outstanding, int Refused = 0, int FailureStreak = 0, int Limited = 0);
 
 public sealed class PipelineFailure : Exception
 {
@@ -454,8 +455,8 @@ public sealed class TranscriptionPipeline
     {
         lock (_lock)
         {
-            int answered = 0, failed = 0, outstanding = 0;
-            foreach (var state in _results.Values)
+            int answered = 0, failed = 0, outstanding = 0, limited = 0;
+            foreach (var (index, state) in _results)
             {
                 switch (state)
                 {
@@ -464,13 +465,14 @@ public sealed class TranscriptionPipeline
                         break;
                     case ChunkState.Failed:
                         failed++;
+                        if (_rateLimited.Contains(index)) limited++;
                         break;
                     default:
                         outstanding++;
                         break;
                 }
             }
-            return new ChunkCounts(answered, failed, outstanding, _refusals.Count, _failureStreak);
+            return new ChunkCounts(answered, failed, outstanding, _refusals.Count, _failureStreak, limited);
         }
     }
 
@@ -918,7 +920,7 @@ public sealed class TranscriptionPipeline
     {
         policy ??= ProviderPolicy;
         return client.TranscribeDetailedWithRetry(
-            chunk.Samples, options, once ? policy with { MaxAttempts = 1 } : policy,
+            chunk.Samples, options, once ? policy with { MaxAttempts = 1, WaitsOutLimits = false } : policy,
             onRetry: (attempt, error) =>
             {
                 if (Environment.GetEnvironmentVariable("OPENTYPELESS_DEBUG") != null)
@@ -999,8 +1001,14 @@ public sealed class TranscriptionPipeline
             return (only, Answerer.Primary);
         }
         using var race = CancellationTokenSource.CreateLinkedTokenSource(token);
+        // With another route to ask, no rate limit of this one's is waited out longer than a dictation's.
+        var policy = ProviderPolicy;
+        if (policy.WaitsOutLimits)
+        {
+            policy = policy with { WaitsOutLimits = false, LongestWait = Math.Min(policy.LongestWait, new RetryPolicy().LongestWait) };
+        }
         // Each on the thread pool, so neither can hold up the other (or the timer) before its first await.
-        var primary = Task.Run(() => Attempt(_client, _options, chunk, race.Token, report, once: once), CancellationToken.None);
+        var primary = Task.Run(() => Attempt(_client, _options, chunk, race.Token, report, policy, once), CancellationToken.None);
         var late = Late(HedgeDelay(chunk), race.Token);
         Task<TranscriptionResult>? second = null;
         Exception? primaryError = null;

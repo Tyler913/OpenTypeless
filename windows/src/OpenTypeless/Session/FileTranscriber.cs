@@ -11,7 +11,8 @@ namespace OpenTypeless.Session;
 /// <see cref="FileTranscription"/> for the rules). Each file becomes a record of its own, marked as a file: it's decoded
 /// into the record's recording, then that recording goes through the pipeline a block at a time, and the transcript is
 /// cleaned up when asked. Nothing is pasted; the text waits in History. A file is retried from its saved recording like a
-/// dictation, reusing what was transcribed. UI-thread only, like the history store.
+/// dictation, reusing what was transcribed, and goes on by itself when what stopped it has passed (<see cref="Resume"/>, see
+/// <see cref="AutoRetry"/>). UI-thread only, like the history store.
 /// </summary>
 public sealed class FileTranscriber
 {
@@ -36,7 +37,8 @@ public sealed class FileTranscriber
     private volatile bool _dictating;
 
     /// <param name="File">The file to read; null to transcribe the record's saved recording again (a retry).</param>
-    /// <param name="Original">The record as it was before a retry, put back if the retry is cancelled before it starts.</param>
+    /// <param name="Original">The record as it was before a retry, put back if the retry is cancelled before it starts. Without
+    /// its failure's mark: what the user cancelled doesn't start again by itself.</param>
     private sealed record Job(string RecordId, string? File, bool CleanUp, DictationRecord? Original);
 
     public FileTranscriber(SessionController controller)
@@ -78,6 +80,7 @@ public sealed class FileTranscriber
             record.Status = DictationStatus.Processing;
             record.Source = RecordSource.File;
             record.SourceName = Path.GetFileName(path);
+            record.FileCleanUp = cleanUp;
             _history.Update(record);
             _queue.Add(new Job(record.Id, path, cleanUp, null));
             _progress[record.Id] = new FileTranscription.Progress.Queued();
@@ -87,18 +90,46 @@ public sealed class FileTranscriber
         StartNext();
     }
 
-    /// <summary>Transcribes a file's saved recording again; the segments already transcribed are reused, as for a dictation.</summary>
+    /// <summary>
+    /// Transcribes a file's saved recording again; the segments already transcribed are reused, as for a dictation. With
+    /// clean-up as it's set now, and if it's cut short it waits to be asked again.
+    /// </summary>
     public void Retry(DictationRecord saved)
     {
-        if (!saved.IsFile || !saved.HasAudio || IsActive(saved.Id)) return;
         var record = saved.Copy();
+        record.Failure = null;
+        record.FileCleanUp = _settings.FileCleanUp;
+        Start(record, saved);
+    }
+
+    /// <param name="record">A copy to run.</param>
+    /// <param name="saved">The entry as it was until now.</param>
+    private void Start(DictationRecord record, DictationRecord saved)
+    {
+        if (!saved.IsFile || !saved.HasAudio || IsActive(saved.Id)) return;
         record.Status = DictationStatus.Processing;
         record.Error = null;
         _history.Update(record);
-        _queue.Add(new Job(record.Id, null, _settings.FileCleanUp, saved.Copy()));
+        var original = saved.Copy();
+        original.Failure = null;
+        _queue.Add(new Job(record.Id, null, record.FileCleanUp ?? _settings.FileCleanUp, original));
         _progress[record.Id] = new FileTranscription.Progress.Queued();
         Changed?.Invoke();
         StartNext();
+    }
+
+    /// <summary>
+    /// Goes on with a file whose failure time has mended (see <see cref="AutoRetry"/>): a retry nobody had to ask for. Counted
+    /// as it starts, and its mark stays until it ends, so that one cut short by a quit goes on at the next launch.
+    /// With clean-up as it was asked for, not as another file has it since.
+    /// </summary>
+    public void Resume(DictationRecord saved)
+    {
+        if (saved.Failure is not { } mark || IsActive(saved.Id)) return;
+        var record = saved.Copy();
+        record.Failure = mark with { Tries = mark.Tries + 1 };
+        AppLog.Info("files", $"{saved.Id} goes on by itself, attempt {mark.Tries + 1} ({mark.Cause})");
+        Start(record, saved);
     }
 
     /// <summary>
@@ -143,6 +174,7 @@ public sealed class FileTranscriber
         var job = _queue[0];
         _queue.RemoveAt(0);
         _running = job;
+        KeepAwake.WhileFiles(true);
         var cancel = new CancellationTokenSource();
         _cancel = cancel;
         _ = RunJob();
@@ -164,6 +196,10 @@ public sealed class FileTranscriber
             _pipeline = null;
             Changed?.Invoke();
             StartNext();
+            if (_running != null) return;
+            KeepAwake.WhileFiles(false);
+            // One that failed may go on later by itself.
+            _controller.Retrier.Consider();
         }
     }
 
@@ -188,6 +224,7 @@ public sealed class FileTranscriber
         {
             record.Status = DictationStatus.Failed;
             record.Error = issue.Message;
+            record.Failure = null;
             Store(record);
             return;
         }
@@ -245,17 +282,25 @@ public sealed class FileTranscriber
                 }
                 record.Status = DictationStatus.Failed;
                 record.Error = L("找不到这条记录的录音文件", "The recording for this entry is gone");
+                record.Failure = null;
                 Store(record);
                 return;
             }
         }
 
-        // Saved transcripts are reused by chunk index, so only when the recording is cut into the same chunks again.
-        var preset = record.ChunkLayout == Chunker.Layout ? record.ChunkTexts : new Dictionary<int, string>();
+        var language = _settings.SttLanguage;
+        var reuses = FileTranscription.ReusesTranscripts(record.ChunkLayout, record.ChunkLanguage, language);
+        var preset = reuses ? record.ChunkTexts : new Dictionary<int, string>();
+        // The text of a file that stopped part-way is the start of this run's, not a version of its own.
+        var goesOn = reuses && job.Original?.Status == DictationStatus.Failed && record.PolishedText == null
+            && FileTranscription.IsStart(record.RawText, record.ChunkTexts);
         record.ChunkTexts = new Dictionary<int, string>(preset);
         record.ChunkLayout = Chunker.Layout;
+        record.ChunkLanguage = language;
+        // The times of other chunks.
+        if (!reuses) record.ChunkTimes = null;
         Store(record);
-        var pipeline = _controller.MakePipeline(preset, forFile: true);
+        var pipeline = _controller.MakePipeline(preset, language, forFile: true);
         _pipeline = pipeline;
         var started = Stopwatch.StartNew();
         Report(id, new FileTranscription.Progress.Transcribing(Math.Min(pipeline.ChunkCounts().Answered, total), total));
@@ -280,10 +325,17 @@ public sealed class FileTranscriber
             var replaced = CurrentVersion(record);
             record.ChunkTexts = pipeline.CompletedTranscripts();
             record.Status = DictationStatus.Failed;
+            var before = record.Failure;
+            record.Failure = null;
             if (error is PipelineFailure failure)
             {
                 record.RawText = failure.PartialText;
                 record.Error = failure.Message;
+                // Whether it goes on by itself.
+                if (!token.IsCancellationRequested)
+                {
+                    record.Failure = AutoRetry.MarkFor(failure.Errors, before, DateTimeOffset.Now, gained: record.ChunkTexts.Count > preset.Count);
+                }
             }
             else
             {
@@ -292,7 +344,7 @@ public sealed class FileTranscriber
                     ? L("已取消（音频已保存，可重新转写）", "Cancelled (audio saved — you can re-transcribe it)")
                     : error.Message;
             }
-            KeepBeforeTranscript(replaced, record);
+            if (!goesOn) KeepBeforeTranscript(replaced, record);
             AppLog.Debug("files", "transcription stopped: " + record.Error);
             _controller.Account(record, pipeline, null, []);
             Store(record);
@@ -321,7 +373,8 @@ public sealed class FileTranscriber
         }
         record.VersionLabel = null;
         record.Error = null;
-        KeepBeforeTranscript(earlier, record);
+        record.Failure = null;
+        if (!goesOn) KeepBeforeTranscript(earlier, record);
 
         SegmentedPolishResult? polished = null;
         if (raw.Trim().Length == 0)

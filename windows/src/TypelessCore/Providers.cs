@@ -176,14 +176,14 @@ public static class ProviderIdExtensions
         ProviderId.OpenAI => "gpt-5.6-luna",
         ProviderId.Groq => "openai/gpt-oss-120b",
         ProviderId.SiliconFlow => "Qwen/Qwen2.5-7B-Instruct",
-        ProviderId.DeepSeek => "deepseek-chat",
+        ProviderId.DeepSeek => "deepseek-flash",
         ProviderId.Gemini => "gemini-3.8-flash",
         ProviderId.Anthropic => "claude-haiku-5-5",
         ProviderId.Mistral => "mistral-small-latest",
         ProviderId.XAI => "grok-4.20-0309-non-reasoning",
-        ProviderId.DashScope => "qwen-flash",
+        ProviderId.DashScope => "qwen3.8-flash",
         ProviderId.Zhipu => "glm-4.7-flash",
-        ProviderId.Moonshot => "kimi-k2.6",
+        ProviderId.Moonshot => "kimi-k3.2-flash",
         ProviderId.Volcengine => "doubao-seed-2-1-lite-260915",
         _ => "",
     };
@@ -300,13 +300,26 @@ public static class ProviderIdExtensions
     public static bool ChatNeedsMaxTokens(this ProviderId id) => id == ProviderId.Anthropic;
 
     /// <summary>Whether the clean-up switches the model's reasoning off or to its minimum (see <see cref="ReasoningConfig.Direct"/>).</summary>
-    public static bool MinimisesReasoning(this ProviderId id) => id is ProviderId.OpenRouter or ProviderId.Gemini
+    public static bool MinimisesReasoning(this ProviderId id) => id is ProviderId.OpenRouter or ProviderId.OpenAI
+        or ProviderId.Groq or ProviderId.DeepSeek or ProviderId.Gemini
         or ProviderId.Anthropic or ProviderId.Mistral or ProviderId.XAI or ProviderId.DashScope or ProviderId.Zhipu
         or ProviderId.Moonshot or ProviderId.Volcengine or ProviderId.Ollama;
 }
 
 public sealed record ProviderEndpoint(ProviderId Id, Uri BaseUrl, string ApiKey)
 {
+    /// <summary>
+    /// The name to ask for a chat model by. A name its provider has dropped for another, which an earlier version saved as its
+    /// default, would only be turned down. At the provider's own address only: another server may still go by the old name.
+    /// </summary>
+    public string ChatModel(string model)
+    {
+        // DeepSeek dropped both on 2026-07-24; they were its Flash model with thinking off and on.
+        var dropped = Id == ProviderId.DeepSeek && BaseUrl.Host == "api.deepseek.com"
+                      && model.Trim().ToLowerInvariant() is "deepseek-chat" or "deepseek-reasoner";
+        return dropped ? ProviderId.DeepSeek.DefaultChatModel() : model;
+    }
+
     /// <summary>Convenience used by tests and the CLI.</summary>
     public static ProviderEndpoint OpenRouter(string apiKey) =>
         new(ProviderId.OpenRouter, new Uri(ProviderId.OpenRouter.DefaultBaseUrl()), apiKey);

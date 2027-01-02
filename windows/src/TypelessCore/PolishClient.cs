@@ -142,12 +142,18 @@ public static class ReasoningConfig
         static JsonObject NoThinking() => new() { ["thinking"] = new JsonObject { ["type"] = "disabled" } };
         switch (provider)
         {
+            case ProviderId.OpenAI:
+                // GPT-5.6 thinks ("medium") unless told not to. Models that don't think turn the field down.
+                return model.StartsWith("gpt-5.6", StringComparison.Ordinal) ? Effort("none") : new JsonObject();
+            case ProviderId.Groq:
+                // GPT-OSS always thinks: "low" is its least.
+                return model.StartsWith("openai/gpt-oss", StringComparison.Ordinal) ? Effort("low") : new JsonObject();
             case ProviderId.Gemini:
                 // Gemini 3 can't stop thinking: the lowest level each takes ("minimal" only on Flash-Lite; 2.5 Flash stops).
                 if (model.StartsWith("gemini-2.5-flash", StringComparison.Ordinal)) return Effort("none");
                 return Effort(model.Contains("flash-lite", StringComparison.Ordinal) ? "minimal" : "low");
-            case ProviderId.Anthropic or ProviderId.Volcengine:
-                // Claude 5 and Doubao Seed think unless told not to.
+            case ProviderId.DeepSeek or ProviderId.Anthropic or ProviderId.Volcengine:
+                // DeepSeek's models, Claude 5 and Doubao Seed think unless told not to.
                 return NoThinking();
             case ProviderId.Zhipu:
                 // GLM 5.3 can't stop thinking, and turns the field down.
@@ -318,7 +324,7 @@ public sealed partial class ApiClient
         var messages = PolishMessages(transcript, options);
         var body = new JsonObject
         {
-            ["model"] = options.Model,
+            ["model"] = Endpoint.ChatModel(options.Model),
             ["stream"] = true,
             ["messages"] = new JsonArray(
                 [new JsonObject { ["role"] = "system", ["content"] = messages[0] },
@@ -435,7 +441,9 @@ public sealed partial class ApiClient
         {
             return await StreamPolish(transcript, options, true, limits, onPartial, cancellationToken).ConfigureAwait(false);
         }
-        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422 && NamesOptionalParameter(error.Detail))
+        // A model's name may hold such a word ("…-thinking").
+        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422 && !error.IsModelMissing
+                                         && NamesOptionalParameter(error.Detail))
         {
             var result = await StreamPolish(transcript, options, false, limits, onPartial, cancellationToken).ConfigureAwait(false);
             // Only now is it known that the parameter was the trouble.

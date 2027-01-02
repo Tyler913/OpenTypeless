@@ -34,6 +34,8 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     /// Why it failed, while that's something time can mend, and how often it was sent again by itself (see `AutoRetry`).
     /// Nil for anything else, and for an entry from before this was kept: those wait for Re-transcribe.
     var failure: AutoRetry.Mark?
+    /// Whether a file is to be cleaned up, as chosen when it was last asked for; nil for a dictation, and before it was kept.
+    var fileCleanUp: Bool?
     /// Per-chunk transcripts, so a retry only re-sends the chunks that failed.
     var chunkTexts: [Int: String] = [:]
     /// How the recording was cut into those chunks (`Chunker.layout`; nil before it was saved): a retry that cuts it
@@ -228,6 +230,8 @@ struct DictationRecord: Codable, Identifiable, Equatable {
         var polishExtraEstimated: Int?
         /// The clean-up was sent the text around the cursor to spell names by (see CursorContext); the text isn't kept.
         var usedContext: Bool?
+        /// It was run again after its own run (`Reliability.Rerun`): the times are that run's, not a wait after the key.
+        var rerun: String?
         /// Release → the text ready and handed over for delivery (focus is checked, then it's pasted or copied at once).
         var delivered: Double?
         /// "pasted"; "scratchpad" (typed into the Scratchpad's editor); "copied" (focus wasn't a text field); "failed"

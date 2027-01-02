@@ -31,6 +31,9 @@ public final class RateLimitCooldown: @unchecked Sendable {
 
     /// A longer wait is kept for this long only, then the provider is asked again: the user may have raised the limit.
     public static let longestKept = 60.0
+    /// How long a limit that doesn't say when it ends holds back everything else, at most: a file's backoff grows to half a
+    /// minute, and a dictation started meanwhile would be turned down without having been sent.
+    static let longestGuess = 8.0
 
     private let clock: @Sendable () -> Double
     private let lock = NSLock()
@@ -53,7 +56,7 @@ public final class RateLimitCooldown: @unchecked Sendable {
     }
 
     func note(_ key: String, after error: APIError, backoff: Double) {
-        guard let seconds = Self.seconds(after: error, backoff: backoff) else { return }
+        guard let seconds = Self.seconds(after: error, backoff: min(backoff, Self.longestGuess)) else { return }
         let until = clock() + seconds
         lock.withLock { if until > (held[key]?.until ?? 0) { held[key] = (until, error) } }
     }

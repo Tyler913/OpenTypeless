@@ -135,9 +135,9 @@ public sealed class WavFileReader : IDisposable
                 }
                 else if (header.AsSpan(0, 4).SequenceEqual("data"u8))
                 {
-                    // Never finalized (the app quit mid-way), written by a streaming writer, or cut off: then the audio is
-                    // the rest of the file (as Wav.DecodeSamples reads it).
-                    var unknown = declared == 0 || declared == uint.MaxValue || body + declared > fileSize;
+                    // Never finalized (the app quit mid-way), written by a streaming writer, cut off, or past 4 GB, where the
+                    // number starts again from 0: then the audio is the rest of the file (as Wav.DecodeSamples reads it).
+                    var unknown = declared == 0 || declared == uint.MaxValue || body + declared > fileSize || fileSize > uint.MaxValue;
                     dataBytes = unknown ? fileSize - body : declared;
                     break;
                 }

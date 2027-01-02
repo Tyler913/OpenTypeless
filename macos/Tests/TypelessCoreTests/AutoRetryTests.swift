@@ -34,7 +34,8 @@ import Testing
         let now = Date(timeIntervalSince1970: 1000)
         for item in file["mark"] as! [[String: Any]] {
             let name = item["name"] as! String
-            let result = AutoRetry.mark(errors: (item["errors"] as! [[String: Any]]).map(Self.error), before: Self.mark(item["before"]), now: now)
+            let result = AutoRetry.mark(errors: (item["errors"] as! [[String: Any]]).map(Self.error), before: Self.mark(item["before"]),
+                                        gained: item["gained"] as? Bool ?? false, now: now)
             let expected = (item["expected"] as? [String: Any]).map {
                 AutoRetry.Mark(cause: $0["cause"] as! String, failedAt: now,
                                notBefore: ($0["notBefore"] as? NSNumber).map { now.addingTimeInterval($0.doubleValue) },
@@ -49,7 +50,7 @@ import Testing
         let now = Self.time(file["now"])!
         for item in file["next"] as! [[String: Any]] {
             let name = item["name"] as! String
-            let entries = (item["entries"] as! [[String: Any]]).map { AutoRetry.Entry(date: Self.time($0["date"])!, mark: Self.mark($0)!) }
+            let entries = (item["entries"] as! [[String: Any]]).map { AutoRetry.Entry(date: Self.time($0["date"])!, mark: Self.mark($0)!, isFile: $0["isFile"] as? Bool ?? false) }
             let conditions = AutoRetry.Conditions(networkDown: item["networkDown"] as! Bool, networkBackAt: Self.time(item["networkBackAt"])!,
                                                   freeSince: Self.time(item["freeSince"]), overLimit: item["overLimit"] as! Bool)
             let expected = item["expected"] as! [String: Any]

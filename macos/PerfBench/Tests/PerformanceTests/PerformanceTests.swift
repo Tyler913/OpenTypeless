@@ -169,6 +169,22 @@ struct PerformanceTests {
         XCTAssertEqual(cells, 53 * 7)
     }
 
+    /// Once the last answer is in, every part of a long dictation is checked against what was said before any of it goes
+    /// in: 60 parts of 300 English words are about two hours of speech. Comparing them letter by letter took 0.8 s.
+    @Test func guardsOnALongCleanUp() {
+        let words = ["the", "quick", "brown", "fox", "jumps", "over", "a", "lazy", "dog", "while", "we", "talk",
+                     "about", "shipping", "next", "release", "on", "time"]
+        let spoken = ["um"] + (0..<300).map { words[($0 * 7 + $0 / 3) % words.count] } + ["please"]
+        var cleaned = Array(spoken.dropFirst())
+        cleaned[cleaned.count - 1] = "thanks"
+        let input = spoken.joined(separator: " "), output = cleaned.joined(separator: " ")
+        Performance.measure("Clean-up's guards: 60 parts of 300 words", budget: 400) {
+            for _ in 0..<60 {
+                XCTAssertTrue(Prompts.fallback(input: input, output: output, truncated: false, context: "See you on Tuesday then") == nil)
+            }
+        }
+    }
+
     /// Snippets are expanded in the whole dictation between the clean-up and the paste, while the user waits for the
     /// text: 50 snippets in a dictation of about 24,000 characters with a trigger in every sentence.
     @Test func snippetsInALongDictation() {

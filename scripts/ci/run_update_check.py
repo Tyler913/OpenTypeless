@@ -4,11 +4,13 @@
     run_update_check.py <OpenTypeless.app or the folder with OpenTypeless.exe> <its zip> <output dir>
 
 The app given is the new version. A copy of it that says it's 0.0.1 is the old one, and a release list served on 127.0.0.1
-(OPENTYPELESS_UPDATE_FEED) offers the new one's zip, out for two days. Three runs, each as if opened at login:
+(OPENTYPELESS_UPDATE_FEED) offers the new one's zip, out for two days. Four runs, each as if opened at login:
 
   off     Install automatically as it comes, off: the update is downloaded and nothing is installed.
   on      The new version takes the old one's place, opens without a window, and the settings are as they were.
   fails   The old version can't be moved away: it stays and opens again, and after the second time isn't tried any more.
+  newer   The new version needs a macOS or Windows that doesn't exist yet: it's downloaded once, isn't installed, and isn't
+          downloaded again by the next launch.
 """
 import argparse
 import hashlib
@@ -72,6 +74,32 @@ def release_list(zip_path, base_url, now=None):
              "html_url": f"{base_url}/{version}", "published_at": published,
              "assets": [{"name": zip_path.name, "size": zip_path.stat().st_size, "browser_download_url": f"{base_url}/{zip_path.name}",
                          "digest": "sha256:" + hashlib.sha256(zip_path.read_bytes()).hexdigest()}]}]
+
+
+def needing_newer(new, folder, zip_name):
+    """A zip of the new version that says it needs macOS 99, or Windows build 99.0.19041."""
+    changed, zip_path = folder / "newer" / new.name, folder / zip_name
+    changed.parent.mkdir()
+    if WINDOWS:
+        shutil.copytree(new, changed)
+        file = changed / "OpenTypeless.dll"
+        says, instead = ("Needs Windows " + number for number in ("10.0.19041.0", "99.0.19041.0"))
+        before = file.read_bytes()
+        # The version details are UTF-16; the assembly's own copy of the comment isn't, and isn't read.
+        after = before.replace(says.encode("utf-16-le"), instead.encode("utf-16-le"))
+        if after == before:
+            raise SystemExit(f"OpenTypeless.dll doesn't say \"{says}\" in its version details")
+        file.write_bytes(after)
+        shutil.make_archive(str(zip_path.with_suffix("")), "zip", changed.parent, changed.name)
+    else:
+        subprocess.run(["ditto", str(new), str(changed)], check=True)
+        info = changed / "Contents/Info.plist"
+        values = plistlib.loads(info.read_bytes())
+        values["LSMinimumSystemVersion"] = "99.0"
+        info.write_bytes(plistlib.dumps(values))
+        subprocess.run(["codesign", "--force", "--sign", "-", "--preserve-metadata=entitlements", str(changed)], check=True)
+        subprocess.run(["ditto", "-c", "-k", "--keepParent", str(changed), str(zip_path)], check=True)
+    return zip_path
 
 
 class Feed:
@@ -261,7 +289,7 @@ def wait_for(what, seconds):
 
 
 def run(name, new, zip_path, output):
-    """One of the three; everything that went wrong."""
+    """One of the four; everything that went wrong."""
     folder = output / name
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -269,6 +297,8 @@ def run(name, new, zip_path, output):
     app = (Windows if WINDOWS else Mac)(new, folder)
     app.new_version = version
     app.data.mkdir(parents=True, exist_ok=True)
+    if name == "newer":
+        zip_path = needing_newer(new, folder, zip_path.name)
     feed = Feed(zip_path)
     errors = []
     values = {"didShowOnboarding": True, "didEnableLaunchAtLoginByDefault": True, app.settings_kept: 123}
@@ -278,8 +308,9 @@ def run(name, new, zip_path, output):
     if name == "fails":
         app.hold()
     try:
-        app.launch({"OPENTYPELESS_UPDATE_FEED": f"{feed.url}/releases.json", "OPENTYPELESS_DEBUG": "1",
-                    "OPENTYPELESS_DATA_DIR" if WINDOWS else "OPENTYPELESS_SUPPORT_DIR": str(app.data)})
+        env = {"OPENTYPELESS_UPDATE_FEED": f"{feed.url}/releases.json", "OPENTYPELESS_DEBUG": "1",
+               "OPENTYPELESS_DATA_DIR" if WINDOWS else "OPENTYPELESS_SUPPORT_DIR": str(app.data)}
+        app.launch(env)
         if name == "off":
             if not wait_for(lambda: f"/{zip_path.name}" in feed.asked, 60):
                 errors.append("the update was never downloaded")
@@ -307,6 +338,27 @@ def run(name, new, zip_path, output):
                     errors.append("Home has nothing to say about it")
                 if (kept := app.get(app.settings_kept)) != "123":
                     errors.append(f"a setting went from 123 to {kept}")
+        elif name == "newer":
+            if not wait_for(lambda: f"{version} needs {'Windows' if WINDOWS else 'macOS'} 99.0" in log_of(app.data), 90):
+                errors.append("the log doesn't say that it needs a newer system")
+            # Saved a moment later.
+            if not wait_for(lambda: ":99.0" in (app.get("updatesNeedingNewerSystem") or ""), 15):
+                errors.append("what it needs isn't remembered")
+            app.stop()
+            time.sleep(3)
+            looked = feed.asked.count("/releases.json")
+            app.launch(env)
+            if not wait_for(lambda: feed.asked.count("/releases.json") > looked, 60):
+                errors.append("the next launch didn't look for updates")
+            time.sleep(20)
+            if (times := feed.asked.count(f"/{zip_path.name}")) != 1:
+                errors.append(f"it was downloaded {times} times, not once")
+            if app.version() != OLD:
+                errors.append("it was installed though it can't run here")
+            if len(app.pids()) != 1:
+                errors.append(f"{len(app.pids())} copies are running")
+            if "by itself" in log_of(app.data):
+                errors.append("the log speaks of an install by itself")
         else:
             if not wait_for(lambda: app.get("silentUpdateFailures") == f"{version}:2", FAIL_SECONDS):
                 errors.append(f"failures: {app.get('silentUpdateFailures')}, not {version}:2")
@@ -336,7 +388,7 @@ def main():
     options = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     failed = False
-    for name in ("off", "on", "fails"):
+    for name in ("off", "on", "fails", "newer"):
         errors = run(name, options.app.resolve(), options.zip.resolve(), options.output.resolve())
         failed = failed or bool(errors)
         print(f"{'✗' if errors else '✓'} {name}" + "".join(f"\n    {error}" for error in errors), flush=True)

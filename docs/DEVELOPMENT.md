@@ -80,6 +80,7 @@ Both apps embed the file at build time, and a string with no translation shows i
 cd macos
 swift build
 scripts/test.sh                  # unit tests, including a mock server that injects failures into a 130 s recording
+OPENTYPELESS_RANDOM_TIMES=100 scripts/test.sh --filter Random   # the random sequences, a hundred times as many (DESIGN.md §The session)
 scripts/perf.sh                  # performance budgets in a release build (audio path, main-thread work); CI runs them too
 ```
 
@@ -191,6 +192,8 @@ Then, in a full run, macOS arm64 and Windows x64 measure what the user waits for
 The Linux pipeline tests run four times: en-US/UTC, de-DE (decimal comma), tr-TR (Turkish casing) and zh-CN/Asia/Shanghai.
 
 Core-library coverage reports are attached to macOS test runs and the Linux .NET test run. They do not measure the native app or prove end-to-end correctness. See the [coverage audit and testing proposal](TESTING-AUDIT.zh-CN.md) for the remaining gaps.
+
+**Default models** ([`models.yml`](../.github/workflows/models.yml), Mondays, or by hand) asks OpenRouter's public list whether the models a new setup starts with are still there and have no end date within 60 days ([`check_models.py`](../scripts/ci/check_models.py) reads the defaults from both apps' source). When it's red, measure a replacement ([eval/README.md](../eval/README.md), "Default model") and change it in both apps. A list that can't be fetched is only a warning.
 
 Download the builds from a run's **Artifacts** section on the Actions tab. **Actions → macOS build / Windows build → Run workflow** starts a build by hand.
 

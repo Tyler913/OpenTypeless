@@ -252,18 +252,35 @@ enum AppLog {
         #endif
     }
 
-    /// The newest `OpenTypeless-*.ips` in ~/Library/Logs/DiagnosticReports written since `ms`: its name only, never read.
+    /// The newest `OpenTypeless-*.ips` written since `ms`: its name only, not read at launch.
     private static func newestCrashReport(since ms: Int64) -> (name: String, time: Int64)? {
+        crashReports(since: ms).first.map { ($0.url.lastPathComponent, $0.time) }
+    }
+
+    /// Those in ~/Library/Logs/DiagnosticReports written since `ms`, newest first.
+    private static func crashReports(since ms: Int64) -> [(url: URL, time: Int64)] {
         let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
         let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        return urls.compactMap { url -> (name: String, time: Int64)? in
-            let name = url.lastPathComponent
-            guard name.hasPrefix("OpenTypeless-"), url.pathExtension == "ips",
+        return urls.compactMap { url -> (url: URL, time: Int64)? in
+            guard url.lastPathComponent.hasPrefix("OpenTypeless-"), url.pathExtension == "ips",
                   let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { return nil }
             let time = Int64((date.timeIntervalSince1970 * 1000).rounded(.down))
-            return time >= ms ? (name, time) : nil
+            return time >= ms ? (url, time) : nil
         }
-        .max { $0.time < $1.time }
+        .sorted { $0.time > $1.time }
+    }
+
+    /// The last crash of the last 30 days, read from the app's own newest report (see `CrashReport`) as the diagnostics are
+    /// copied; from the one before where the newest can't be read.
+    private static func lastCrash() -> Diagnostics.Crash? {
+        for report in crashReports(since: nowMilliseconds - 30 * 86_400_000).prefix(3) {
+            guard let size = (try? report.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= CrashReport.maxBytes,
+                  let data = try? Data(contentsOf: report.url),
+                  var crash = CrashReport.parse(data, process: "OpenTypeless") else { continue }
+            crash.epochMilliseconds = report.time
+            return crash
+        }
+        return nil
     }
 
     // MARK: - The unclean exit and the report
@@ -303,9 +320,14 @@ enum AppLog {
         input.cleanupProvider = settings.polishProvider.rawValue
         input.cleanupModel = settings.polishModel
         input.cleanupKeySet = !settings.apiKey(for: settings.polishProvider).isEmpty
+        input.retiringModels = PriceStore.shared.retiringModels
         input.hotkey = settings.hotkey.displayName
         input.permissions = Permissions.summary
+        input.secureInput = SecureInput.summary
         input.uncleanExit = uncleanExit()
+        input.crash = lastCrash()
+        input.reliability = reliability()
+        input.historyKept = settings.historyRetention.rawValue
         input.dictations = HistoryStore.shared.records.prefix(Diagnostics.reportDictations).map { record in
             Diagnostics.Dictation(
                 id: record.id, status: record.status.rawValue, duration: record.duration,
@@ -318,6 +340,21 @@ enum AppLog {
         input.log = lines()
         input.home = NSHomeDirectory()
         return Diagnostics.report(input)
+    }
+
+    /// How dictations went lately; empty until all of History is read.
+    @MainActor private static func reliability() -> [Reliability.Figures] {
+        guard HistoryStore.shared.isLoaded else { return [] }
+        let now = nowMilliseconds, oldest = Reliability.oldest(nowMilliseconds: now)
+        let entries = HistoryStore.shared.records.lazy.compactMap { record -> Reliability.Entry? in
+            let ms = Int64((record.date.timeIntervalSince1970 * 1000).rounded(.down))
+            guard ms > oldest else { return nil }
+            return Reliability.Entry(
+                epochMilliseconds: ms, kind: record.kind, status: record.status.rawValue, hasText: !record.outputText.isEmpty,
+                cause: record.failure?.cause, errorKind: record.status == .failed ? Diagnostics.errorKind(record.error) : nil,
+                delivery: record.timing?.delivery, wait: record.timing?.delivered, rerun: record.timing?.rerun)
+        }
+        return Reliability.figures(entries, nowMilliseconds: now)
     }
 }
 

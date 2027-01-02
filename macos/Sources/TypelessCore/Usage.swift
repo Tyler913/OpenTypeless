@@ -148,10 +148,21 @@ public enum CostEstimator {
 public struct PriceCatalog: Sendable, Equatable, Codable {
     public var fetchedAt: Date
     public var models: [String: ModelPrice]
+    /// The day a model goes ("2027-05-07"), for those that have one (see `ModelRetirement`).
+    public var expirations: [String: String]
 
-    public init(fetchedAt: Date, models: [String: ModelPrice]) {
+    public init(fetchedAt: Date, models: [String: ModelPrice], expirations: [String: String] = [:]) {
         self.fetchedAt = fetchedAt
         self.models = models
+        self.expirations = expirations
+    }
+
+    /// A list an earlier version kept has no expirations.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        fetchedAt = try values.decode(Date.self, forKey: .fetchedAt)
+        models = try values.decode([String: ModelPrice].self, forKey: .models)
+        expirations = (try? values.decode([String: String].self, forKey: .expirations)) ?? [:]
     }
 
     public static let empty = PriceCatalog(fetchedAt: .distantPast, models: [:])
@@ -184,6 +195,7 @@ public struct PriceCatalog: Sendable, Equatable, Codable {
         let root = (baseURL ?? URL(string: ProviderID.openrouter.defaultBaseURL)!).absoluteString
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         var models: [String: ModelPrice] = [:]
+        var expirations: [String: String] = [:]
         for path in ["/models", "/models?output_modalities=transcription"] {
             var request = URLRequest(url: URL(string: root + path)!)
             request.timeoutInterval = 30
@@ -193,9 +205,10 @@ public struct PriceCatalog: Sendable, Equatable, Codable {
                 throw APIError.http(status: status, message: APIClient.errorMessage(from: data))
             }
             models.merge(parseModels(data)) { _, new in new }
+            expirations.merge(ModelRetirement.expirations(data)) { _, new in new }
         }
         guard !models.isEmpty else { throw APIError.badResponse("models list") }
-        return PriceCatalog(fetchedAt: Date(), models: models)
+        return PriceCatalog(fetchedAt: Date(), models: models, expirations: expirations)
     }
 
     public func jsonData() -> Data? {

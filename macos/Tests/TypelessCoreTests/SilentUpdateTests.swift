@@ -33,6 +33,40 @@ import Testing
         }
     }
 
+    @Test func whatNeedsANewerSystemIsPassedOver() throws {
+        for item in try Self.cases("needs") {
+            let releases = try (item["releases"] as! [[Any]]).map { release -> [String: Any] in
+                let version = try #require(release[0] as? String)
+                let sha256 = String(repeating: try #require(release[2] as? String), count: 64)
+                return ["tag_name": version, "name": version, "body": "", "html_url": "https://example.com/\(version)", "draft": false,
+                        "prerelease": false,
+                        "published_at": Self.published(release[1]).map { ISO8601DateFormatter().string(from: $0) } ?? NSNull(),
+                        "assets": [["name": "OpenTypeless-\(version)-macOS-arm64.zip", "size": 1, "digest": "sha256:\(sha256)",
+                                    "browser_download_url": "https://example.com/\(version).zip"] as [String: Any]]]
+            }
+            let list = try UpdateCheck.decode(try JSONSerialization.data(withJSONObject: releases))
+            let stored = (item["stored"] as! String).replacingOccurrences(of: "A", with: String(repeating: "a", count: 64))
+                .replacingOccurrences(of: "B", with: String(repeating: "b", count: 64))
+            let needing = UpdateCheck.needingNewerSystem(stored: stored, system: AppVersion(item["system"] as! String)!)
+            let current = AppVersion(item["current"] as! String)!
+            let newest = UpdateCheck.newest(in: list, platform: "macOS-arm64", current: current, without: needing)
+            #expect(newest?.version.description == item["newest"] as? String, "\(item["name"]!)")
+            let picked = SilentUpdate.pick(in: list, platform: "macOS-arm64", current: current, skipped: nil, now: Self.now, without: needing)
+            #expect(picked?.version.description == item["picked"] as? String, "\(item["name"]!)")
+        }
+        for item in try Self.cases("minimums") {
+            let after = UpdateCheck.addingMinimum(AppVersion(item["minimum"] as! String)!, of: item["sha256"] as! String, to: item["stored"] as! String)
+            #expect(after == item["after"] as! String)
+        }
+    }
+
+    @Test func onlyTheLastFiftyMinimumsAreKept() {
+        var stored = ""
+        for number in 0..<60 { stored = UpdateCheck.addingMinimum(AppVersion("27.0")!, of: "zip\(number)", to: stored) }
+        let kept = UpdateCheck.needingNewerSystem(stored: stored, system: AppVersion("26.0")!)
+        #expect(kept == Set((10..<60).map { "zip\($0)" }))
+    }
+
     @Test func picksMatchSharedCases() throws {
         for item in try Self.cases("picks") {
             let releases = try (item["releases"] as! [[Any]]).map { release -> [String: Any] in

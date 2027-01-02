@@ -59,9 +59,8 @@ public enum RecordingPlayback {
                 formatOK = (tag == 1 || tag == 0xFFFE) && channels == 1 && rate == UInt32(AudioFormat.sampleRate) && bits == 16
             } else if id.elementsEqual("data".utf8) {
                 guard formatOK, fileSize > body else { return nil }
-                let available = fileSize - body
-                let known = declared != 0 && declared != UInt32.max && Int(declared) <= available
-                let length = known ? Int(declared) : available
+                let length = WAV.soundBytes(declared: declared, from: body, fileSize: fileSize)
+                let known = length == Int(declared)
                 let count = length - length % AudioFormat.bytesPerSample
                 guard count > 0 else { return nil }
                 return SoundRange(offset: body, byteCount: count, headerIsRight: known && count == length)

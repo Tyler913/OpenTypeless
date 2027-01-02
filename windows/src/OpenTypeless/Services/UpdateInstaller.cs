@@ -156,7 +156,11 @@ public static class UpdateInstaller
         }
         catch
         {
-            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            // Tried again too: a scanner that still holds a file just copied mustn't keep the old copy from coming back.
+            Retry(() =>
+            {
+                if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            });
             Retry(() => Directory.Move(backup, target));
             progress.MovedBack = true;
             throw;

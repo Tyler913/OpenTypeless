@@ -41,6 +41,15 @@ public enum FileTranscription {
     /// How often a file waiting for its chunks (or for a dictation to end) looks again, in seconds.
     public static let pollInterval = 0.2
 
+    /// How a file's requests are tried again. Nobody is waiting at a text field, and giving up after a dictation's 20 s left
+    /// an hour's file half done for a limit of so many requests a minute: a rate limit is waited out for up to five
+    /// minutes a chunk, with the file's progress showing and Cancel at hand. A longer one (a day's allowance) fails at once.
+    public static let retryPolicy = RetryPolicy(longestWait: 300, waitsOutLimits: true)
+    /// The same for the parts of its clean-up, which would otherwise go in as spoken, here and there in a long text. Not
+    /// while there's no network at all: the transcript is there to read, and clean-up can be asked for again.
+    public static let cleanUpPolicy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false, longestWait: 300, waitsOutLimits: true,
+                                                  stopsEarly: { $0.networkFailure == .noConnection })
+
     /// How many chunks may be out before more audio is handed over: none while a dictation is under way, so a file
     /// never competes with it for more than the requests it already has out.
     public static func outstandingLimit(dictating: Bool) -> Int {
@@ -48,10 +57,11 @@ public enum FileTranscription {
     }
 
     /// Whether a file should stop handing out audio: the provider turned a chunk down as it would any request (bad key,
-    /// no credit, no such model), or `maxConsecutiveFailures` chunks in a row failed. Only a file stops early; a
-    /// dictation has no more audio to hold back, and `finish` gives its failed chunks another round.
+    /// no credit, no such model), its rate limit outlasted `retryPolicy`, or `maxConsecutiveFailures` chunks in a row failed.
+    /// Only a file stops early; a dictation has no more audio to hold back, and `finish` gives its failed chunks another
+    /// round.
     public static func shouldGiveUp(_ counts: ChunkCounts) -> Bool {
-        counts.refused > 0 || counts.failureStreak >= maxConsecutiveFailures
+        counts.refused > 0 || counts.limited > 0 || counts.failureStreak >= maxConsecutiveFailures
     }
 
     /// Hands a recording to `pipeline` a block at a time from disk, holding back while enough chunks are out (or while
@@ -77,6 +87,31 @@ public enum FileTranscription {
     public static func requiredBytes(seconds: Double) -> Int64 {
         Int64(max(0, seconds) * Double(AudioFormat.sampleRate) * 2) + 64 * 1_048_576
     }
+
+    /// Whether the transcripts saved with a file's recording can stand in for this run's. They're reused by chunk index, so
+    /// only when it's cut into the same chunks again, and when they were heard in the `language` set now. A file from before
+    /// that was saved (nil) is taken to have been: most never change it, and an hour's file would be paid for again.
+    public static func reusesTranscripts(layout: Int?, savedLanguage: String?, language: String) -> Bool {
+        layout == Chunker.layout && (savedLanguage ?? language) == language
+    }
+
+    /// Whether `text` is only what the saved segments come to, the start of a run that goes on from them, rather than a
+    /// transcript of its own: one of those becomes an earlier version before anything takes its place.
+    public static func isStart(_ text: String, of chunkTexts: [Int: String]) -> Bool {
+        text.isEmpty || text == TranscriptJoiner.join(chunkTexts.sorted { $0.key < $1.key }.map(\.value))
+    }
+
+    /// `seconds` as a file of `fileBytes` gives its own length; 0 (not known) when that can't be: nothing at all, or so long
+    /// that a second of it would be under `leastBytesPerSecond`. A damaged or unfinished file can say it lasts for weeks, and
+    /// would be turned down for want of disk space.
+    public static func believableSeconds(_ seconds: Double, fileBytes: Int64) -> Double {
+        guard seconds.isFinite, seconds > 0, fileBytes <= 0 || seconds * leastBytesPerSecond <= Double(fileBytes) else { return 0 }
+        // With no size to hold it against, a year at most: past that the numbers worked out from it overflow.
+        return min(seconds, 366 * 24 * 3600)
+    }
+
+    /// Less than any speech takes: the lowest rates phones and radios use are some 600 bytes a second.
+    static let leastBytesPerSecond = 100.0
 
     /// What a record still processing at launch says: the app quit mid-way. A file quit while it was still being read
     /// (no recording yet) has to be transcribed again from the file; anything else can be retried from its recording.

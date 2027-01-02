@@ -52,12 +52,13 @@ public enum SilentUpdate {
 
     /// The update an automatic check goes for with the switch on: the newest that is a day old, so a project that releases
     /// every day doesn't put the install off for ever; or else the newest there is, which waits for its day. Not the version
-    /// the user skipped, nor, by itself, one older than that.
+    /// the user skipped, nor, by itself, one older than that; nor one of `without` (`UpdateCheck.newest`).
     public static func pick(in releases: [GitHubRelease], platform: String, current: AppVersion, skipped: AppVersion?,
-                            now: Date) -> AvailableUpdate? {
+                            now: Date, without: Set<String> = []) -> AvailableUpdate? {
         let old = releases.filter { isOldEnough($0.publishedAt, now: now) }
-        if let update = UpdateCheck.newest(in: old, platform: platform, current: max(current, skipped ?? current)) { return update }
-        let newest = UpdateCheck.newest(in: releases, platform: platform, current: current)
+        let from = max(current, skipped ?? current)
+        if let update = UpdateCheck.newest(in: old, platform: platform, current: from, without: without) { return update }
+        let newest = UpdateCheck.newest(in: releases, platform: platform, current: current, without: without)
         return newest?.version == skipped ? nil : newest
     }
 

@@ -2,9 +2,10 @@ import Combine
 import Foundation
 import TypelessCore
 
-/// Has failed dictations transcribed by themselves once the network or the provider is back. `AutoRetry` decides which,
-/// when and how often; `SessionController.recover` does it. This only asks again whenever the answer may have changed: a
-/// dictation ended, the network changed, the screen was unlocked, or the time it gave has come.
+/// Has failed dictations, and files, transcribed by themselves once the network or the provider is back. `AutoRetry` decides
+/// which, when and how often; `SessionController.recover` does it, `FileTranscriber.resume` for a file. This only asks again
+/// whenever the answer may have changed: a dictation or a file ended, the network changed, the screen was unlocked, or the
+/// time it gave has come.
 @MainActor
 final class AutoRetrier {
     private unowned let controller: SessionController
@@ -58,10 +59,15 @@ final class AutoRetrier {
         if controller.redoing || controller.triesOnDevice { return ask(again: now.addingTimeInterval(AutoRetry.quiet)) }
         let waiting = entries(now: now)
         let over = UsageStore.shared.monthlySpend.map { SpendLimit.level(spent: $0.spent, limit: $0.limit) == .reached } ?? false
-        let decision = AutoRetry.next(waiting.map { AutoRetry.Entry(date: $0.date, mark: $0.mark) }, now: now, AutoRetry.Conditions(
+        let decision = AutoRetry.next(waiting.map { AutoRetry.Entry(date: $0.date, mark: $0.mark, isFile: $0.isFile) }, now: now, AutoRetry.Conditions(
             networkDown: controller.speechNeedsNetwork && NetworkStatus.shared.isDown, networkBackAt: networkBackAt,
             freeSince: freeSince, overLimit: over))
         if case let .run(index) = decision, controller.canRecover {
+            if waiting[index].isFile {
+                // Alongside dictating, as any file: a dictation that waits needn't wait for it too.
+                history.records.first { $0.id == waiting[index].id }.map(controller.files.resume)
+                return consider()
+            }
             controller.recover(waiting[index].id) { [weak self] recovered in
                 guard let self else { return }
                 if recovered { self.recovered += 1 }
@@ -90,14 +96,15 @@ final class AutoRetrier {
         }
     }
 
-    /// The failed dictations Re-transcribe could run that say time can mend it. History is newest first, so only the last
-    /// day's are looked at, and only theirs looked for on disk.
-    private func entries(now: Date) -> [(id: String, date: Date, mark: AutoRetry.Mark)] {
-        history.records.prefix { now.timeIntervalSince($0.date) < AutoRetry.maxAge }.compactMap { record in
-            guard record.status == .failed, let mark = record.failure, !record.isFile, !record.isRequest, record.hasAudio,
+    /// The failed dictations and files Re-transcribe could run that say time can mend it; a file only once no other is being
+    /// transcribed. History is newest first, so only the last day's are looked at, and only theirs looked for on disk.
+    private func entries(now: Date) -> [(id: String, date: Date, mark: AutoRetry.Mark, isFile: Bool)] {
+        let filesBusy = controller.files.isBusy
+        return history.records.prefix { now.timeIntervalSince($0.date) < AutoRetry.maxAge }.compactMap { record in
+            guard record.status == .failed, let mark = record.failure, !(record.isFile && filesBusy), !record.isRequest, record.hasAudio,
                   // What it has so far may be more than such a recording holds: the user's to decide.
                   record.finalText.isEmpty || !record.isRecordingCutShort else { return nil }
-            return (id: record.id, date: record.date, mark: mark)
+            return (id: record.id, date: record.date, mark: mark, isFile: record.isFile)
         }
     }
 }

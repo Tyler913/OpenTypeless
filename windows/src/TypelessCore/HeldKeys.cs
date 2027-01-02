@@ -43,10 +43,11 @@ public sealed class HeldKeys
             else
             {
                 _repeating.Remove(key);
-                foreach (var (other, at) in _down)
-                {
-                    if (other != key && unchecked(time - at) < TimeoutMs) _silenced.Add(other);
-                }
+            }
+            // Of what looks like a repeat too: it's a new press when that key's own key-up was missed a moment ago.
+            foreach (var (other, at) in _down)
+            {
+                if (other != key && unchecked(time - at) < TimeoutMs) _silenced.Add(other);
             }
             _down[key] = time;
             return repeat;

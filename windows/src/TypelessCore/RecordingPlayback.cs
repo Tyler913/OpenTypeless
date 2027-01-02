@@ -67,7 +67,7 @@ public static class RecordingPlayback
             {
                 if (!formatOk || fileSize <= body) return null;
                 var available = fileSize - body;
-                var known = declared != 0 && declared != uint.MaxValue && declared <= available;
+                var known = declared != 0 && declared != uint.MaxValue && declared <= available && fileSize <= uint.MaxValue;
                 var length = known ? declared : available;
                 var count = length - length % AudioFormat.BytesPerSample;
                 if (count <= 0) return null;

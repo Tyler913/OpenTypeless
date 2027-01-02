@@ -1,0 +1,35 @@
+{"app_name":"OpenTypeless","timestamp":"2026-12-04 16:42:00.00 +0100","app_version":"2.8.0","slice_uuid":"00000000-0000-3000-8000-000000000001","build_version":"280","platform":1,"bundleID":"local.opentypeless.app","share_with_app_devs":0,"is_first_party":0,"bug_type":"309","os_version":"macOS 26.1 (25B78)","roots_installed":0,"name":"OpenTypeless","incident_id":"00000000-0000-4000-8000-000000000002"}
+{
+  "uptime" : 190000,
+  "procRole" : "Background",
+  "version" : 2,
+  "userID" : 501,
+  "procName" : "OpenTypeless",
+  "procPath" : "\/Users\/USER\/Applications\/OpenTypeless.app\/Contents\/MacOS\/OpenTypeless",
+  "bundleInfo" : {"CFBundleShortVersionString":"2.8.0","CFBundleVersion":"280","CFBundleIdentifier":"local.opentypeless.app"},
+  "crashReporterKey" : "00000000-1111-2222-3333-444444444444",
+  "exception" : {"codes":"0x0000000000000001, 0x0000000000000010","rawCodes":[1,16],"type":"EXC_BAD_ACCESS","signal":"SIGSEGV","subtype":"KERN_INVALID_ADDRESS at 0x0000000000000010"},
+  "termination" : {"flags":0,"code":11,"namespace":"SIGNAL","indicator":"Segmentation fault: 11","byProc":"exc handler","byPid":4242},
+  "asi" : {"libswiftCore.dylib":["Fatal error: dear diary, this was dictated"]},
+  "faultingThread" : 1,
+  "threads" : [
+    {"id":1,"queue":"com.apple.main-thread","frames":[{"imageOffset":3104,"symbol":"mach_msg2_trap","symbolLocation":8,"imageIndex":1}]},
+    {"triggered":true,"id":2,"name":"OpenTypeless.Hotkey","threadState":{"x":[{"value":0}]},"frames":[
+      {"imageOffset":107188,"symbol":"closure #1 in SessionController.finish()","symbolLocation":120,"imageIndex":0,"sourceFile":"SessionController.swift","sourceLine":7},
+      {"imageOffset":4096,"imageIndex":0},
+      {"imageOffset":501444,"symbol":"__CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__","symbolLocation":28,"imageIndex":2},
+      {"imageOffset":8192,"symbol":"SomebodysPlugin.load()","symbolLocation":4,"imageIndex":3},
+      {"imageOffset":12,"imageIndex":4},
+      {"imageOffset":16,"imageIndex":99},
+      {"imageOffset":28000,"symbol":"start","symbolLocation":0,"imageIndex":5}
+    ]}
+  ],
+  "usedImages" : [
+    {"source":"P","arch":"arm64","base":4305993728,"size":16384,"uuid":"00000000-0000-3000-8000-000000000001","path":"\/Users\/USER\/Applications\/OpenTypeless.app\/Contents\/MacOS\/OpenTypeless","name":"OpenTypeless"},
+    {"source":"P","arch":"arm64e","base":6680000000,"size":245760,"path":"\/usr\/lib\/system\/libsystem_kernel.dylib","name":"libsystem_kernel.dylib"},
+    {"source":"P","arch":"arm64e","base":6690000000,"size":5496832,"path":"\/System\/Library\/Frameworks\/CoreFoundation.framework\/Versions\/A\/CoreFoundation","name":"CoreFoundation"},
+    {"source":"P","arch":"arm64","base":4400000000,"size":16384,"path":"\/Library\/Input Methods\/Somebody.app\/Contents\/PlugIns\/SomebodysPlugin","name":"SomebodysPlugin"},
+    {"size":0,"source":"A","base":0,"uuid":"00000000-0000-0000-0000-000000000000"},
+    {"source":"P","arch":"arm64e","base":6670000000,"size":655360,"path":"\/usr\/lib\/dyld","name":"dyld"}
+  ]
+}

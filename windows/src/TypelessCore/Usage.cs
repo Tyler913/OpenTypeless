@@ -147,11 +147,15 @@ public sealed class PriceCatalog
 {
     public DateTimeOffset FetchedAt { get; }
     public IReadOnlyDictionary<string, ModelPrice> Models { get; }
+    /// <summary>The day a model goes ("2027-05-07"), for those that have one (see <see cref="ModelRetirement"/>).</summary>
+    public IReadOnlyDictionary<string, string> Expirations { get; }
 
-    public PriceCatalog(DateTimeOffset fetchedAt, IReadOnlyDictionary<string, ModelPrice> models)
+    public PriceCatalog(DateTimeOffset fetchedAt, IReadOnlyDictionary<string, ModelPrice> models,
+                        IReadOnlyDictionary<string, string>? expirations = null)
     {
         FetchedAt = fetchedAt;
         Models = models;
+        Expirations = expirations ?? new Dictionary<string, string>();
     }
 
     public static PriceCatalog Empty { get; } = new(DateTimeOffset.MinValue, new Dictionary<string, ModelPrice>());
@@ -195,6 +199,7 @@ public sealed class PriceCatalog
         var client = http ?? ApiClient.SharedHttp;
         var root = (baseUrl ?? new Uri(ProviderId.OpenRouter.DefaultBaseUrl())).AbsoluteUri.TrimEnd('/');
         var models = new Dictionary<string, ModelPrice>();
+        var expirations = new Dictionary<string, string>();
         foreach (var url in new[] { root + "/models", root + "/models?output_modalities=transcription" })
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -204,17 +209,21 @@ public sealed class PriceCatalog
             var data = await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false);
             if (!ApiClient.IsSuccess(response.StatusCode)) throw ApiException.Http((int)response.StatusCode, ApiClient.ErrorMessage(data));
             foreach (var (id, price) in ParseModels(data)) models[id] = price;
+            foreach (var (id, day) in ModelRetirement.Expirations(data)) expirations[id] = day;
         }
         if (models.Count == 0) throw ApiException.BadResponse("models list");
-        return new PriceCatalog(DateTimeOffset.UtcNow, models);
+        return new PriceCatalog(DateTimeOffset.UtcNow, models, expirations);
     }
 
     public string ToJson()
     {
         var models = new JsonObject();
         foreach (var (id, price) in Models.OrderBy(m => m.Key, StringComparer.Ordinal)) models[id] = price.ToJson();
+        var expirations = new JsonObject();
+        foreach (var (id, day) in Expirations.OrderBy(m => m.Key, StringComparer.Ordinal)) expirations[id] = day;
         var root = new JsonObject
         {
+            ["expirations"] = expirations,
             ["fetchedAt"] = FetchedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
             ["models"] = models,
         };
@@ -233,7 +242,16 @@ public sealed class PriceCatalog
             {
                 if (ModelPrice.FromJson(node) is { } price) models[id] = price;
             }
-            return new PriceCatalog(fetchedAt, models);
+            // A list an earlier version kept has none.
+            var expirations = new Dictionary<string, string>();
+            if (root["expirations"] is JsonObject days)
+            {
+                foreach (var (id, node) in days)
+                {
+                    if (ApiClient.TryString(node, out var day)) expirations[id] = day;
+                }
+            }
+            return new PriceCatalog(fetchedAt, models, expirations);
         }
         catch (JsonException)
         {

@@ -1,0 +1,59 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites (ModelRetirement). expirations: the day each model goes, read from OpenRouter's /models answer. notices: which models in use are named, 60 days ahead (`expirations` by model). missing: whether a refusal says the provider doesn't have the model; the messages are the providers' own.",
+  "expirations": [
+    {
+      "name": "a day, none, null, a time after it, and one that makes no sense",
+      "body": { "data": [
+        { "id": "google/gemini-3.1-flash-lite", "expiration_date": "2027-05-07", "pricing": { "prompt": "0.00000025" } },
+        { "id": "a/none" },
+        { "id": "a/null", "expiration_date": null },
+        { "id": "a/time", "expiration_date": "2027-02-09T00:00:00Z" },
+        { "id": "a/words", "expiration_date": "next spring" },
+        { "id": "a/month", "expiration_date": "2027-13-01" },
+        { "id": "a/number", "expiration_date": 1809648000 },
+        { "expiration_date": "2027-02-09" }
+      ] },
+      "days": { "google/gemini-3.1-flash-lite": "2027-05-07", "a/time": "2027-02-09" }
+    },
+    { "name": "no list", "body": { "error": { "message": "down" } }, "days": {} }
+  ],
+  "notices": [
+    { "name": "61 days ahead", "models": ["a/b"], "expirations": { "a/b": "2027-05-07" }, "today": "2027-03-07", "notices": [] },
+    { "name": "60 days ahead", "models": ["a/b"], "expirations": { "a/b": "2027-05-07" }, "today": "2027-03-08", "notices": ["a/b (2027-05-07)"] },
+    { "name": "its day, and after it", "models": ["a/b", "a/c"], "expirations": { "a/b": "2027-05-07", "a/c": "2026-12-31" }, "today": "2027-05-07", "notices": ["a/b (2027-05-07)", "a/c (2026-12-31)"] },
+    { "name": "only the models in use, each once, in their order", "models": ["a/c", " a/b ", "a/b", "a/c", "", "a/x"], "expirations": { "a/b": "2027-01-03", "a/c": "2027-01-04", "a/d": "2027-01-05" }, "today": "2027-01-02", "notices": ["a/c (2027-01-04)", "a/b (2027-01-03)"] },
+    { "name": "over a leap day", "models": ["a/b"], "expirations": { "a/b": "2028-03-31" }, "today": "2028-01-31", "notices": ["a/b (2028-03-31)"] },
+    { "name": "no list yet", "models": ["a/b"], "expirations": {}, "today": "2027-01-02", "notices": [] }
+  ],
+  "missing": [
+    { "status": 404, "message": "No endpoints found for google/gemini-3.1-flash-lite.", "missing": true },
+    { "status": 400, "message": "google/gemini-3.1-flash-lite is not a valid model ID", "missing": true },
+    { "status": 404, "message": "The model `gpt-9` does not exist or you do not have access to it.", "missing": true },
+    { "status": 404, "message": "models/gemini-9 is not found for API version v1main, or is not supported for generateContent.", "missing": true },
+    { "status": 404, "message": "model: claude-9", "missing": true },
+    { "status": 400, "message": "Model Not Exist", "missing": true },
+    { "status": 400, "message": "Model does not exist. Please check it carefully.", "missing": true },
+    { "status": 400, "message": "The model `llama-3.1-70b-versatile` has been decommissioned and is no longer supported. Please refer to the documentation.", "missing": true },
+    { "status": 400, "message": "Invalid model: mistral-tiny-9", "missing": true },
+    { "status": 400, "message": "模型不存在，请检查模型代码。", "missing": true },
+    { "status": 404, "message": "Not found the model kimi-k9 or Permission denied", "missing": true },
+    { "status": 404, "message": "The model or endpoint doubao-9 does not exist or you do not have access to it.", "missing": true },
+    { "status": 404, "message": "model 'qwen9:4b' not found", "missing": true },
+    { "status": 400, "message": "A model with model ID scribe_v9 does not exist.", "missing": true },
+    { "status": 400, "message": "Provider returned error — {\"error\":{\"code\":\"model_not_found\"}}", "missing": true },
+    { "status": 404, "message": "No endpoints found matching your data policy (Free model training). Configure: https://openrouter.ai/settings/privacy", "missing": false },
+    { "status": 404, "message": "No allowed providers are available for the selected model.", "missing": false },
+    { "status": 404, "message": "No endpoints found that support image input", "missing": false },
+    { "status": 404, "message": "No models loaded. Please load a model in the developer page.", "missing": false },
+    { "status": 404, "message": "404 page not found", "missing": false },
+    { "status": 404, "message": "The requested resource was not found.", "missing": false },
+    { "status": 404, "message": "unknown error", "missing": false },
+    { "status": 400, "message": "Unsupported value: 'temperature' does not support 0.2 with this model.", "missing": false },
+    { "status": 400, "message": "This model does not support prompts. The file was not found.", "missing": false },
+    { "status": 400, "message": "No such model/language/tier combination found.", "missing": false },
+    { "status": 400, "message": "Invalid model settings: temperature", "missing": false },
+    { "status": 400, "message": "", "missing": false },
+    { "status": 403, "message": "Project does not have access to the requested model.", "missing": false },
+    { "status": 503, "message": "The model is overloaded: not found", "missing": false }
+  ]
+}

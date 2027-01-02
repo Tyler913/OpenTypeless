@@ -1,4 +1,5 @@
 import AppKit
+import os
 import TypelessCore
 
 /// `OpenTypeless --mouse-probe [seconds]`: says what each mouse button pressed sends, as the app would record it, for a mouse
@@ -37,8 +38,10 @@ enum MouseProbe {
     static func simulate() -> Int32 {
         let monitor = HotkeyMonitor.shared
         var heard: [String] = []
-        // What the app in front would get.
-        var passed: [String] = []
+        // What the app in front would get. Heard on a thread of its own: macOS turns off a tap whose thread is stuck, as the
+        // main one is on purpose further down.
+        let passed = OSAllocatedUnfairLock(initialState: [String]())
+        let front = RunLoopThread(name: "OpenTypeless.MouseProbe.front")
         monitor.onPress = { _ in heard.append("press") }
         monitor.onRelease = { _ in heard.append("release") }
         monitor.onAskPress = { _ in heard.append("ask press") }
@@ -50,23 +53,25 @@ enum MouseProbe {
             .pasteLastDictation: Hotkey.mouse(MouseButton.middle, modifiers: CGEventFlags.maskControl.rawValue).chord,
         ])
         monitor.start()
-        guard monitor.isRunning, let front = Tap([.otherMouseDown, .otherMouseUp, .keyDown, .keyUp], onEvent: { type, event in
+        guard monitor.isRunning, let inFront = Tap([.otherMouseDown, .otherMouseUp, .keyDown, .keyUp], on: front.runLoop, onEvent: { type, event in
             let isMouse = type == .otherMouseDown || type == .otherMouseUp
             let what = isMouse ? "button \(event.getIntegerValueField(.mouseEventButtonNumber) + 1)"
                 : "key \(event.getIntegerValueField(.keyboardEventKeycode))"
-            passed.append(what + (type == .otherMouseDown || type == .keyDown ? " down" : " up"))
+            let line = what + (type == .otherMouseDown || type == .keyDown ? " down" : " up")
+            passed.withLock { $0.append(line) }
         }) else {
             print("mouse simulation: not allowed to listen (Accessibility)")
             return 2
         }
-        defer { front.stop() }
+        defer { inFront.stop() }
 
         var failures = 0
         func check(_ name: String, heard wantedHeard: [String], passed wantedPassed: [String] = [], _ steps: () -> Void) {
             heard = []
-            passed = []
+            passed.withLock { $0 = [] }
             steps()
             settle()
+            let passed = passed.withLock { $0 }
             let good = heard == wantedHeard && passed == wantedPassed
             if !good { failures += 1 }
             print("\(good ? "ok  " : "FAIL") \(name): heard \(heard), the app in front got \(passed)")
@@ -160,7 +165,14 @@ enum MouseProbe {
             let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
             port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
                                      eventsOfInterest: mask, callback: { _, type, event, refcon in
-                if let refcon { Unmanaged<Tap>.fromOpaque(refcon).takeUnretainedValue().onEvent(type, event) }
+                guard let refcon else { return Unmanaged.passUnretained(event) }
+                let tap = Unmanaged<Tap>.fromOpaque(refcon).takeUnretainedValue()
+                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                    // No event, whose key would read as 0.
+                    if let port = tap.port { CGEvent.tapEnable(tap: port, enable: true) }
+                } else {
+                    tap.onEvent(type, event)
+                }
                 return Unmanaged.passUnretained(event)
             }, userInfo: Unmanaged.passUnretained(self).toOpaque())
             guard let port else { return nil }

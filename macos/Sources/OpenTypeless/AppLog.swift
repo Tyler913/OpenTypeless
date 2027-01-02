@@ -303,6 +303,7 @@ enum AppLog {
         input.cleanupProvider = settings.polishProvider.rawValue
         input.cleanupModel = settings.polishModel
         input.cleanupKeySet = !settings.apiKey(for: settings.polishProvider).isEmpty
+        input.retiringModels = PriceStore.shared.retiringModels
         input.hotkey = settings.hotkey.displayName
         input.permissions = Permissions.summary
         input.uncleanExit = uncleanExit()

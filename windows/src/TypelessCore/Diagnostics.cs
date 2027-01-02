@@ -281,6 +281,8 @@ public static class Diagnostics
         public string CleanupProvider { get; set; } = "";
         public string CleanupModel { get; set; } = "";
         public bool CleanupKeySet { get; set; }
+        /// <summary>Models in use that their maker shuts down soon.</summary>
+        public IReadOnlyList<ModelRetirement.Notice> RetiringModels { get; set; } = [];
         public string Hotkey { get; set; } = "";
         public List<Permission> Permissions { get; set; } = [];
         public UncleanExit? UncleanExit { get; set; }
@@ -306,6 +308,10 @@ public static class Diagnostics
         lines.Add(input.CleanupEnabled
                   ? "Clean-up: " + input.CleanupProvider + " / " + input.CleanupModel + ", key set: " + YesNo(input.CleanupKeySet)
                   : "Clean-up: off");
+        if (input.RetiringModels.Count > 0)
+        {
+            lines.Add("Models going soon: " + string.Join(", ", input.RetiringModels.Select(n => n.Text)));
+        }
         lines.Add("Hotkey: " + input.Hotkey);
         lines.Add("Permissions: " + (input.Permissions.Count == 0
                                      ? "none" : string.Join(", ", input.Permissions.Select(p => p.Name + " " + p.State))));

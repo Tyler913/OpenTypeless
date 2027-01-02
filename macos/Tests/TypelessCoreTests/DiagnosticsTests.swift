@@ -174,7 +174,7 @@ import Testing
         let input = Mirror(reflecting: Diagnostics.Input()).children.compactMap(\.label)
         #expect(input == ["generated", "appVersion", "build", "os", "architecture", "uiLanguage", "speechEngine", "sttProvider",
                           "sttModel", "sttKeySet", "cleanupEnabled", "cleanupProvider", "cleanupModel", "cleanupKeySet",
-                          "hotkey", "permissions", "uncleanExit", "dictations", "log", "home"])
+                          "retiringModels", "hotkey", "permissions", "uncleanExit", "dictations", "log", "home"])
         let dictation = Mirror(reflecting: Diagnostics.Dictation(id: "", status: "", duration: 0)).children.compactMap(\.label)
         #expect(dictation == ["id", "status", "duration", "transcription", "transcriptionBackupChunks", "polishFirstToken",
                               "polish", "polishModel", "usedBackup", "delivered", "delivery", "errorKind"])
@@ -196,6 +196,9 @@ import Testing
         input.cleanupProvider = string(json["cleanupProvider"]) ?? ""
         input.cleanupModel = string(json["cleanupModel"]) ?? ""
         input.cleanupKeySet = json["cleanupKeySet"] as? Bool ?? false
+        input.retiringModels = (json["retiringModels"] as? [[String: String]] ?? []).map {
+            ModelRetirement.Notice(model: $0["model"] ?? "", day: $0["day"] ?? "")
+        }
         input.hotkey = string(json["hotkey"]) ?? ""
         input.permissions = (json["permissions"] as? [[String: Any]] ?? []).map {
             Diagnostics.Permission(name: string($0["name"]) ?? "", state: string($0["state"]) ?? "")

@@ -294,6 +294,8 @@ public enum Diagnostics {
         public var cleanupProvider: String = ""
         public var cleanupModel: String = ""
         public var cleanupKeySet = false
+        /// Models in use that their maker shuts down soon.
+        public var retiringModels: [ModelRetirement.Notice] = []
         public var hotkey: String = ""
         public var permissions: [Permission] = []
         public var uncleanExit: UncleanExit?
@@ -320,6 +322,9 @@ public enum Diagnostics {
         lines.append(input.cleanupEnabled
                      ? "Clean-up: " + input.cleanupProvider + " / " + input.cleanupModel + ", key set: " + yesNo(input.cleanupKeySet)
                      : "Clean-up: off")
+        if !input.retiringModels.isEmpty {
+            lines.append("Models going soon: " + input.retiringModels.map(\.text).joined(separator: ", "))
+        }
         lines.append("Hotkey: " + input.hotkey)
         lines.append("Permissions: " + (input.permissions.isEmpty
                                         ? "none" : input.permissions.map { $0.name + " " + $0.state }.joined(separator: ", ")))

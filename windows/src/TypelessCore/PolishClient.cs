@@ -435,7 +435,9 @@ public sealed partial class ApiClient
         {
             return await StreamPolish(transcript, options, true, limits, onPartial, cancellationToken).ConfigureAwait(false);
         }
-        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422 && NamesOptionalParameter(error.Detail))
+        // A model's name may hold such a word ("…-thinking").
+        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422 && !error.IsModelMissing
+                                         && NamesOptionalParameter(error.Detail))
         {
             var result = await StreamPolish(transcript, options, false, limits, onPartial, cancellationToken).ConfigureAwait(false);
             // Only now is it known that the parameter was the trouble.

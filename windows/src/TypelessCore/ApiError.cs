@@ -82,6 +82,10 @@ public sealed class ApiException : Exception, IEquatable<ApiException>
     public override string Message => Kind switch
     {
         ApiErrorKind.MissingApiKey => L($"还没有填写 {Detail} 的 API Key", $"No API key set for {Detail}"),
+        // What to do comes before the provider's words, which may be cut where there's little room.
+        ApiErrorKind.Http when IsModelMissing =>
+            L($"服务商已经没有这个模型，或者它改了名。请在设置里换一个模型 ({Status})：",
+              $"The provider doesn't have this model any more, or not under this name. Choose another in Settings ({Status}): ") + Detail,
         ApiErrorKind.Http => Status switch
         {
             401 => L("API Key 无效 (401)：", "Invalid API key (401): ") + Detail,
@@ -114,7 +118,13 @@ public sealed class ApiException : Exception, IEquatable<ApiException>
     /// just this one: a file being transcribed stops at the first such failure rather than sending the rest.
     /// </summary>
     public bool RefusesEveryRequest => Kind is ApiErrorKind.MissingApiKey or ApiErrorKind.UnsupportedLanguage or ApiErrorKind.ModelMissing
-                                       || (Kind == ApiErrorKind.Http && Status is 401 or 402 or 403 or 404);
+                                       || (Kind == ApiErrorKind.Http && Status is 401 or 402 or 403 or 404) || IsModelMissing;
+
+    /// <summary>
+    /// The provider doesn't have the model asked for (see <see cref="ModelRetirement.IsMissing"/>): the same request in
+    /// another form is turned down the same way.
+    /// </summary>
+    public bool IsModelMissing => Kind == ApiErrorKind.Http && ModelRetirement.IsMissing(Status, Detail);
 
     public bool IsTimeout => Kind == ApiErrorKind.Timeout;
 

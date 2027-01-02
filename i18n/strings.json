@@ -2483,6 +2483,15 @@
     "fr": "Crédit épuisé (402) : ",
     "de": "Kein Guthaben (402): "
   },
+  "The provider doesn't have this model any more, or not under this name. Choose another in Settings ({0}): ": {
+    "ja": "このプロバイダには、このモデルがもうないか、名前が変わっています。設定で別のモデルを選んでください ({0})：",
+    "ko": "이 제공업체에 이 모델이 더 이상 없거나 이름이 바뀌었습니다. 설정에서 다른 모델을 선택하세요 ({0}): ",
+    "es": "El proveedor ya no tiene este modelo, o no con este nombre. Elige otro en Ajustes ({0}): ",
+    "pt": "O provedor não tem mais este modelo, ou não com este nome. Escolha outro nas Configurações ({0}): ",
+    "ru": "У провайдера больше нет этой модели, или она называется иначе. Выберите другую в настройках ({0}): ",
+    "fr": "Le fournisseur n’a plus ce modèle, ou pas sous ce nom. Choisissez-en un autre dans les réglages ({0}) : ",
+    "de": "Der Anbieter hat dieses Modell nicht mehr, oder nicht unter diesem Namen. Wähle in den Einstellungen ein anderes ({0}): "
+  },
   "Rate limited (429): ": {
     "ja": "リクエスト過多 (429)：",
     "ko": "요청 한도 초과 (429): ",

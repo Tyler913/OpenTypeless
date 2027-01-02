@@ -181,7 +181,8 @@ extension APIClient {
         if Self.refusedHints.contains(key) { return try await transcribeOnce(wav: wav, options: plain, timeout: timeout) }
         do {
             return try await transcribeOnce(wav: wav, options: options, timeout: timeout)
-        } catch let APIError.http(status, message, _) where status == 400 || status == 422 {
+        } catch let APIError.http(status, message, _)
+            where (status == 400 || status == 422) && !ModelRetirement.isMissing(status: status, message: message) {
             // A provider that stopped taking the hints mustn't stop dictation: the same request without them. (A field
             // that fails validation is a 422 at ElevenLabs.)
             let result = try await transcribeOnce(wav: wav, options: plain, timeout: timeout)

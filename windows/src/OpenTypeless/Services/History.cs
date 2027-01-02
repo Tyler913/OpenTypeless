@@ -389,8 +389,18 @@ public sealed class DictationTiming
 /// </summary>
 public static class AppDataWrites
 {
-    public static WriteQueue Queue { get; } = new(onFailure: (path, error) =>
-        AppLog.Info("storage", $"couldn't write {Path.GetFileName(path)} ({error.GetType().Name} 0x{error.HResult:X8})"));
+    public static WriteQueue Queue { get; } = new(
+        onFailure: (path, error) =>
+        {
+            AppLog.Info("storage", $"couldn't write {Describe(path, error)}");
+            CantSave?.Invoke();
+        },
+        onRetry: (path, error) => AppLog.Debug("storage", $"trying again to write {Describe(path, error)}"));
+
+    /// <summary>A write was given up, the disk full most likely. Raised on any thread.</summary>
+    public static event Action? CantSave;
+
+    private static string Describe(string path, Exception error) => $"{Path.GetFileName(path)} ({error.GetType().Name} 0x{error.HResult:X8})";
 }
 
 /// <summary>

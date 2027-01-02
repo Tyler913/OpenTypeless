@@ -2154,16 +2154,33 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     /// <summary>The settings as they are to be written, or null when the file is up to date. Guarded by <see cref="_lock"/>.</summary>
     private string? _pendingJson;
     private bool _saveScheduled;
-    /// <summary>Held while writing, so writes happen one at a time, each with the newest settings.</summary>
+    /// <summary>Held while handing a write over, so they go in order, each with the newest settings.</summary>
     private readonly object _writeLock = new();
+    private static readonly WriteQueue Writes = new(onFailure: (path, error) =>
+    {
+        // The next change writes again, and quitting does.
+        AppLog.Info("storage", $"couldn't write {Path.GetFileName(path)} ({error.GetType().Name} 0x{error.HResult:X8})");
+        _gaveUp = true;
+        CantSave?.Invoke();
+    });
+    private static volatile bool _gaveUp;
+
+    /// <summary>The settings couldn't be written, however often it was tried. Raised on any thread.</summary>
+    public static event Action? CantSave;
 
     /// <summary>Writes any change not yet saved, now, on the calling thread. Called when the app quits.</summary>
     public void Flush()
     {
         CommitPendingRemovals();
         // A key Credential Manager refused, or that waited for the saved ones to be read: the last chance.
-        lock (_lock) SaveKeys();
+        lock (_lock)
+        {
+            SaveKeys();
+            if (_gaveUp && _writable) _pendingJson ??= _store.ToJsonString(FileJson);
+            _gaveUp = false;
+        }
         WritePending();
+        Writes.Flush();
     }
 
     private void WritePending()
@@ -2178,16 +2195,9 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                 _saveScheduled = false;
             }
             if (json == null) return;
-            try
-            {
-                // Flushed to disk before it replaces the old file, so a power cut can't leave a file of zeros.
-                SafeFile.WriteAllText(_path, json);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Best effort: the next change writes again.
-                AppLog.Debug("settings", $"can't save {_path}: {e.Message}");
-            }
+            // Flushed to disk before it replaces the old file, so a power cut can't leave a file of zeros; a few more tries
+            // when it can't be written now.
+            Writes.Enqueue(_path, System.Text.Encoding.UTF8.GetBytes(json));
         }
     }
 

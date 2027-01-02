@@ -307,6 +307,8 @@ public sealed partial class SessionController
         _editWatcher.OnEdit = (inserted, edited) => StyleLearner.Shared.RecordEdit(inserted, edited);
         StyleLearner.Shared.ModelInfoFor = model => _modelInfo.GetValueOrDefault(model);
         StyleLearner.Shared.OnSpendReminder = reminder => Hud.ShowWhenFree(new HudPhase.Spending(reminder), 4);
+        AppDataWrites.CantSave += TellCantSave;
+        AppSettings.CantSave += TellCantSave;
         _recorder.OnFailure = error => _dispatcher.TryEnqueue(() =>
         {
             // The recorder has stopped: a warm microphone is opened again once idle (or by the next dictation).
@@ -329,6 +331,16 @@ public sealed partial class SessionController
         // conversation ends with it (WO-96).
         AskCard.Closed += () => _askConversation = AskConversation.After(AskConversation.Outcome.CardClosed, _askConversation);
     }
+
+    private bool _toldCantSave;
+
+    /// <summary>What's said and set stays only until the app quits, as long as the disk is full: said once, not for every file. Any thread.</summary>
+    private void TellCantSave() => _dispatcher.TryEnqueue(() =>
+    {
+        if (_toldCantSave) return;
+        _toldCantSave = true;
+        Hud.ShowWhenFree(new HudPhase.Error(L("无法保存到磁盘，请检查剩余空间。", "Can't save to the disk. Check its free space.")), 4);
+    });
 
     private string? ChosenDeviceId => _settings.MicrophoneId.Length == 0 ? null : _settings.MicrophoneId;
 

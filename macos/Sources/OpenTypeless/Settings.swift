@@ -563,12 +563,14 @@ final class AppSettings: ObservableObject {
     /// Reads and saves the keys again, until both work: called at launch, and after a change that couldn't be saved.
     func retryKeys() {
         guard unsavedKeys != nil, keysRetry == nil else { return }
-        keysRetry = Task { [weak self] in
+        keysRetry = Task { @MainActor [weak self] in
             var tries = 0
             while let self, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(LateRead.delay(after: tries)))
                 tries += 1
                 if self.saveKeys() { break }
+                // Not a moment's trouble any more, and a key would be lost.
+                if tries == 3, self.unsavedKeys?.isEmpty == false { AppDataWrites.onCantSave?() }
             }
             self?.keysRetry = nil
         }

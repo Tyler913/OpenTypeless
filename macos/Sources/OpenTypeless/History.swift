@@ -300,10 +300,22 @@ enum HistoryRetention: String, CaseIterable, Identifiable {
 /// Writes History's records and the usage ledger off the main thread (docs/DESIGN.md §Persistence). Flushed at quit,
 /// after the session has saved what it was doing (see `AppDelegate.applicationWillTerminate`).
 enum AppDataWrites {
-    static let queue = WriteQueue(label: "OpenTypeless.AppDataWrites", onFailure: { url, error in
-        let failure = error as NSError
-        AppLog.info("storage", "couldn't write \(url.lastPathComponent) (\(failure.domain) \(failure.code))")
+    static let queue = WriteQueue(label: "OpenTypeless.AppDataWrites", onRetry: { url, error in
+        AppLog.info("storage", "trying again to write \(describe(url, error))")
+    }, onFailure: { url, error in
+        AppLog.info("storage", "couldn't write \(describe(url, error))")
+        // Its folder was deleted meanwhile: nothing was to be kept.
+        guard (error as? CocoaError)?.code != .fileNoSuchFile else { return }
+        Task { @MainActor in onCantSave?() }
     })
+
+    /// A write was given up, the disk full most likely.
+    @MainActor static var onCantSave: (() -> Void)?
+
+    private static func describe(_ url: URL, _ error: Error) -> String {
+        let failure = error as NSError
+        return "\(url.lastPathComponent) (\(failure.domain) \(failure.code))"
+    }
 }
 
 /// Where History's deleted dictations wait while their Undo lasts (WO-69, see `HistoryTrash`): `Trash` beside

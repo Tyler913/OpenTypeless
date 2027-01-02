@@ -4004,6 +4004,15 @@
     "fr": "Espace disque insuffisant.",
     "de": "Nicht genügend Speicherplatz auf dem Datenträger."
   },
+  "Can't save to the disk. Check its free space.": {
+    "ja": "ディスクに保存できません。空き容量を確認してください。",
+    "ko": "디스크에 저장할 수 없습니다. 남은 공간을 확인하세요.",
+    "es": "No se puede guardar en el disco. Comprueba el espacio libre.",
+    "pt": "Não é possível salvar no disco. Verifique o espaço livre.",
+    "ru": "Не удаётся сохранить на диск. Проверьте свободное место.",
+    "fr": "Impossible d’enregistrer sur le disque. Vérifiez l’espace libre.",
+    "de": "Auf dem Datenträger kann nicht gespeichert werden. Prüfe den freien Speicherplatz."
+  },
   "That location is read-only. Try another folder.": {
     "ja": "この場所は読み取り専用です。別のフォルダを試してください。",
     "ko": "이 위치는 읽기 전용입니다. 다른 폴더를 사용해 보세요.",

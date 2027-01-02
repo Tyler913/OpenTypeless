@@ -271,6 +271,11 @@ final class SessionController: ObservableObject {
         StyleLearner.shared.onSpendReminder = { [weak self] reminder in
             self?.hud.showWhenFree(.spending(reminder), autoHideAfter: 4)
         }
+        // What's said and set stays only until the app quits, as long as the disk is full: said once, not for every file.
+        AppDataWrites.onCantSave = { [weak self] in
+            AppDataWrites.onCantSave = nil
+            self?.hud.showWhenFree(.error(L("无法保存到磁盘，请检查剩余空间。", "Can't save to the disk. Check its free space.")), autoHideAfter: 4)
+        }
         // The capsule's buttons: ✕ (and ■ while processing) is Esc for what the capsule shows, ↑ is letting go of the key.
         hud.model.onCancel = { [weak self] in self?.capsuleCancelled() }
         hud.model.onFinish = { [weak self] in self?.finishPressed() }

@@ -178,9 +178,9 @@ public sealed class TrayIcon : IDisposable
             Locked?.Invoke("going to sleep");
             Suspending?.Invoke();
         }
-        // WM_ENDSESSION: Windows is signing out or shutting down and ends the app; that's a normal quit, not a crash. History
-        // and the usage ledger still waiting are written first (two seconds at most).
-        if (msg == 0x0016 && wParam != 0) { Services.StallWatch.Shared.Stop(); Services.AppDataWrites.Queue.Flush(); Services.AppLog.Quit("session ended"); }
+        // WM_ENDSESSION: Windows is signing out or shutting down and ends the app; that's a normal quit, not a crash. History,
+        // the usage ledger and the settings still waiting are written first (two seconds at most for each file's queue).
+        if (msg == 0x0016 && wParam != 0) { Services.StallWatch.Shared.Stop(); Services.AppDataWrites.Queue.Flush(); Services.AppSettings.Shared.Flush(); Services.AppLog.Quit("session ended"); }
         if (Input.TextInserter.HandleClipboardMessage(hwnd, msg, wParam)) return 0;
         if (msg is WM_SETTINGCHANGE or WM_DPICHANGED or WM_DISPLAYCHANGE)
         {

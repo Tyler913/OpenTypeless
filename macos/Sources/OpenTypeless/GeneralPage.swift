@@ -177,7 +177,10 @@ struct GeneralPage: View {
                             "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with AirPods). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality."),
                     isOn: $settings.keepMicrophoneWarm)
         }
-        .onChange(of: settings.microphoneUID) {
+        .onChange(of: settings.microphoneUID) { before, chosen in
+            // The one chosen until now too: it may be from before these were remembered.
+            settings.recentMicrophones = MicrophoneChoice.remembering(
+                chosen, in: MicrophoneChoice.remembering(before, in: settings.recentMicrophones))
             if tester.isRunning { tester.start(deviceUID: selectedMicrophoneUID) }
         }
     }
@@ -262,6 +265,12 @@ struct GeneralPage: View {
                 : nil
         }
         guard let chosen = microphones.first(where: { $0.uid == settings.microphoneUID }) else {
+            if let uid = MicrophoneChoice.pick(chosen: settings.microphoneUID, recent: settings.recentMicrophones,
+                                               isConnected: { uid in microphones.contains { $0.uid == uid } }),
+               let standIn = microphones.first(where: { $0.uid == uid }) {
+                return L("选中的麦克风没有连接，暂时使用“\(standIn.name)”。",
+                         "The chosen microphone isn't connected, so “\(standIn.name)” is used until it's back.")
+            }
             return L("选中的麦克风没有连接，暂时使用系统默认输入。", "The chosen microphone isn't connected, so the system default is used until it's back.")
         }
         return chosen.isVirtual

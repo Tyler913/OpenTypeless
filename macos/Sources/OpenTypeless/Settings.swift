@@ -76,6 +76,12 @@ final class AppSettings: ObservableObject {
     @AppStorage("autoCheckUpdates") var autoCheckUpdates: Bool = true
     /// The microphone to record from, by CoreAudio UID; "" follows the system default input.
     @AppStorage("microphone") var microphoneUID: String = ""
+    /// The microphones chosen by hand, newest first: while the chosen one isn't connected, the newest of these that is
+    /// stands in for it (see `MicrophoneChoice`). This Mac's own, never in a settings file.
+    var recentMicrophones: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "recentMicrophones") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "recentMicrophones") }
+    }
     /// Keep the microphone running between dictations, so recording starts at once with the moment before the key.
     @AppStorage("keepMicrophoneWarm") var keepMicrophoneWarm: Bool = false
     /// Show what's being said above the capsule while recording, recognised on this Mac (see LivePreview).

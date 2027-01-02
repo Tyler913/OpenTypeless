@@ -92,12 +92,12 @@ public class CaptureTests
     public void OutputChangesReadWhatOlderVersionsWrote()
     {
         Assert.Empty(OutputChanges.Parse(""));
-        Assert.Equal([new OutputChange("{0.0.0.00000000}.{a}")], OutputChanges.Parse("{0.0.0.00000000}.{a}"));
-        Assert.Equal([new OutputChange("{a}", 0.8f, 0.24f)], OutputChanges.Parse("lower\r\n{a}\r\n0.8\r\n0.24\r\n"));
+        Assert.Equal(new[] { new OutputChange("{0.0.0.00000000}.{a}") }, OutputChanges.Parse("{0.0.0.00000000}.{a}"));
+        Assert.Equal(new[] { new OutputChange("{a}", 0.8f, 0.24f) }, OutputChanges.Parse("lower\r\n{a}\r\n0.8\r\n0.24\r\n"));
         Assert.Empty(OutputChanges.Parse("lower\r\n{a}\r\nloud\r\n0.24\r\n"));
         // And one change is written as they read it.
-        Assert.Equal("{a}", OutputChanges.Format([new OutputChange("{a}")]));
-        Assert.Equal("lower\n{a}\n0.8\n0.24", OutputChanges.Format([new OutputChange("{a}", 0.8f, 0.24f)]));
+        Assert.Equal("{a}", OutputChanges.Format(new[] { new OutputChange("{a}") }));
+        Assert.Equal("lower\n{a}\n0.8\n0.24", OutputChanges.Format(new[] { new OutputChange("{a}", 0.8f, 0.24f) }));
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class CaptureTests
             }
             await writer.CloseLater();
             Assert.Null(writer.Failure);
-            Assert.Equal(samples, Wav.DecodeSamples(File.ReadAllBytes(path)));
+            Assert.Equal(samples, Wav.DecodeSamples(File.ReadAllBytes(path))!);
         }
         finally
         {

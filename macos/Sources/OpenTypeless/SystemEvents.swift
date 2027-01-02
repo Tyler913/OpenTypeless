@@ -2,7 +2,7 @@ import AppKit
 
 /// Writes the Mac's sleep, wake, screen lock and unlock, and fast user switching into the log (docs/DESIGN.md
 /// §Diagnostics): a hang or a dead hotkey right after a wake is a pattern worth seeing. One line each, the event's name
-/// only. The hotkey's tap is checked again after a wake or an unlock (`HotkeyMonitor.checkTap`), since macOS may have
+/// only (what a lock or a switched user does to a dictation is `SessionController.systemLocked`'s). The hotkey's tap is checked again after a wake or an unlock (`HotkeyMonitor.checkTap`), since macOS may have
 /// turned it off meanwhile without telling it.
 @MainActor
 enum SystemEvents {

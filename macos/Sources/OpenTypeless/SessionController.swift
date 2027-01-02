@@ -7,7 +7,8 @@ private final class SampleCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
     func add(_ n: Int) { lock.withLock { count += n } }
-    var seconds: Double { lock.withLock { AudioFormat.seconds(forSampleCount: count) } }
+    var samples: Int { lock.withLock { count } }
+    var seconds: Double { AudioFormat.seconds(forSampleCount: samples) }
 }
 
 private extension PolishFallback {
@@ -87,7 +88,10 @@ final class SessionController: ObservableObject {
     /// which one is current, and whether its text is pasted (see `DictationSession`).
     private var session = DictationSession() {
         didSet {
-            if state != session.phase { state = session.phase }
+            if state != session.phase {
+                state = session.phase
+                keepAwake.follow(state)
+            }
             let run = session.digitRun
             if run != digitRun {
                 digitRun = run
@@ -188,6 +192,12 @@ final class SessionController: ObservableObject {
     private let preconnector = Preconnector()
     /// Silences the speakers while recording, when that's switched on.
     private let outputMute = OutputMute()
+    private let keepAwake = KeepAwake()
+    /// When the running recording began, for what the microphone should have delivered since (see `CaptureWatch.summary`).
+    private var captureBegan: TimeInterval = 0
+    /// Why a recording's text may not be all that was said (the microphone went away, or dropped some of it), and which
+    /// recording's: said with its text, or after it, since the capsule goes on to the next phase at once.
+    private var interruption: (recordID: String, message: String)?
     /// A clean-up started before the key was released, on the transcript a speculative tail gave.
     private var speculativePolish: SpeculativePolish?
     /// A mode's request started before the key was released (WO-144), on the transcript a speculative tail gave.
@@ -296,7 +306,10 @@ final class SessionController: ObservableObject {
         // A warm recorder that fell back to the default input when the chosen one went away goes back to it once it's
         // plugged in again (the engine only follows the default on its own).
         Microphones.observeDeviceList { [weak self] in
-            MainActor.assumeIsolated { self?.updateWarmMicrophone() }
+            MainActor.assumeIsolated {
+                self?.updateWarmMicrophone()
+                self?.outputMute.devicesChanged()
+            }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil,
                                                           queue: .main) { [weak self] _ in
@@ -320,8 +333,31 @@ final class SessionController: ObservableObject {
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil,
                                                           queue: .main) { [weak self] _ in
-            // Waking to the login screen is unlocked later, by the notification above.
-            MainActor.assumeIsolated { if !SessionController.screenIsLocked { self?.systemUnlocked() } }
+            // Waking to the login screen is unlocked later, by the notification above; behind another user's session, by
+            // the one below.
+            MainActor.assumeIsolated {
+                if !SessionController.screenIsLocked, SessionController.isOnConsole { self?.systemUnlocked() }
+            }
+        }
+        // Another user's session in front (fast user switching) is as good as the lock screen, which macOS needn't show or
+        // tell of then: no microphone stays open behind it. Together with the lock's own notices it's the same lock twice.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil,
+                                                          queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.systemLocked("another user's session") }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil,
+                                                          queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sessionBack() }
+        }
+    }
+
+    /// This user's session is back on the screen. Its lock screen, if it still shows, is unlocked later, with a notice of
+    /// its own; looked at again a moment later, in case it was only just going and macOS says nothing of it.
+    private func sessionBack() {
+        guard SessionController.screenIsLocked else { return systemUnlocked() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard !SessionController.screenIsLocked, SessionController.isOnConsole else { return }
+            self?.systemUnlocked()
         }
     }
 
@@ -337,11 +373,16 @@ final class SessionController: ObservableObject {
     func updateWarmMicrophone() {
         guard state == .idle else { return }
         if settings.keepMicrophoneWarm, Permissions.microphoneGranted, !isLocked {
-            // Running on the right input, or on the default because the chosen one is still disconnected.
+            // Running on the right input, or on what stands in for the chosen one while that's disconnected.
             if recorder.isRecording, openDeviceUID == chosenDeviceUID,
-               recorder.isOnChosenDevice || chosenDeviceUID.flatMap(Microphones.deviceID(uid:)) == nil { return }
+               recorder.isOnChosenDevice
+                || recorder.openedDeviceUID == Microphones.connected(chosen: chosenDeviceUID, standIns: settings.recentMicrophones)?.uid {
+                return
+            }
             recorder.stop()
             recorder.deviceUID = chosenDeviceUID
+            recorder.standInUIDs = settings.recentMicrophones
+            sink.end()
             do {
                 try recorder.start()
                 openDeviceUID = chosenDeviceUID
@@ -804,6 +845,11 @@ final class SessionController: ObservableObject {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
     }
 
+    /// Whether this user's session is the one on the screen (see fast user switching in `init`).
+    static var isOnConsole: Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["kCGSSessionOnConsoleKey"] as? Bool ?? true
+    }
+
     func escapePressed() {
         switch escapeTarget {
         case .askCard:
@@ -876,8 +922,7 @@ final class SessionController: ObservableObject {
     /// (no clean-up), so the text is in History for a day, where it can also be re-transcribed.
     private func keepCancelledRecording() {
         guard state == .recording, var record, let pipeline else { return }
-        stopCapture()
-        playSound("Pop")
+        stopCapture(stopped: { [weak self] in self?.playSound("Pop") })
         record.duration = counter.seconds
         record.status = .cancelled
         history.update(record)
@@ -985,7 +1030,7 @@ final class SessionController: ObservableObject {
 
         let writer: WAVFileWriter
         do {
-            writer = try WAVFileWriter(url: record.audioURL)
+            writer = try WAVFileWriter(url: record.audioURL, appendsLater: true)
         } catch {
             // Otherwise the record stays "recording" and turns into a failed entry with no audio at the next launch.
             history.delete(record)
@@ -1068,8 +1113,10 @@ final class SessionController: ObservableObject {
             }
         }
         preRollSeconds = AudioFormat.seconds(forSampleCount: preRoll)
+        interruption = nil
         if !recorder.isRecording {
             recorder.deviceUID = chosenDeviceUID
+            recorder.standInUIDs = settings.recentMicrophones
             do {
                 try recorder.start()
                 openDeviceUID = chosenDeviceUID
@@ -1083,6 +1130,9 @@ final class SessionController: ObservableObject {
                 return
             }
         }
+
+        captureBegan = ProcessInfo.processInfo.systemUptime
+        recorder.beginWatch()
 
         self.record = record
         self.writer = writer
@@ -1311,23 +1361,46 @@ final class SessionController: ObservableObject {
     /// `audioEnded` is called as soon as the last of the audio is in, before anything that takes a moment (WO-208): the
     /// release's, which sends the last chunk then. True when the recording goes on to be processed, so that nobody deletes
     /// its file right away: it's closed without waiting for the disk.
-    private func stopCapture(audioEnded: (() -> Bool)? = nil) {
+    ///
+    /// `stopped` is called once the microphone is off and the other apps' sound is back, for the stop sound: at once with a
+    /// warm one, otherwise when its engine has stopped, which nothing here waits for (see `AudioRecorder.stop(then:)`)
+    /// unless the app is quitting (`waits`).
+    private func stopCapture(waits: Bool = false, audioEnded: (() -> Bool)? = nil, stopped: (() -> Void)? = nil) {
         maxDurationTimer?.invalidate()
         maxDurationTimer = nil
         silenceWatch = nil
         hud.model.showFinishing(nil)
         warmTimer?.invalidate()
         warmTimer = nil
-        // Stopping delivers what the recorder still holds, so a cold recorder stops first. After `end` nothing
-        // reaches the writer; a warm recorder goes back to filling the pre-roll.
-        if !settings.keepMicrophoneWarm {
-            recorder.stop()
-            openDeviceUID = nil
-        }
-        sink.end()
+        // Nothing reaches the writer after `end`. Stopping the recorder first would bring nothing more: it drops what the
+        // engine still holds (unlike Windows', which hands it over), and a cold one can take a second to stop. A warm
+        // recorder goes back to filling the pre-roll.
+        let warm = settings.keepMicrophoneWarm
+        sink.end(keepsPreRoll: warm)
+        let recorded = ProcessInfo.processInfo.systemUptime - captureBegan
         let goesOn = audioEnded?() ?? false
-        // Before the stop sound, which would be lowered or muted too.
-        outputMute.restore()
+        let samples = max(0, counter.samples - AudioFormat.sampleCount(forSeconds: preRollSeconds))
+        AppLog.info("audio", "captured " + CaptureWatch.summary(samples: samples, elapsed: recorded))
+        if recorder.endWatch(), interruption == nil, let record {
+            interruption = (record.id, L("麦克风漏掉了一部分声音，文字可能不完整",
+                                         "The microphone dropped some of the audio — the text may be incomplete"))
+        }
+        let off = { [weak self] in
+            // Before the stop sound, which would be lowered or muted too.
+            self?.outputMute.restore()
+            stopped?()
+        }
+        if warm {
+            off()
+        } else {
+            openDeviceUID = nil
+            if waits {
+                recorder.stop()
+                off()
+            } else {
+                recorder.stop(then: off)
+            }
+        }
         preview?.stop()
         preview = nil
         modelWatch?.cancel()
@@ -1360,15 +1433,18 @@ final class SessionController: ObservableObject {
         guard state == .recording, var record, let pipeline, let dictation = dictationSettings else { return }
         record.duration = counter.seconds
         if DictationSession.isAccidental(recordedSeconds: record.duration - preRollSeconds) {
-            stopCapture()
-            playSound("Pop")
+            stopCapture(stopped: { [weak self] in self?.playSound("Pop") })
             note(String(format: "discarded — only %.2fs of audio", record.duration))
             AppLog.info("session", String(format: "discard %@, %.2fs", record.id, record.duration))
             // Accidental tap.
             pipeline.cancel()
             history.delete(record)
             reset()
-            hud.show(.hidden)
+            if let message = takeInterruption(of: record.id) {
+                hud.show(.error(message), autoHideAfter: 3)
+            } else {
+                hud.show(.hidden)
+            }
             return
         }
 
@@ -1412,14 +1488,22 @@ final class SessionController: ObservableObject {
             self.stopCapture(audioEnded: {
                 pipeline.endRecording()
                 return true
-            })
-            self.playSound("Pop")
+            }, stopped: { [weak self] in self?.playSound("Pop") })
             var record = released
             record.duration = self.counter.seconds
             self.record = record
             await self.process(record: record, pipeline: pipeline, generation: generation, dictation: dictation)
             self.failIfUnfinished(record.id, generation: generation)
+            // Not said with the text: after whatever the capsule says instead (an answer, a failure, another notice).
+            if let message = self.takeInterruption(of: record.id) { self.hud.showWhenFree(.error(message), autoHideAfter: 3) }
         }
+    }
+
+    /// Why `recordID`'s recording isn't all that was said, once; nil when it is.
+    private func takeInterruption(of recordID: String) -> String? {
+        guard let interruption, interruption.recordID == recordID else { return nil }
+        self.interruption = nil
+        return interruption.message
     }
 
     /// Every way through `process` ends the run (the text delivered, an error shown) or finds it cancelled. One still
@@ -1830,6 +1914,7 @@ final class SessionController: ObservableObject {
         // Taken now: once the text is in, the next dictation may already be collecting its own.
         let discarded = takeDiscardedPolishes() + (setAside.map { [$0] } ?? [])
         if isCurrent(generation) {
+            if notice == nil { notice = takeInterruption(of: record.id) }
             hud.model.bar.reach(.delivered)
             let transcription = record.timing?.transcription ?? 0
             record.timing?.delivered = transcription + ProcessInfo.processInfo.systemUptime - begun
@@ -2759,6 +2844,8 @@ final class SessionController: ObservableObject {
         case .notPasted:
             let saved = saveToScratchpad(text, after: .notPasted)
             finish(showing: saved ? .savedToScratchpad : .copied, hideAfter: saved ? 2.2 : 1.6)
+            // Where the text is comes first here, then what's to know about it.
+            if let notice { hud.showWhenFree(.error(notice), autoHideAfter: 3) }
             return "failed"
         case .skipped:
             // The screen locked or another app came to the front just as ⌘V was due.
@@ -3680,6 +3767,7 @@ final class SessionController: ObservableObject {
         pipeline?.cancel()
         // Also right after the key was released, while the last of the audio is still coming in: no waiting for it.
         if isCapturing { stopCapture() }
+        interruption = nil
         if wasRecording {
             if var recording = record {
                 // The entry goes, but what its requests cost was billed all the same (segments transcribed while the
@@ -3718,7 +3806,7 @@ final class SessionController: ObservableObject {
         guard isCapturing, var record else { return }
         processingTask?.cancel()
         pipeline?.cancel()
-        stopCapture()
+        stopCapture(waits: true)
         record.duration = counter.seconds
         // A retry reuses the segments already transcribed.
         if let pipeline {
@@ -3736,8 +3824,9 @@ final class SessionController: ObservableObject {
     private func abort(message: String) {
         let effects = session.finishRequested()
         guard !effects.isEmpty else { return }
-        // Keep whatever was captured: process it rather than throwing it away.
-        hud.show(.error(message), autoHideAfter: 2)
+        // Keep whatever was captured: process it rather than throwing it away. The capsule says why it ended once the text
+        // is in: now, it would go on to "working" at once.
+        if let record { interruption = (record.id, message) }
         carryOut(effects)
     }
 

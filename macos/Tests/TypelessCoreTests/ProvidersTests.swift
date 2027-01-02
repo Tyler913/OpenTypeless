@@ -170,6 +170,22 @@ final class MockProviders: URLProtocol {
         }
     }
 
+    @Test func aNameItsProviderDroppedIsAskedForByTheNewOne() throws {
+        let object = try #require(JSONSerialization.jsonObject(with: caseFile()) as? [String: Any])
+        let cases = try #require(object["asksFor"] as? [[String: String]])
+        #expect(cases.count >= 6)
+        for c in cases {
+            let id = try #require(ProviderID(rawValue: c["provider"] ?? ""))
+            let base = try #require(URL(string: c["baseURL"] ?? id.defaultBaseURL))
+            let asking = APIClient(endpoint: ProviderEndpoint(id: id, baseURL: base, apiKey: "k"))
+            let model = try #require(c["model"])
+            for optional in [true, false] {
+                let body = asking.polishBody(transcript: "x", options: PolishOptions(model: model), includeOptional: optional)
+                #expect(body["model"] as? String == c["asks"], "\(id) \(model)")
+            }
+        }
+    }
+
     @Test func anthropicAlwaysGetsALimitAndNoTemperature() {
         let full = client(.anthropic).polishBody(transcript: "hello", options: PolishOptions(model: "claude-haiku-5-5"), includeOptional: true)
         #expect(full["temperature"] == nil && full["max_tokens"] as? Int == 1024 && full["stream_options"] != nil)

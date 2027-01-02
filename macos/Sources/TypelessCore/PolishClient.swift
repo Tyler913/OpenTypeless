@@ -121,8 +121,8 @@ public enum ReasoningConfig {
             // Gemini 3 can't stop thinking: the lowest level each takes ("minimal" only on Flash-Lite; 2.5 Flash stops).
             if model.hasPrefix("gemini-2.5-flash") { return ["reasoning_effort": "none"] }
             return ["reasoning_effort": model.contains("flash-lite") ? "minimal" : "low"]
-        case .anthropic, .volcengine:
-            // Claude 5 and Doubao Seed think unless told not to.
+        case .deepseek, .anthropic, .volcengine:
+            // DeepSeek's models, Claude 5 and Doubao Seed think unless told not to.
             return ["thinking": ["type": "disabled"]]
         case .zhipu:
             // GLM 5.3 can't stop thinking, and turns the field down.
@@ -141,7 +141,7 @@ public enum ReasoningConfig {
             return model.hasPrefix("kimi-k2") && !model.contains("code") ? ["thinking": ["type": "disabled"]] : [:]
         case .ollama:
             return ["reasoning_effort": "none"]
-        case .openrouter, .openai, .groq, .siliconflow, .deepseek, .deepgram, .elevenlabs, .lmstudio, .custom:
+        case .openrouter, .openai, .groq, .siliconflow, .deepgram, .elevenlabs, .lmstudio, .custom:
             return [:]
         }
     }
@@ -263,7 +263,7 @@ extension APIClient {
     func polishBody(transcript: String, options: PolishOptions, includeOptional: Bool) -> [String: Any] {
         let messages = Self.polishMessages(transcript: transcript, options: options)
         var body: [String: Any] = [
-            "model": options.model,
+            "model": endpoint.chatModel(named: options.model),
             "stream": true,
             "messages": [["role": "system", "content": messages[0]]]
                 + Self.earlierMessages(options)

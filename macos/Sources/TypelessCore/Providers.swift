@@ -142,7 +142,7 @@ public enum ProviderID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .openai: return "gpt-5.6-luna"
         case .groq: return "openai/gpt-oss-120b"
         case .siliconflow: return "Qwen/Qwen2.5-7B-Instruct"
-        case .deepseek: return "deepseek-chat"
+        case .deepseek: return "deepseek-flash"
         case .gemini: return "gemini-3.8-flash"
         case .anthropic: return "claude-haiku-5-5"
         case .mistral: return "mistral-small-latest"
@@ -266,8 +266,8 @@ public enum ProviderID: String, CaseIterable, Identifiable, Codable, Sendable {
     /// Whether the clean-up switches the model's reasoning off or to its minimum (see `ReasoningConfig.direct`).
     public var minimisesReasoning: Bool {
         switch self {
-        case .openrouter, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot, .volcengine, .ollama: return true
-        case .openai, .groq, .siliconflow, .deepseek, .deepgram, .elevenlabs, .lmstudio, .custom: return false
+        case .openrouter, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot, .volcengine, .ollama: return true
+        case .openai, .groq, .siliconflow, .deepgram, .elevenlabs, .lmstudio, .custom: return false
         }
     }
 }
@@ -281,6 +281,17 @@ public struct ProviderEndpoint: Sendable, Equatable {
         self.id = id
         self.baseURL = baseURL
         self.apiKey = apiKey
+    }
+
+    /// The name to ask for a chat model by. A name its provider has dropped for another, which an earlier version saved as its
+    /// default, would only be turned down. At the provider's own address only: another server may still go by the old name.
+    public func chatModel(named model: String) -> String {
+        let name = model.trimmingCharacters(in: .whitespaces).lowercased()
+        // DeepSeek dropped both on 2026-07-24; they were its Flash model with thinking off and on.
+        if id == .deepseek, baseURL.host?.lowercased() == "api.deepseek.com", ["deepseek-chat", "deepseek-reasoner"].contains(name) {
+            return ProviderID.deepseek.defaultChatModel
+        }
+        return model
     }
 
     /// Convenience used by tests and the CLI.

@@ -146,8 +146,8 @@ public static class ReasoningConfig
                 // Gemini 3 can't stop thinking: the lowest level each takes ("minimal" only on Flash-Lite; 2.5 Flash stops).
                 if (model.StartsWith("gemini-2.5-flash", StringComparison.Ordinal)) return Effort("none");
                 return Effort(model.Contains("flash-lite", StringComparison.Ordinal) ? "minimal" : "low");
-            case ProviderId.Anthropic or ProviderId.Volcengine:
-                // Claude 5 and Doubao Seed think unless told not to.
+            case ProviderId.DeepSeek or ProviderId.Anthropic or ProviderId.Volcengine:
+                // DeepSeek's models, Claude 5 and Doubao Seed think unless told not to.
                 return NoThinking();
             case ProviderId.Zhipu:
                 // GLM 5.3 can't stop thinking, and turns the field down.
@@ -318,7 +318,7 @@ public sealed partial class ApiClient
         var messages = PolishMessages(transcript, options);
         var body = new JsonObject
         {
-            ["model"] = options.Model,
+            ["model"] = Endpoint.ChatModel(options.Model),
             ["stream"] = true,
             ["messages"] = new JsonArray(
                 [new JsonObject { ["role"] = "system", ["content"] = messages[0] },

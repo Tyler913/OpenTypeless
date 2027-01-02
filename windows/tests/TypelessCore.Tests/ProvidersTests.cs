@@ -138,6 +138,22 @@ public class ProvidersTests
     }
 
     [Fact]
+    public void ANameItsProviderDroppedIsAskedForByTheNewOne()
+    {
+        foreach (var node in Cases()["asksFor"]!.AsArray())
+        {
+            var id = ProviderIdExtensions.Parse((string)node!["provider"]!)!.Value;
+            var address = (string?)node["baseURL"] ?? id.DefaultBaseUrl();
+            var asking = new ApiClient(new ProviderEndpoint(id, new Uri(address), "k"));
+            foreach (var optional in new[] { true, false })
+            {
+                var body = asking.PolishBody("x", new PolishOptions((string)node["model"]!), includeOptional: optional);
+                Assert.Equal((string)node["asks"]!, (string)body["model"]!);
+            }
+        }
+    }
+
+    [Fact]
     public void AnthropicAlwaysGetsALimitAndNoTemperature()
     {
         var full = Client(ProviderId.Anthropic).PolishBody("hello", new PolishOptions("claude-haiku-5-5"), includeOptional: true);

@@ -921,7 +921,7 @@ private struct BandButton: View {
     }
 }
 
-/// The head's mark: the brand's voice bars and caret (`VoiceBars`) in a pale circle. At rest all ink; while
+/// The head's mark: the brand's voice bars and text cursor (`VoiceBars`) in a pale circle. At rest all ink; while
 /// recording the bars are amber and breathe; while processing the caret is crimson and a crimson arc turns round the
 /// circle once every 1.2 s. With Reduce Motion nothing moves: the bars stay still and the arc stands at 30 %.
 private struct StatusMark: View {

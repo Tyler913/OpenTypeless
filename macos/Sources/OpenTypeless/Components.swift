@@ -15,7 +15,7 @@ import TypelessCore
 
 /// The page hues (`Hue`): one colour per settings page, the same in Light and Dark mode. They mark the navigation, a
 /// page's masthead tile and Home's mode tiles (as a glyph tint), nowhere else; amber, crimson and the warning yellow stay
-/// the only state colours. Home has no hue: its tile is the app's own (`AppTile`).
+/// the only state colours. Home has no hue: its tile is the app's own (`AppMark`).
 enum PageHue {
     /// The page's hue as 0xRRGGBB; nil for Home.
     static func hex(_ page: SettingsPage) -> UInt32? {
@@ -80,7 +80,7 @@ enum HueTileSize {
 /// A page's hue tile: the hue, a white highlight from 18 % at the top to nothing at the middle, and the page's filled
 /// symbol in white; under Increase Contrast, a 1 pt outline in the text colour. Drawn once per page, size, appearance and
 /// contrast into an `NSImage` (`HueTileImages`), which AppKit keeps per screen scale, so a sidebar of eight tiles costs
-/// eight bitmaps and no layers. Home's tile is the app tile. Hidden from VoiceOver: the page's title says it.
+/// eight bitmaps and no layers. Home's is the app's mark. Hidden from VoiceOver: the page's title says it.
 struct HueTile: View {
     let page: SettingsPage
     @Environment(\.colorScheme) private var scheme
@@ -89,7 +89,7 @@ struct HueTile: View {
     var body: some View {
         Group {
             if PageHue.hex(page) == nil {
-                AppTile(size: HueTileSize.side)
+                AppMark(size: HueTileSize.side)
             } else {
                 Image(nsImage: HueTileImages.image(page: page, dark: scheme == .dark, outlined: contrast == .increased))
             }

@@ -24,7 +24,7 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// The page hues (<see cref="Hue"/>): one colour per settings page, the same in Light and Dark mode. They mark the
 /// navigation and Home's mode tiles (as a glyph tint), nowhere else; amber, crimson and the
-/// warning yellow stay the only state colours. Home has no hue: its tile is the app's own (<see cref="AppTile"/>). In high
+/// warning yellow stay the only state colours. Home has no hue: its tile is the app's own (<see cref="AppMark"/>). In high
 /// contrast the hue gives way to the system's button text colour.
 /// </summary>
 public static class PageHue

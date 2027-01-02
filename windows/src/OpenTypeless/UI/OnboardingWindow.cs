@@ -474,7 +474,7 @@ public sealed class OnboardingWindow : Window
                     Spacing = Space.S,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, TitleTop, 0, 0),
-                    Children = { new AppTile { TileSize = 32, VerticalAlignment = VerticalAlignment.Center }, name },
+                    Children = { new AppMark(32) { VerticalAlignment = VerticalAlignment.Center }, name },
                 },
                 tagline,
             },

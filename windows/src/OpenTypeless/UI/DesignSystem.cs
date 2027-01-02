@@ -1375,97 +1375,109 @@ public static class Ui
 }
 
 /// <summary>
-/// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same
-/// geometry and colours as the app icon (scripts/make_icon.py draws that), in tile units (0…1, y down); the bars and
-/// the caret are all <see cref="Stroke"/> wide and centred on y = 0.5. The tray glyphs draw it too.
+/// The app's mark as a glyph in one colour: three voice bars running into a text cursor, so what you say becomes text at
+/// your cursor. In units of its frame (0…1, y down), the same numbers as macOS' <c>Logo</c>; the bars and the cursor's
+/// stem are all <see cref="Stroke"/> wide and centred on y = 0.5. The tray draws it too. The coloured icon is never
+/// drawn here: it is a picture (<see cref="AppMark"/>).
 /// </summary>
 public static class Logo
 {
     /// <summary>Centre x and height of each voice bar.</summary>
-    public static readonly (double X, double Height)[] Bars = [(0.245, 0.26), (0.395, 0.50), (0.545, 0.34)];
-    public static readonly (double X, double Height) Caret = (0.725, 0.62);
+    public static readonly (double X, double Height)[] Bars = [(0.22, 0.26), (0.37, 0.50), (0.52, 0.34)];
+
+    /// <summary>The text cursor: a stem with a round-ended arm across its top and its bottom.</summary>
+    public static readonly (double X, double Height, double Arm, double ArmHeight) Caret = (0.71, 0.62, 0.25, 0.09);
+
     public const double Stroke = 0.104;
 
-    /// <summary>Two colours, one per part: amber for the voice, crimson for the caret.</summary>
-    public static readonly Color VoiceColor = Color.FromArgb(255, 0xFF, 0xA0, 0x00);
-    public static readonly Color CaretColor = Color.FromArgb(255, 0xE8, 0x17, 0x3F);
-    public static readonly Color TileTop = Color.FromArgb(255, 0x2E, 0x2D, 0x31);
-    public static readonly Color TileBottom = Color.FromArgb(255, 0x16, 0x16, 0x18);
+    /// <summary>Horizontal centre of the whole glyph, bars and cursor.</summary>
+    public static double CenterX => (Bars[0].X - Stroke / 2 + Caret.X + Caret.Arm / 2) / 2;
 
-    /// <summary>Horizontal centre of the whole mark, bars and caret.</summary>
-    public static double CenterX => (Bars[0].X - Stroke / 2 + Caret.X + Stroke / 2) / 2;
-}
-
-/// <summary>The app's tile: the mark on a charcoal tile, the same artwork as the macOS app icon.</summary>
-public sealed class AppTile : UserControl
-{
-    private double _tileSize = 32;
-    public double TileSize
+    /// <summary>The cursor in a frame of <paramref name="size"/>, one outline.</summary>
+    public static Geometry CaretGeometry(double size)
     {
-        get => _tileSize;
-        set { _tileSize = value; Render(); }
-    }
-
-    public AppTile()
-    {
-        Render();
-    }
-
-    private void Render()
-    {
-        var size = _tileSize;
-        var canvas = new Canvas { Width = size, Height = size };
-        foreach (var bar in Logo.Bars)
+        var (top, bottom) = ((0.5 - Caret.Height / 2) * size, (0.5 + Caret.Height / 2) * size);
+        var (left, right) = ((Caret.X - Caret.Arm / 2) * size, (Caret.X + Caret.Arm / 2) * size);
+        var (stemLeft, stemRight) = ((Caret.X - Stroke / 2) * size, (Caret.X + Stroke / 2) * size);
+        var arm = Caret.ArmHeight * size;
+        var end = arm / 2;
+        static Windows.Foundation.Point At(double x, double y) => new(x, y);
+        PathSegment To(double x, double y) => new LineSegment { Point = At(x, y) };
+        PathSegment Round(double x, double y) => new ArcSegment { Point = At(x, y), Size = new Windows.Foundation.Size(end, end), SweepDirection = SweepDirection.Clockwise };
+        return new PathGeometry
         {
-            canvas.Children.Add(Capsule(bar, size, Logo.VoiceColor));
-        }
-        canvas.Children.Add(Capsule(Logo.Caret, size, Logo.CaretColor));
-        Content = new Border
-        {
-            Width = size,
-            Height = size,
-            CornerRadius = new CornerRadius(size * 0.26),
-            // A white hairline inside the edge, lit from above, so the dark tile holds on a dark background.
-            BorderThickness = new Thickness(Math.Max(0.5, size * 0.006)),
-            BorderBrush = new LinearGradientBrush
+            Figures =
             {
-                StartPoint = new Windows.Foundation.Point(0, 0),
-                EndPoint = new Windows.Foundation.Point(0, 1),
-                GradientStops =
+                new PathFigure
                 {
-                    new GradientStop { Color = Color.FromArgb(41, 0xFF, 0xFF, 0xFF), Offset = 0 },
-                    new GradientStop { Color = Color.FromArgb(10, 0xFF, 0xFF, 0xFF), Offset = 1 },
+                    StartPoint = At(left + end, top),
+                    IsClosed = true,
+                    Segments =
+                    {
+                        To(right - end, top), Round(right - end, top + arm), To(stemRight, top + arm),
+                        To(stemRight, bottom - arm), To(right - end, bottom - arm), Round(right - end, bottom),
+                        To(left + end, bottom), Round(left + end, bottom - arm), To(stemLeft, bottom - arm),
+                        To(stemLeft, top + arm), To(left + end, top + arm), Round(left + end, top),
+                    },
                 },
             },
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new Windows.Foundation.Point(0, 0),
-                EndPoint = new Windows.Foundation.Point(0, 1),
-                GradientStops = { new GradientStop { Color = Logo.TileTop, Offset = 0 }, new GradientStop { Color = Logo.TileBottom, Offset = 1 } },
-            },
-            Child = canvas,
         };
-    }
-
-    private static Rectangle Capsule((double X, double Height) item, double size, Color color)
-    {
-        var width = Logo.Stroke * size;
-        var capsule = new Rectangle
-        {
-            Width = width,
-            Height = item.Height * size,
-            RadiusX = width / 2,
-            RadiusY = width / 2,
-            Fill = new SolidColorBrush(color),
-        };
-        Canvas.SetLeft(capsule, (item.X - Logo.Stroke / 2) * size);
-        Canvas.SetTop(capsule, (0.5 - item.Height / 2) * size);
-        return capsule;
     }
 }
 
 /// <summary>
-/// The brand mark on its own, without the tile: the three voice bars and the caret, in TileSize × TileSize. For empty
+/// The app's icon without a plate, beside the app's name: the artwork's own drawing for the pixels it takes on this screen
+/// (<c>Assets/Mark</c>, which <c>scripts/app_marks.py</c> takes out of the icon), so its strokes stay on whole pixels
+/// at every scale, as the taskbar's do.
+/// </summary>
+public sealed class AppMark : UserControl
+{
+    private static readonly int[] Drawings = [16, 20, 24, 32, 40, 48, 64];
+    private readonly Image _image = new() { Stretch = Stretch.Uniform };
+    private readonly double _size;
+    private int _drawing;
+
+    public AppMark(double size)
+    {
+        _size = size;
+        Width = size;
+        Height = size;
+        IsTabStop = false;
+        IsHitTestVisible = false;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Content = _image;
+        Loaded += (_, _) =>
+        {
+            Show();
+            if (XamlRoot is not { } root) return;
+            root.Changed += OnRootChanged;
+            _root = root;
+        };
+        Unloaded += (_, _) =>
+        {
+            if (_root != null) _root.Changed -= OnRootChanged;
+            _root = null;
+        };
+    }
+
+    private XamlRoot? _root;
+
+    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => Show();
+
+    /// <summary>The smallest drawing with a pixel for each of the screen's.</summary>
+    private void Show()
+    {
+        var pixels = _size * (XamlRoot?.RasterizationScale ?? 1);
+        var drawing = Array.Find(Drawings, side => side >= pixels - 0.5);
+        if (drawing == 0) drawing = Drawings[^1];
+        if (drawing == _drawing) return;
+        _drawing = drawing;
+        _image.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri($"ms-appx:///Assets/Mark/{drawing}.png"));
+    }
+}
+
+/// <summary>
+/// The brand's glyph: the three voice bars and the text cursor, in TileSize × TileSize. For empty
 /// states, the tray panel's status and the onboarding's finale. <see cref="Animated"/> plays it once as it loads: the
 /// bars rise one after another, then the caret blinks once. With <see cref="Motion.Reduced"/> it is drawn finished.
 /// </summary>
@@ -1475,7 +1487,7 @@ public sealed class VoiceBars : UserControl
     private Brush? _barBrush;
     private Brush? _caretBrush;
     private readonly List<Rectangle> _bars = [];
-    private Rectangle? _caret;
+    private Microsoft.UI.Xaml.Shapes.Path? _caret;
     private bool _played;
 
     public VoiceBars()
@@ -1508,7 +1520,7 @@ public sealed class VoiceBars : UserControl
             _bars.Add(rectangle);
             canvas.Children.Add(rectangle);
         }
-        _caret = Capsule(Logo.Caret, size, CaretBrush);
+        _caret = new Microsoft.UI.Xaml.Shapes.Path { Data = Logo.CaretGeometry(size), Fill = CaretBrush };
         canvas.Children.Add(_caret);
         Content = canvas;
     }

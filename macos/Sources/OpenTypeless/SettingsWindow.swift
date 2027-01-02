@@ -921,8 +921,17 @@ private struct SidebarFoot: View {
     }
 }
 
-/// A split view whose divider has the sidebar's own colour.
+/// A split view, side by side, whose divider has the sidebar's own colour.
 private final class UnruledSplitView: NSSplitView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        // A split view made by hand stacks its panes; only the one `NSSplitViewController` makes itself is side by side.
+        isVertical = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not from a nib") }
+
     override var dividerColor: NSColor { NSColor(Surface.sidebar) }
 }
 
@@ -1196,7 +1205,11 @@ struct SidebarSearchInput: NSViewRepresentable {
 
         override func becomeFirstResponder() -> Bool {
             let took = super.becomeFirstResponder()
-            if took { onFocus?() }
+            if took {
+                // The window's shared editor paints a white ground of its own while it types, over the search's fill.
+                (currentEditor() as? NSTextView)?.drawsBackground = false
+                onFocus?()
+            }
             return took
         }
     }
@@ -1209,6 +1222,7 @@ struct SidebarSearchInput: NSViewRepresentable {
         field.isBordered = false
         field.isBezeled = false
         field.drawsBackground = false
+        field.backgroundColor = .clear
         field.focusRingType = .none
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true

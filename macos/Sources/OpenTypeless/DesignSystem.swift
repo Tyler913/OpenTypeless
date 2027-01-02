@@ -489,64 +489,96 @@ enum RowMetrics {
     static let sheetVerticalPadding: CGFloat = 8 // metric: row.sheetVerticalPadding
 }
 
-/// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same
-/// geometry and colours as the app icon (`scripts/make_icon.py` draws that), in tile units (0…1, y down).
+/// The app's mark in one colour: three voice bars running into a text cursor, so what you say becomes text at your
+/// cursor. Two drawings of it. The glyph is the bars and the cursor alone (`VoiceBars`, and the menu-bar icon while it
+/// works), in units of its frame (0…1, y down), the same numbers as Windows' `Logo`. The one-colour icon is the artwork's
+/// own (`docs/brand/mark-mono.svg`), for the menu bar at rest. The coloured icon is never drawn here: it is a picture
+/// (`AppMark`).
 enum Logo {
-    /// Centre x and height of each voice bar; the bars and the caret are all `stroke` wide and centred on y = 0.5.
-    static let bars: [(x: CGFloat, height: CGFloat)] = [(0.245, 0.26), (0.395, 0.50), (0.545, 0.34)]
-    static let caret: (x: CGFloat, height: CGFloat) = (0.725, 0.62)
+    /// Centre x and height of each voice bar; the bars and the cursor's stem are all `stroke` wide and centred on y = 0.5.
+    static let bars: [(x: CGFloat, height: CGFloat)] = [(0.22, 0.26), (0.37, 0.50), (0.52, 0.34)]
+    /// The text cursor: a stem with a round-ended arm across its top and its bottom.
+    static let caret: (x: CGFloat, height: CGFloat, arm: CGFloat, armHeight: CGFloat) = (0.71, 0.62, 0.25, 0.09)
     static let stroke: CGFloat = 0.104
 
-    /// Two colours, one per part: amber for the voice, crimson for the caret.
-    static let voiceColor = rgb(0xFFA000)
-    static let caretColor = rgb(0xE8173F)
-    static let tile = LinearGradient(colors: [rgb(0x2E2D31), rgb(0x161618)], startPoint: .top, endPoint: .bottom)
-    /// The white hairline inside the tile's edge, lit from above.
-    static let edge = LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom)
-
-    private static func rgb(_ hex: Int) -> Color {
-        Color(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
-    }
-
-    /// The bars (or the caret) laid out in `rect`, the tile's frame.
-    static func capsules(_ items: [(x: CGFloat, height: CGFloat)], in rect: CGRect) -> [CGRect] {
-        items.map { item in
-            CGRect(x: rect.minX + (item.x - stroke / 2) * rect.width, y: rect.minY + (0.5 - item.height / 2) * rect.height,
-                   width: stroke * rect.width, height: item.height * rect.height)
+    /// The glyph's bars in `rect`, its frame.
+    static func barsPath(_ items: [(x: CGFloat, height: CGFloat)], in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        for item in items {
+            let bar = CGRect(x: rect.minX + (item.x - stroke / 2) * rect.width,
+                             y: rect.minY + (0.5 - item.height / 2) * rect.height,
+                             width: stroke * rect.width, height: item.height * rect.height)
+            path.addRoundedRect(in: bar, cornerWidth: bar.width / 2, cornerHeight: bar.width / 2)
         }
+        return path
     }
 
-    /// The menu-bar icon, a template image: the voice bars at half strength and the caret solid; while recording, the
-    /// whole mark is cut out of a filled disc. `UISnapshots` calls this one; the status item goes by `menuBarImage(state:)`.
+    /// The glyph's cursor in `rect`, one outline, so it can be cut out of a shape as it is.
+    static func caretPath(in rect: CGRect) -> CGPath {
+        cursor(centre: rect.minX + caret.x * rect.width, top: rect.minY + (0.5 - caret.height / 2) * rect.height,
+               bottom: rect.minY + (0.5 + caret.height / 2) * rect.height, stem: stroke * rect.width,
+               arm: caret.arm * rect.width, armHeight: caret.armHeight * rect.height, fillet: 0)
+    }
+
+    /// A text cursor: the stem, an arm with round ends across each of its ends, and a fillet where they meet.
+    private static func cursor(centre x: CGFloat, top: CGFloat, bottom: CGFloat, stem: CGFloat, arm: CGFloat, armHeight: CGFloat,
+                               fillet: CGFloat) -> CGPath {
+        let end = armHeight / 2
+        let (left, right) = (x - arm / 2, x + arm / 2)
+        let (stemLeft, stemRight) = (x - stem / 2, x + stem / 2)
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: left + end, y: top))
+        path.addLine(to: CGPoint(x: right - end, y: top))
+        path.addArc(center: CGPoint(x: right - end, y: top + end), radius: end, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+        path.addArc(tangent1End: CGPoint(x: stemRight, y: top + armHeight), tangent2End: CGPoint(x: stemRight, y: bottom), radius: fillet)
+        path.addArc(tangent1End: CGPoint(x: stemRight, y: bottom - armHeight), tangent2End: CGPoint(x: right, y: bottom - armHeight), radius: fillet)
+        path.addArc(center: CGPoint(x: right - end, y: bottom - end), radius: end, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+        path.addLine(to: CGPoint(x: left + end, y: bottom))
+        path.addArc(center: CGPoint(x: left + end, y: bottom - end), radius: end, startAngle: .pi / 2, endAngle: .pi * 1.5, clockwise: false)
+        path.addArc(tangent1End: CGPoint(x: stemLeft, y: bottom - armHeight), tangent2End: CGPoint(x: stemLeft, y: top), radius: fillet)
+        path.addArc(tangent1End: CGPoint(x: stemLeft, y: top + armHeight), tangent2End: CGPoint(x: left, y: top + armHeight), radius: fillet)
+        path.addArc(center: CGPoint(x: left + end, y: top + end), radius: end, startAngle: .pi / 2, endAngle: .pi * 1.5, clockwise: false)
+        path.closeSubpath()
+        return path
+    }
+
+    /// `UISnapshots` calls this one; the status item goes by `menuBarImage(state:)`.
     static func menuBarImage(recording: Bool) -> NSImage {
         menuBarImage(state: recording ? .recording : .idle)
     }
 
-    /// The status item's three looks, all drawn from the mark (the Windows tray draws the same three, `TrayGlyphs`):
-    /// at rest the mark; recording, the mark cut out of a filled disc; processing, the mark a little smaller inside a
-    /// thin ring.
+    /// The status item's three looks, template images the menu bar tints (the Windows tray draws the same three,
+    /// `TrayGlyphs`). What you speak into changes shape round the same bars and cursor: at rest the icon's key, at half
+    /// strength with the bars cut out of it; recording, a filled disc with the glyph cut out; processing, a ring round
+    /// the glyph.
     static func menuBarImage(state: SessionController.State) -> NSImage {
         let image = NSImage(size: NSSize(width: menuBarSide, height: menuBarSide), flipped: true) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
             switch state {
             case .recording:
-                let path = NSBezierPath(ovalIn: rect.insetBy(dx: 0.5, dy: 0.5))
-                for r in Logo.capsules(Logo.bars + [Logo.caret], in: Logo.frame(centredIn: rect, caretHeight: 9.5)) {
-                    path.appendRoundedRect(r, xRadius: r.width / 2, yRadius: r.width / 2)
-                }
-                path.windingRule = .evenOdd // the capsules don't overlap, so each one is a hole
-                NSColor.black.setFill()
-                path.fill()
+                let frame = Logo.frame(centredIn: rect, caretHeight: 0.54 * rect.height)
+                let path = CGMutablePath()
+                path.addEllipse(in: rect.insetBy(dx: 0.5, dy: 0.5))
+                path.addPath(Logo.barsPath(Logo.bars, in: frame))
+                path.addPath(Logo.caretPath(in: frame))
+                context.addPath(path)
+                context.setFillColor(.black)
+                context.fillPath(using: .evenOdd) // the glyph's strokes don't overlap, so each one is a hole
             case .processing:
-                // The Windows tray's geometry, in fractions of the icon: a ring of radius 0.41 and 0.11 wide, round the
-                // mark with its caret 0.56 of the icon tall.
-                let radius = processingRing.radius * rect.width
-                let ring = NSBezierPath(ovalIn: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: radius * 2, height: radius * 2))
-                ring.lineWidth = processingRing.width * rect.width
-                NSColor.black.setStroke()
-                ring.stroke()
-                drawMark(in: Logo.frame(centredIn: rect, caretHeight: processingRing.caretHeight * rect.height))
+                // A ring of radius 0.41 of the icon and 0.11 wide, round the glyph with its cursor 0.46 tall.
+                let radius = 0.41 * rect.width
+                context.setLineWidth(0.11 * rect.width)
+                context.setStrokeColor(.black)
+                context.strokeEllipse(in: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: radius * 2, height: radius * 2))
+                let frame = Logo.frame(centredIn: rect, caretHeight: 0.46 * rect.height)
+                context.addPath(Logo.barsPath(Logo.bars, in: frame))
+                context.setFillColor(CGColor(gray: 0, alpha: 0.5))
+                context.fillPath()
+                context.addPath(Logo.caretPath(in: frame))
+                context.setFillColor(.black)
+                context.fillPath()
             case .idle:
-                drawMark(in: Logo.frame(centredIn: rect, caretHeight: 13.5))
+                drawMono(in: rect, height: 16, context: context)
             }
             return true
         }
@@ -557,63 +589,85 @@ enum Logo {
 
     /// The status item's side, in points.
     private static let menuBarSide: CGFloat = 18
-    /// The processing icon's ring and mark, as fractions of the icon's side (Windows: `TrayGlyphs.Ink`).
-    private static let processingRing: (radius: CGFloat, width: CGFloat, caretHeight: CGFloat) = (0.41, 0.11, 0.56)
 
-    /// The mark as the menu bar draws it, in a template's black: the voice bars at half strength, the caret solid.
-    private static func drawMark(in tile: CGRect) {
-        let layers: [(items: [(x: CGFloat, height: CGFloat)], alpha: CGFloat)] = [(Logo.bars, 0.5), ([Logo.caret], 1)]
-        for layer in layers {
-            NSColor.black.withAlphaComponent(layer.alpha).setFill()
-            for r in Logo.capsules(layer.items, in: tile) {
-                NSBezierPath(roundedRect: r, xRadius: r.width / 2, yRadius: r.width / 2).fill()
-            }
-        }
+    /// The one-colour icon, `height` tall and centred in `rect`, in the artwork's own units (`docs/brand/mark-mono.svg`):
+    /// the key at half strength with the bars cut out, and the cursor solid in front of it.
+    private static func drawMono(in rect: CGRect, height: CGFloat, context: CGContext) {
+        let key = CGRect(x: 166, y: 286, width: 684, height: 452)
+        let bars = [CGRect(x: 251, y: 442, width: 66, height: 140), CGRect(x: 353, y: 377, width: 66, height: 270),
+                    CGRect(x: 455, y: 420, width: 66, height: 184)]
+        let (top, bottom): (CGFloat, CGFloat) = (138, 886)
+        let scale = height / (bottom - top)
+        context.saveGState()
+        context.translateBy(x: rect.midX, y: rect.midY)
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: -key.midX, y: -key.midY)
+        let shape = CGMutablePath()
+        shape.addPath(RoundedRectangle(cornerRadius: 120, style: .continuous).path(in: key).cgPath)
+        for bar in bars { shape.addRoundedRect(in: bar, cornerWidth: 33, cornerHeight: 33) }
+        context.addPath(shape)
+        context.setFillColor(CGColor(gray: 0, alpha: 0.5))
+        context.fillPath(using: .evenOdd)
+        context.addPath(cursor(centre: 642, top: top, bottom: bottom, stem: 88, arm: 236, armHeight: 70, fillet: 34))
+        context.setFillColor(.black)
+        context.fillPath()
+        context.restoreGState()
     }
 
-    /// The tile frame that centres the mark in `rect` with the caret `caretHeight` points tall.
+    /// The frame that centres the glyph in `rect` with its cursor `caretHeight` points tall.
     private static func frame(centredIn rect: CGRect, caretHeight: CGFloat) -> CGRect {
         let side = caretHeight / caret.height
-        let markCentre = (bars[0].x - stroke / 2 + caret.x + stroke / 2) / 2
-        return CGRect(x: rect.midX - markCentre * side, y: rect.midY - side / 2, width: side, height: side)
+        let centre = (bars[0].x - stroke / 2 + caret.x + caret.arm / 2) / 2
+        return CGRect(x: rect.midX - centre * side, y: rect.midY - side / 2, width: side, height: side)
     }
 }
 
-/// One stroke of the mark (a voice bar or the caret) drawn across the tile's frame.
-struct LogoStroke: Shape {
+/// One voice bar of the glyph, drawn across its frame.
+struct LogoBar: Shape {
     let item: (x: CGFloat, height: CGFloat)
 
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        for r in Logo.capsules([item], in: rect) {
-            path.addRoundedRect(in: r, cornerSize: CGSize(width: r.width / 2, height: r.width / 2), style: .circular)
-        }
-        return path
-    }
+    func path(in rect: CGRect) -> Path { Path(Logo.barsPath([item], in: rect)) }
 }
 
-/// The app's tile: the mark on a charcoal tile, the same artwork as the macOS app icon.
-struct AppTile: View {
+/// The glyph's text cursor, drawn across its frame.
+struct LogoCaret: Shape {
+    func path(in rect: CGRect) -> Path { Path(Logo.caretPath(in: rect)) }
+}
+
+/// The app's icon without a plate, beside the app's name: the artwork's own drawings for this size (`Resources/Mark`,
+/// which `scripts/app_marks.py` takes out of the icon), as Windows' `AppMark` shows them.
+struct AppMark: View {
     var size: CGFloat = 32
 
     var body: some View {
-        let tile = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-        ZStack {
-            tile.fill(Logo.tile)
-            tile.strokeBorder(Logo.edge, lineWidth: max(0.5, size * 0.006))
-            ForEach(Logo.bars.indices, id: \.self) { i in
-                LogoStroke(item: Logo.bars[i]).fill(Logo.voiceColor)
+        Group {
+            if let image = Self.image {
+                Image(nsImage: image).resizable().interpolation(.high)
+            } else {
+                Color.clear
             }
-            LogoStroke(item: Logo.caret).fill(Logo.caretColor)
         }
         .frame(width: size, height: size)
-        .shadow(color: .black.opacity(0.18), radius: size * 0.1, y: size * 0.04)
+        .accessibilityHidden(true)
     }
+
+    /// One picture with a drawing for a plain screen and one for Retina; AppKit takes the one that fits.
+    private static let image: NSImage? = {
+        let side: CGFloat = 32
+        let image = NSImage(size: NSSize(width: side, height: side))
+        for pixels in [32, 64] {
+            guard let url = Bundle.main.url(forResource: "\(pixels)", withExtension: "png", subdirectory: "Mark"),
+                  let drawing = NSImageRep(contentsOf: url) else { continue }
+            drawing.size = image.size
+            image.addRepresentation(drawing)
+        }
+        return image.representations.isEmpty ? nil : image
+    }()
 }
 
-/// The brand mark on its own, without the tile: the three voice bars and the caret, in `size × size`. For empty states,
+/// The brand's glyph: the three voice bars and the text cursor, in `size × size`. For empty states,
 /// the menu-bar panel's status and the onboarding's finale. `animated` plays it once as it appears: the bars rise one
-/// after another, then the caret blinks once. With Reduce Motion it is drawn finished at once.
+/// after another, then the cursor blinks once. With Reduce Motion it is drawn finished at once.
 struct VoiceBars: View {
     var size: CGFloat
     var barColor: Color = Brand.ink
@@ -627,11 +681,11 @@ struct VoiceBars: View {
     var body: some View {
         ZStack {
             ForEach(Logo.bars.indices, id: \.self) { i in
-                LogoStroke(item: Logo.bars[i])
+                LogoBar(item: Logo.bars[i])
                     .fill(barColor)
                     .scaleEffect(x: 1, y: !animated || played || risen[i] ? 1 : 0.3, anchor: .center)
             }
-            LogoStroke(item: Logo.caret)
+            LogoCaret()
                 .fill(caretColor)
                 .opacity(caretDimmed ? 0.15 : 1)
         }

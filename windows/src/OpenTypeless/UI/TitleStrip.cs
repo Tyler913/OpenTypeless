@@ -3,7 +3,6 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace OpenTypeless.UI;
 
@@ -25,14 +24,7 @@ internal sealed class TitleStrip : Grid
         Height = StripHeight;
         // Clear, not empty: all of it can be dragged.
         Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        var mark = new Image
-        {
-            Source = new BitmapImage(new Uri("ms-appx:///Assets/AppIcon.png")) { DecodePixelWidth = 48 },
-            Width = IconSize.Medium,
-            Height = IconSize.Medium,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        AutomationProperties.SetAccessibilityView(mark, AccessibilityView.Raw);
+        var mark = new AppMark(IconSize.Medium) { VerticalAlignment = VerticalAlignment.Center };
         var title = Sheet.Lift(Ui.Text(name, TextRole.Caption, Sheet.PrimaryBrush));
         var line = new StackPanel
         {

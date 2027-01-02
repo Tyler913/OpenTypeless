@@ -339,14 +339,14 @@ private struct StepHeader: View {
 
 // MARK: - Welcome
 
-/// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of every
-/// step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a dictation as
+/// The first step shows rather than tells (round 9 §4.11): the name with the app's mark beside it, at the height of every
+/// step's title (WO-183: over the name, the mark put it 110 lower than the next step's), the promise, then a dictation as
 /// it was said and as it lands, in the middle of what's left between the promise and the footer.
 private struct WelcomeStep: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Space.s) {
-                AppTile(size: 32)
+                AppMark(size: 32)
                 Text("OpenTypeless")
                     .textStyle(.title)
                     .accessibilityAddTraits(.isHeader)

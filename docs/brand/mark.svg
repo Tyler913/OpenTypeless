@@ -1,7 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1110" height="1168" viewBox="0 0 1109.68 1167.74">
+<svg xmlns="http://www.w3.org/2000/svg" width="764" height="828" viewBox="126 98 764 828">
   <title>OpenTypeless</title>
-  <rect x="83.871" y="374.194" width="167.742" height="419.355" rx="83.871" fill="#FFA000"/>
-  <rect x="325.806" y="180.645" width="167.742" height="806.452" rx="83.871" fill="#FFA000"/>
-  <rect x="567.742" y="309.677" width="167.742" height="548.387" rx="83.871" fill="#FFA000"/>
-  <rect x="858.065" y="83.871" width="167.742" height="1000" rx="83.871" fill="#E8173F"/>
+  <defs>
+    <linearGradient id="cursor" gradientUnits="userSpaceOnUse" x1="0" y1="138" x2="0" y2="886"><stop offset="0" stop-color="#FF4D6A"/><stop offset="1" stop-color="#E8173F"/></linearGradient>
+    <linearGradient id="key" gradientUnits="userSpaceOnUse" x1="206" y1="246" x2="710" y2="798"><stop offset="0" stop-color="#FF8200"/><stop offset=".55" stop-color="#FFA90C"/><stop offset="1" stop-color="#FFB41A"/></linearGradient>
+    <linearGradient id="glow" gradientUnits="userSpaceOnUse" x1="0" y1="286" x2="0" y2="738"><stop offset="0" stop-color="#FF91BF"/><stop offset=".5" stop-color="#FFBAD0"/><stop offset="1" stop-color="#FF91BF"/></linearGradient>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="286" x2="0" y2="738"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#000"/><stop offset=".7" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <mask id="ends" maskUnits="userSpaceOnUse" x="166" y="286" width="684" height="452"><rect x="166" y="286" width="684" height="452" fill="url(#fade)"/></mask>
+    <clipPath id="glass"><path d="M322.172 286H693.828c40.673 0 91.267 -0.468 123.954 32.218c32.687 32.687 32.218 83.281 32.218 123.954V581.828c0 40.673 0.468 91.267 -32.218 123.954c-32.687 32.687 -83.281 32.218 -123.954 32.218H322.172c-40.673 0 -91.267 0.468 -123.954 -32.218c-32.687 -32.687 -32.218 -83.281 -32.218 -123.954V442.172c0 -40.673 -0.468 -91.267 32.218 -123.954c32.687 -32.687 83.281 -32.218 123.954 -32.218Z"/></clipPath>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="-34" y="-62" width="1084" height="1148" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="54"/></filter>
+    <filter id="mid" filterUnits="userSpaceOnUse" x="-34" y="-62" width="1084" height="1148" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="tight" filterUnits="userSpaceOnUse" x="-34" y="-62" width="1084" height="1148" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <path d="M 559 138 H 725 A 35 35 0 0 1 760 173 V 173 A 35 35 0 0 1 725 208 H 720 A 34 34 0 0 0 686 242 V 782 A 34 34 0 0 0 720 816 H 725 A 35 35 0 0 1 760 851 V 851 A 35 35 0 0 1 725 886 H 559 A 35 35 0 0 1 524 851 V 851 A 35 35 0 0 1 559 816 H 564 A 34 34 0 0 0 598 782 V 242 A 34 34 0 0 0 564 208 H 559 A 35 35 0 0 1 524 173 V 173 A 35 35 0 0 1 559 138 Z" fill="url(#cursor)"/>
+  <path d="M322.172 286H693.828c40.673 0 91.267 -0.468 123.954 32.218c32.687 32.687 32.218 83.281 32.218 123.954V581.828c0 40.673 0.468 91.267 -32.218 123.954c-32.687 32.687 -83.281 32.218 -123.954 32.218H322.172c-40.673 0 -91.267 0.468 -123.954 -32.218c-32.687 -32.687 -32.218 -83.281 -32.218 -123.954V442.172c0 -40.673 -0.468 -91.267 32.218 -123.954c32.687 -32.687 83.281 -32.218 123.954 -32.218Z" fill="url(#key)"/>
+  <g clip-path="url(#glass)"><rect x="538" y="86" width="208" height="852" fill="#FFE84F" filter="url(#soft)"/><path d="M 556 226 H 728 C 696 358.32 688 421.6 688 512 C 688 602.4 696 665.68 728 798 H 556 C 588 665.68 596 602.4 596 512 C 596 421.6 588 358.32 556 226 Z" fill="url(#glow)" filter="url(#mid)"/><g mask="url(#ends)"><rect x="602" y="86" width="80" height="852" fill="#FF5E9C" fill-opacity=".85" filter="url(#tight)"/></g></g>
+  <g fill="#fff"><rect x="251" y="442" width="66" height="140" rx="33"/><rect x="353" y="377" width="66" height="270" rx="33"/><rect x="455" y="420" width="66" height="184" rx="33"/></g>
 </svg>

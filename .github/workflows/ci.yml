@@ -16,6 +16,9 @@
 # measurements), so it answers in about a quarter of an hour; the push to main that merges it runs everything. To run
 # everything on a branch first: Actions → macOS build / Windows build → Run workflow.
 #
+# A push to main cancels the run before it, so what it changed is counted from the last commit whose run passed, not from
+# the push before: else an app's change whose run was cut short by a change to the docs would never be built in full.
+#
 # Every run also checks translations, workflow syntax, CI gates and packaging templates.
 # Changes to docs/ and README*.md build nothing. The README's pictures are drawn again on every push to main (job readme).
 # Changes to eval/ build both apps. A change to a workflow file builds
@@ -45,6 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
@@ -54,10 +58,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Find the last commit on main whose run passed
+        id: passed
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1"
+          sha=$(gh api "$runs" --jq '.workflow_runs[0].head_sha // ""') || sha=
+          [ -n "$sha" ] || echo "::warning::No passed run found: what changed is counted from the push before."
+          echo "Counted from ${sha:-the push before}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       # Third-party: pinned to the commit of that version (Dependabot updates both).
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          base: ${{ steps.passed.outputs.sha }}
           filters: |
             readme:
               - 'scripts/readme/**'

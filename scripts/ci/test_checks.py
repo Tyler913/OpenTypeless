@@ -1285,6 +1285,15 @@ class QuickChecks(unittest.TestCase):
                 self.assertEqual([one], json.loads(quick))
             self.assertIn("--ink-gate ${{ !inputs.full && '--quick' ||", workflow)
 
+    def test_a_cancelled_run_on_main_is_made_up_for(self):
+        # #154 changed the macOS app and its run was cancelled by #163, which changed the README: compared with the push before,
+        # #163 had no app to build, and main was green with an app that no full run had seen.
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        changes = ci.split("\n  changes:\n")[1].split("\n  macos:\n")[0]
+        self.assertIn("event=push&status=success", changes)
+        self.assertIn("base: ${{ steps.passed.outputs.sha }}", changes)
+        self.assertIn("actions: read", changes)
+
     def test_the_quick_scenarios_are_some_of_all(self):
         quick, every = run_snapshots.scenarios(quick=True), run_snapshots.scenarios()
         self.assertEqual(list(run_snapshots.QUICK), [name for name, *_ in quick if name in run_snapshots.QUICK])

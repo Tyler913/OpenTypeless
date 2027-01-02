@@ -211,6 +211,9 @@ public class PipelineTests
         Assert.Equal("第一段", failure.PartialText);
         Assert.True(chunkCount >= 2);
         Assert.Equal(Enumerable.Range(1, chunkCount - 1), failure.FailedChunks);
+        // What each of them failed with, for sending it again by itself (see AutoRetry).
+        Assert.Equal(failure.FailedChunks.Count, failure.Errors.Count);
+        Assert.Equal("server", AutoRetry.MarkFor(failure.Errors, null, DateTimeOffset.UnixEpoch)?.Cause);
         Assert.Equal(new Dictionary<int, string> { [0] = "第一段" }, pipeline.CompletedTranscripts());
     }
 
@@ -226,7 +229,8 @@ public class PipelineTests
         var client = new ApiClient(ProviderEndpoint.OpenRouter("bad"), MockOpenRouter.Client());
         var pipeline = new TranscriptionPipeline(client, new TranscriptionOptions("m"), policy: new RetryPolicy(4, 0.01));
         pipeline.Append(Speech(5));
-        await Assert.ThrowsAsync<PipelineFailure>(() => pipeline.Finish());
+        var failure = await Assert.ThrowsAsync<PipelineFailure>(() => pipeline.Finish());
+        Assert.Null(AutoRetry.MarkFor(failure.Errors, null, DateTimeOffset.UnixEpoch));
         // Permanent errors are neither retried nor re-sent in the final round.
         Assert.Equal(1, calls);
     }

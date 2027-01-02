@@ -50,9 +50,12 @@ public sealed class PipelineFailure : Exception
     public string PartialText { get; }
     public IReadOnlyList<int> FailedChunks { get; }
     public string Underlying { get; }
+    /// <summary>What each of them failed with, for whether time can mend it (see <see cref="AutoRetry"/>).</summary>
+    public IReadOnlyList<ApiException> Errors { get; }
 
-    public PipelineFailure(string partialText, IReadOnlyList<int> failedChunks, string underlying)
+    public PipelineFailure(string partialText, IReadOnlyList<int> failedChunks, string underlying, IReadOnlyList<ApiException>? errors = null)
     {
+        Errors = errors ?? [];
         PartialText = partialText;
         FailedChunks = failedChunks;
         Underlying = underlying;
@@ -108,6 +111,8 @@ public sealed class TranscriptionPipeline
     private readonly HashSet<int> _refusals = new();
     /// <summary>Chunks whose last failure was the provider's rate limit: Finish's last round sends each just once more.</summary>
     private readonly HashSet<int> _rateLimited = new();
+    /// <summary>What a chunk last failed with (one transcribed since may still be in here).</summary>
+    private readonly Dictionary<int, ApiException> _lastErrors = new();
     private readonly Dictionary<int, Task> _tasks = new();
     /// <summary>Usage of every successful request, retries of the same chunk included (each one was billed).</summary>
     private readonly List<RequestUsage> _usages = new();
@@ -391,7 +396,7 @@ public sealed class TranscriptionPipeline
         if (IsCancelled) throw ApiException.Cancelled();
 
         var (text, stillFailed, lastError) = Snapshot();
-        if (stillFailed.Count > 0) throw new PipelineFailure(text, stillFailed, lastError ?? "unknown");
+        if (stillFailed.Count > 0) throw new PipelineFailure(text, stillFailed, lastError ?? "unknown", ErrorsOf(stillFailed));
         return text;
     }
 
@@ -476,7 +481,7 @@ public sealed class TranscriptionPipeline
     {
         Cancel();
         var (text, failed, lastError) = Snapshot();
-        return new PipelineFailure(text, failed, lastError ?? "unknown");
+        return new PipelineFailure(text, failed, lastError ?? "unknown", ErrorsOf(failed));
     }
 
     /// <summary>How many chunks' audio is still held (to be sent, or sent again in Finish's last round).</summary>
@@ -819,6 +824,7 @@ public sealed class TranscriptionPipeline
             {
                 if (apiError.RefusesEveryRequest) _refusals.Add(chunk.Index);
                 if (apiError.IsRateLimit) _rateLimited.Add(chunk.Index); else _rateLimited.Remove(chunk.Index);
+                if (!apiError.IsCancelled) _lastErrors[chunk.Index] = apiError;
             }
             return new Outcome(new ChunkState.Failed(apiError.Message), Permanent: !apiError.IsRetryable);
         }
@@ -1016,6 +1022,12 @@ public sealed class TranscriptionPipeline
         {
             return _results.Where(r => r.Value is ChunkState.Failed).Select(r => r.Key).Order().ToList();
         }
+    }
+
+    private List<ApiException> ErrorsOf(List<int> failed)
+    {
+        // One that isn't known is as good as one that can't be mended.
+        lock (_lock) return failed.Select(index => _lastErrors.GetValueOrDefault(index) ?? ApiException.BadResponse("unknown")).ToList();
     }
 
     private (string Text, List<int> Failed, string? LastError) Snapshot()

@@ -45,6 +45,12 @@ public sealed class DictationRecord
     /// <summary>What went in when snippets changed the final text (see SnippetExpander); null when the final text went in as it was.</summary>
     [JsonPropertyName("insertedText")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? InsertedText { get; set; }
     [JsonPropertyName("error")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Error { get; set; }
+    /// <summary>
+    /// Why it failed, while that's something time can mend, and how often it was sent again by itself (see
+    /// <see cref="AutoRetry"/>). Null for anything else, and for an entry from before this was kept: those wait for
+    /// Re-transcribe.
+    /// </summary>
+    [JsonPropertyName("failure")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutoRetry.Mark? Failure { get; set; }
     /// <summary>Per-chunk transcripts, so a retry only re-sends the chunks that failed.</summary>
     [JsonPropertyName("chunkTexts")] public Dictionary<int, string> ChunkTexts { get; set; } = new();
     /// <summary>

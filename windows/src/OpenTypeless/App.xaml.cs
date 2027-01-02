@@ -236,6 +236,9 @@ public partial class App : Application
             return;
         }
 
+        // Dictations that failed for want of a network or a provider are sent again by themselves, those of the last day too.
+        _controller.Retrier.Start();
+
         // The very first launch shows the guide; it marks itself as seen as soon as it appears.
         if (Onboarding.ShouldShow(_settings))
         {
@@ -429,6 +432,7 @@ public partial class App : Application
         StallWatch.Shared.Stop();
         _popover?.Dismiss();
         // Quitting mid-recording keeps what was said, retryable from History; so does a file being transcribed.
+        _controller.StopRecovery("quitting");
         if (_controller.State != TypelessCore.SessionPhase.Idle) _controller.StopForQuit();
         _controller.StopFilesForQuit();
         // And mustn't leave the speakers muted or lowered, nor the apps a recording paused waiting to be resumed.

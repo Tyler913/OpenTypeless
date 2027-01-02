@@ -940,7 +940,8 @@ public sealed class HistoryStore
     public void ApplyRetention()
     {
         // Until every dictation is read, the oldest aren't in Records to be weighed (see Load).
-        if (!IsLoaded) return;
+        // Nor by settings that stand in for the saved ones, which may say to keep for ever what these would delete.
+        if (!IsLoaded || AppSettings.Shared.AreStandIns) return;
         var entries = _records.Select(r => new HistoryPruning.Entry(r.Status.PruningKind(), r.Date, AudioBytes(r))).ToList();
         var actions = HistoryPruning.Plan(entries, AppSettings.Shared.HistoryRetention.MaxAge(), DateTimeOffset.Now);
         var kept = new List<DictationRecord>();

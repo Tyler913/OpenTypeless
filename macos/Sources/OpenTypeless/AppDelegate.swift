@@ -136,6 +136,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        // Keys whose file couldn't be read just now.
+        settings.retryKeys()
         controller.refreshModelInfo()
         _ = UsageStore.shared // counts the dictations History already has, the first time
         controller.updateWarmMicrophone()
@@ -196,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Permissions.accessibilityGranted {
             Permissions.promptAccessibility()
             settingsWindow.show(page: .recording, from: .launch)
-        } else if !settings.speechReady {
+        } else if !settings.speechReady, !settings.keysAreUnread {
             settingsWindow.show(page: .ai, from: .launch)
         } else if !(launchedAtLogin || LaunchAtLogin.wasLaunchedAtLogin()) || settings.showHomeAtLogin {
             // A manual launch opens Home; starting at login stays in the menu bar unless the user asked for Home then too.
@@ -255,6 +257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.files.stopForQuit()
         // History's records (the one just saved above included) and the usage ledger still waiting to be written.
         AppDataWrites.queue.flush()
+        // A key that couldn't be saved, or that waited for the saved ones to be read: the last chance.
+        settings.saveKeys()
         // A delete in History whose Undo hadn't expired yet is final now (WO-69).
         DeletedDictations.trash.empty()
         // The Scratchpad's last keystrokes, saved a second after typing stops, are written now.

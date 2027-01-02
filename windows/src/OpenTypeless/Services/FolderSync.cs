@@ -64,7 +64,8 @@ public sealed class FolderSync
 
     private FolderSync() { }
 
-    public string? Folder => _settings.SyncFolderPath is { Length: > 0 } path ? path : null;
+    /// <remarks>None while stand-ins run for settings that couldn't be read yet: their empty lists would sync as removals.</remarks>
+    public string? Folder => _settings.AreStandIns ? null : _settings.SyncFolderPath is { Length: > 0 } path ? path : null;
 
     private static string StatePath => Path.Combine(AppPaths.Support, "sync-state.json");
 
@@ -80,6 +81,8 @@ public sealed class FolderSync
         _poll.Interval = SyncFolder.PollInterval;
         _poll.Tick += (_, _) => SyncNow();
         _settings.PropertyChanged += (_, _) => dispatcher.TryEnqueue(() => Schedule(SyncFolder.Debounce, forced: false));
+        // The saved settings say which folder; until they could be read there was none.
+        _settings.ReadLate += Restart;
         Restart();
     }
 

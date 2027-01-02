@@ -130,7 +130,7 @@ extension APIClient {
                 for try await b in bytes { data.append(b); if data.count >= 4096 { break } }
                 throw APIError.http(status: http?.statusCode ?? 0, message: Self.errorMessage(from: data))
             }
-            for try await line in bytes.lines {
+            for try await line in ByteLines(bytes) {
                 result.consume(line)
                 if result.firstTokenSeconds == nil, !result.rawOutput.isEmpty {
                     result.firstTokenSeconds = ProcessInfo.processInfo.systemUptime - start

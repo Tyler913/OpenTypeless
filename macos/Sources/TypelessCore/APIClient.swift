@@ -4,10 +4,12 @@ import Foundation
 public struct APIClient: Sendable {
     public var endpoint: ProviderEndpoint
     let session: URLSession
+    let cooldown: RateLimitCooldown
 
-    public init(endpoint: ProviderEndpoint, session: URLSession? = nil) {
+    public init(endpoint: ProviderEndpoint, session: URLSession? = nil, cooldown: RateLimitCooldown = .shared) {
         self.endpoint = endpoint
         self.session = session ?? APIClient.sharedSession
+        self.cooldown = cooldown
     }
 
     /// One session for the whole app so connections are reused across chunks.
@@ -95,7 +97,30 @@ public struct APIClient: Sendable {
                 }.joined(separator: "; ")
             }
         }
-        return String(data: data.prefix(300), encoding: .utf8) ?? "unknown error"
+        return utf8Prefix(data, 300) ?? "unknown error"
+    }
+
+    /// The text of the first `limit` bytes of `data` (at most three fewer, so a character isn't cut in two); nil when it
+    /// isn't UTF-8.
+    static func utf8Prefix(_ data: Data, _ limit: Int) -> String? {
+        let bytes = [UInt8](data.prefix(limit + 1))
+        guard bytes.count > limit else { return String(data: data, encoding: .utf8) }
+        var end = limit
+        // 10xxxxxx goes on with the character before it.
+        while end > max(0, limit - 3), bytes[end] & 0xC0 == 0x80 { end -= 1 }
+        return String(data: Data(bytes[..<end]), encoding: .utf8)
+    }
+
+    /// The error a failed response is, with how long it asks to be left alone for.
+    static func failure(_ response: HTTPURLResponse, body data: Data) -> APIError {
+        .http(status: httpStatus(response.statusCode, body: data), message: errorMessage(from: data),
+              retryAfter: RetryAfter.seconds(response))
+    }
+
+    /// Whether an answer that came as a success holds an error after all. Some servers send the field with every answer,
+    /// null when nothing went wrong.
+    static func carriesError(_ object: [String: Any]) -> Bool {
+        ["error", "err_code"].contains { key in object[key].map { !($0 is NSNull) } ?? false }
     }
 
     /// The status a failed response is classified by: its own, except where the body says the account is out of credit
@@ -151,7 +176,7 @@ extension APIClient {
     public func transcribeDetailed(wav: Data, options: TranscriptionOptions, timeout: Double) async throws -> TranscriptionResult {
         do {
             return try await transcribeOnce(wav: wav, options: options, timeout: timeout)
-        } catch let APIError.http(status, _) where (status == 400 || status == 422) && hasVocabularyHints(options) {
+        } catch let APIError.http(status, _, _) where (status == 400 || status == 422) && hasVocabularyHints(options) {
             // A provider that stopped taking the hints mustn't stop dictation: the same request without them. (A field
             // that fails validation is a 422 at ElevenLabs.)
             var plain = options
@@ -231,7 +256,7 @@ extension APIClient {
         }
         guard let http = response as? HTTPURLResponse else { throw APIError.badResponse("no HTTP response") }
         guard (200..<300).contains(http.statusCode) else {
-            throw APIError.http(status: Self.httpStatus(http.statusCode, body: data), message: Self.errorMessage(from: data))
+            throw Self.failure(http, body: data)
         }
         return try Self.parseTranscription(data, format: endpoint.id.sttFormat)
     }
@@ -244,9 +269,9 @@ extension APIClient {
             if format == .multipart, let text = String(data: data, encoding: .utf8), !text.hasPrefix("<") {
                 return TranscriptionResult(text: text, usage: nil)
             }
-            throw APIError.badResponse(String(data: data.prefix(200), encoding: .utf8) ?? "")
+            throw APIError.badResponse(utf8Prefix(data, 200) ?? "")
         }
-        if object["error"] != nil || object["err_code"] != nil {
+        if carriesError(object) {
             // Some upstream failures arrive as 200 + error body.
             throw APIError.http(status: errorStatus(from: data) ?? 502, message: errorMessage(from: data))
         }
@@ -266,8 +291,30 @@ extension APIClient {
         return TranscriptionResult(text: text, usage: RequestUsage.parse(object["usage"]))
     }
 
-    /// Per-attempt timeout scales with chunk length but stays under the ~60 s upstream limit for typical
-    /// chunks; retries cover transient provider/network failures.
+    /// A chunk with at most this much audio is usually answered within two seconds.
+    static let shortChunkSeconds = 10.0
+
+    /// How long one attempt may take. It scales with the chunk's length but stays under the ~60 s upstream limit for
+    /// typical chunks. The first attempt at a short chunk gives up sooner, when another follows: an answer still missing
+    /// then is stuck, and asking again beats waiting. Not at a server of the user's own (`local`), which may be loading
+    /// its model. The cases are in `testdata/network-cases.json`, read by both test suites.
+    static func transcriptionTimeout(audioSeconds: Double, attempt: Int, maxAttempts: Int, local: Bool) -> Double {
+        if attempt == 1, maxAttempts > 1, !local, audioSeconds <= shortChunkSeconds { return 15 }
+        return max(30, min(90, audioSeconds * 2 + 15))
+    }
+
+    /// Whether the server may be one of the user's own, on this computer or nearby.
+    var mayBeLocal: Bool {
+        [.ollama, .lmstudio, .custom].contains(endpoint.id) || OfflineFallback.isLocalHost(endpoint.baseURL.host ?? "")
+    }
+
+    /// Whether requests for the options' model are held back by the provider's rate limit (see `RateLimitCooldown`).
+    public func isHeldBack(_ options: TranscriptionOptions) -> Bool {
+        cooldown.remaining(RateLimitCooldown.key(endpoint, options.model)) != nil
+    }
+
+    /// One chunk, each attempt within `transcriptionTimeout`; retries cover transient provider/network failures, and every
+    /// attempt waits out the provider's rate limit first (see `RateLimitCooldown`).
     public func transcribeWithRetry(
         samples: [Int16],
         options: TranscriptionOptions,
@@ -286,14 +333,23 @@ extension APIClient {
     ) async throws -> TranscriptionResult {
         let wav = WAV.encode(samples: samples)
         let seconds = AudioFormat.seconds(forSampleCount: samples.count)
-        let timeout = max(30, min(90, seconds * 2 + 15))
+        let local = mayBeLocal
+        let held = RateLimitCooldown.key(endpoint, options.model)
         let provider = endpoint.id.rawValue
         let logged: (Int, APIError) -> Void = { attempt, error in
             NetLog.write(NetLog.retryLine(kind: "stt", provider: provider, model: options.model, attempt: attempt + 1, after: error))
             onRetry?(attempt, error)
         }
-        let result = try await policy.run(onRetry: logged) { _ in
-            try await transcribeDetailed(wav: wav, options: options, timeout: timeout)
+        let result = try await policy.run(onRetry: logged) { attempt in
+            try await cooldown.waitOut(held, longest: policy.longestWait)
+            do {
+                let timeout = Self.transcriptionTimeout(audioSeconds: seconds, attempt: attempt, maxAttempts: policy.maxAttempts,
+                                                        local: local)
+                return try await transcribeDetailed(wav: wav, options: options, timeout: timeout)
+            } catch {
+                cooldown.note(held, after: APIError.from(error), backoff: policy.backoff(afterAttempt: attempt))
+                throw error
+            }
         }
         return TranscriptionResult(text: result.text,
                                    usage: (result.usage ?? RequestUsage(estimated: true)).withAudioSeconds(seconds))
@@ -421,7 +477,7 @@ extension APIClient {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.badResponse("no HTTP response") }
         guard (200..<300).contains(http.statusCode) else {
-            throw APIError.http(status: Self.httpStatus(http.statusCode, body: data), message: Self.errorMessage(from: data))
+            throw Self.failure(http, body: data)
         }
         return data
     }
@@ -520,7 +576,7 @@ extension APIClient {
         do {
             let models = try Self.parseModels(try await get(modelListRequest()))
             return L("连接正常，\(models.count) 个模型可用", "Connected — \(models.count) models available")
-        } catch APIError.http(status: 404, message: _) where endpoint.id.modelListMayBeMissing {
+        } catch APIError.http(status: 404, _, _) where endpoint.id.modelListMayBeMissing {
             // The server answered and took the key (a bad one is a 401); it just has no list.
             return L("连接正常", "Connected")
         }

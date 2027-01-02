@@ -2109,9 +2109,11 @@ struct SheetNumberField: View {
                 .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .accessibilityHidden(true)
-            Stepper(title, value: clamped, in: range, step: step)
-                .labelsHidden()
-                .controlSize(.mini)
+            VStack(spacing: 0) {
+                arrow("chevron.up", by: step)
+                arrow("chevron.down", by: -step)
+            }
+            .accessibilityRepresentation { Stepper(title, value: clamped, in: range, step: step) }
         }
         .padding(.leading, 10)
         .padding(.trailing, Space.xs)
@@ -2120,6 +2122,22 @@ struct SheetNumberField: View {
         .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         .fixedSize()
         .accessibilityElement(children: .contain)
+    }
+
+    /// Up or down, held for more: the pop-up's chevron, half the field tall. The system's stepper is a second body inside
+    /// this one.
+    private func arrow(_ symbol: String, by change: Int) -> some View {
+        Button { clamped.wrappedValue = value + change } label: {
+            Image(systemName: symbol)
+                .font(.icon(IconSize.small, weight: .semibold))
+                .imageScale(.small)
+                .foregroundStyle(Sheet.secondary)
+                .frame(width: IconSize.medium, height: Sheet.controlHeight / 2)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+        .focusable(false)
     }
 }
 

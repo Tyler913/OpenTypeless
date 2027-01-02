@@ -37,7 +37,8 @@ for name, lang, theme, seeded, percent in runs:
     used = name == "en-light-used"
     if seeded: r.seed_sample_data(data, long=used)
     args = [str(exe), "--snapshot-ui", str(d), "--lang", lang, "--" + theme, "--demo", "--bottom"]
-    errors, hung = r.run_app(args, r.scenario_env(data, seeded), d, "process.log", timeout=420)
+    if used: args += ["--history-long", "--crowded"]
+    errors, hung = r.run_app(args, r.scenario_env(data, seeded), d, "process.log", timeout=600)
     try: errors += check(d, lang, False, used=used)
     except Exception as e: errors.append(repr(e))
     print(name, len(list(d.glob("*.png"))), *errors, sep="\n  ", flush=True)

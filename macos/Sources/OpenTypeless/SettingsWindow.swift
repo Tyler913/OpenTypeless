@@ -720,7 +720,12 @@ struct SettingsSidebar: View {
     private func resultRow(symbol: String?, title: Text, path: String?, spoken: String, selected: Bool,
                            last: Bool = false, open: @escaping () -> Void) -> some View {
         Button(action: open) {
-            Label {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Image(systemName: symbol ?? "circle")
+                    .font(.icon(IconSize.regular))
+                    .foregroundStyle(selected ? Brand.ink : Sheet.secondary)
+                    .frame(width: IconSize.medium)
+                    .opacity(symbol == nil ? 0 : 1)
                 VStack(alignment: .leading, spacing: 1) {
                     title.lineLimit(2)
                     if let path {
@@ -731,13 +736,8 @@ struct SettingsSidebar: View {
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: symbol ?? "circle")
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(selected ? Brand.ink : Sheet.secondary)
-                    .frame(width: IconSize.large, height: IconSize.large)
-                    .opacity(symbol == nil ? 0 : 1)
             }
+            .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -747,6 +747,7 @@ struct SettingsSidebar: View {
         .modifier(SelectedRowInk(isSelected: selected))
         .listItemTint(.monochrome)
         .listRowBackground(SidebarSelection(isSelected: selected))
+        .listRowInsets(EdgeInsets(top: 0, leading: Self.rowInset, bottom: 0, trailing: Self.rowInset))
         .selectionDisabled()
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -918,6 +919,11 @@ private struct SidebarFoot: View {
                 .accessibilityHidden(true)
         }
     }
+}
+
+/// A split view whose divider has the sidebar's own colour.
+private final class UnruledSplitView: NSSplitView {
+    override var dividerColor: NSColor { NSColor(Surface.sidebar) }
 }
 
 /// The toolbar of a window split into a sidebar and a page (Settings): no items of its own, only the sidebar's tracking
@@ -1735,6 +1741,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// Glass sidebar panel.
     static func makeWindow(navigation: SettingsNavigation, controller: SessionController) -> NSWindow {
         let split = NSSplitViewController()
+        // Before its view loads: two greys meet there, with no line between (docs/DESIGN-LANGUAGE.md).
+        split.splitView = UnruledSplitView()
         let status = SidebarStatus(controller: controller)
         let sidebarHost = NSHostingController(rootView: SettingsSidebar(navigation: navigation, settings: AppSettings.shared,
                                                                         status: status))

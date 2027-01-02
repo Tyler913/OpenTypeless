@@ -28,7 +28,7 @@ The rule that follows: **every control you can see is ours, every behaviour you 
 
 ## Where the two differ
 
-- **Liquid Glass (macOS).** For what floats over content: the capsule, an answer's card, History's Undo. Never for a card, a row or a control in the page. Apple keeps it for the layer of controls and navigation over the content too, and the sidebar there is the system's.
+- **Liquid Glass (macOS).** For what floats over content: the capsule, an answer's card, History's Undo. Never for a card, a row or a control in the page. Apple keeps it for the layer over the content too. The Scratchpad's sidebar and toolbar are the system's glass.
 - **The title strip (Windows).** 32 tall, ours, with the app's mark and name and the system's own window buttons. macOS has its traffic lights in the sidebar's top.
 - **Numbers in a few places:** the lift in rule 7, and the sidebar selection's inset (8 on Windows, macOS's own 10).
 - **Words:** "On this Mac" and "On this PC", ⌘K and Ctrl+K.

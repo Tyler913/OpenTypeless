@@ -395,7 +395,7 @@ private struct FirstDayColumns: Layout {
     private static let checklist: CGFloat = 280
 
     private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
-        guard subviews.count == 3 else { return [] }
+        guard subviews.count == 2 else { return [] }
         func height(_ index: Int, _ width: CGFloat) -> CGFloat {
             subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         }

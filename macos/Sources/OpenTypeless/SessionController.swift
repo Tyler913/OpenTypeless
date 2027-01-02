@@ -3725,15 +3725,18 @@ final class SessionController: ObservableObject {
             hud.show(.error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), autoHideAfter: 3)
             return
         }
-        // Its text came from the audio in memory and has all of it. An entry without text gets what the file has.
-        guard saved.finalText.isEmpty || !saved.isRecordingCutShort else {
-            hud.show(.error(L("录音没有存完整，无法重试", "The recording is incomplete, so it can't be retried")), autoHideAfter: 3)
-            return
-        }
         // The app profile it was made with, while that still exists; the global settings otherwise. A website's only right after
         // the dictation itself (WO-209): its record doesn't say it had any.
         let ofSite = siteDictation.flatMap { $0.recordID == saved.id ? $0.settings : nil }
         let dictation = ofSite ?? settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
+        // A finished entry's text came from the audio in memory and has all of it. A failed one's segments do too, so it may
+        // be run again while they're reused; one without text gets what the file has.
+        let losesText = saved.isKeptThroughRetry
+            || !(saved.finalText.isEmpty || dictation.reusesTranscripts(layout: saved.chunkLayout, language: saved.chunkLanguage))
+        guard !losesText || !saved.isRecordingCutShort else {
+            hud.show(.error(L("录音没有存完整，无法重试", "The recording is incomplete, so it can't be retried")), autoHideAfter: 3)
+            return
+        }
         dictationSettings = dictation
         pasteTarget = target
         // Its earlier runs were counted; this one is new. (Only its ID: a run of another record still winding down after

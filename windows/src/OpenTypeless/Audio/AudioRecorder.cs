@@ -74,6 +74,7 @@ public sealed class AudioRecorder
     /// <summary>The dictation whose audio is watched (see <see cref="BeginWatch"/>), by number; 0 for none.</summary>
     private volatile int _watching;
     private int _watches;
+    /// <summary>Whether that dictation, ending now, lacks some of what was said (<see cref="CaptureWatch.MissesSome"/>).</summary>
     private volatile bool _incomplete;
 
     /// <summary>Tries after the first failed reopen: right after an unplug the next device is often not ready yet.</summary>
@@ -194,7 +195,7 @@ public sealed class AudioRecorder
         _watching = ++_watches;
     }
 
-    /// <summary>The dictation has its audio. True when the microphone went on dropping some of it after it was opened again.</summary>
+    /// <summary>The dictation has its audio. True when the microphone dropped some of it and opening it again hadn't helped by now.</summary>
     public bool EndWatch()
     {
         _watching = 0;
@@ -218,6 +219,8 @@ public sealed class AudioRecorder
             if (samples <= 0) return;
             _samples += samples;
             _lastBlock = Now;
+            // The microphone opened again delivers.
+            if (_watch is { Reopened: true } watch && !watch.MissesSome(_lastBlock) && owner._watching == _number) owner._incomplete = false;
         }
 
         public void Reopened() => _watch?.Restart(Now);
@@ -239,6 +242,7 @@ public sealed class AudioRecorder
             {
                 case CaptureWatch.Verdict.Reopen:
                     AppLog.Info("audio", "the microphone isn't delivering what it should: opening it again");
+                    if (owner._watching == number) owner._incomplete = true;
                     return true;
                 case CaptureWatch.Verdict.Incomplete:
                     AppLog.Info("audio", "the microphone still isn't delivering what it should");

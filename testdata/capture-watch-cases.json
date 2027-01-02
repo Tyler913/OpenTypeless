@@ -1,11 +1,14 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites. Each case plays a recording in ticks of 0.1 s: 'share' of the samples due at 16 kHz come as one block each tick (0: no block at all), and the watch is asked every 0.5 s, unless the part says 'checks': false (the computer sleeps, or the check is held up). 'restart': the microphone was opened again for another reason (the route changed) as the part begins. 'events' are the answers that aren't 'fine', with the time of each.",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites. Each case plays a recording in ticks of 0.1 s: 'share' of the samples due at 16 kHz come as one block each tick (0: no block at all), and the watch is asked every 0.5 s, unless the part says 'checks': false (the computer sleeps, or the check is held up). 'restart': the microphone was opened again for another reason (the route changed) as the part begins. 'events' are the answers that aren't 'fine', with the time of each. 'misses': whether the recording, ending there, lacks some of what was said (without it: whether it was found incomplete).",
   "cases": [
     { "name": "all there", "parts": [{ "seconds": 30, "share": 1 }], "events": [] },
     { "name": "a slow start", "parts": [{ "seconds": 3.5, "share": 0 }, { "seconds": 20, "share": 1 }], "events": [] },
     { "name": "never starts", "parts": [{ "seconds": 20, "share": 0 }], "events": [[4, "reopen"], [8, "incomplete"]] },
     { "name": "stops, and goes on once opened again", "parts": [{ "seconds": 10, "share": 1 }, { "seconds": 2, "share": 0 }, { "seconds": 20, "share": 1 }], "events": [[11.5, "reopen"]] },
     { "name": "stops for good", "parts": [{ "seconds": 10, "share": 1 }, { "seconds": 20, "share": 0 }], "events": [[11.5, "reopen"], [15.5, "incomplete"]] },
+    { "name": "stops, and ends before it's back", "parts": [{ "seconds": 10, "share": 1 }, { "seconds": 3, "share": 0 }], "events": [[11.5, "reopen"]], "misses": true },
+    { "name": "stops, and ends just after it's back", "parts": [{ "seconds": 10, "share": 1 }, { "seconds": 2, "share": 0 }, { "seconds": 0.2, "share": 1 }], "events": [[11.5, "reopen"]], "misses": false },
+    { "name": "stops, and ends while it's being opened again", "parts": [{ "seconds": 10, "share": 1 }, { "seconds": 1.5, "share": 0 }, { "seconds": 30, "share": 0, "checks": false }], "events": [[11.5, "reopen"]], "misses": true },
     { "name": "a short pause", "parts": [{ "seconds": 10, "share": 1 }, { "seconds": 1, "share": 0 }, { "seconds": 20, "share": 1 }], "events": [] },
     { "name": "a third of the audio", "parts": [{ "seconds": 30, "share": 0.35 }], "events": [[5.5, "reopen"], [11, "incomplete"]] },
     { "name": "a third of the audio until opened again", "parts": [{ "seconds": 5.5, "share": 0.35 }, { "seconds": 30, "share": 1 }], "events": [[5.5, "reopen"]] },

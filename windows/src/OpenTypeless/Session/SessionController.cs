@@ -3783,12 +3783,15 @@ public sealed partial class SessionController
         // locked by an antivirus, unreadable, not a recording) means the same: there's nothing to re-send.
         var audioPath = saved.AudioPath;
         short[]? samples;
+        // Locked or out of reach just now: by itself it's tried again later, the attempt counted.
+        var isThereStill = false;
         try
         {
             samples = await Task.Run(() => Wav.DecodeSamples(File.ReadAllBytes(audioPath)));
         }
         catch (Exception error)
         {
+            isThereStill = error is UnauthorizedAccessException or (IOException and not (FileNotFoundException or DirectoryNotFoundException));
             Note("retry → couldn't read the recording: " + error.Message);
             samples = null;
         }
@@ -3796,6 +3799,7 @@ public sealed partial class SessionController
         if (!IsCurrent(generation, token)) return;
         if (samples == null || _history.Records.All(r => r.Id != saved.Id))
         {
+            if (quietly && isThereStill) return;
             if (quietly)
             {
                 var unreadable = saved.Copy();

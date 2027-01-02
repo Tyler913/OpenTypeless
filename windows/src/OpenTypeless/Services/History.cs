@@ -495,6 +495,9 @@ internal static class HistoryFolders
         return (found.Select(item => item.Record).OfType<Loaded>().ToList(), found.Select(item => item.Unavailable).OfType<string>().ToList());
     }
 
+    /// <summary>A folder without a record is only taken for a lost one from here on (<see cref="AppSettings.LostRecordsSince"/>).</summary>
+    internal static DateTimeOffset LostSince { get; set; } = DateTimeOffset.MinValue;
+
     private static Found? ReadOne(string name, string folder)
     {
         HistoryLoading.RecordState state;
@@ -566,11 +569,13 @@ internal static class HistoryFolders
                 Discard(folder);
                 return null;
             case HistoryLoading.FolderAction.Rebuild:
-                // Kept beside the new one; while it can't be moved, nothing takes its place.
-                if (state == HistoryLoading.RecordState.Damaged && SafeFile.MoveAside(Path.Combine(folder, RecordName)) == null) return new Found(null, name);
                 var bytes = audioBytes ?? 0;
                 var date = HistoryLoading.DateOfFolder(name, TimeZoneInfo.Local)
                            ?? (writtenAt is { } written ? new DateTimeOffset(written) : DateTimeOffset.Now);
+                // As likely left by an earlier version's delete as lost: what the user deleted stays away.
+                if (state == HistoryLoading.RecordState.Missing && date < LostSince) return null;
+                // Kept beside the new one; while it can't be moved, nothing takes its place.
+                if (state == HistoryLoading.RecordState.Damaged && SafeFile.MoveAside(Path.Combine(folder, RecordName)) == null) return new Found(null, name);
                 return new Found(new Loaded(new DictationRecord
                 {
                     Id = name, Date = date, Duration = HistoryLoading.SecondsOfRecording(bytes), Status = DictationStatus.Failed,
@@ -878,6 +883,7 @@ public sealed class HistoryStore
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var sessions = AppPaths.Sessions;
+        HistoryFolders.LostSince = AppSettings.Shared.LostRecordsSince;
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         List<string> others;
         List<string> unread;

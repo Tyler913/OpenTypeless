@@ -112,7 +112,7 @@ final class FileTranscriber: ObservableObject {
             history.update(record)
             queue.append(Job(recordID: record.id, file: url, cleanUp: cleanUp, original: nil))
             progress[record.id] = .queued
-            log.debug("queued \(url.lastPathComponent, privacy: .public)")
+            log.debug("queued \(url.lastPathComponent, privacy: .private)")
         }
         startNext()
     }
@@ -239,13 +239,13 @@ final class FileTranscriber: ObservableObject {
             } catch {
                 if error is CancellationError || Task.isCancelled {
                     // Nothing came of it yet.
-                    log.debug("cancelled while reading \(record.sourceName ?? "", privacy: .public)")
+                    log.debug("cancelled while reading \(record.sourceName ?? "", privacy: .private)")
                     if history.records.contains(where: { $0.id == id }) { history.delete(record) }
                     return
                 }
                 record.status = .failed
                 record.error = FileTranscriptionError.reading(error).localizedDescription
-                log.debug("can't read \(record.sourceName ?? "", privacy: .public): \(String(describing: error), privacy: .public)")
+                log.debug("can't read \(record.sourceName ?? "", privacy: .private): \(String(describing: error), privacy: .public)")
                 store(record)
                 return
             }
@@ -389,7 +389,7 @@ final class FileTranscriber: ObservableObject {
         } else {
             record.status = .done
         }
-        log.debug("transcribed \(record.sourceName ?? "", privacy: .public): \(String(format: "%.0f", record.duration))s, \(total) segments, \(record.status.rawValue, privacy: .public)")
+        log.debug("transcribed \(record.sourceName ?? "", privacy: .private): \(String(format: "%.0f", record.duration))s, \(total) segments, \(record.status.rawValue, privacy: .public)")
         controller.account(&record, pipeline: pipeline, polished: polished, discarded: [])
         store(record)
     }

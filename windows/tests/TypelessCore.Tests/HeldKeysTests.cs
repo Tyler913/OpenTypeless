@@ -55,6 +55,19 @@ public class HeldKeysTests
         Assert.False(keys.MayBeHeld(F9, 40_000 + HeldKeys.TimeoutMs));
     }
 
+    /// <summary>Found by the random keys (<see cref="HeldKeysRandomTests"/>): Z's key-up went by unseen, so its next press looks like a repeat.</summary>
+    [Fact]
+    public void AKeySilencedByAPressThatLooksLikeARepeatIsStillHeld()
+    {
+        var keys = new HeldKeys();
+        keys.Note(Z, down: true, 1_000);
+        keys.Note(F9, down: true, 1_100);
+        keys.Note(F9, down: true, 1_600);
+        keys.Note(Z, down: true, 1_700);
+        Assert.False(keys.StoppedRepeating(F9, 9_000));
+        Assert.True(keys.MayBeHeld(F9, 9_000));
+    }
+
     /// <summary>Only a key that was repeating says anything by stopping.</summary>
     [Fact]
     public void AKeyThatStopsRepeatingWasLetGoOf()

@@ -839,6 +839,23 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("lastUpdateCheck", value?.ToString("o") ?? "");
     }
 
+    /// <summary>
+    /// From when on a recording without its record is one that was lost. Before, a delete that couldn't finish left the same
+    /// behind without a mark (<see cref="HistoryFolders.Discard"/>), and what the user deleted mustn't come back. Set the first
+    /// time it's asked for.
+    /// </summary>
+    public DateTimeOffset LostRecordsSince
+    {
+        get
+        {
+            if (DateTimeOffset.TryParse(GetString("lostRecordsSince", ""), System.Globalization.CultureInfo.InvariantCulture,
+                                        System.Globalization.DateTimeStyles.None, out var since)) return since;
+            var now = DateTimeOffset.Now;
+            SetValue("lostRecordsSince", now.ToString("o"));
+            return now;
+        }
+    }
+
     /// <summary>A version the user chose to skip; automatic checks don't offer it.</summary>
     public string SkippedUpdateVersion
     {

@@ -205,7 +205,11 @@ public sealed partial class SessionController
             return;
         }
         if (_redoRuns.Start() is not { } run) return;
-        if (_recovery?.Id == saved.Id) StopRecovery("the user redoes it");
+        if (_recovery?.Id == saved.Id)
+        {
+            StopRecovery("the user redoes it");
+            RecoveryGaveWay?.Invoke();
+        }
         Note($"redo {saved.Id} → {choice}");
         _ = Run();
 
@@ -378,7 +382,11 @@ public sealed partial class SessionController
     {
         // A redo still out would write over it when its answer comes.
         if (Redoing) return;
-        if (_recovery?.Id == saved.Id) StopRecovery("the user chose a version");
+        if (_recovery?.Id == saved.Id)
+        {
+            StopRecovery("the user chose a version");
+            RecoveryGaveWay?.Invoke();
+        }
         if (_history.Records.FirstOrDefault(r => r.Id == saved.Id) is not { } found) return;
         var record = found.Copy();
         var dictation = _settings.DictationSettingsForProfile(record.ProfileId, record.Recommendation);

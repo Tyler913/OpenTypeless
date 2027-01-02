@@ -41,6 +41,8 @@ final class AutoRetrier {
             if !self.controller.isRecovering { self.consider() }
         }
         .store(in: &observations)
+        // Once the user's own turn at the entry has begun.
+        controller.recoveryGaveWay = { [weak self] in DispatchQueue.main.async { self?.consider() } }
         history.whenLoaded { [weak self] in self?.consider() }
     }
 
@@ -77,6 +79,8 @@ final class AutoRetrier {
         }
         var next: Date?
         if case let .wait(date) = decision { next = date }
+        // One is due and can't start: no key is set, say. Nobody says when that's over.
+        if case .run = decision { next = now.addingTimeInterval(60) }
         if recovered > 0, let freeSince, !controller.isLocked {
             // Not between two dictations that follow each other.
             let calm = freeSince.addingTimeInterval(AutoRetry.quiet)

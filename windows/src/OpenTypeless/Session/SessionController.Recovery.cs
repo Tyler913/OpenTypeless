@@ -30,7 +30,10 @@ public sealed partial class SessionController
 
     /// <summary>Whether <see cref="Recover"/> may start one now: nothing of the user's is under way.</summary>
     public bool CanRecover => State == SessionPhase.Idle && _recovery == null && !Redoing && !TriesOnDevice
-                              && SpeechModel.SetupIssue(_settings) == null;
+                              && !_settings.AreStandIns && SpeechModel.SetupIssue(_settings) == null;
+
+    /// <summary>A recovery was stopped for the user's own doing with its entry, which needn't change the session's state.</summary>
+    public event Action? RecoveryGaveWay;
 
     /// <summary>Whether a network that's down keeps speech-to-text from its work: not on this PC, nor with a server running on it.</summary>
     public bool SpeechNeedsNetwork => _settings.SpeechEngine == SpeechEngine.Provider

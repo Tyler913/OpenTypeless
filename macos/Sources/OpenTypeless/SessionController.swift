@@ -3414,7 +3414,10 @@ final class SessionController: ObservableObject {
             return
         }
         guard let run = redoRuns.start() else { return }
-        if recovery?.id == saved.id { stopRecovery(because: "the user redoes it") }
+        if recovery?.id == saved.id {
+            stopRecovery(because: "the user redoes it")
+            recoveryGaveWay?()
+        }
         note("redo \(saved.id) → \(choice)")
         redoTask = Task { [weak self] in
             await self?.runRedo(saved, choice: choice, run: run)
@@ -3555,7 +3558,10 @@ final class SessionController: ObservableObject {
     func useVersion(_ index: Int, of saved: DictationRecord) {
         // A redo still out would write over it when its answer comes.
         guard !redoing else { return }
-        if recovery?.id == saved.id { stopRecovery(because: "the user chose a version") }
+        if recovery?.id == saved.id {
+            stopRecovery(because: "the user chose a version")
+            recoveryGaveWay?()
+        }
         guard var record = history.records.first(where: { $0.id == saved.id }) else { return }
         let dictation = settings.dictationSettings(profileID: record.profileID, recommendation: record.recommendation)
         let current = record.currentVersion(label: record.currentLabel(strength: dictation.effectiveStrength))
@@ -3822,13 +3828,15 @@ final class SessionController: ObservableObject {
         // Read and decoded off the main thread: an hour's recording is over 100 MB. Whatever stops it (the file gone,
         // unreadable, not a recording) means the same: there's nothing to re-send.
         let audioURL = saved.audioURL
-        let samples = await Task.detached(priority: .userInitiated) { () -> [Int16]? in
-            guard let data = try? Data(contentsOf: audioURL) else { return nil }
-            return WAV.decodeSamples(data)
+        let (samples, isThereStill) = await Task.detached(priority: .userInitiated) { () -> ([Int16]?, Bool) in
+            // There, and can't be read just now: by itself it's tried again later, the attempt counted.
+            guard let data = try? Data(contentsOf: audioURL) else { return (nil, FileManager.default.fileExists(atPath: audioURL.path)) }
+            return (WAV.decodeSamples(data), false)
         }.value
         guard isCurrent(generation) else { return }
         guard let samples, history.records.contains(where: { $0.id == saved.id }) else {
             note("retry → couldn't read the recording")
+            if quietly, isThereStill { return }
             if quietly {
                 var record = saved
                 record.failure = nil
@@ -3889,6 +3897,9 @@ final class SessionController: ObservableObject {
 
     /// Whether `recover` may start one now: nothing of the user's is under way.
     var canRecover: Bool { state == .idle && recovery == nil && !redoing && !triesOnDevice && settings.speechReady }
+
+    /// A recovery was stopped for the user's own doing with its entry, which needn't change the session's state.
+    var recoveryGaveWay: (() -> Void)?
 
     /// Whether a network that's down keeps speech-to-text from its work: not on this Mac, nor with a server running on it.
     var speechNeedsNetwork: Bool {

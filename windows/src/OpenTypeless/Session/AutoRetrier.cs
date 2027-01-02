@@ -53,6 +53,8 @@ public sealed class AutoRetrier(SessionController controller)
             controller.StopRecoveryIfDeleted();
             if (!controller.IsRecovering) Consider();
         };
+        // Once the user's own turn at the entry has begun.
+        controller.RecoveryGaveWay += () => _dispatcher.TryEnqueue(Consider);
         _history.WhenLoaded(Consider);
     }
 
@@ -95,7 +97,8 @@ public sealed class AutoRetrier(SessionController controller)
             });
             return;
         }
-        var next = (decision as AutoRetry.Decision.Wait)?.Until;
+        // One is due and can't start: the keys or the settings are still unread, or none are set. Nobody says when that's over.
+        var next = decision is AutoRetry.Decision.Run ? now + Unready : (decision as AutoRetry.Decision.Wait)?.Until;
         if (_recovered > 0 && _freeSince is { } free && !controller.IsLocked)
         {
             // Not between two dictations that follow each other.
@@ -112,6 +115,8 @@ public sealed class AutoRetrier(SessionController controller)
         }
         if (next is { } until) AskAgain(until);
     }
+
+    private static readonly TimeSpan Unready = TimeSpan.FromMinutes(1);
 
     private void AskAgain(DateTimeOffset at)
     {

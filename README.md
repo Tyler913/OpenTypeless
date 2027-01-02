@@ -101,7 +101,7 @@ Click **More info → Run anyway**. The installer needs no administrator rights.
 | Dictate with the mouse | Hold or click the button you set | Hold or click the button you set |
 | Cancel | **Esc** | **Esc** |
 
-Any key or combination works; change it on the Keys & modes page. A mouse button works beside it: a side, middle or thumb button of any mouse, an MX Master's too, through its receiver or Bluetooth.
+Any key or combination works; change it under Modes → Keys. A mouse button works beside it: a side, middle or thumb button of any mouse, an MX Master's too, through its receiver or Bluetooth.
 
 ## Features
 

@@ -1431,6 +1431,7 @@ public static class UISnapshots
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
     /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: Modes on Ask, its key Right Ctrl, one of its ready-made ones (WO-105).
+    /// <c>modes-keys-mouse-&lt;lang&gt;.png</c>: the keys' pane, the back button dictating beside the key (4.12).
     /// <c>history-question-&lt;lang&gt;.png</c>: History on a sample question (never saved), its badge and Answer section.
     /// <c>general-sync-on-&lt;lang&gt;.png</c>: General with the sync row on a sample OneDrive folder, synced 2 min ago.
     /// (The panel's Ask tile, <c>popover-&lt;lang&gt;-ask.png</c>, is taken with the other panels.)
@@ -1453,6 +1454,21 @@ public static class UISnapshots
         finally
         {
             settings.SetShortcut(ShortcutAction.Ask, askBefore);
+        }
+
+        var mouseBefore = settings.Shortcut(ShortcutAction.Dictate);
+        settings.SetShortcut(ShortcutAction.Dictate, OpenTypeless.Input.Hotkey.Mouse(MouseButtons.Back));
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Land(new SettingsAnchor(SettingsPage.Modes, L("听写快捷键", "Dictation shortcut")));
+            await Task.Delay(900);
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"modes-keys-mouse-{language.RawValue()}.png"));
+        }
+        finally
+        {
+            settings.SetShortcut(ShortcutAction.Dictate, mouseBefore);
         }
 
         // A made-up question and answer, as the card showed it (no request), first in History and never saved.

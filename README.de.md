@@ -101,7 +101,7 @@ Klicke auf **Weitere Informationen → Trotzdem ausführen**. Die Installation b
 | Mit der Maus diktieren | Die gewählte Maustaste halten oder klicken | Die gewählte Maustaste halten oder klicken |
 | Abbrechen | **Esc** | **Esc** |
 
-Jede Taste oder Kombination geht; ändere sie auf der Seite „Tasten & Modi“. Daneben funktioniert eine Maustaste: die Seiten-, mittlere oder Daumentaste jeder Maus, auch einer MX Master, per Empfänger oder Bluetooth.
+Jede Taste oder Kombination geht; ändere sie unter „Modi → Tasten“. Daneben funktioniert eine Maustaste: die Seiten-, mittlere oder Daumentaste jeder Maus, auch einer MX Master, per Empfänger oder Bluetooth.
 
 ## Funktionen
 

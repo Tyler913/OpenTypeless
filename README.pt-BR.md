@@ -101,7 +101,7 @@ Clique em **Mais informações → Executar assim mesmo**. O instalador não pre
 | Ditar com o mouse | Segure ou clique o botão que você definir | Segure ou clique o botão que você definir |
 | Cancelar | **Esc** | **Esc** |
 
-Qualquer tecla ou combinação serve; mude na página Teclas e modos. Um botão do mouse também funciona: lateral, do meio ou do polegar, em qualquer mouse, inclusive um MX Master, pelo receptor ou por Bluetooth.
+Qualquer tecla ou combinação serve; mude em Modos → Teclas. Um botão do mouse também funciona: lateral, do meio ou do polegar, em qualquer mouse, inclusive um MX Master, pelo receptor ou por Bluetooth.
 
 ## Recursos
 

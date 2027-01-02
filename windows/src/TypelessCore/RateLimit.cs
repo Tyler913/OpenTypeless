@@ -89,13 +89,17 @@ public sealed class RateLimitCooldown
     /// </summary>
     internal async Task WaitOut(string key, double longest, CancellationToken cancellationToken)
     {
-        var waited = 0.0;
-        while (Remaining(key) is { } held)
+        var began = _clock();
+        while (true)
         {
+            // Read from the clock, not added up from what each pass was to wait: Windows' clock stands still for some 15 ms at
+            // a time, and thousands of passes that waited for nothing added up to `longest`.
+            var waited = _clock() - began;
+            if (Remaining(key) is not { } held) return;
             // Asks for more than `longest`, so the retries stop here too.
             if (waited + held.Seconds > longest) throw ApiException.Http(held.Error.Status, held.Error.Detail, waited + held.Seconds);
-            await Task.Delay(TimeSpan.FromSeconds(held.Seconds), cancellationToken).ConfigureAwait(false);
-            waited += held.Seconds;
+            // Rounded up: a delay drops the fraction of a millisecond, so one shorter than that doesn't wait at all.
+            await Task.Delay((int)Math.Ceiling(held.Seconds * 1000), cancellationToken).ConfigureAwait(false);
         }
     }
 }

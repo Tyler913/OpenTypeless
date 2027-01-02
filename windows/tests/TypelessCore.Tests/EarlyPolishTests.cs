@@ -312,6 +312,41 @@ public class EarlyPolishTests(ITestOutputHelper output)
         Assert.Equal(3, early.Started);
     }
 
+    /// <summary>
+    /// The requests kept from one settled transcript to the next are the ones built anew each time: a few sentences at a
+    /// time, with the vocabulary and the line breaks' note changing on the way and changing back, the same ones are sent and
+    /// thrown away.
+    /// </summary>
+    [Fact]
+    public void KeptRequestsAreTheOnesBuiltAnew()
+    {
+        foreach (var item in Cases()["settled"]!.AsArray())
+        {
+            var id = (string)item!["id"]!;
+            var joiner = (string)item["joiner"]!;
+            var sentences = Sentences(item);
+            List<string> keptSent = [], builtSent = [];
+            static Func<PartRequest, CancellationToken, Task<HedgedPolishResult>> Into(List<string> sent) => (request, _) =>
+            {
+                sent.Add(request.Key);
+                return Task.FromResult(new HedgedPolishResult(new PolishResult(request.Text, false, new RequestUsage(10, 5)), "m", false, 0.1, 0.2));
+            };
+            var kept = new EarlyPolish(send: Into(keptSent));
+            var built = new EarlyPolish(send: Into(builtSent));
+            for (var said = 1; said <= sentences.Count; said += 3)
+            {
+                var settled = Joined(sentences.Take(said), joiner);
+                var route = Route(new FakeProvider(), vocabulary: said % 50 < 40 ? ["缓存"] : ["缓存", "Typeless"]);
+                route = route with { Options = route.Options with { DictatedLineBreaks = said > sentences.Count / 2 } };
+                var anew = SegmentedPolish.SettledParts(settled)
+                    .Select(part => PartRequest.Of(part.Text, part.Surrounding, route, route)).ToList();
+                Assert.True(kept.Update(settled, route, route, said) == built.Update(anew, said), $"{id}: {said} sentences");
+                Assert.True(kept.Discarded == built.Discarded, $"{id}: {said} sentences");
+            }
+            Assert.Equal(builtSent, keptSent);
+        }
+    }
+
     /// <summary>Esc throws the early answers away: the requests still out are cancelled, and nothing more is sent.</summary>
     [Fact]
     public async Task DropCancelsWhatIsStillOut()

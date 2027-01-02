@@ -268,25 +268,18 @@ public enum PolishMetrics {
 
     /// Edit distance between two normalised texts.
     static func distance(_ x: [Character], _ y: [Character]) -> Int {
-        // A shared start and end never change the distance, and after a small fix to a long text they are nearly all
-        // of it: only the part in between needs the quadratic table.
+        let (start, n, m) = between(x, y)
+        return EditTable(x[start..<(start + n)], y[start..<(start + m)]).distance
+    }
+
+    /// What is left of two texts between the start and the end they share, which never change the distance and after a
+    /// small fix to a long text are nearly all of it: where it starts, and how long it is in `x` and in `y`.
+    private static func between<Letter: Equatable>(_ x: [Letter], _ y: [Letter]) -> (start: Int, n: Int, m: Int) {
         var start = 0
         while start < x.count, start < y.count, x[start] == y[start] { start += 1 }
         var end = 0
         while end < x.count - start, end < y.count - start, x[x.count - 1 - end] == y[y.count - 1 - end] { end += 1 }
-        let n = x.count - start - end, m = y.count - start - end
-        var previous = Array(0...m)
-        var current = [Int](repeating: 0, count: m + 1)
-        for i in stride(from: 1, through: n, by: 1) {
-            current[0] = i
-            for j in stride(from: 1, through: m, by: 1) {
-                current[j] = x[start + i - 1] == y[start + j - 1]
-                    ? previous[j - 1]
-                    : 1 + min(previous[j - 1], previous[j], current[j - 1])
-            }
-            swap(&previous, &current)
-        }
-        return previous[m]
+        return (start, x.count - start - end, y.count - start - end)
     }
 
     /// Four letters in a row of a normalised text.
@@ -310,43 +303,18 @@ public enum PolishMetrics {
     /// Where `y` differs from `x`, by an edit-distance alignment of the two: each run of changes between letters they
     /// share. Nil for texts too long to align here (over `maxCells` pairs of letters, a table that size in bytes).
     static func edits(_ x: [UInt32], _ y: [UInt32], maxCells: Int = 8_000_000) -> [Edit]? {
-        var start = 0
-        while start < x.count, start < y.count, x[start] == y[start] { start += 1 }
-        var end = 0
-        while end < x.count - start, end < y.count - start, x[x.count - 1 - end] == y[y.count - 1 - end] { end += 1 }
-        let n = x.count - start - end, m = y.count - start - end
+        let (start, n, m) = between(x, y)
         guard n * m <= maxCells else { return nil }
-        // How each cell was reached: 0 the same letter, 1 another letter in its place, 2 a letter of x left out,
-        // 3 a letter of y added. Ties go in that order, as on Windows.
-        var moves = [UInt8](repeating: 0, count: (n + 1) * (m + 1))
-        var previous = Array(0...m)
-        var current = [Int](repeating: 0, count: m + 1)
-        for i in stride(from: 1, through: n, by: 1) {
-            current[0] = i
-            for j in stride(from: 1, through: m, by: 1) {
-                let same = x[start + i - 1] == y[start + j - 1]
-                let diagonal = previous[j - 1] + (same ? 0 : 1), leftOut = previous[j] + 1, added = current[j - 1] + 1
-                if diagonal <= leftOut, diagonal <= added {
-                    current[j] = diagonal
-                    moves[i * (m + 1) + j] = same ? 0 : 1
-                } else if leftOut <= added {
-                    current[j] = leftOut
-                    moves[i * (m + 1) + j] = 2
-                } else {
-                    current[j] = added
-                    moves[i * (m + 1) + j] = 3
-                }
-            }
-            swap(&previous, &current)
-        }
+        let table = EditTable(x[start..<(start + n)], y[start..<(start + m)], traced: true)
         // Back from the end; a run of changes ends at the next shared letter.
         var runs: [Edit] = []
         var i = n, j = m
         var runEnd: Int?
         var replaced = 0
         while i > 0 || j > 0 {
-            let move = i == 0 ? 3 : j == 0 ? 2 : moves[i * (m + 1) + j]
-            if move == 0 {
+            let move: EditTable.Move = i == 0 ? .added : j == 0 ? .leftOut
+                : x[start + i - 1] == y[start + j - 1] ? .same : table.change(i, j)
+            if move == .same {
                 if let runEnd { runs.append(Edit(output: (start + j)..<(start + runEnd), replaced: replaced)) }
                 runEnd = nil
                 replaced = 0
@@ -356,8 +324,8 @@ public enum PolishMetrics {
             }
             if runEnd == nil { runEnd = j }
             switch move {
-            case 1: i -= 1; j -= 1; replaced += 1
-            case 2: i -= 1; replaced += 1
+            case .replaced: i -= 1; j -= 1; replaced += 1
+            case .leftOut: i -= 1; replaced += 1
             default: j -= 1
             }
         }
@@ -380,6 +348,80 @@ public enum PolishMetrics {
 
     static func normalized(_ text: String) -> String {
         String(text.lowercased().unicodeScalars.filter { !ignored.contains($0) }.map(Character.init))
+    }
+}
+
+/// The edit-distance table of `x` (its rows) and `y` (its columns), worked out 64 cells at a time (Myers 1999): two cells
+/// next to each other differ by at most one, so a column is kept as one bit per row for where it goes up by one and one for
+/// where it goes down. The guards compare every part of a long dictation once its last answer is in, and cell by cell two
+/// hours of it took most of a second before the text went in.
+struct EditTable {
+    /// How a cell was reached: the same letter, another in its place, a letter of `x` left out, or one of `y` added.
+    enum Move { case same, replaced, leftOut, added }
+
+    private(set) var distance: Int
+    /// Numbers of 64 bits in a column.
+    private let words: Int
+    /// For `change`, a bit per cell, column by column: reached by putting another letter in its place, and by leaving one out.
+    private var replaces: [UInt64] = []
+    private var leavesOut: [UInt64] = []
+
+    /// `traced`: keeps what `change` needs.
+    init<Letter: Hashable>(_ x: ArraySlice<Letter>, _ y: ArraySlice<Letter>, traced: Bool = false) {
+        words = (x.count + 63) / 64
+        distance = x.isEmpty ? y.count : x.count
+        guard !x.isEmpty, !y.isEmpty else { return }
+        // Where in `x` each of its letters is, a bit per row.
+        var numbers: [Letter: Int] = [:]
+        var places: [UInt64] = []
+        for (row, letter) in x.enumerated() {
+            let number = numbers[letter, default: numbers.count]
+            if number == numbers.count {
+                numbers[letter] = number
+                places.append(contentsOf: repeatElement(0, count: words))
+            }
+            places[number * words + row / 64] |= 1 << UInt64(row % 64)
+        }
+        if traced {
+            replaces.reserveCapacity(words * y.count)
+            leavesOut.reserveCapacity(words * y.count)
+        }
+        // Where the column goes up by one from the row above, and down by one; the first one counts the rows.
+        var up = [UInt64](repeating: .max, count: words)
+        var down = [UInt64](repeating: 0, count: words)
+        let lastRow: UInt64 = 1 << UInt64((x.count - 1) % 64)
+        for letter in y {
+            let number = numbers[letter]
+            // The same from the column before, for the row above each one: the top row goes up by one every column.
+            var carriedUp: UInt64 = 1, carriedDown: UInt64 = 0
+            for word in 0..<words {
+                let same = number.map { places[$0 * words + word] } ?? 0
+                let before = up[word], beforeDown = down[word]
+                let matched = same | carriedDown
+                let level = (((matched & before) &+ before) ^ before) | matched | beforeDown
+                var right = beforeDown | ~(level | before), rightDown = before & level
+                if word == words - 1 { distance += (right & lastRow != 0 ? 1 : 0) - (rightDown & lastRow != 0 ? 1 : 0) }
+                let nextUp = right >> 63, nextDown = rightDown >> 63
+                right = right << 1 | carriedUp
+                rightDown = rightDown << 1 | carriedDown
+                (carriedUp, carriedDown) = (nextUp, nextDown)
+                let steady = same | beforeDown
+                up[word] = rightDown | ~(steady | right)
+                down[word] = right & steady
+                guard traced else { continue }
+                // Another letter in its place costs one more than the cell up and to the left: one step of the two from there
+                // goes up by one and the other stays.
+                replaces.append((up[word] & ~(right | rightDown)) | (right & ~(up[word] | down[word])))
+                leavesOut.append(up[word])
+            }
+        }
+    }
+
+    /// How the cell of row `i` and column `j` (from 1), whose letters differ, was reached. Ties go in the order of `Move`,
+    /// as on Windows.
+    func change(_ i: Int, _ j: Int) -> Move {
+        let word = (j - 1) * words + (i - 1) / 64, bit: UInt64 = 1 << UInt64((i - 1) % 64)
+        return replaces[word] & bit != 0 ? .replaced : leavesOut[word] & bit != 0 ? .leftOut : .added
     }
 }
 

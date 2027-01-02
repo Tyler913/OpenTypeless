@@ -126,27 +126,58 @@ public final class EarlyPolish: @unchecked Sendable {
     /// longer match. `primary` and `backup`: the routes the clean-up at release would use, as they are now. Returns how
     /// many requests were sent.
     ///
-    /// Building the requests (each one's body, for its key) takes a while for a long dictation, so the caller runs this
-    /// off the main thread. `number` counts the settled transcripts in the order the pipeline passed them on: one older
+    /// Splitting a long transcript and building its new requests (each one's body, for its key) takes a while, so the caller
+    /// runs this off the main thread. `number` counts the settled transcripts in the order the pipeline passed them on: one older
     /// than a transcript already applied changes nothing, so an older transcript can't overtake a newer one.
     @discardableResult
     public func update(settled: String, primary: PolishRoute, backup: PolishRoute?, number: Int? = nil) -> Int {
-        update(SegmentedPolish.settledParts(settled).map {
-            PartRequest.of($0.text, surrounding: $0.surrounding, primary: primary, backup: backup)
-        }, number: number)
+        makingLock.withLock {
+            guard isNewer(number), let requests = newRequests(settled: settled, primary: primary, backup: backup) else { return 0 }
+            return update(requests)
+        }
+    }
+
+    /// Whether `number` is newer than every transcript applied so far, and then the newest itself (see `update`).
+    private func isNewer(_ number: Int?) -> Bool {
+        guard let number else { return true }
+        return lock.withLock {
+            if let latest = self.latest, number <= latest { return false }
+            self.latest = number
+            return true
+        }
+    }
+
+    /// What the last settled transcript came to (under `makingLock`): its texts (see `SegmentedPolish.settledTexts`), their
+    /// requests, and the key of a request for nothing but a line break on the same routes, which is another once anything
+    /// the routes add to a part's text is.
+    private var made: (routes: String, texts: [String], requests: [PartRequest]) = ("", [], [])
+    private let makingLock = NSLock()
+
+    /// Each settled part's request, or nil when they are the last transcript's. One made before is used again while its
+    /// part, the parts around it and the routes are the same: a transcript is passed on for every chunk, and building and
+    /// comparing all of them each time cost more the longer the recording got. Should one be out of date all the same,
+    /// release asks that part again (`take` goes by the key it builds itself).
+    private func newRequests(settled: String, primary: PolishRoute, backup: PolishRoute?) -> [PartRequest]? {
+        let texts = SegmentedPolish.settledTexts(settled)
+        let routes = PartRequest.of("\n", surrounding: nil, primary: primary, backup: backup).key
+        if made.routes != routes { made = (routes, [], []) } else if made.texts == texts { return nil }
+        let requests = texts.indices.dropLast().map { index -> PartRequest in
+            let around = max(0, index - 1)...(index + 1)
+            if index < made.requests.count, made.texts[around] == texts[around] { return made.requests[index] }
+            return PartRequest.of(texts[index], surrounding: SegmentedPolish.surrounding(texts, index), primary: primary, backup: backup)
+        }
+        made = (routes, texts, requests)
+        return requests
     }
 
     /// `update(settled:primary:backup:number:)`, with the settled parts' requests worked out.
     @discardableResult
     public func update(_ requests: [PartRequest], number: Int? = nil) -> Int {
+        guard isNewer(number) else { return 0 }
         var sent = 0
         var stoppedNow = 0
         lock.withLock {
             guard !self.dropped else { return }
-            if let number {
-                if let latest = self.latest, number <= latest { return }
-                self.latest = number
-            }
             self.largest = max(self.largest, requests.count)
             let live = Set(requests.map(\.key))
             for entry in self.entries.values where !entry.stale && !entry.taken && !live.contains(entry.request.key) {

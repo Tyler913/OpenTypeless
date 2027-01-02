@@ -217,6 +217,56 @@ final class MockChatServer: URLProtocol {
         #expect(PolishMetrics.similarity("用 SwiftUI 写", "用SwiftUI写。") == 1)
         #expect(PolishMetrics.similarity("abcd", "abcf") == 0.75)
     }
+
+    private struct LinedUp: Decodable {
+        struct Case: Decodable {
+            let from, to: String
+            let distance: Int
+            let edits: [[Int]]
+        }
+        let cases: [Case]
+    }
+
+    /// testdata/edit-table-cases.json, shared with the Windows tests, so both apps' guards judge by the same changes.
+    @Test func sharedEditTableCases() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/edit-table-cases.json"))
+        for item in try JSONDecoder().decode(LinedUp.self, from: data).cases {
+            #expect(PolishMetrics.distance(Array(item.from), Array(item.to)) == item.distance, "\(item.from) → \(item.to)")
+            let edits = PolishMetrics.edits(PolishMetrics.scalars(item.from), PolishMetrics.scalars(item.to))
+            #expect(edits == item.edits.map { PolishMetrics.Edit(output: $0[0]..<$0[1], replaced: $0[2]) }, "\(item.from) → \(item.to)")
+        }
+    }
+
+    /// 64 cells at a time gives what filling the table in cell by cell does, for texts of any length and letters.
+    @Test func editTableIsTheTableFilledInCellByCell() {
+        var state: UInt64 = 7
+        func dice(_ sides: Int) -> Int {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int((state >> 33) % UInt64(sides))
+        }
+        let letters = Array("abcde预算会议é👨‍👩‍👧")
+        for _ in 0..<400 {
+            let kinds = 2 + dice(letters.count - 1)
+            let x = (0..<dice(150)).map { _ in letters[dice(kinds)] }, y = (0..<dice(150)).map { _ in letters[dice(kinds)] }
+            var rows = [Array(0...y.count)]
+            for i in 0..<x.count {
+                var row = [i + 1]
+                for j in 0..<y.count { row.append(min(rows[i][j] + (x[i] == y[j] ? 0 : 1), rows[i][j + 1] + 1, row[j] + 1)) }
+                rows.append(row)
+            }
+            let table = EditTable(x[...], y[...], traced: true)
+            #expect(table.distance == rows[x.count][y.count])
+            for i in stride(from: 1, through: x.count, by: 1) {
+                for j in stride(from: 1, through: y.count, by: 1) where x[i - 1] != y[j - 1] {
+                    let cell = rows[i][j]
+                    let expected: EditTable.Move = rows[i - 1][j - 1] + 1 == cell ? .replaced : rows[i - 1][j] + 1 == cell ? .leftOut : .added
+                    if table.change(i, j) != expected { Issue.record("\(String(x)) → \(String(y)) at \(i), \(j)"); return }
+                }
+            }
+        }
+    }
 }
 
 private final class PartialLog: @unchecked Sendable {

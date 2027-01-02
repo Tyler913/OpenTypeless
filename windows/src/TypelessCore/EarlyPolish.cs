@@ -88,27 +88,78 @@ public sealed class EarlyPolish
     /// away the requests that no longer match. <paramref name="primary"/> and <paramref name="backup"/>: the routes the
     /// clean-up at release would use, as they are now. Returns how many requests were sent.
     /// <para>
-    /// Building the requests (each one's body, for its key) takes a while for a long dictation, so the caller runs this off
-    /// the UI thread. <paramref name="number"/> counts the settled transcripts in the order the pipeline passed them on:
-    /// one older than a transcript already applied changes nothing, so an older transcript can't overtake a newer one.
+    /// Splitting a long transcript and building its new requests (each one's body, for its key) takes a while, so the caller
+    /// runs this off the UI thread. <paramref name="number"/> counts the settled transcripts in the order the pipeline
+    /// passed them on: one older than a transcript already applied changes nothing, so an older transcript can't overtake a
+    /// newer one.
     /// </para>
     /// </summary>
-    public int Update(string settled, PolishRoute primary, PolishRoute? backup, int? number = null) =>
-        Update(SegmentedPolish.SettledParts(settled).Select(part => PartRequest.Of(part.Text, part.Surrounding, primary, backup)).ToList(),
-               number);
+    public int Update(string settled, PolishRoute primary, PolishRoute? backup, int? number = null)
+    {
+        lock (_makingLock)
+        {
+            if (!IsNewer(number) || NewRequests(settled, primary, backup) is not { } requests) return 0;
+            return Update(requests);
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="number"/> is newer than every transcript applied so far, and then the newest itself (see
+    /// <see cref="Update(string, PolishRoute, PolishRoute?, int?)"/>).
+    /// </summary>
+    private bool IsNewer(int? number)
+    {
+        if (number is not { } current) return true;
+        lock (_lock)
+        {
+            if (_latest is { } latest && current <= latest) return false;
+            _latest = current;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// What the last settled transcript came to (under <see cref="_makingLock"/>): its texts (see
+    /// <see cref="SegmentedPolish.SettledTexts"/>), their requests, and the key of a request for nothing but a line break on
+    /// the same routes, which is another once anything the routes add to a part's text is.
+    /// </summary>
+    private (string Routes, List<string> Texts, List<PartRequest> Requests) _made = ("", [], []);
+    private readonly object _makingLock = new();
+
+    /// <summary>
+    /// Each settled part's request, or null when they are the last transcript's. One made before is used again while its
+    /// part, the parts around it and the routes are the same: a transcript is passed on for every chunk, and building and
+    /// comparing all of them each time cost more the longer the recording got. Should one be out of date all the same,
+    /// release asks that part again (<see cref="Take"/> goes by the key it builds itself).
+    /// </summary>
+    private List<PartRequest>? NewRequests(string settled, PolishRoute primary, PolishRoute? backup)
+    {
+        var texts = SegmentedPolish.SettledTexts(settled);
+        var routes = PartRequest.Of("\n", null, primary, backup).Key;
+        if (_made.Routes != routes) _made = (routes, [], []);
+        else if (_made.Texts.SequenceEqual(texts)) return null;
+        var before = _made;
+        // Whether the text at this place is the last transcript's too: both have it, or neither does.
+        bool Same(int index) => before.Texts.ElementAtOrDefault(index) == texts.ElementAtOrDefault(index);
+        var requests = new List<PartRequest>();
+        for (var index = 0; index < texts.Count - 1; index++)
+        {
+            requests.Add(index < before.Requests.Count && Same(index - 1) && Same(index) && Same(index + 1)
+                ? before.Requests[index]
+                : PartRequest.Of(texts[index], SegmentedPolish.Surrounding(texts, index), primary, backup));
+        }
+        _made = (routes, texts, requests);
+        return requests;
+    }
 
     /// <summary><see cref="Update(string, PolishRoute, PolishRoute?, int?)"/>, with the settled parts' requests worked out.</summary>
     public int Update(IReadOnlyList<PartRequest> requests, int? number = null)
     {
+        if (!IsNewer(number)) return 0;
         var sent = 0;
         lock (_lock)
         {
             if (_dropped) return 0;
-            if (number is { } current)
-            {
-                if (_latest is { } latest && current <= latest) return 0;
-                _latest = current;
-            }
             _largest = Math.Max(_largest, requests.Count);
             var live = requests.Select(r => r.Key).ToHashSet();
             foreach (var entry in _entries.Values.Where(e => !e.Stale && !e.Taken && !live.Contains(e.Request.Key)))

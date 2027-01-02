@@ -56,7 +56,7 @@ private struct BandFigure<Accessory: View, Under: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.s) {
+            HStack(spacing: Space.xs) {
                 Text(title)
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)
@@ -180,8 +180,8 @@ struct SpendPeriodMenu: View {
         .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.down"))
         .menuIndicator(.hidden)
         .fixedSize()
-        // The link's height is for the pointer; its line stays a line of text.
-        .padding(.vertical, -Space.xs)
+        // The link's height is for the pointer; its line stays a line of text, level with the figures' beside it.
+        .frame(height: Space.l)
         .accessibilityLabel(L("花费", "Spend"))
         .accessibilityValue(period.title)
     }

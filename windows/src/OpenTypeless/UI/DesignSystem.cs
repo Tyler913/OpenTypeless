@@ -43,9 +43,9 @@ public static class Brand
     /// ember (redder and darker) up toward voiceFill, every level at hue 30–42° and HSV saturation at least 0.85, level 1
     /// at least 1.8:1 on the card and each level at least 1.3:1 above the one before (scripts/ci/test_design_tokens.py).
     /// </summary>
-    public static readonly (uint Light, uint Dark) Heat1 = (0xFADEAE, 0xA75C0D); // token: heat.1
-    public static readonly (uint Light, uint Dark) Heat2 = (0xFBCC7C, 0xC07613); // token: heat.2
-    public static readonly (uint Light, uint Dark) Heat3 = (0xFEB63E, 0xDB931A); // token: heat.3
+    public static readonly (uint Light, uint Dark) Heat1 = (0xFADEAE, 0x6C440F); // token: heat.1
+    public static readonly (uint Light, uint Dark) Heat2 = (0xFBCC7C, 0x976314); // token: heat.2
+    public static readonly (uint Light, uint Dark) Heat3 = (0xFEB63E, 0xC6871A); // token: heat.3
     /// <summary>Crimson: "text lands here", the processing ring, the Home hero rule.</summary>
     public static readonly (uint Light, uint Dark) Caret = (0xD41239, 0xFF4D6A); // token: caret
     /// <summary>The setup-warning dot, and a warning glyph's tint.</summary>

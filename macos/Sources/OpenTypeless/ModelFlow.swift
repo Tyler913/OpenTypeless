@@ -86,7 +86,7 @@ private struct FlowLine: View {
 /// at most `cardMax`, and the lines share the rest, at least `lineMin` each.
 private struct ModelFlowLayout: Layout {
     private static let cardMax: CGFloat = 312
-    private static let lineMin: CGFloat = 16
+    private static let lineMin: CGFloat = 12
     private static let gap = Space.s
 
     private struct Measured {
@@ -191,7 +191,8 @@ struct FlowCard<Mark: View, Picker: View>: View {
                     .truncationMode(.middle)
                 if let provider {
                     ViewThatFits(in: .horizontal) {
-                        line("\(section)\u{00A0}· \(provider)")
+                        // Not shown where it's too long, so it's never seen cut.
+                        line("\(section)\u{00A0}· \(provider)", gives: true)
                         line(section)
                     }
                 } else {
@@ -207,17 +208,18 @@ struct FlowCard<Mark: View, Picker: View>: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, Space.m)
+        .padding(.leading, Space.m)
+        .padding(.trailing, Space.s)
         .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
         .contentShape(Rectangle())
     }
 
-    private func line(_ text: String) -> some View {
+    private func line(_ text: String, gives: Bool = false) -> some View {
         Text(text)
             .textStyle(.detail)
             .foregroundStyle(Sheet.secondary)
             .lineLimit(1)
-            .fitProbe(text, .detail)
+            .fitProbe(text, .detail, expected: gives)
     }
 }
 

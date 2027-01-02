@@ -974,6 +974,8 @@ public sealed class HomePage : PageBase
         return part;
     }
 
+    private const double ActivityTitleHeight = 20;
+
     /// <summary>
     /// The days of the last weeks, a square each, beside the figures: what they are, as a figure says it, the grid, and what its
     /// shades mean.
@@ -981,9 +983,11 @@ public sealed class HomePage : PageBase
     private static StackPanel ActivityPart(UsageLedger ledger)
     {
         var title = Ui.Text(L("使用记录", "Activity"), TextRole.Caption, Ui.Secondary);
-        title.Margin = new Thickness(0, 0, 0, Space.S);
+        title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
-        return new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { title, new ActivityHeatmap { Ledger = ledger }, new ActivityLegend() } };
+        // As tall as the time saved's line with its "?", so the two stand on one line.
+        var head = new Grid { Height = ActivityTitleHeight, Margin = new Thickness(0, 0, 0, Space.XS), Children = { title } };
+        return new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { head, new ActivityHeatmap { Ledger = ledger }, new ActivityLegend() } };
     }
 
     /// <summary>The mode that ran, for a dictation that wasn't plain: the speaker's own, or Ask, Edit selection, Translate.</summary>

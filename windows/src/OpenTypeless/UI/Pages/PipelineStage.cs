@@ -136,7 +136,7 @@ internal sealed class ModelFace : Grid
     public ModelFace(bool opens)
     {
         Height = Tall;
-        Padding = new Thickness(Space.M, 0, Space.M, 0);
+        Padding = new Thickness(Space.M, 0, Space.S, 0);
         ColumnSpacing = Space.S;
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -190,7 +190,7 @@ internal sealed class ModelFace : Grid
 internal sealed class PipelinePath : Panel
 {
     /// <summary>The least a line is, and the room round each.</summary>
-    private const double LeastLine = 16;
+    private const double LeastLine = 12;
     private const double Gap = Space.S;
     private const double Thick = 2;
     private const double MostModel = 312;

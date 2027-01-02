@@ -7,13 +7,13 @@
     {"width": 596, "abreast": false}
   ],
   "activity": [
-    {"width": 616, "weeks": 31, "square": 15.94},
-    {"width": 572, "weeks": 29, "square": 15.72},
-    {"width": 352, "weeks": 17, "square": 16},
-    {"width": 252, "weeks": 12, "square": 15.58},
-    {"width": 1100, "weeks": 53, "square": 16},
-    {"width": 160, "weeks": 8, "square": 13.38},
-    {"width": 100, "weeks": 8, "square": 5.88},
+    {"width": 616, "weeks": 28, "square": 17},
+    {"width": 572, "weeks": 26, "square": 16.92},
+    {"width": 326, "weeks": 15, "square": 15.87},
+    {"width": 226, "weeks": 10, "square": 15.8},
+    {"width": 1200, "weeks": 53, "square": 17},
+    {"width": 160, "weeks": 8, "square": 12.5},
+    {"width": 100, "weeks": 8, "square": 5},
     {"width": 0, "weeks": 8, "square": 4}
   ],
   "log": [

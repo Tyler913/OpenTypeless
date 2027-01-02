@@ -17,7 +17,7 @@ The rule that follows: **every control you can see is ours, every behaviour you 
 
 1. **Same tokens, same anatomy.** Colours, sizes and radii are tokens with one value on both platforms (`DesignSystem.swift`, `UI/DesignSystem.cs`); `scripts/ci/test_design_tokens.py` fails if they part. A change to a part's look is made on both or not made.
 2. **Ink is state.** On, selected, chosen and the one main action are ink (`sheet.accent`), never a system accent and never a colour of their own. Amber means the voice, crimson the caret, and the warning dot something that needs setting up. Nothing else has a colour.
-3. **No lines between rows.** Space separates rows, a card separates groups, and a step of grey separates the sidebar from the page. A line is left for three things: the edge of a pane (list and detail), an edge that content scrolls under, and a connector (the flow on Recording & text, a stage).
+3. **No lines between rows.** Space separates rows, a card separates groups, and a step of grey separates the sidebar from the page. A line is left for three things: the edge of a pane (list and detail), an edge that content scrolls under, and a connector (the flow on AI providers, a stage), which is only drawn where it joins two things.
 4. **One geometry.** Controls are 28 tall with 8 pt corners; cards have 12 pt corners; a row of the sidebar, a search field and the sidebar's foot are 32 tall. Whatever stands at the end of a row (a pop-up, a button, a number with arrows) is the same filled body. Only a field for free text has an edge.
 5. **One search field.** The sidebar's, History's, a list's and the Scratchpad's are the same: magnifier at the left, a tint of the ground, no edge until it has the keyboard (`SearchField` / `Sheet.SearchField`).
 6. **Columns run through.** In the sidebar, the magnifier, the places' icons and the foot's dot share one column, and the words another, 36 in. The search field and a place's fill share both edges. In the page, titles, labels and cards share the left edge, controls the right.
@@ -26,6 +26,7 @@ The rule that follows: **every control you can see is ours, every behaviour you 
 9. **Two things to press look alike.** Two actions in one row are two buttons of one style, not a button and a link.
 10. **One icon, one meaning,** and the same meaning on both platforms (Settings is a gear on both).
 11. **The app's mark is the icon, or its glyph.** In colour it is the icon's own drawing, beside the app's name and nowhere else (`AppMark`). In one colour it is the bars and the text cursor, and what stands round them says the state: the key at rest, a disc while recording, a ring while it works ([brand/README.md](brand/README.md)).
+12. **One layout, not two.** A page keeps its shape at every window size: what's beside something stays beside it, and the part that can show more (weeks, lines, text) takes or gives the room. A part that goes out of sight in a narrow window, or a line that then joins nothing, is a layout for wide windows only. And what takes the best place on a page has to be read, not only looked at.
 
 ## Where the two differ
 

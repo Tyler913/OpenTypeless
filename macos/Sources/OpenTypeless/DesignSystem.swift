@@ -67,9 +67,9 @@ enum Brand {
     /// Light: what `voiceFill` at 30, 50 and 75 % made on the light card. Dark: a ramp from ember (redder and darker) up
     /// toward `voiceFill`, every level at hue 30–42° and HSV saturation at least 0.85, level 1 at least 1.8:1 on the
     /// card and each level at least 1.3:1 above the one before (scripts/ci/test_design_tokens.py checks it).
-    static let heat1 = Color.dynamic(light: 0xFADEAE, dark: 0xA75C0D) // token: heat.1
-    static let heat2 = Color.dynamic(light: 0xFBCC7C, dark: 0xC07613) // token: heat.2
-    static let heat3 = Color.dynamic(light: 0xFEB63E, dark: 0xDB931A) // token: heat.3
+    static let heat1 = Color.dynamic(light: 0xFADEAE, dark: 0x6C440F) // token: heat.1
+    static let heat2 = Color.dynamic(light: 0xFBCC7C, dark: 0x976314) // token: heat.2
+    static let heat3 = Color.dynamic(light: 0xFEB63E, dark: 0xC6871A) // token: heat.3
     /// Crimson: "text lands here", the processing ring, the Home hero rule.
     static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
     /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.

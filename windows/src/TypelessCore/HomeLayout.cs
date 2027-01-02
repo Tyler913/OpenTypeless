@@ -40,9 +40,9 @@ public static class HomeLayout
     /// The largest a day's square gets, with which the grid, its heading and its legend are as tall as the figures: a wider grid
     /// shows more weeks instead.
     /// </summary>
-    public const double MostSquare = 16;
+    public const double MostSquare = 17;
     /// <summary>Between two squares.</summary>
-    public const double SquareGap = 3;
+    public const double SquareGap = 4;
     /// <summary>What the shades mean, under the grid: a line of text, and the gap over it.</summary>
     public const double LegendHeight = 16;
     public const double LegendGap = 12;

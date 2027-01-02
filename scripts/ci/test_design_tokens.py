@@ -313,9 +313,10 @@ def contrast(a, b):
     return (high + 0.05) / (low + 0.05)
 
 
-# WO-25: the heat ramp. Its levels, lowest first (level 4 is voiceFill), and the cards the heatmap sits on in each mode.
+# WO-25: the heat ramp. Its levels, lowest first (level 4 is voiceFill), and the cards the heatmap sits on in each mode (Dark:
+# `sheet.panel`).
 HEAT_LEVELS = ("heat.1", "heat.2", "heat.3")
-DARK_CARDS = {"macOS": 0x2E2E2E, "Windows": 0x2B2B2B}
+DARK_CARDS = {"macOS": 0x1F1F22, "Windows": 0x1F1F22}
 LIGHT_CARDS = {"macOS": 0xF7F7F7, "Windows": 0xFBFBFB}
 # What the levels were before: voiceFill at these opacities over the card.
 HEAT_OPACITIES = (0.3, 0.5, 0.75)
@@ -1075,21 +1076,23 @@ class Parser(unittest.TestCase):
     def test_dark_heat_ramp_rules(self):
         top = 0xFFB020
         # The ramp before WO-25, voiceFill faded over the macOS card; CI measured #6C552A, #966F27 and #CB9024.
-        faded = tuple(blend(top, opacity, DARK_CARDS["macOS"]) for opacity in HEAT_OPACITIES)
+        # The grey cards it was measured on (WO-25).
+        cards = {"macOS": 0x2E2E2E, "Windows": 0x2B2B2B}
+        faded = tuple(blend(top, opacity, cards["macOS"]) for opacity in HEAT_OPACITIES)
         for rgb, measured in zip(faded, (0x6C552A, 0x966F27, 0xCB9024)):
             self.assertLessEqual(max(abs((rgb >> k & 0xFF) - (measured >> k & 0xFF)) for k in (16, 8, 0)), 1)
-        problems = dark_heat_problems(faded, top, DARK_CARDS)
+        problems = dark_heat_problems(faded, top, cards)
         self.assertTrue(any("heat.1" in p and "saturation" in p for p in problems), problems)
         self.assertTrue(any("heat.2" in p and "saturation" in p for p in problems), problems)
         self.assertTrue(any("heat.3" in p and "saturation" in p for p in problems), problems)
         # A good ramp passes; each rule fails on its own.
         good = (0xA75C0D, 0xC07613, 0xDB931A)
-        self.assertEqual([], dark_heat_problems(good, top, DARK_CARDS))
-        self.assertIn("hue", " ".join(dark_heat_problems((0xA73A0D, *good[1:]), top, DARK_CARDS)))
-        self.assertIn("1.8:1", " ".join(dark_heat_problems((0x5A320A, *good[1:]), top, DARK_CARDS)))
+        self.assertEqual([], dark_heat_problems(good, top, cards))
+        self.assertIn("hue", " ".join(dark_heat_problems((0xA73A0D, *good[1:]), top, cards)))
+        self.assertIn("1.8:1", " ".join(dark_heat_problems((0x5A320A, *good[1:]), top, cards)))
         flat = (good[0], 0xAD6A11, good[2])
-        self.assertIn("isn't 1.3:1 above heat.1", " ".join(dark_heat_problems(flat, top, DARK_CARDS)))
-        self.assertIn("voiceFill", " ".join(dark_heat_problems((*good[:2], 0xF0A21E), top, DARK_CARDS)))
+        self.assertIn("isn't 1.3:1 above heat.1", " ".join(dark_heat_problems(flat, top, cards)))
+        self.assertIn("voiceFill", " ".join(dark_heat_problems((*good[:2], 0xF0A21E), top, cards)))
 
     def test_hue_rules(self):
         self.assertEqual([], hue_problems({"hue.ok": 0x2D6CD8, "hue.grey": 0x6B6B70}))

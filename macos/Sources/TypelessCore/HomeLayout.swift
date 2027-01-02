@@ -31,9 +31,9 @@ public enum HomeLayout {
     public static let mostWeeks = 53
     /// The largest a day's square gets, with which the grid, its heading and its legend are as tall as the figures: a wider grid shows
     /// more weeks instead.
-    public static let mostSquare: Double = 16
+    public static let mostSquare: Double = 17
     /// Between two squares.
-    public static let squareGap: Double = 3
+    public static let squareGap: Double = 4
     /// What the shades mean, under the grid: a line of text, and the gap over it.
     public static let legendHeight: Double = 16
     public static let legendGap: Double = 12

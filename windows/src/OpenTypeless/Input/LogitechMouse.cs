@@ -32,23 +32,30 @@ internal sealed partial class LogitechMouse
     /// <summary>Logitech interfaces that say nothing of buttons, so they're only looked into once.</summary>
     private readonly HashSet<string> _passedOver = new();
     private Timer? _timer;
-    private bool _wanted;
+    private volatile bool _wanted;
     private int _ticks;
     private int _unwantedTicks;
 
     private static double Now => Environment.TickCount64 / 1000.0;
 
-    /// <summary>Any thread.</summary>
+    /// <summary>
+    /// Any thread, and at once: the hook thread calls it, which mustn't wait for a look at the devices, or the pointer would
+    /// stand still meanwhile.
+    /// </summary>
     public void SetWanted(bool wanted)
     {
-        lock (_gate)
+        _wanted = wanted;
+        if (!wanted) return;
+        ThreadPool.QueueUserWorkItem(_ =>
         {
-            _wanted = wanted;
-            _unwantedTicks = 0;
-            if (!wanted || _timer != null) return;
-            _ticks = 0;
-            _timer = new Timer(_ => Tick(), null, 0, 1000);
-        }
+            lock (_gate)
+            {
+                _unwantedTicks = 0;
+                if (!_wanted || _timer != null) return;
+                _ticks = 0;
+                _timer = new Timer(_ => Tick(), null, 0, 1000);
+            }
+        });
     }
 
     private void Tick()
@@ -56,7 +63,8 @@ internal sealed partial class LogitechMouse
         lock (_gate)
         {
             if (_timer == null) return;
-            if (!_wanted && ++_unwantedTicks >= StopTicks)
+            if (_wanted) _unwantedTicks = 0;
+            else if (++_unwantedTicks >= StopTicks)
             {
                 _timer.Dispose();
                 _timer = null;

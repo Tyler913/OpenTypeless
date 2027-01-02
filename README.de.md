@@ -98,9 +98,10 @@ Klicke auf **Weitere Informationen → Trotzdem ausführen**. Die Installation b
 | Markierten Text per Stimme bearbeiten | **Control (⌃)** dazunehmen | **Strg** dazunehmen |
 | Eine Frage stellen | Die von dir gewählte Taste halten | Die von dir gewählte Taste halten |
 | Einen eigenen Modus nutzen | Die von dir gewählte Taste halten | Die von dir gewählte Taste halten |
+| Mit der Maus diktieren | Die gewählte Maustaste halten oder klicken | Die gewählte Maustaste halten oder klicken |
 | Abbrechen | **Esc** | **Esc** |
 
-Jede Taste oder Kombination geht; ändere sie auf der Seite „Tasten & Modi“.
+Jede Taste oder Kombination geht; ändere sie auf der Seite „Tasten & Modi“. Daneben funktioniert eine Maustaste: die Seiten-, mittlere oder Daumentaste jeder Maus, auch einer MX Master, per Empfänger oder Bluetooth.
 
 ## Funktionen
 

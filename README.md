@@ -98,9 +98,10 @@ Click **More info → Run anyway**. The installer needs no administrator rights.
 | Edit the selected text by voice | Add **Control (⌃)** | Add **Ctrl** |
 | Ask a question | Hold the key you set | Hold the key you set |
 | Use a mode of your own | Hold the key you set | Hold the key you set |
+| Dictate with the mouse | Hold or click the button you set | Hold or click the button you set |
 | Cancel | **Esc** | **Esc** |
 
-Any key or combination works; change it on the Keys & modes page.
+Any key or combination works; change it on the Keys & modes page. A mouse button works beside it: a side, middle or thumb button of any mouse, an MX Master's too, through its receiver or Bluetooth.
 
 ## Features
 
@@ -170,7 +171,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) to build and test them, and [docs
 
 ## Acknowledgements
 
-Inspired by Typeless. The system-integration approach learned from the open-source [VoiceInk](https://github.com/Beingpax/VoiceInk), [OpenLess](https://github.com/Open-Less/openless) and [OpenTypeless (tover0314-w)](https://github.com/tover0314-w/opentypeless). This project is independent and not affiliated with any of them. On-device recognition on Windows runs [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) (FunASR Model License) with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0).
+Inspired by Typeless. Mouse buttons come from [MasterKey](https://github.com/Tyler913/MasterKey), with ideas from [OpenWhispr](https://github.com/OpenWhispr/openwhispr) and [LinearMouse](https://github.com/linearmouse/linearmouse). The system-integration approach learned from the open-source [VoiceInk](https://github.com/Beingpax/VoiceInk), [OpenLess](https://github.com/Open-Less/openless) and [OpenTypeless (tover0314-w)](https://github.com/tover0314-w/opentypeless). This project is independent and not affiliated with any of them. On-device recognition on Windows runs [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) (FunASR Model License) with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0).
 
 ## License
 

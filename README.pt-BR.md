@@ -98,9 +98,10 @@ Clique em **Mais informações → Executar assim mesmo**. O instalador não pre
 | Editar com a voz o texto selecionado | Adicione **Control (⌃)** | Adicione **Ctrl** |
 | Fazer uma pergunta | Segure a tecla que você definir | Segure a tecla que você definir |
 | Usar um modo seu | Segure a tecla que você definir | Segure a tecla que você definir |
+| Ditar com o mouse | Segure ou clique o botão que você definir | Segure ou clique o botão que você definir |
 | Cancelar | **Esc** | **Esc** |
 
-Qualquer tecla ou combinação serve; mude na página Teclas e modos.
+Qualquer tecla ou combinação serve; mude na página Teclas e modos. Um botão do mouse também funciona: lateral, do meio ou do polegar, em qualquer mouse, inclusive um MX Master, pelo receptor ou por Bluetooth.
 
 ## Recursos
 

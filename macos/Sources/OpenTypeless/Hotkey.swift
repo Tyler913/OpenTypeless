@@ -771,15 +771,19 @@ final class HotkeyMonitor {
         updateButtonListening()
     }
 
+    private var isButtonWanted: Bool { shortcuts.usesMouse || mouseRecorder != nil }
+
+    /// Also while a button whose press was swallowed is still down: the app in front would get its release alone, which
+    /// takes a browser back.
+    private var hearsButtons: Bool { isButtonWanted || !swallowedButtons.isEmpty }
+
     /// Listens to the mouse's buttons, the system's and Logitech's own, exactly while one is a shortcut or is being recorded.
     private func updateButtonListening() {
-        let wanted = shortcuts.usesMouse || mouseRecorder != nil
-        if let buttonTap, CGEvent.tapIsEnabled(tap: buttonTap) != wanted { CGEvent.tapEnable(tap: buttonTap, enable: wanted) }
-        if !wanted {
-            // The releases of those held now go by unseen.
-            for code in buttons.lost(.system) { letGo(of: code, at: ProcessInfo.processInfo.systemUptime) }
-            swallowedButtons = []
-        }
+        let wanted = isButtonWanted
+        let hears = hearsButtons
+        if let buttonTap, CGEvent.tapIsEnabled(tap: buttonTap) != hears { CGEvent.tapEnable(tap: buttonTap, enable: hears) }
+        // The releases of any held now go by unseen; none of them holds anything.
+        if !hears { _ = buttons.lost(.system) }
         if wanted, LogitechMouse.shared.onButton == nil {
             LogitechMouse.shared.onButton = { [weak self] code, down, time in
                 _ = self?.mouseButton(code, down: down, from: .logitech,
@@ -791,7 +795,7 @@ final class HotkeyMonitor {
 
     /// As `checkTap` does for the keys: a tap macOS turned off without a word goes back on.
     private func checkButtonTap() {
-        guard let buttonTap, shortcuts.usesMouse || mouseRecorder != nil, !CGEvent.tapIsEnabled(tap: buttonTap) else { return }
+        guard let buttonTap, hearsButtons, !CGEvent.tapIsEnabled(tap: buttonTap) else { return }
         CGEvent.tapEnable(tap: buttonTap, enable: true)
         AppLog.info("hotkey", "mouse button tap was off without notice, re-enabled")
         resyncButtons()
@@ -820,7 +824,9 @@ final class HotkeyMonitor {
         let outcome = buttons.note(code, down: down, from: source, at: time)
         guard down else {
             if outcome == .release { letGo(of: code, at: time) }
-            return source == .system && swallowedButtons.remove(code) != nil
+            guard source == .system, swallowedButtons.remove(code) != nil else { return false }
+            if swallowedButtons.isEmpty { updateButtonListening() }
+            return true
         }
         if let mouseRecorder {
             if source == .system { swallowedButtons.insert(code) }

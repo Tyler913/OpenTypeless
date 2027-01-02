@@ -98,9 +98,10 @@ Cliquez sur **Informations complémentaires → Exécuter quand même**. L’ins
 | Modifier à la voix le texte sélectionné | Ajoutez **Control (⌃)** | Ajoutez **Ctrl** |
 | Poser une question | Maintenez la touche choisie | Maintenez la touche choisie |
 | Utiliser l’un de vos modes | Maintenez la touche choisie | Maintenez la touche choisie |
+| Dicter avec la souris | Maintenez ou cliquez le bouton choisi | Maintenez ou cliquez le bouton choisi |
 | Annuler | **Échap** | **Échap** |
 
-N’importe quelle touche ou combinaison convient ; changez-la sur la page Touches et modes.
+N’importe quelle touche ou combinaison convient ; changez-la sur la page Touches et modes. Un bouton de souris fonctionne en plus : latéral, central ou de pouce, sur n’importe quelle souris, y compris une MX Master, avec récepteur ou en Bluetooth.
 
 ## Fonctionnalités
 

@@ -109,6 +109,10 @@ failure handling. Only the system-integration layer and the look differ.
   in front when the shortcut was pressed, or before the tray panel opened (unknown when that was the taskbar: then the
   window in front once the panel closes). `BlocksAltGr` (Ctrl + Alt with a character key) shows the AltGr notice for an
   action's shortcut.
+- Mouse buttons (4.12, see DESIGN.md): `WM_MBUTTON*` and `WM_XBUTTON*` in the mouse hook, which the edit watcher and the Ask
+  card already used for clicks, on the same thread; it's removed only once a swallowed button is up. Windows gives no
+  button past the fifth. `LogitechMouse` reads the HID++ interfaces with shared handles and posts to the hook thread. That
+  part has only been tried with the shared cases on Windows, not with a real mouse (MasterKey was, on a Mac).
 - Translation mode's switch key (Shift by default, or Ctrl / Alt; either side, see DESIGN.md) is a mode chord: Right Alt
   + Shift with the default hotkey, as in Typeless. A chord is checked before modifiers are set aside as making no combo,
   needs a fresh key-down (not the repeat of a key held since before the hotkey) and never counts AltGr's made-up Left

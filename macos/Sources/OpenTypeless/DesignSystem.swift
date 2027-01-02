@@ -1799,6 +1799,9 @@ struct Banner<Trailing: View>: View {
     let symbol: String
     let color: Color
     let text: String
+    /// News and no state ("Updated to 4.13.0"): a ground barely off the page's, like Windows' notice. With the
+    /// wash the coloured ones have, ink looked like something switched off.
+    var quiet = false
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.colorScheme) private var colorScheme
@@ -1825,8 +1828,8 @@ struct Banner<Trailing: View>: View {
             }
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
-            .background(shape.fill(tint.opacity(0.14)))
-            .overlay(shape.strokeBorder(tint.opacity(colorScheme == .dark ? 0.28 : 0.45), lineWidth: 1).allowsHitTesting(false))
+            .background(shape.fill(tint.opacity(quiet ? 0.03 : 0.14)))
+            .overlay(shape.strokeBorder(tint.opacity(quiet ? 0.09 : colorScheme == .dark ? 0.28 : 0.45), lineWidth: 1).allowsHitTesting(false))
         } else {
             let shape = RoundedRectangle(cornerRadius: Radius.banner, style: .continuous)
             HStack(alignment: .center, spacing: 10) {

@@ -79,7 +79,7 @@ struct HomePage: View {
             }
             // Once after an update that installed by itself (4.13): the page gone, it isn't said again.
             if let version = updater.updatedTo {
-                Banner(symbol: "checkmark.circle.fill", color: Sheet.accent, text: L("已更新到 \(version)", "Updated to \(version)")) {
+                Banner(symbol: "checkmark.circle.fill", color: Sheet.accent, text: L("已更新到 \(version)", "Updated to \(version)"), quiet: true) {
                     Button(L("发布说明", "Release notes")) { NSWorkspace.shared.open(UpdateCheck.pageURL(of: version)) }
                         .controlSize(.small)
                 }

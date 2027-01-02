@@ -99,14 +99,41 @@ public enum VocabularyHints {
     }
 
     /// The terms as a prompt: just the words, comma-separated, cut at a whole term.
-    public static func prompt(_ terms: [String]) -> String {
+    public static func prompt(_ terms: [String]) -> String { promptTerms(terms).joined(separator: ", ") }
+
+    /// The terms that fit in a prompt.
+    static func promptTerms(_ terms: [String]) -> [String] {
         var prompt = ""
+        var kept: [String] = []
         for term in terms {
             let next = prompt.isEmpty ? term : prompt + ", " + term
             if TokenEstimate.count(next) > maxPromptTokens { break }
             prompt = next
+            kept.append(term)
         }
-        return prompt
+        return kept
+    }
+
+    /// The terms this model is sent as a `prompt`, in order: none when it takes them in a field of their own, or not at all.
+    /// A model can take a prompt for what was said before, and answer with it (see `AnswerCheck.isHintEcho`).
+    static func promptedTerms(provider: ProviderID, model: String, vocabulary: [String]) -> [String] {
+        style(provider: provider, model: model) == .prompt ? promptTerms(terms(vocabulary)) : []
+    }
+
+    /// Whether a refusal (the message of a 400 or 422) names the field the hints went in, so it's the hints the provider
+    /// turned down and not the audio or the model.
+    static func isNamed(in message: String, style: Style) -> Bool {
+        let message = message.lowercased()
+        let names: [String]
+        switch style {
+        case .phraseList: names = ["phraselist", "phrase_list", "phrases"]
+        case .prompt: names = ["prompt"]
+        case .keytermsPrompt: names = ["keyterms_prompt", "keyterms"]
+        case .contextBias: names = ["context_bias"]
+        case .keyterm: names = ["keyterm"]
+        case .keyterms: names = ["keyterms"]
+        }
+        return names.contains(where: message.contains)
     }
 
     /// Deepgram's keyterms: as many of the terms, in order, as fit its token limit.

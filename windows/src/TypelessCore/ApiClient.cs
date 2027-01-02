@@ -218,17 +218,42 @@ public sealed partial class ApiClient
     public async Task<TranscriptionResult> TranscribeDetailed(byte[] wav, TranscriptionOptions options, double timeout,
                                                               CancellationToken cancellationToken = default)
     {
+        if (!HasVocabularyHints(options)) return await TranscribeOnce(wav, options, timeout, cancellationToken).ConfigureAwait(false);
+        var plain = options with { Vocabulary = null };
+        var key = HintsKey(options);
+        if (RefusedHints.ContainsKey(key)) return await TranscribeOnce(wav, plain, timeout, cancellationToken).ConfigureAwait(false);
         try
         {
             return await TranscribeOnce(wav, options, timeout, cancellationToken).ConfigureAwait(false);
         }
-        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422 && HasVocabularyHints(options))
+        catch (ApiException error) when (error.Kind == ApiErrorKind.Http && error.Status is 400 or 422)
         {
             // A provider that stopped taking the hints mustn't stop dictation: the same request without them. (A field that
             // fails validation is a 422 at ElevenLabs.)
-            return await TranscribeOnce(wav, options with { Vocabulary = null }, timeout, cancellationToken).ConfigureAwait(false);
+            var result = await TranscribeOnce(wav, plain, timeout, cancellationToken).ConfigureAwait(false);
+            // It was the hints, then, and the refusal says so: the next chunks go without them at once.
+            if (VocabularyHints.StyleFor(Endpoint.Id, options.Model) is { } style && VocabularyHints.IsNamed(error.Detail, style))
+            {
+                RefusedHints.TryAdd(key, 0);
+            }
+            return result;
         }
     }
+
+    /// <summary>
+    /// The hints a provider's model turned down, kept until the app quits, so that not every chunk is uploaded twice. With
+    /// the words themselves: it may have been one of them, and with another list they're tried again.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> RefusedHints = new();
+
+    private string HintsKey(TranscriptionOptions options) =>
+        string.Join("\n", VocabularyHints.Terms(options.Vocabulary).Prepend(BareKey(options.Model)));
+
+    /// <summary>The terms a request with <paramref name="options"/> is sent as a <c>prompt</c> (see <see cref="VocabularyHints.PromptedTerms"/>).</summary>
+    internal List<string> PromptedTerms(TranscriptionOptions options) =>
+        HasVocabularyHints(options) && !RefusedHints.ContainsKey(HintsKey(options))
+            ? VocabularyHints.PromptedTerms(Endpoint.Id, options.Model, options.Vocabulary)
+            : [];
 
     internal bool HasVocabularyHints(TranscriptionOptions options) => Endpoint.Id.SttFormat() == SttFormat.OpenRouterJson
         ? VocabularyHints.OpenRouterProvider(options.Model, options.Vocabulary) != null

@@ -149,15 +149,36 @@ extension APIClient {
 
     /// `transcribe`, plus the `usage` the server reported (OpenRouter includes the cost).
     public func transcribeDetailed(wav: Data, options: TranscriptionOptions, timeout: Double) async throws -> TranscriptionResult {
+        guard hasVocabularyHints(options) else { return try await transcribeOnce(wav: wav, options: options, timeout: timeout) }
+        var plain = options
+        plain.vocabulary = []
+        let key = hintsKey(options)
+        if Self.refusedHints.contains(key) { return try await transcribeOnce(wav: wav, options: plain, timeout: timeout) }
         do {
             return try await transcribeOnce(wav: wav, options: options, timeout: timeout)
-        } catch let APIError.http(status, _) where (status == 400 || status == 422) && hasVocabularyHints(options) {
+        } catch let APIError.http(status, message) where status == 400 || status == 422 {
             // A provider that stopped taking the hints mustn't stop dictation: the same request without them. (A field
             // that fails validation is a 422 at ElevenLabs.)
-            var plain = options
-            plain.vocabulary = []
-            return try await transcribeOnce(wav: wav, options: plain, timeout: timeout)
+            let result = try await transcribeOnce(wav: wav, options: plain, timeout: timeout)
+            // It was the hints, then, and the refusal says so: the next chunks go without them at once.
+            if let style = VocabularyHints.style(provider: endpoint.id, model: options.model),
+               VocabularyHints.isNamed(in: message, style: style) { Self.refusedHints.insert(key) }
+            return result
         }
+    }
+
+    /// The hints a provider's model turned down, kept until the app quits, so that not every chunk is uploaded twice. With
+    /// the words themselves: it may have been one of them, and with another list they're tried again.
+    private static let refusedHints = BareRequests()
+
+    private func hintsKey(_ options: TranscriptionOptions) -> String {
+        ([Self.bareKey(endpoint.baseURL, options.model)] + VocabularyHints.terms(options.vocabulary)).joined(separator: "\n")
+    }
+
+    /// The terms a request with `options` is sent as a `prompt` (see `VocabularyHints.promptedTerms`).
+    func promptedTerms(_ options: TranscriptionOptions) -> [String] {
+        guard hasVocabularyHints(options), !Self.refusedHints.contains(hintsKey(options)) else { return [] }
+        return VocabularyHints.promptedTerms(provider: endpoint.id, model: options.model, vocabulary: options.vocabulary)
     }
 
     func hasVocabularyHints(_ options: TranscriptionOptions) -> Bool {

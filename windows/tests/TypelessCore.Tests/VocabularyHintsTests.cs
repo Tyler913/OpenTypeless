@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -126,6 +127,47 @@ public class VocabularyHintsTests
         Assert.Equal(2, bodies.Count);
         Assert.DoesNotContain("\"provider\"", bodies[1]);
     }
+
+    [Fact]
+    public async Task HintsAModelTurnedDownAreNotSentAgain()
+    {
+        // How many requests three chunks take, when the refusal says `refusal`.
+        static async Task<int> Requests(string refusal, string model, string[] vocabulary)
+        {
+            var count = 0;
+            MockOpenRouter.Delay = null;
+            MockOpenRouter.Handler = (_, body) =>
+            {
+                Interlocked.Increment(ref count);
+                return Encoding.UTF8.GetString(body).Contains("\"provider\"")
+                    ? (400, MockOpenRouter.Utf8("{\"error\":{\"message\":\"" + refusal + "\"}}"))
+                    : (200, MockOpenRouter.Utf8("{\"text\":\"ok\"}"));
+            };
+            var client = new ApiClient(ProviderEndpoint.OpenRouter("test"), MockOpenRouter.Client());
+            for (var i = 0; i < 3; i++) Assert.Equal("ok", await client.Transcribe([0], new TranscriptionOptions(model, null, vocabulary), 10));
+            return count;
+        }
+        Assert.Equal(4, await Requests("Unknown parameter: 'prompt'", "openai/whisper-1", ["Kwazara"]));
+        // Another list is tried again, and so is one whose refusal could be about anything.
+        Assert.Equal(4, await Requests("Unknown parameter: 'prompt'", "openai/whisper-1", ["Kwazara", "Zorblax"]));
+        Assert.Equal(6, await Requests("Invalid request", "openai/gpt-4o-transcribe", ["Kwazara"]));
+    }
+
+    [Fact]
+    public void RefusalsMatchSharedCases()
+    {
+        foreach (var item in SharedCases()["refusals"]!.AsArray())
+        {
+            var provider = Assert.NotNull(ProviderIds.Parse(item!["provider"]!.GetValue<string>()));
+            string model = item["model"]!.GetValue<string>(), message = item["message"]!.GetValue<string>();
+            var style = Assert.NotNull(VocabularyHints.StyleFor(provider, model));
+            Assert.True(item["named"]!.GetValue<bool>() == VocabularyHints.IsNamed(message, style), $"{model}: {message}");
+        }
+    }
+
+    /// <summary>testdata/vocabulary-hint-cases.json, shared with the macOS tests so both apps agree.</summary>
+    private static JsonObject SharedCases([CallerFilePath] string source = "") =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "vocabulary-hint-cases.json")))!.AsObject();
 
     [Fact]
     public async Task ARequestWithoutHintsIsNotRepeated()

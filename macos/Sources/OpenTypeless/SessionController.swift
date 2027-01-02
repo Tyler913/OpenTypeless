@@ -992,11 +992,8 @@ final class SessionController: ObservableObject {
         do {
             writer = try WAVFileWriter(url: record.audioURL)
         } catch {
-            // Otherwise the record stays "recording" and turns into a failed entry with no audio at the next launch.
-            history.delete(record)
-            hud.show(.error(L("无法创建录音文件：", "Can't create the recording file: ") + error.localizedDescription),
-                     autoHideAfter: 4)
-            return
+            // The text comes from the audio in memory: the dictation goes on, and has no recording in History.
+            writer = WAVFileWriter(url: record.audioURL, failure: error)
         }
 
         let recordID = record.id
@@ -1340,7 +1337,11 @@ final class SessionController: ObservableObject {
         hud.model.preview = ""
         if goesOn { writer?.closeLater() } else { writer?.close() }
         // The dictation went on from the audio in memory; only a retry from History would miss what didn't reach the file.
-        if let failure = writer?.failure { note("recording file incomplete: \(failure.localizedDescription)") }
+        if let writer, let failure = writer.failure {
+            note("recording file incomplete: \(failure.localizedDescription)")
+            if writer.isEmptyHanded { try? FileManager.default.removeItem(at: writer.url) }
+            AppDataWrites.onCantSave?()
+        }
         writer = nil
         silenceWarmMicrophoneIfLocked()
     }
@@ -3599,6 +3600,11 @@ final class SessionController: ObservableObject {
         }
         guard saved.hasAudio else {
             hud.show(.error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), autoHideAfter: 3)
+            return
+        }
+        // Its text came from the audio in memory and has all of it. An entry without text gets what the file has.
+        guard saved.finalText.isEmpty || !saved.isRecordingCutShort else {
+            hud.show(.error(L("录音没有存完整，无法重试", "The recording is incomplete, so it can't be retried")), autoHideAfter: 3)
             return
         }
         // The app profile it was made with, while that still exists; the global settings otherwise. A website's only right after

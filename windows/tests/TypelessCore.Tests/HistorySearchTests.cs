@@ -122,5 +122,7 @@ public class HistorySearchTests
         }
         foreach (var item in LoadingCases("durations"))
             Assert.Equal((double)item!["seconds"]!, HistoryLoading.SecondsOfRecording((long)item["bytes"]!));
+        foreach (var item in LoadingCases("cut"))
+            Assert.Equal((bool)item!["cut"]!, HistoryLoading.IsCutShort((long)item["bytes"]!, (double)item["duration"]!));
     }
 }

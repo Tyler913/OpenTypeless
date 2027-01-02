@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) suites: what History does at launch with a dictation's folder (HistoryLoading). records: how a session.json that didn't decode is taken (damaged: not a record of ours; foreign: a record this version can't read). folders: what the folder holds and what's done with it; audioBytes null means no audio.wav. dates: when a folder's dictation was made, from its name, in a zone utcOffsetMinutes from UTC; null for a name that isn't a time. durations: a recording's length from its file's size.",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) suites: what History does at launch with a dictation's folder (HistoryLoading). records: how a session.json that didn't decode is taken (damaged: not a record of ours; foreign: a record this version can't read). folders: what the folder holds and what's done with it; audioBytes null means no audio.wav. dates: when a folder's dictation was made, from its name, in a zone utcOffsetMinutes from UTC; null for a name that isn't a time. durations: a recording's length from its file's size. cut: whether a recording lacks some of what was said (duration, in seconds), as one the full disk stopped does.",
   "records": [
     {"name": "an empty file, as a power cut leaves", "text": "", "state": "damaged"},
     {"name": "half written", "text": "{\"id\": \"20261201-090000-AAAA\", \"rawText\": \"Hel", "state": "damaged"},
@@ -46,5 +46,13 @@
     {"bytes": 44, "seconds": 0},
     {"bytes": 32044, "seconds": 1},
     {"bytes": 48044, "seconds": 1.5}
+  ],
+  "cut": [
+    {"bytes": 320044, "duration": 10, "cut": false},
+    {"bytes": 320044, "duration": 9.9, "cut": false},
+    {"bytes": 320044, "duration": 0, "cut": false},
+    {"bytes": 320044, "duration": 10.9, "cut": false},
+    {"bytes": 320044, "duration": 12, "cut": true},
+    {"bytes": 44, "duration": 3, "cut": true}
   ]
 }

@@ -1183,10 +1183,8 @@ public sealed partial class SessionController
         }
         catch (Exception error)
         {
-            // Otherwise the record stays "recording" and turns into a failed entry with no audio at the next launch.
-            _history.Delete(record);
-            Hud.Show(new HudPhase.Error(L("无法创建录音文件：", "Can't create the recording file: ") + error.Message), 4);
-            return;
+            // The text comes from the audio in memory: the dictation goes on, and has no recording in History.
+            writer = new WavFileWriter(record.AudioPath, error);
         }
 
         TranscriptionPipeline? pipeline = null;
@@ -1509,7 +1507,16 @@ public sealed partial class SessionController
         if (goesOn) _ = _writer?.CloseLater();
         else _writer?.Close();
         // The dictation went on from the audio in memory; only a retry from History would miss what didn't reach the file.
-        if (_writer?.Failure is { } failure) Note("recording file incomplete: " + failure.Message);
+        if (_writer is { Failure: { } failure } cut)
+        {
+            Note("recording file incomplete: " + failure.Message);
+            if (cut.IsEmptyHanded)
+            {
+                try { File.Delete(cut.Path); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+            TellCantSave();
+        }
         _writer = null;
         SilenceWarmMicrophoneIfLocked();
     }
@@ -3503,6 +3510,12 @@ public sealed partial class SessionController
         if (!saved.HasAudio)
         {
             Hud.Show(new HudPhase.Error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), 3);
+            return;
+        }
+        // Its text came from the audio in memory and has all of it. An entry without text gets what the file has.
+        if (saved.FinalText.Length > 0 && saved.IsRecordingCutShort)
+        {
+            Hud.Show(new HudPhase.Error(L("录音没有存完整，无法重试", "The recording is incomplete, so it can't be retried")), 3);
             return;
         }
         // The app profile it was made with, while that still exists; the global settings otherwise. A website's only right

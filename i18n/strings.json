@@ -674,15 +674,6 @@
     "fr": "Accès au micro requis : Réglages Système → Confidentialité et sécurité → Micro",
     "de": "Mikrofonzugriff erforderlich: Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon"
   },
-  "Can't create the recording file: ": {
-    "ja": "録音ファイルを作成できません：",
-    "ko": "녹음 파일을 만들 수 없습니다: ",
-    "es": "No se puede crear el archivo de grabación: ",
-    "pt": "Não foi possível criar o arquivo de gravação: ",
-    "ru": "Не удаётся создать файл записи: ",
-    "fr": "Impossible de créer le fichier d’enregistrement : ",
-    "de": "Aufnahmedatei kann nicht erstellt werden: "
-  },
   "Can't start recording: ": {
     "ja": "録音を開始できません：",
     "ko": "녹음을 시작할 수 없습니다: ",
@@ -754,6 +745,15 @@
     "ru": "Нет разрешения «Универсальный доступ» — текст скопирован в буфер обмена",
     "fr": "Pas d’autorisation d’accessibilité — texte copié dans le presse-papiers",
     "de": "Keine Bedienungshilfen-Berechtigung – Text in die Zwischenablage kopiert"
+  },
+  "The recording is incomplete, so it can't be retried": {
+    "ja": "録音が途中までしか保存されていないため、再試行できません",
+    "ko": "녹음이 끝까지 저장되지 않아 다시 시도할 수 없습니다",
+    "es": "La grabación está incompleta y no se puede reintentar",
+    "pt": "A gravação está incompleta e não é possível tentar de novo",
+    "ru": "Запись сохранилась не полностью, повторить нельзя",
+    "fr": "L’enregistrement est incomplet : impossible de réessayer",
+    "de": "Die Aufnahme ist unvollständig und kann nicht erneut verarbeitet werden"
   },
   "The recording for this entry is gone": {
     "ja": "この項目の録音が見つかりません",

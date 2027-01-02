@@ -254,6 +254,11 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     /// Where a file's sound is written while it's read; renamed to `audioURL` once all of it is there.
     var partialAudioURL: URL { folder.appendingPathComponent("audio.partial.wav") }
     var hasAudio: Bool { FileManager.default.fileExists(atPath: audioURL.path) }
+    /// Its recording lacks some of what was said (see `HistoryLoading.isCutShort`).
+    var isRecordingCutShort: Bool {
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: audioURL.path))?[.size] as? NSNumber else { return false }
+        return HistoryLoading.isCutShort(recording: size.int64Value, duration: duration)
+    }
     /// History can play its recording (see RecordingPlayback).
     var isPlayable: Bool { RecordingPlayback.isPlayable(status: status.rawValue, hasAudio: hasAudio) }
 

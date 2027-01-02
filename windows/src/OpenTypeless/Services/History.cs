@@ -261,6 +261,15 @@ public sealed class DictationRecord
     /// <summary>Where a file's sound is written while it's read; renamed to <see cref="AudioPath"/> once all of it is there.</summary>
     [JsonIgnore] public string PartialAudioPath => Path.Combine(Folder, "audio.partial.wav");
     [JsonIgnore] public bool HasAudio => File.Exists(AudioPath);
+    /// <summary>Its recording lacks some of what was said (see <see cref="HistoryLoading.IsCutShort"/>).</summary>
+    [JsonIgnore] public bool IsRecordingCutShort
+    {
+        get
+        {
+            try { return HistoryLoading.IsCutShort(new FileInfo(AudioPath).Length, Duration); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
+    }
     /// <summary>History can play its recording (see <see cref="RecordingPlayback"/>).</summary>
     [JsonIgnore] public bool IsPlayable => RecordingPlayback.IsPlayable(Status.RawValue(), HasAudio);
 

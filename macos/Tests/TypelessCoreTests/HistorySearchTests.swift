@@ -165,5 +165,9 @@ import Testing
         for item in try Self.loadingCases("durations") {
             #expect(HistoryLoading.seconds(ofRecording: (item["bytes"] as! NSNumber).int64Value) == (item["seconds"] as! NSNumber).doubleValue)
         }
+        for item in try Self.loadingCases("cut") {
+            let cut = HistoryLoading.isCutShort(recording: (item["bytes"] as! NSNumber).int64Value, duration: (item["duration"] as! NSNumber).doubleValue)
+            #expect(cut == (item["cut"] as? Bool), "\(item)")
+        }
     }
 }

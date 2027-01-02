@@ -359,4 +359,10 @@ public enum HistoryLoading {
     public static func seconds(ofRecording bytes: Int64) -> Double {
         Double(max(0, bytes - wavHeaderBytes)) / Double(AudioFormat.sampleRate * AudioFormat.bytesPerSample)
     }
+
+    /// Whether a recording of `bytes` is missing some of the `duration` seconds that were said: the disk was full, and what
+    /// was transcribed came from memory. Transcribed again, it would give less than there is.
+    public static func isCutShort(recording bytes: Int64, duration: Double) -> Bool {
+        seconds(ofRecording: bytes) + 1 < duration
+    }
 }

@@ -275,4 +275,10 @@ public static class HistoryLoading
     /// <summary>How long a recording of <paramref name="bytes"/> is: the header aside, 16 kHz mono PCM16.</summary>
     public static double SecondsOfRecording(long bytes) =>
         Math.Max(0, bytes - WavHeaderBytes) / (double)(AudioFormat.SampleRate * AudioFormat.BytesPerSample);
+
+    /// <summary>
+    /// Whether a recording of <paramref name="bytes"/> is missing some of the <paramref name="duration"/> seconds that were
+    /// said: the disk was full, and what was transcribed came from memory. Transcribed again, it would give less than there is.
+    /// </summary>
+    public static bool IsCutShort(long bytes, double duration) => SecondsOfRecording(bytes) + 1 < duration;
 }

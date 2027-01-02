@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 /// Transcribes audio and video files into History, one at a time, alongside dictating (see FileTranscription for the
 /// rules). Each file becomes a record of its own, marked as a file: it's decoded into the record's recording, then that
 /// recording goes through the pipeline a block at a time, and the transcript is cleaned up when asked. Nothing is pasted;
-/// the text waits in History. A file is retried from its saved recording like a dictation, reusing what was transcribed.
+/// the text waits in History. A file is retried from its saved recording like a dictation, reusing what was transcribed,
+/// and goes on by itself when what stopped it has passed (`resume`, see `AutoRetry`).
 @MainActor
 final class FileTranscriber: ObservableObject {
     /// Where each file being transcribed, or waiting to be, has got to, by record ID.
@@ -34,6 +35,9 @@ final class FileTranscriber: ObservableObject {
     /// Set while a dictation is under way: the file then hands out no new audio (see `FileTranscription.outstandingLimit`).
     private let dictating = Flag()
     private var stateObservation: AnyCancellable?
+    /// Keeps the Mac awake while there are files to transcribe: an hour's file is started and left alone, and asleep it
+    /// would stop part-way. The display may sleep.
+    private var awake: NSObjectProtocol?
     private let log = Logger(subsystem: "local.opentypeless.app", category: "files")
 
     private struct Job {
@@ -41,7 +45,8 @@ final class FileTranscriber: ObservableObject {
         /// The file to read; nil to transcribe the record's saved recording again (a retry).
         let file: URL?
         let cleanUp: Bool
-        /// The record as it was before a retry, put back if the retry is cancelled before it starts.
+        /// The record as it was before a retry, put back if the retry is cancelled before it starts. Without its failure's
+        /// mark: what the user cancelled doesn't start again by itself.
         let original: DictationRecord?
     }
 
@@ -62,6 +67,9 @@ final class FileTranscriber: ObservableObject {
 
     /// Whether this record is a file being transcribed or waiting to be.
     func isActive(_ id: String) -> Bool { progress[id] != nil }
+
+    /// Whether any file is being transcribed, or waits to be.
+    var isBusy: Bool { !progress.isEmpty }
 
     /// Offers the audio and video files among `urls` for transcribing, as many as there are: the import sheet shows them,
     /// and how many of the others it skipped (folders aren't counted, as on Windows, where a drop never holds one).
@@ -115,9 +123,21 @@ final class FileTranscriber: ObservableObject {
         record.status = .processing
         record.error = nil
         history.update(record)
-        queue.append(Job(recordID: record.id, file: nil, cleanUp: settings.fileCleanUp, original: saved))
+        var original = saved
+        original.failure = nil
+        queue.append(Job(recordID: record.id, file: nil, cleanUp: settings.fileCleanUp, original: original))
         progress[record.id] = .queued
         startNext()
+    }
+
+    /// Goes on with a file whose failure time has mended (see `AutoRetry`): a retry nobody had to ask for. Counted as it
+    /// starts, and its mark stays until it ends, so that one cut short by a quit goes on at the next launch.
+    func resume(_ saved: DictationRecord) {
+        guard let mark = saved.failure, !isActive(saved.id) else { return }
+        var record = saved
+        record.failure?.tries = mark.tries + 1
+        AppLog.info("files", "\(saved.id) goes on by itself, attempt \(mark.tries + 1) (\(mark.cause))")
+        retry(record)
     }
 
     /// Stops a file: one waiting is taken off the queue (a new one deleted, a retry put back as it was); the one running
@@ -148,6 +168,7 @@ final class FileTranscriber: ObservableObject {
         guard running == nil, !queue.isEmpty else { return }
         let job = queue.removeFirst()
         running = job
+        if awake == nil { awake = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Transcribing a file") }
         task = Task { [weak self] in
             await self?.run(job)
             self?.ended(job)
@@ -160,6 +181,11 @@ final class FileTranscriber: ObservableObject {
         task = nil
         pipeline = nil
         startNext()
+        guard running == nil else { return }
+        if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        awake = nil
+        // One that failed may go on later by itself.
+        controller.autoRetry.consider()
     }
 
     /// Moves a file's progress on, unless it has finished meanwhile.
@@ -178,6 +204,7 @@ final class FileTranscriber: ObservableObject {
         guard settings.speechReady else {
             record.status = .failed
             record.error = settings.speechSetupMessage
+            record.failure = nil
             store(record)
             return
         }
@@ -221,17 +248,24 @@ final class FileTranscriber: ObservableObject {
                 }
                 record.status = .failed
                 record.error = L("找不到这条记录的录音文件", "The recording for this entry is gone")
+                record.failure = nil
                 store(record)
                 return
             }
         }
 
-        // Saved transcripts are reused by chunk index, so only when the recording is cut into the same chunks again.
-        let preset = record.chunkLayout == Chunker.layout ? record.chunkTexts : [:]
+        let language = settings.sttLanguage
+        let reuses = FileTranscription.reusesTranscripts(layout: record.chunkLayout, savedLanguage: record.chunkLanguage, language: language)
+        let preset = reuses ? record.chunkTexts : [:]
+        // The text of a file that stopped part-way is the start of this run's, not a version of its own.
+        let goesOn = reuses && job.original?.status == .failed && record.polishedText == nil
         record.chunkTexts = preset
         record.chunkLayout = Chunker.layout
+        record.chunkLanguage = language
+        // The times of other chunks.
+        if !reuses { record.chunkTimes = nil }
         store(record)
-        let pipeline = controller.makePipeline(preset: preset, forFile: true)
+        let pipeline = controller.makePipeline(preset: preset, language: language, forFile: true)
         self.pipeline = pipeline
         let started = ProcessInfo.processInfo.systemUptime
         report(id, .transcribing(done: min(pipeline.chunkCounts().answered, total), total: total))
@@ -265,16 +299,23 @@ final class FileTranscriber: ObservableObject {
             let replaced = Self.currentVersion(of: record, settings: settings)
             record.chunkTexts = pipeline.completedTranscripts()
             record.status = .failed
+            let before = record.failure
+            record.failure = nil
             if let failure = error as? PipelineFailure {
                 record.rawText = failure.partialText
                 record.error = failure.localizedDescription
+                // Whether it goes on by itself.
+                if !Task.isCancelled {
+                    record.failure = AutoRetry.mark(errors: failure.errors, before: before,
+                                                    gained: record.chunkTexts.count > preset.count, now: Date())
+                }
             } else {
                 record.rawText = TranscriptJoiner.join(record.chunkTexts.sorted { $0.key < $1.key }.map(\.value))
                 record.error = Task.isCancelled || APIError.from(error) == .cancelled
                     ? L("已取消（音频已保存，可重新转写）", "Cancelled (audio saved — you can re-transcribe it)")
                     : error.localizedDescription
             }
-            Self.keep(replaced, in: &record)
+            if !goesOn { Self.keep(replaced, in: &record) }
             log.debug("transcription stopped: \(record.error ?? "", privacy: .public)")
             controller.account(&record, pipeline: pipeline, polished: nil, discarded: [])
             store(record)
@@ -302,7 +343,8 @@ final class FileTranscriber: ObservableObject {
         }
         record.versionLabel = nil
         record.error = nil
-        Self.keep(earlier, in: &record)
+        record.failure = nil
+        if !goesOn { Self.keep(earlier, in: &record) }
 
         var polished: SegmentedPolishResult?
         if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

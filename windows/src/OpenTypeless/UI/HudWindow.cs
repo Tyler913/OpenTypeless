@@ -455,17 +455,18 @@ public sealed class HudWindow : Window
             row = NoticeRow(phase);
         }
         _noSoundShown = ShowsNoSound;
-        _finishingShown = ShowsFinishing;
+        _endingShown = EndingText;
         FrameworkElement? line = null;
         _finishingNotice = null;
-        if (_finishingShown)
+        if (_endingShown is { } ending)
         {
-            // The last second of a hands-free pause (WO-115): a notice of its own (WO-122), on the side the preview takes
+            // The last second of a hands-free pause (WO-115), or a minute before the longest recording: a notice of its own
+            // (WO-122), on the side the preview takes
             // (above the capsule, below it when the capsule hangs from its top), the capsule keeping its height and place.
             var notice = _finishingNotice = new Border
             {
                 Height = FinishingDips, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Padding = new Thickness(8, 0, 8, 0), Child = FinishingRow(),
+                Padding = new Thickness(8, 0, 8, 0), Child = EndingRow(ending, finishing: _model.Finishing != null),
             };
             var both = new Grid();
             both.RowDefinitions.Add(new RowDefinition { Height = new GridLength(GrowsDown ? HeightDips : FinishingDips) });
@@ -495,7 +496,7 @@ public sealed class HudWindow : Window
             stack.Children.Add(GrowsDown ? line : row);
             _root.Children.Add(stack);
         }
-        else if (!_finishingShown)
+        else if (_endingShown == null)
         {
             _root.Children.Add(row);
         }
@@ -715,19 +716,23 @@ public sealed class HudWindow : Window
     private bool ShowsNoSound => _model.Phase is HudPhase.Recording && _model.Preview.Length == 0 && _model.SilentDevice != null;
     private bool _noSoundShown;
 
-    /// <summary>The last second of a hands-free pause, while recording: the ring round ↑ and "Finishing…" (WO-115).</summary>
-    private bool ShowsFinishing => _model.Phase is HudPhase.Recording && _model.Finishing != null;
-    private bool _finishingShown;
-    /// <summary>"Finishing…"'s notice while it shows (WO-122), measured for the window's shape.</summary>
+    /// <summary>
+    /// What a recording that is about to end says: "Finishing…", in the last second of a hands-free pause, with the ring round ↑
+    /// (WO-115), or "1 minute left" before its longest (<see cref="RecordingLimit"/>); null otherwise.
+    /// </summary>
+    private string? EndingText => _model.Phase is not HudPhase.Recording ? null
+        : _model.Finishing != null ? HudModel.FinishingText : _model.EndsSoon ? HudModel.EndsSoonText : null;
+    private string? _endingShown;
+    /// <summary>That notice while it shows (WO-122), measured for the window's shape.</summary>
     private Border? _finishingNotice;
 
     private void OnFinishingChanged()
     {
         // Showing or going needs a new layout (and Narrator hears it start); otherwise only the ring moves.
-        if (ShowsFinishing != _finishingShown)
+        if (EndingText != _endingShown)
         {
             Render();
-            if (_finishingShown) Announce(HudModel.FinishingText);
+            if (_endingShown is { } ending) Announce(ending);
         }
         else if (_model.Finishing is { } finishing)
         {
@@ -735,16 +740,16 @@ public sealed class HudWindow : Window
         }
     }
 
-    /// <summary>"Finishing…", in the last second of a hands-free pause (see <see cref="SilenceStop"/>): one line, in the notices' style, never cut.</summary>
-    private StackPanel FinishingRow()
+    /// <summary>What a recording about to end says (see <see cref="EndingText"/>): one line, in the notices' style, never cut.</summary>
+    private static StackPanel EndingRow(string text, bool finishing)
     {
         var row = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 7, Margin = new Thickness(8, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
         };
-        row.Children.Add(Ui.Icon(Glyphs.Pause, 14, Brand.VoiceBrush, filled: true));
-        var message = Label(HudModel.FinishingText);
+        row.Children.Add(Ui.Icon(finishing ? Glyphs.Pause : Glyphs.Timer, 14, Brand.VoiceBrush, filled: finishing));
+        var message = Label(text);
         message.TextWrapping = TextWrapping.NoWrap;
         row.Children.Add(message);
         return row;
@@ -955,7 +960,7 @@ public sealed class HudWindow : Window
     private void Resize()
     {
         _previewShown = ShowsPreview;
-        var heightDips = _finishingShown ? HeightDips + FinishingGapDips + FinishingDips
+        var heightDips = _endingShown != null ? HeightDips + FinishingGapDips + FinishingDips
             : _previewShown || _noSoundShown ? HeightDips + PreviewDips : HeightDips;
         // Unbounded height, so a notice that wraps reports all of its lines.
         _root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));

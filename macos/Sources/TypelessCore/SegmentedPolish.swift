@@ -353,7 +353,8 @@ public enum SegmentedPolish {
                     if Task.isCancelled { throw APIError.cancelled }
                 }
             }
-            return try await request.send(meter: meter, onPartial: partial)
+            return try await request.send(policy: dictation ? PartRequest.dictationPolicy : FileTranscription.cleanUpPolicy,
+                                          meter: meter, onPartial: partial)
         }, onReceived: onReceived, keepsLineBreaks: options.dictatedLineBreaks,
            sendsSurrounding: dictation && options.translation == nil, asksAlone: { part, surrounding in
             // A model on this computer answers one request at a time: a second would only hold the first one up.

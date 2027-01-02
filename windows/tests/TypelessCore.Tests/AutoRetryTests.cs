@@ -57,7 +57,7 @@ public class AutoRetryTests
                 NotBefore = mark["notBefore"] is { } seconds ? now.AddSeconds((double)seconds) : null,
                 Tries = (int)mark["tries"]!,
             };
-            Assert.True(expected == AutoRetry.MarkFor(errors, Mark(item["before"]), now), (string)item["name"]!);
+            Assert.True(expected == AutoRetry.MarkFor(errors, Mark(item["before"]), now, gained: (bool?)item["gained"] ?? false), (string)item["name"]!);
         }
     }
 

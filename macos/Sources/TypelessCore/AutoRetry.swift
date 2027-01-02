@@ -1,8 +1,8 @@
 import Foundation
 
-/// A dictation that failed because the network or the provider was down, transcribed by itself once that has passed (see
-/// docs/DESIGN.md §Failed dictations by themselves). What is decided here: which failures time can mend, which entry goes
-/// next, when, and how many times. The app only carries it out, on the path Re-transcribe takes. The cases are in
+/// A dictation, or a file, that failed because the network or the provider was down, transcribed by itself once that has
+/// passed (see docs/DESIGN.md §Failed dictations by themselves). What is decided here: which failures time can mend, which
+/// entry goes next, when, and how many times. The app only carries it out, on the path Re-transcribe takes. The cases are in
 /// `testdata/auto-retry-cases.json`, read by both test suites.
 public enum AutoRetry {
     /// Only dictations of about the last day: an older one's text is no longer waited for.
@@ -75,8 +75,9 @@ public enum AutoRetry {
     }
 
     /// The mark of a run whose segments failed with `errors`: nil unless time can mend every one of them. `before`: the
-    /// entry's mark until now, whose attempts stay counted.
-    public static func mark(errors: [APIError], before: Mark?, now: Date) -> Mark? {
+    /// entry's mark until now, whose attempts stay counted; not when the run `gained` segments (a file's): only what's
+    /// missing is sent, so nothing is paid for twice.
+    public static func mark(errors: [APIError], before: Mark?, gained: Bool = false, now: Date) -> Mark? {
         let causes = errors.map { cause(of: $0) }
         guard !causes.isEmpty, !causes.contains(nil) else { return nil }
         // The one that takes the longest to pass.
@@ -84,10 +85,10 @@ public enum AutoRetry {
         guard let cause = worst.first(where: { causes.contains($0) }) else { return nil }
         let wait = errors.compactMap(\.retryAfter).max()
         return Mark(cause: cause.rawValue, failedAt: now, notBefore: wait.map { now.addingTimeInterval($0) },
-                    tries: before?.tries ?? 0)
+                    tries: gained ? 0 : before?.tries ?? 0)
     }
 
-    /// A failed dictation that Re-transcribe could run: its recording is there, and it's no file, question or edit.
+    /// A failed dictation or file that Re-transcribe could run: its recording is there, and it's no question or edit.
     public struct Entry: Sendable {
         public var date: Date
         public var mark: Mark

@@ -1,0 +1,48 @@
+{
+  "_comment": "Transcribing files (FileTranscription), shared by the macOS and Windows core tests. believable: how long a file says it is (seconds; a string for what JSON has no number for) against its size in bytes (0: not known), and what is believed of it (0: length not known). giveUp: how the chunks handed out so far stand, and whether the rest is held back for good. reuse: the layout and language saved with a recording's transcripts (layout 'same' for this version's chunker; language null from before it was saved), the language set now, and whether they stand in for a new run's. heard: a file's audio tracks in order, each switched on or not, its groups of alternatives (one of which is played), and the tracks that are read (macOS). mixed: samples of several channels, interleaved, and the one channel they make (macOS).",
+  "believable": [
+    {"name": "an hour of speech", "seconds": 3600, "bytes": 14400000, "expected": 3600},
+    {"name": "a phone call at 4.75 kbit/s", "seconds": 3600, "bytes": 2137500, "expected": 3600},
+    {"name": "the least a second takes", "seconds": 10, "bytes": 1000, "expected": 10},
+    {"name": "less than that", "seconds": 10.5, "bytes": 1000, "expected": 0},
+    {"name": "a damaged header: two days in a megabyte", "seconds": 172800, "bytes": 1000000, "expected": 0},
+    {"name": "longer than any number holds", "seconds": 1e300, "bytes": 1000000, "expected": 0},
+    {"name": "the same, of a file whose size isn't known", "seconds": 1e300, "bytes": 0, "expected": 31622400},
+    {"name": "an hour, size not known", "seconds": 3600, "bytes": 0, "expected": 3600},
+    {"name": "no length", "seconds": 0, "bytes": 1000000, "expected": 0},
+    {"name": "before it began", "seconds": -3, "bytes": 1000000, "expected": 0},
+    {"name": "not a number", "seconds": "nan", "bytes": 1000000, "expected": 0},
+    {"name": "endless", "seconds": "infinity", "bytes": 0, "expected": 0}
+  ],
+  "giveUp": [
+    {"name": "under way", "answered": 3, "failed": 0, "refused": 0, "streak": 0, "limited": 0, "expected": false},
+    {"name": "one failed", "answered": 3, "failed": 1, "refused": 0, "streak": 1, "limited": 0, "expected": false},
+    {"name": "three in a row", "answered": 3, "failed": 3, "refused": 0, "streak": 3, "limited": 0, "expected": true},
+    {"name": "three, but not in a row", "answered": 3, "failed": 3, "refused": 0, "streak": 1, "limited": 0, "expected": false},
+    {"name": "turned down as any would be", "answered": 3, "failed": 1, "refused": 1, "streak": 1, "limited": 0, "expected": true},
+    {"name": "the rate limit outlasted the wait", "answered": 3, "failed": 1, "refused": 0, "streak": 1, "limited": 1, "expected": true}
+  ],
+  "reuse": [
+    {"name": "the same", "layout": "same", "saved": "en", "language": "en", "expected": true},
+    {"name": "detected then and now", "layout": "same", "saved": "", "language": "", "expected": true},
+    {"name": "another language since", "layout": "same", "saved": "en", "language": "zh", "expected": false},
+    {"name": "detected then, set now", "layout": "same", "saved": "", "language": "zh", "expected": false},
+    {"name": "from before the language was saved", "layout": "same", "saved": null, "language": "zh", "expected": true},
+    {"name": "cut elsewhere", "layout": "other", "saved": "en", "language": "en", "expected": false},
+    {"name": "no layout", "layout": null, "saved": "en", "language": "en", "expected": false}
+  ],
+  "heard": [
+    {"name": "one", "tracks": [[1, true]], "alternatives": [], "expected": [1]},
+    {"name": "a call: each side on its own track", "tracks": [[1, true], [2, true]], "alternatives": [], "expected": [1, 2]},
+    {"name": "a film: one language of several", "tracks": [[2, true], [3, true], [4, true]], "alternatives": [[2, 3, 4]], "expected": [2]},
+    {"name": "the second language is the one switched on", "tracks": [[2, false], [3, true]], "alternatives": [[2, 3]], "expected": [3]},
+    {"name": "a commentary that is off", "tracks": [[2, true], [5, false]], "alternatives": [], "expected": [2]},
+    {"name": "all off: the first", "tracks": [[2, false], [5, false]], "alternatives": [], "expected": [2]},
+    {"name": "alternatives, and another beside them", "tracks": [[2, true], [3, true], [7, true]], "alternatives": [[1], [2, 3]], "expected": [2, 7]}
+  ],
+  "mixed": [
+    {"name": "one channel stays as it is", "channels": 1, "samples": [1, -2, 32767], "expected": [1, -2, 32767]},
+    {"name": "four, one of them speaking: half as loud", "channels": 4, "samples": [0, 8000, 0, 0, 0, 0, -8000, 0], "expected": [4000, -4000]},
+    {"name": "four, all as loud as can be: no wrapping round", "channels": 4, "samples": [32767, 32767, 32767, 32767, -32768, -32768, -32768, -32768], "expected": [32767, -32768]}
+  ]
+}

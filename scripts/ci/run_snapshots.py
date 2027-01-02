@@ -51,6 +51,8 @@ lists the slowest under "Time per picture". On Apple silicon an off-screen pictu
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
 (`OPENTYPELESS_SETTINGS_OPEN=legacy`), records the sidebar in a burst of frames and reports what flicker_report.py
 measures under "Sidebar flicker burst (report only)". It never fails the run.
+
+`--quick` (a pull request) runs QUICK's three scenarios only, with every check they have; the push to main runs them all.
 """
 import argparse
 import contextlib
@@ -130,8 +132,8 @@ LIGHT_USED_LIVE = f"{LIGHT_USED}-live"
 # light scenarios start from an empty folder, so both the first-run pages and the pages in use are drawn.
 # (hours ago, seconds, the text inserted, what was heard when clean-up changed it: None when it didn't)
 SAMPLE_DICTATIONS = (
-    (0.4, 12, "Let's move the launch review to Friday at 3, and invite the design team.",
-     "Um, let's move the launch review to Thursday, no, Friday at 3, and, uh, invite the design team."),
+    (0.4, 12, "Let's move the launch to Friday at 3, and post the notes on GitHub.",
+     "Um, let's move the launch to Thursday, no, Friday at 3, and, uh, post the notes on get hub."),
     (1.2, 14, "我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。",
      "那个，我想在设置页加一个 toggle，嗯，用户可以在 light mode 和 dark mode 之间切换，默认就是跟随 system。"),
     (2.1, 38, "A few things for the release:\n\n- Update the changelog\n- Tag the build\n- Post the notes in the channel",
@@ -285,12 +287,19 @@ def seed_sample_data(data, now=None, long=False):
             write_silence(folder / "audio.wav")
 
 
-def scenarios(live=False):
+# What a pull request draws (`--quick`): the first run and the app in use, light and dark, the shortest language and the
+# longest, and English's and German's extra pictures. French, the other themes and en-light-used wait for main.
+QUICK = ("en-light", "zh-dark", "de-light")
+
+
+def scenarios(live=False, quick=False):
     """(name, language, theme, seeded, live) for each run: every language × theme (the dark ones seeded with sample
     data, the light ones the first run), then en-light-used (light, seeded), then the live ones when asked for: light
-    (the first run), dark (seeded) and en-light-used-live (light, seeded)."""
+    (the first run), dark (seeded) and en-light-used-live (light, seeded). `quick`: QUICK's only."""
     runs = [(f"{language}-{theme}", language, theme, theme == "dark", False) for language in LANGUAGES for theme in THEMES]
     runs.append((LIGHT_USED, "en", "light", True, False))
+    if quick:
+        return [run for run in runs if run[0] in QUICK]
     if live:
         runs += [(f"{LIVE_LANGUAGE}-{theme}-live", LIVE_LANGUAGE, theme, theme == "dark", True) for theme in THEMES]
         runs.append((LIGHT_USED_LIVE, LIVE_LANGUAGE, "light", True, True))
@@ -725,15 +734,17 @@ def trimmed_report(results, platform="Windows"):
     return "\n".join(lines) + "\n"
 
 
-def report(errors, live_errors, live, not_key=()):
+def report(errors, live_errors, live, not_key=(), quick=False):
     # Each scenario's pictures from its own language: English and German also scroll the long pages to their end
     # (WO-19 note 4), so the scenarios don't all write as many.
-    normal = [(name, language) for name, language, *_, is_live in scenarios() if not is_live]
+    normal = [(name, language) for name, language, *_, is_live in scenarios(quick=quick)]
     counts = [len(expected_files(language, used=name == LIGHT_USED)) for name, language in normal]
     each = f"{min(counts)}" if min(counts) == max(counts) else f"{min(counts)}–{max(counts)}"
     text = "### Native UI rendering smoke test\n\n"
-    text += (f"{' + '.join(LANGUAGES.values())} × light + dark, and {LIGHT_USED} (English, light, with the sample "
-             f"data the dark ones have); {len(normal)} scenarios, {each} images each: every Settings "
+    drawn = (f"Quick, as for a pull request: {', '.join(name for name, _ in normal)} (main draws the rest)" if quick else
+             f"{' + '.join(LANGUAGES.values())} × light + dark, and {LIGHT_USED} (English, light, with the sample "
+             "data the dark ones have)")
+    text += (f"{drawn}; {len(normal)} scenarios, {each} images each: every Settings "
              "page at the one-column size, at the size the app opens at (1180 × 760, `default-*`), at the minimum "
              "(`narrow-*`) and wide (`wide-*`, on Windows at least 1400 px at 1x), each captured after resizing one "
              "window, with every fold closed as a user first sees it (as `layout.txt` measures the columns), and the "
@@ -914,7 +925,11 @@ def main():
     parser.add_argument("--ink-gate", action="store_true",
                         help="fail a scenario whose answer or instruction picture has a blank band, or a named text that is blank or "
                              "missing (WO-127, WO-176)")
+    parser.add_argument("--quick", action="store_true",
+                        help=f"only {', '.join(QUICK)}, for a pull request; not with --live")
     args = parser.parse_args()
+    if args.quick and args.live:
+        parser.error("--quick draws no live scenario")
     # Windows' console page can't hold every letter of an app's log: written as "?" rather than ending the run there, with
     # the reason it failed unsaid.
     for stream in (sys.stdout, sys.stderr):
@@ -943,7 +958,7 @@ def main():
     one_lines = []  # (scenario, [(picture, text, height, limit)]), every off-screen scenario (WO-223)
     prompts = []  # (scenario, [(picture, prompt, contrast)], the same of each "?"), every off-screen scenario (WO-223)
     inks = []  # (scenario, [(picture, what, share)]), every off-screen scenario (WO-127)
-    for scenario, language, theme, seeded, live in scenarios(args.live):
+    for scenario, language, theme, seeded, live in scenarios(args.live, args.quick):
         found = live_errors if live else errors
         if hung or (live and live_hung):
             # One hang means the rest hang the same way; the report comes sooner without them.
@@ -1072,7 +1087,7 @@ def main():
         # What a run survives by luck: a write to memory that was freed says nothing until something else has it.
         if stopped := run_under_debugger(PAGE_HEAP, *page_heap_run, output, cdb):
             errors.append(f"{PAGE_HEAP}: stopped at {stopped} with page heap on (debugger-{PAGE_HEAP}.txt)")
-    text = report(errors, live_errors, args.live, not_key)
+    text = report(errors, live_errors, args.live, not_key, args.quick)
     text += "\n\n" + times_report(times, times_gated())
     if args.baseline:
         text += "\n\n" + gate_report(args.baseline, new_cuts)
@@ -1086,7 +1101,8 @@ def main():
         platform = "Windows" if windows else "macOS"
         text += "\n\n" + audit_report(squeezed, SQUEEZED, platform)
         text += "\n\n" + audit_report(clipped, CLIPPED, platform)
-        text += "\n\n" + allowance_report(stale_allowances(every_cut, read_allow()), platform)
+        if not args.quick:  # an allowance for a picture that wasn't drawn isn't stale
+            text += "\n\n" + allowance_report(stale_allowances(every_cut, read_allow()), platform)
         text += "\n\n" + ink_report(inks, platform, args.ink_gate)
         text += "\n\n" + one_line_report(one_lines, platform)
         if not windows:

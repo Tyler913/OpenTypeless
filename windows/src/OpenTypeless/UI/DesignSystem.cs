@@ -71,6 +71,20 @@ public static class Brand
     public static SolidColorBrush StageTintBrush(ElementTheme theme) =>
         new(theme == ElementTheme.Dark ? Rgb(StageTint.Dark, StageTint.DarkOpacity) : Rgb(StageTint.Light, StageTint.LightOpacity));
 
+    /// <summary>
+    /// What clean-up changed, in History: a dropped word's letters and its tint (the caret's crimson), and the tint of a word it
+    /// wrote (the voice's amber, under letters of the text's own colour). The icon's two colours, for what the app does.
+    /// </summary>
+    public static readonly (uint Light, uint Dark) Dropped = (0xB3183C, 0xFF8B9B); // token: change.dropped
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) DroppedTint = (0xD41239, 0.12, 0xFF4D6A, 0.16); // token: change.droppedTint
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) WrittenTint = (0xFFA000, 0.30, 0xFFB020, 0.30); // token: change.writtenTint
+
+    /// <summary>One of those in <paramref name="theme"/>.</summary>
+    public static SolidColorBrush ChangeBrush((uint Light, uint Dark) colour, ElementTheme theme) =>
+        new(Rgb(theme == ElementTheme.Dark ? colour.Dark : colour.Light));
+    public static SolidColorBrush ChangeBrush((uint Light, double LightOpacity, uint Dark, double DarkOpacity) tint, ElementTheme theme) =>
+        new(theme == ElementTheme.Dark ? Rgb(tint.Dark, tint.DarkOpacity) : Rgb(tint.Light, tint.LightOpacity));
+
     /// <summary>The role's colour in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
     public static Color Of((uint Light, uint Dark) role, ElementTheme theme) => Rgb(theme == ElementTheme.Dark ? role.Dark : role.Light);
 

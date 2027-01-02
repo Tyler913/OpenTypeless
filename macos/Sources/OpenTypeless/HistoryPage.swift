@@ -1474,11 +1474,11 @@ private struct HistoryDetail: View {
     }
 
     /// What was said, as it was said: quiet, under what came of it. Selectable.
-    private func transcript(_ words: Text) -> some View {
+    private func transcript(_ words: Text, _ colour: Color = Sheet.secondary) -> some View {
         words
             .textStyle(.body)
             .lineSpacing(Self.lineGap)
-            .foregroundStyle(Sheet.secondary)
+            .foregroundStyle(colour)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1490,11 +1490,11 @@ private struct HistoryDetail: View {
     private var saidIsOpen: Bool { !saidFolds || showChanges }
 
     /// What was said, under what came of it: the amber bars and "You said", at the line's end the one way to the transcript as
-    /// it came ("Show raw", and back: "Show changes"), and the transcript with the words clean-up dropped struck through and how
-    /// many they were. A long one is folded under its line, open or closed as it was left for the last dictation, on this
+    /// it came ("Show raw", and back: "Show changes"), and in a box what clean-up made of it: the words it dropped struck in
+    /// crimson, the ones it wrote on amber (`CleanupComparisons.marked`), and how many of each. A long one is folded under its line, open or closed as it was left for the last dictation, on this
     /// computer (`HistoryChangesOpen`), and shows its changes by paragraph (`LongCleanupChanges`) with "‹ 2 of 5 ›" on the line.
     /// What clean-up had no part in (a translation, an edit's instruction) stands as it was said. It's compared only while it's
-    /// open: the transcript shows at once, and the strikes follow. `proxy` scrolls the detail to a change.
+    /// open: the transcript shows at once, and the marks follow. `proxy` scrolls the detail to a change.
     private func said(_ proxy: ScrollViewProxy) -> some View {
         let applies = CleanupComparisons.applies(to: record)
         let known = applies && saidIsOpen ? comparisons.outcome(for: record) : nil
@@ -1549,23 +1549,27 @@ private struct HistoryDetail: View {
     }
 
     @ViewBuilder private func saidText(_ outcome: CleanupComparisons.Outcome?, applies: Bool, proxy: ScrollViewProxy) -> some View {
-        if !applies || (showRaw && outcome?.compared != nil) {
+        if !applies {
             transcript(Text(record.rawText))
+        } else if showRaw, outcome?.compared != nil {
+            changesBox { transcript(Text(record.rawText), Sheet.primary) }
         } else if let compared = outcome?.compared {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                if compared.blocks.isLong, compared.blocks.changes > 0 {
-                    LongCleanupChanges(raw: record.rawText, cleaned: record.polishedText ?? "", compared: compared,
-                                       lineGap: Self.lineGap, proxy: proxy, navigation: navigation)
-                        // Built again for other texts only, not each time the page is (WO-197).
-                        .equatable()
-                        // Its place in the changes, its opened lines and how many it shows are this dictation's.
-                        .id(record.id)
-                } else {
-                    transcript(Text(CleanupComparisons.struck(compared.said)))
-                        // The strike-through is visual only: VoiceOver reads the text and then what changed.
-                        .accessibilityLabel(CleanupComparisons.spoken(compared.segments))
+            VStack(alignment: .leading, spacing: Space.s) {
+                changesBox {
+                    if compared.blocks.isLong, compared.blocks.changes > 0 {
+                        LongCleanupChanges(raw: record.rawText, cleaned: record.polishedText ?? "", compared: compared,
+                                           lineGap: Self.lineGap, proxy: proxy, navigation: navigation)
+                            // Built again for other texts only, not each time the page is (WO-197).
+                            .equatable()
+                            // Its place in the changes, its opened lines and how many it shows are this dictation's.
+                            .id(record.id)
+                    } else {
+                        transcript(Text(CleanupComparisons.marked(compared.marked)), Sheet.primary)
+                            // The marks are visual only: VoiceOver reads the text and then what changed.
+                            .accessibilityLabel(CleanupComparisons.spoken(compared.segments))
+                    }
                 }
-                if let caption = CleanupComparisons.caption(compared.segments) { saidNote(caption) }
+                changesKey(compared.segments)
             }
         } else if outcome != nil {
             // Nothing to compare when it's too long: the transcript as it came is all there is.
@@ -1577,15 +1581,48 @@ private struct HistoryDetail: View {
             // A long one comes back shorter, by paragraphs, so it isn't drawn twice.
             ProgressView().controlSize(.small)
         } else {
-            // The transcript as it is, its strikes and their count a moment later.
-            VStack(alignment: .leading, spacing: Space.xs) {
-                transcript(Text(record.rawText))
+            // The transcript as it is, its marks and their count a moment later.
+            VStack(alignment: .leading, spacing: Space.s) {
+                changesBox { transcript(Text(record.rawText), Sheet.primary) }
                 saidNote("\u{00A0}").accessibilityHidden(true)
             }
         }
     }
 
-    /// What there is to say of the transcript ("Removed 4 words"), smaller.
+    /// The box what clean-up changed stands in: a step of grey on the paper, so the marked text isn't taken for the result.
+    private func changesBox<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s + 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Sheet.controlFill, in: RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
+    }
+
+    /// How many words clean-up dropped and wrote, each with its colour, so the line is the marks' key too; words where nothing
+    /// but punctuation and capitals changed.
+    @ViewBuilder private func changesKey(_ segments: [CleanupDiff.Segment]) -> some View {
+        let (dropped, written) = CleanupComparisons.counts(segments)
+        if dropped == nil, written == nil {
+            if let caption = CleanupComparisons.caption(segments) { saidNote(caption) }
+        } else {
+            HStack(spacing: Space.l) {
+                if let dropped { changeCount(dropped, Brand.caret) }
+                if let written { changeCount(written, Brand.voiceFill) }
+            }
+        }
+    }
+
+    private func changeCount(_ text: String, _ colour: Color) -> some View {
+        HStack(spacing: Space.xs + 2) {
+            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                .fill(colour)
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            saidNote(text)
+        }
+    }
+
+    /// What there is to say of the transcript ("Too long to mark what changed."), smaller.
     private func saidNote(_ text: String) -> some View {
         Text(text)
             .textStyle(.detail, numeric: true)
@@ -2096,7 +2133,7 @@ private struct HeldSaidLine: View {
 }
 
 /// What was said in a long dictation (WO-85): a line with how many changes there are, in how many of the paragraphs; then the
-/// changed paragraphs (or the parts round their changes) with the dropped words struck, as in a short one, the first sentence
+/// changed paragraphs (or the parts round their changes) with their changes marked, as in a short one, the first sentence
 /// of the unchanged paragraph after each as context, and each run of unchanged paragraphs or sentences as one quiet line ("4
 /// paragraphs unchanged") that opens in place. At most `CleanupDiff.changedBlocksShown` changed blocks show at first, and "Show
 /// 12 more changes" adds as many again, so a dictation that changed throughout doesn't make the page as long as it.
@@ -2180,12 +2217,12 @@ private struct LongCleanupChanges: View, Equatable {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// A paragraph as it was said, as a short transcript stands.
-    private func words(_ text: Text) -> some View {
+    /// A paragraph, as a short transcript stands; one that didn't change is quieter.
+    private func words(_ text: Text, _ colour: Color = Sheet.secondary) -> some View {
         text
             .textStyle(.body)
             .lineSpacing(lineGap)
-            .foregroundStyle(Sheet.secondary)
+            .foregroundStyle(colour)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -2194,7 +2231,7 @@ private struct LongCleanupChanges: View, Equatable {
         let item = blocks.items[index]
         switch item.kind {
         case .changed:
-            words(Text(CleanupComparisons.struck(compared.blocksSaid[index] ?? [])))
+            words(Text(CleanupComparisons.marked(compared.blocksMarked[index] ?? item.segments)), Sheet.primary)
                 .background {
                     // Lit after Previous / Next, as a landing lights its row.
                     RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
@@ -2204,7 +2241,7 @@ private struct LongCleanupChanges: View, Equatable {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                // The strike-through is visual only: VoiceOver reads the text and then what changed.
+                // The marks are visual only: VoiceOver reads the text and then what changed.
                 .accessibilityLabel(CleanupComparisons.spoken(item.segments))
                 // Where it's drawn in the detail, for the changed block nearest the middle (WO-93).
                 .onGeometryChange(for: CGRect.self) { geometry in
@@ -2670,28 +2707,28 @@ private struct ComparisonRequest: Equatable {
     init() { LiveObjects.made("CleanupComparisons") }
     deinit { LiveObjects.freed("CleanupComparisons") }
     /// What a comparison found, all worked out off the main thread: its segments, their blocks for a long dictation (WO-85), and
-    /// the transcript in runs with the dropped words struck, whole and by changed block.
+    /// the segments as they're drawn, whole and by changed block: a word that only changed its capitals isn't marked.
     struct Compared: Sendable {
         let segments: [CleanupDiff.Segment]
         let blocks: CleanupDiff.BlockList
-        let said: [(text: String, isStruck: Bool)]
-        /// By the block's index. Compared again by itself: a word that only changed its capitals isn't struck.
-        let blocksSaid: [Int: [(text: String, isStruck: Bool)]]
+        let marked: [CleanupDiff.Segment]
+        /// By the block's index, each compared again by itself.
+        let blocksMarked: [Int: [CleanupDiff.Segment]]
 
         init?(_ raw: String, _ cleaned: String) {
             guard let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned) else { return nil }
             self.segments = segments
             blocks = CleanupDiff.blocks(segments)
-            said = CleanupDiff.struckRuns(raw: raw, cleaned: cleaned)
-            var blocksSaid: [Int: [(text: String, isStruck: Bool)]] = [:]
+            marked = CleanupDiff.diff(raw: raw, cleaned: cleaned, ignoringCase: true) ?? segments
+            var blocksMarked: [Int: [CleanupDiff.Segment]] = [:]
             if blocks.isLong {
                 for (index, block) in blocks.items.enumerated() where block.kind == .changed {
-                    blocksSaid[index] = CleanupDiff.struckRuns(
+                    blocksMarked[index] = CleanupDiff.diff(
                         raw: block.segments.filter { $0.kind != .added }.map(\.text).joined(),
-                        cleaned: block.segments.filter { $0.kind != .removed }.map(\.text).joined())
+                        cleaned: block.segments.filter { $0.kind != .removed }.map(\.text).joined(), ignoringCase: true)
                 }
             }
-            self.blocksSaid = blocksSaid
+            self.blocksMarked = blocksMarked
         }
     }
 
@@ -2754,17 +2791,54 @@ private struct ComparisonRequest: Equatable {
         Compared(raw, cleaned).map(Outcome.compared) ?? .tooLong
     }
 
-    /// What was said, the words clean-up dropped struck through. Nothing else is marked: what it added is in the text over it.
-    static func struck(_ runs: [(text: String, isStruck: Bool)]) -> AttributedString {
-        var said = AttributedString()
-        for run in runs {
-            var text = AttributedString(run.text)
-            if run.isStruck {
-                text[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+    /// The cleaned-up text with what clean-up did to it: the words it dropped struck in crimson where they were, the ones it
+    /// wrote bold on amber. A dropped run that would touch the next one ("~~get hub~~GitHub") is followed by a plain space, on
+    /// screen only (`gapAfter`).
+    static func marked(_ segments: [CleanupDiff.Segment]) -> AttributedString {
+        var text = AttributedString()
+        for index in segments.indices {
+            let segment = segments[index]
+            var run = AttributedString(segment.text)
+            switch segment.kind {
+            case .same:
+                break
+            case .removed:
+                // The words marked, the spaces round them plain (round 13a: "~~um so ~~I" ran into the next word).
+                let parts = CleanupDiff.strikeParts(segment.text)
+                var body = AttributedString(parts.body)
+                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Brand.dropped
+                body[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self] = Brand.droppedTint
+                body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
+            case .added:
+                let parts = CleanupDiff.strikeParts(segment.text)
+                var body = AttributedString(parts.body)
+                body[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self] = Brand.writtenTint
+                body[AttributeScopes.FoundationAttributes.InlinePresentationIntentAttribute.self] = .stronglyEmphasized
+                run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
             }
-            said.append(text)
+            text.append(run)
+            if gapAfter(segments, index) { text.append(AttributedString(" ")) }
         }
-        return said
+        return text
+    }
+
+    /// Whether the dropped run at `index` needs a space drawn after it: it doesn't end in whitespace and the run after it
+    /// doesn't start with any. Not between two CJK characters (Han, kana, CJK punctuation), where Chinese and Japanese put no
+    /// space. Display only, and the same rule on Windows.
+    static func gapAfter(_ segments: [CleanupDiff.Segment], _ index: Int) -> Bool {
+        guard index >= 0, index + 1 < segments.count, segments[index].kind == .removed,
+              let last = segments[index].text.unicodeScalars.last,
+              let first = segments[index + 1].text.unicodeScalars.first else { return false }
+        if last.properties.isWhitespace || first.properties.isWhitespace { return false }
+        // "and, uh, |, then": nothing is put before punctuation the text goes on with.
+        if segments[index + 1].kind == .same, first.properties.generalCategory == .otherPunctuation { return false }
+        return !(isCJK(last) && isCJK(first))
+    }
+
+    private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+        WordCount.isCJKWordCharacter(scalar.value) || (0x3000...0x303F).contains(scalar.value)
+            || (0xFF00...0xFFEF).contains(scalar.value)
     }
 
     /// The marked transcript for VoiceOver: "I think we should go. Removed: Um, so, uh." (`CleanupDiff.spokenSummary`).
@@ -2773,6 +2847,15 @@ private struct ComparisonRequest: Equatable {
                                   removed: { words in L("删去：\(words)。", "Removed: \(words).") },
                                   added: { words in L("新增：\(words)。", "Added: \(words).") },
                                   separator: L("、", ", "))
+    }
+
+    /// "Removed 4 words" and "Added 1 word", each nil when there are none.
+    static func counts(_ segments: [CleanupDiff.Segment]) -> (dropped: String?, written: String?) {
+        let (removed, added) = CleanupDiff.summary(segments)
+        let r = UsageFormat.count(removed), a = UsageFormat.count(added)
+        let dropped = removed == 1 ? L("删去 1 字", "Removed 1 word") : L("删去 \(r) 字", "Removed \(r) words")
+        let written = added == 1 ? L("新增 1 字", "Added 1 word") : L("新增 \(a) 字", "Added \(a) words")
+        return (removed == 0 ? nil : dropped, added == 0 ? nil : written)
     }
 
     /// "Removed 4 words · added 1", counted as Home counts words (a Chinese character is one); nil when only

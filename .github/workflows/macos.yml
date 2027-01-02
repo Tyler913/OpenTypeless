@@ -5,6 +5,11 @@
 # The long steps have their own time limits, at least twice their longest recent runs, so a hung step fails in minutes
 # instead of holding the runner until the job's limit (a build once hung for 35 minutes on the Intel runner).
 #
+# `full` (the default: a push to main, a release, a run by hand) is all of it. A pull request (`full: false`) is the part
+# that finds what a change broke, in about a third of the time: Apple silicon only, three scenarios of pictures instead
+# of nine and the live ones, and no measurements or soak. What only the rest would find is found on
+# main, after the merge and before any release. Tests and package are jobs of their own, side by side.
+#
 #   ci.yml calls it          when a push or pull request changes macos/
 #   release.yml calls it     for a tag like `1.0.2`
 #   Actions tab → macOS build → Run workflow   a manual run
@@ -12,29 +17,35 @@ name: macOS build
 
 on:
   workflow_call:
+    inputs:
+      full:
+        description: Both Macs, every picture, the measurements and the soak
+        type: boolean
+        default: true
     secrets: # release.yml passes them; CI doesn't, so pull requests are signed ad hoc
       MACOS_SIGNING_CERTIFICATE:
         required: false
       MACOS_SIGNING_CERTIFICATE_PASSWORD:
         required: false
   workflow_dispatch:
+    inputs:
+      full:
+        description: Both Macs, every picture, the measurements and the soak
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build (${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75 # an Intel runner takes 32 to 35, a slow one over 50; what hangs is stopped by its own step
+  test:
+    name: Test (${{ matrix.arch }})
+    runs-on: ${{ matrix.arch == 'arm64' && 'macos-26' || 'macos-26-intel' }}
+    timeout-minutes: 40 # 8 on Apple silicon, 17 on Intel; what hangs is stopped by its own step
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-26
-          - arch: x64
-            runner: macos-26-intel
+        arch: ${{ fromJSON(inputs.full && '["arm64", "x64"]' || '["arm64"]') }}
     defaults:
       run:
         working-directory: macos
@@ -89,6 +100,33 @@ jobs:
         env:
           OPENTYPELESS_PERF_SCALE: ${{ matrix.arch == 'arm64' && '1' || '2.5' }}
         run: scripts/perf.sh
+
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.arch == 'arm64' && 'macos-26' || 'macos-26-intel' }}
+    timeout-minutes: 60 # 12 for a pull request, 35 in full on Apple silicon, 25 on Intel; what hangs is stopped by its own step
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(inputs.full && '["arm64", "x64"]' || '["arm64"]') }}
+    defaults:
+      run:
+        working-directory: macos
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r ../scripts/ci/requirements.txt
+
+      # Package.swift borrows Xcode's macro plugins when DEVELOPER_DIR is unset and the Command Line Tools
+      # are installed, which is the case on the runner. Point it at the selected Xcode instead.
+      - name: Use the runner's Xcode
+        run: |
+          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
+          xcodebuild -version
+          swift --version
 
       # Releases are signed with a stable self-signed certificate (see scripts/create-release-cert.sh): an installed
       # copy only accepts an in-app update signed with the same certificate (Updater.swift), and macOS keeps its
@@ -178,7 +216,7 @@ jobs:
           # WO-127's ink check is on: the HUD's answers must have ink in their band, and the texts looked for by name
           # (WO-176: a mode's instruction and its rows' values, an earlier version) where the app says it drew them.
           python ../scripts/ci/trim_baseline.py "$RUNNER_TEMP/trim-baseline" macos
-          python ../scripts/ci/run_snapshots.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/snapshots" --baseline "$RUNNER_TEMP/trim-baseline" --ink-gate ${{ matrix.arch == 'arm64' && '--live --flicker' || '' }}
+          python ../scripts/ci/run_snapshots.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/snapshots" --baseline "$RUNNER_TEMP/trim-baseline" --ink-gate ${{ !inputs.full && '--quick' || matrix.arch == 'arm64' && '--live --flicker' || '' }}
 
       # A minute of synthetic speech through the packaged app's own pipeline (--transcribe-file --realtime) against a
       # local fake provider (scripts/ci/fake_provider.py): chunking at pauses, a retry after a 503, joining and the
@@ -201,9 +239,9 @@ jobs:
 
       # A whole update taken by the packaged app itself, from a release list on the runner (scripts/ci/run_update_check.py):
       # nothing installed with the switch off; installed, without a window, with it on; left alone after failing twice. About
-      # five minutes; not on Intel, whose job is near its limit, nor for a release tag.
+      # five minutes; not for a pull request or a release tag, nor on Intel, whose job is near its limit.
       - name: Update by itself
-        if: ${{ matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ inputs.full && matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
         timeout-minutes: 12
         run: python ../scripts/ci/run_update_check.py "$RUNNER_TEMP/zip/OpenTypeless.app" "$(ls dist/*-macOS-arm64.zip)" "$RUNNER_TEMP/update"
 
@@ -214,7 +252,7 @@ jobs:
       # gives none is an error annotation. About four minutes and a half, nine at most; not
       # on Intel, whose job is near its limit, nor for a release tag.
       - name: Measure what the user waits for
-        if: ${{ matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ inputs.full && matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
         timeout-minutes: 10
         run: python ../scripts/ci/run_measurements.py macos "$RUNNER_TEMP/zip/OpenTypeless.app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/measurements"
 
@@ -223,7 +261,7 @@ jobs:
       # its slope, how each ended, the CPU during a 40 s recording, a microphone that goes away. Told on the summary page,
       # never failing the job. About six minutes.
       - name: Soak many dictations in a row
-        if: ${{ matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ inputs.full && matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
         continue-on-error: true
         timeout-minutes: 12
         run: python ../scripts/ci/run_measurements.py macos "$RUNNER_TEMP/zip/OpenTypeless.app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/measurements/soak" --soak
@@ -243,7 +281,7 @@ jobs:
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
-        if: ${{ always() && matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ always() && inputs.full && matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
         with:
           name: measurements-macos-${{ matrix.arch }}
           path: ${{ runner.temp }}/measurements

@@ -6,14 +6,14 @@ runner ("The job was not acquired by Runner…", the job cancelled after 15 minu
 thing missing. The Intel job builds and tests the same code, and checks the performance budgets with 2.5 times the limits
 (WO-176); the run's summary says that only it ran. An arm64 job that ran and failed, or was cancelled by hand
 or by a newer push, still fails the gate, and so does anything GitHub's API doesn't answer. Release tags don't come
-through here: release.yml needs both Macs.
+through here: release.yml needs both Macs. Nor has a pull request's quick run the exception: it has no Intel Mac.
 """
 import json
 import os
 import subprocess
 
-ARM64 = "macOS / Build (arm64)"
-INTEL = "macOS / Build (x64)"
+ARM64 = ("macOS / Test (arm64)", "macOS / Build (arm64)")
+INTEL = ("macOS / Test (x64)", "macOS / Build (x64)")
 NO_RUNNER = "The job was not acquired by Runner"
 ONLY_INTEL = ("GitHub had no arm64 Mac for this run, so its build and live pictures were not checked, and performance only "
               "on the Intel Mac, with limits 2.5 times the real budgets. Everything else passed, the Intel Mac included.")
@@ -48,17 +48,22 @@ def only_macos_failed(needs):
 
 
 def arm64_got_no_runner(jobs, annotations):
-    """Whether the run's `jobs` (GitHub's API) lack only the arm64 Mac, and only because no runner took it.
-    `annotations(job)` gives the messages GitHub left on a job."""
+    """Whether the run's `jobs` (GitHub's API) lack only the arm64 Mac, and only because no runner took it: each of its jobs
+    passed or never started, and the Intel Mac's all passed. `annotations(job)` gives the messages GitHub left on a job."""
     macs = {job["name"]: job for job in jobs if job["name"].startswith("macOS / ")}
-    if set(macs) != {ARM64, INTEL} or macs[INTEL]["conclusion"] != "success":
+    if set(macs) != {*ARM64, *INTEL} or any(macs[name]["conclusion"] != "success" for name in INTEL):
         return False
-    arm64 = macs[ARM64]
-    if arm64["status"] != "completed" or arm64["conclusion"] not in ("cancelled", "failure"):
+    missing = [macs[name] for name in ARM64 if macs[name]["conclusion"] != "success"]
+    return bool(missing) and all(never_started(job, annotations) for job in missing)
+
+
+def never_started(job, annotations):
+    """Whether GitHub gave up on finding `job` a runner."""
+    if job["status"] != "completed" or job["conclusion"] not in ("cancelled", "failure"):
         return False
-    if arm64.get("steps") or arm64.get("runner_name"):
+    if job.get("steps") or job.get("runner_name"):
         return False
-    return any(NO_RUNNER in message for message in annotations(arm64))
+    return any(NO_RUNNER in message for message in annotations(job))
 
 
 def api(path):

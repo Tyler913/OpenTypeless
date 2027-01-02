@@ -1,0 +1,74 @@
+{
+  "en": {
+    "hero": "Hold a key. Say it. Done.",
+    "long": "Ramble on.\nIt keeps up.",
+    "clean": "Say it messy.\nRead it clean.",
+    "voice": "Ask, edit, translate.\nJust say so.",
+    "keys": "Your key.\nYour models.",
+    "both": "At home on Mac\nand Windows."
+  },
+  "zh-CN": {
+    "hero": "按住，开口，就好。",
+    "long": "想说多久，\n就说多久。",
+    "clean": "说得随意，\n写得漂亮。",
+    "voice": "提问、修改、翻译，\n开口就行。",
+    "keys": "你的 Key，\n你的模型。",
+    "both": "Mac 和 Windows，\n一样顺手。"
+  },
+  "ja": {
+    "hero": "押して、話して、できあがり。",
+    "long": "好きなだけ話す。\nちゃんとついてくる。",
+    "clean": "話し方はラフに。\n文章はきれいに。",
+    "voice": "質問、編集、翻訳。\n声だけで。",
+    "keys": "自分のキー。\n自分のモデル。",
+    "both": "Mac でも、\nWindows でも。"
+  },
+  "ko": {
+    "hero": "누르고, 말하면, 끝.",
+    "long": "길게 말해도\n끝까지 따라갑니다.",
+    "clean": "편하게 말하고,\n깔끔하게 읽으세요.",
+    "voice": "질문, 편집, 번역.\n말만 하세요.",
+    "keys": "내 키로,\n내 모델로.",
+    "both": "Mac에서도,\nWindows에서도."
+  },
+  "es": {
+    "hero": "Pulsa. Habla. Listo.",
+    "long": "Habla sin parar.\nTe sigue el ritmo.",
+    "clean": "Dilo a tu aire.\nLéelo limpio.",
+    "voice": "Pregunta, edita, traduce.\nSolo dilo.",
+    "keys": "Tu clave.\nTus modelos.",
+    "both": "En casa en Mac\ny en Windows."
+  },
+  "pt-BR": {
+    "hero": "Segure. Fale. Pronto.",
+    "long": "Fale à vontade.\nEle acompanha.",
+    "clean": "Fale do seu jeito.\nLeia limpo.",
+    "voice": "Pergunte, edite, traduza.\nÉ só falar.",
+    "keys": "Sua chave.\nSeus modelos.",
+    "both": "Em casa no Mac\ne no Windows."
+  },
+  "fr": {
+    "hero": "Maintenez. Parlez. C’est écrit.",
+    "long": "Parlez longtemps.\nIl suit.",
+    "clean": "Dites-le en vrac.\nLisez-le au propre.",
+    "voice": "Demander, modifier,\ntraduire. À la voix.",
+    "keys": "Votre clé.\nVos modèles.",
+    "both": "Chez lui sur Mac\net sur Windows."
+  },
+  "de": {
+    "hero": "Halten. Sprechen. Fertig.",
+    "long": "Rede drauflos.\nEs hält mit.",
+    "clean": "Wirr gesagt.\nKlar geschrieben.",
+    "voice": "Fragen, ändern,\nübersetzen. Per Stimme.",
+    "keys": "Dein Schlüssel.\nDeine Modelle.",
+    "both": "Zu Hause auf Mac\nund Windows."
+  },
+  "ru": {
+    "hero": "Нажмите. Скажите. Готово.",
+    "long": "Говорите долго.\nОн успевает.",
+    "clean": "Сказано сумбурно.\nНаписано чисто.",
+    "voice": "Спросить, исправить,\nперевести. Голосом.",
+    "keys": "Ваш ключ.\nВаши модели.",
+    "both": "Как дома на Mac\nи Windows."
+  }
+}

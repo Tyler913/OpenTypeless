@@ -1570,14 +1570,14 @@ public sealed class HistoryPage : PageBase
         && record.Translation == null && !record.IsRequest;
 
     /// <summary>
-    /// What a comparison found: its segments, their blocks for a long dictation (WO-85), and the transcript in runs with the
-    /// dropped words struck, all worked out off the UI thread.
+    /// What a comparison found: its segments, their blocks for a long dictation (WO-85), and the segments as they're drawn (a
+    /// word that only changed its capitals isn't marked), all worked out off the UI thread.
     /// </summary>
-    private sealed record Compared(List<CleanupDiff.Segment> Segments, CleanupDiff.BlockList Blocks, List<(string Text, bool IsStruck)> Said)
+    private sealed record Compared(List<CleanupDiff.Segment> Segments, CleanupDiff.BlockList Blocks, List<CleanupDiff.Segment> Marked)
     {
         public static Compared? Of(string raw, string cleaned) =>
             CleanupDiff.Diff(raw, cleaned) is { } segments
-                ? new Compared(segments, CleanupDiff.Blocks(segments), CleanupDiff.StruckRuns(raw, cleaned)) : null;
+                ? new Compared(segments, CleanupDiff.Blocks(segments), CleanupDiff.Diff(raw, cleaned, ignoringCase: true) ?? segments) : null;
     }
 
     /// <summary>The comparison for the record's current texts if it's been started, else null.</summary>
@@ -1638,17 +1638,133 @@ public sealed class HistoryPage : PageBase
         return said;
     }
 
-    /// <summary>The transcript with the words clean-up dropped struck through. Narrator reads it and then what changed.</summary>
-    private static TextBlock Transcript(IEnumerable<(string Text, bool IsStruck)> runs, IReadOnlyList<CleanupDiff.Segment> segments)
+    /// <summary>
+    /// The cleaned-up text with what clean-up did to it, from <paramref name="marked"/>: the words it dropped struck in crimson
+    /// where they were, the ones it wrote bold on amber. A dropped run that would touch the next one ("~~get hub~~GitHub") is
+    /// followed by a plain space, on screen only (<see cref="GapAfter"/>). Narrator reads the text and then what changed.
+    /// </summary>
+    private static TextBlock Changes(IReadOnlyList<CleanupDiff.Segment> marked, IReadOnlyList<CleanupDiff.Segment> segments)
     {
-        var said = Transcript("");
-        foreach (var (text, isStruck) in runs)
+        var text = Transcript("");
+        text.Foreground = Sheet.PrimaryBrush;
+        var dropped = new List<Microsoft.UI.Xaml.Documents.TextRange>();
+        var written = new List<Microsoft.UI.Xaml.Documents.TextRange>();
+        var offset = 0;
+        void Add(string part, Microsoft.UI.Xaml.Documents.Run? run = null)
         {
-            if (isStruck) AddStruck(said.Inlines, text);
-            else said.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = text });
+            if (part.Length == 0) return;
+            run ??= new Microsoft.UI.Xaml.Documents.Run();
+            run.Text = part;
+            text.Inlines.Add(run);
+            offset += part.Length;
         }
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(said, SpokenChanges(segments));
-        return said;
+        for (var i = 0; i < marked.Count; i++)
+        {
+            var segment = marked[i];
+            if (segment.Kind == CleanupDiff.Kind.Same)
+            {
+                Add(segment.Text);
+                continue;
+            }
+            // The words marked, the spaces round them plain (round 13a: "~~um so ~~I" ran into the next word).
+            var (lead, body, trail) = CleanupDiff.StrikeParts(segment.Text);
+            Add(lead);
+            var isDropped = segment.Kind == CleanupDiff.Kind.Removed;
+            if (body.Length > 0) (isDropped ? dropped : written).Add(new() { StartIndex = offset, Length = body.Length });
+            Add(body, isDropped
+                ? new() { TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough }
+                : new() { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            Add(trail);
+            if (GapAfter(marked, i)) Add(" ");
+        }
+        // A Run has no background, so a highlighter over the characters is the tint. Its letters' colour is set too: without it
+        // WinUI draws highlighted text near-black, unreadable on the dark tint (round 9b judge). High contrast has the strike and
+        // the weight alone.
+        if (!Brand.HighContrast)
+        {
+            var crimson = new Microsoft.UI.Xaml.Documents.TextHighlighter();
+            var amber = new Microsoft.UI.Xaml.Documents.TextHighlighter();
+            foreach (var range in dropped) crimson.Ranges.Add(range);
+            foreach (var range in written) amber.Ranges.Add(range);
+            void Colour()
+            {
+                var theme = Brand.ThemeOf(text);
+                crimson.Background = Brand.ChangeBrush(Brand.DroppedTint, theme);
+                crimson.Foreground = Brand.ChangeBrush(Brand.Dropped, theme);
+                amber.Background = Brand.ChangeBrush(Brand.WrittenTint, theme);
+                amber.Foreground = Sheet.PrimaryBrush;
+            }
+            Colour();
+            if (dropped.Count > 0) text.TextHighlighters.Add(crimson);
+            if (written.Count > 0) text.TextHighlighters.Add(amber);
+            // Fixed colours, so they're swapped when the theme changes while the page is open.
+            text.ActualThemeChanged += (_, _) => Colour();
+        }
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, SpokenChanges(segments));
+        return text;
+    }
+
+    /// <summary>
+    /// Whether the dropped run at <paramref name="index"/> needs a space drawn after it: it doesn't end in whitespace and the run
+    /// after it doesn't start with any. Not between two CJK characters (Han, kana, CJK punctuation), where Chinese and Japanese put
+    /// no space. Display only, and the same rule on macOS.
+    /// </summary>
+    private static bool GapAfter(IReadOnlyList<CleanupDiff.Segment> segments, int index)
+    {
+        if (index + 1 >= segments.Count || segments[index].Kind != CleanupDiff.Kind.Removed) return false;
+        var next = segments[index + 1];
+        if (segments[index].Text.Length == 0 || next.Text.Length == 0) return false;
+        // A broken surrogate decodes as U+FFFD rather than throwing.
+        System.Text.Rune.DecodeLastFromUtf16(segments[index].Text, out var last, out _);
+        System.Text.Rune.DecodeFromUtf16(next.Text, out var first, out _);
+        if (System.Text.Rune.IsWhiteSpace(last) || System.Text.Rune.IsWhiteSpace(first)) return false;
+        // "and, uh, |, then": nothing is put before punctuation the text goes on with.
+        if (next.Kind == CleanupDiff.Kind.Same && System.Text.Rune.GetUnicodeCategory(first) == System.Globalization.UnicodeCategory.OtherPunctuation) return false;
+        return !(IsCjk(last) && IsCjk(first));
+    }
+
+    private static bool IsCjk(System.Text.Rune rune) =>
+        WordCount.IsCjkWordCharacter(rune.Value) || rune.Value is >= 0x3000 and <= 0x303F or >= 0xFF00 and <= 0xFFEF;
+
+    /// <summary>The box what clean-up changed stands in: a step of grey on the paper, so the marked text isn't taken for the result.</summary>
+    private static Border ChangesBox(FrameworkElement content) => new()
+    {
+        Child = content,
+        Padding = new Thickness(Space.M, Space.S + 2, Space.M, Space.S + 2),
+        CornerRadius = new CornerRadius(Sheet.ControlRadius),
+        Background = Sheet.ControlFillBrush,
+    };
+
+    /// <summary>The transcript as it came, in the box its changes stand in.</summary>
+    private static Border RawBox(string text)
+    {
+        var raw = Transcript(text);
+        raw.Foreground = Sheet.PrimaryBrush;
+        return ChangesBox(raw);
+    }
+
+    /// <summary>
+    /// How many words clean-up dropped and wrote, each with its colour, so the line is the marks' key too; words where nothing but
+    /// punctuation and capitals changed.
+    /// </summary>
+    private static FrameworkElement? ChangesKey(List<CleanupDiff.Segment> segments)
+    {
+        var (removed, added) = CleanupDiff.Summary(segments);
+        if (removed == 0 && added == 0) return CleanupCaption(segments) is { } caption ? Note(caption) : null;
+        static StackPanel Count(string text, Microsoft.UI.Xaml.Media.Brush colour)
+        {
+            var label = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            var swatch = new Rectangle { Width = 8, Height = 8, RadiusX = 2.5, RadiusY = 2.5, Fill = colour, VerticalAlignment = VerticalAlignment.Center };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(swatch, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS + 2, Children = { swatch, label } };
+        }
+        var key = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.L };
+        var r = UsageFormat.Count(removed);
+        var a = UsageFormat.Count(added);
+        if (removed > 0) key.Children.Add(Count(removed == 1 ? L("删去 1 字", "Removed 1 word") : L($"删去 {r} 字", $"Removed {r} words"), Brand.CaretBrush));
+        if (added > 0) key.Children.Add(Count(added == 1 ? L("新增 1 字", "Added 1 word") : L($"新增 {a} 字", $"Added {a} words"), Brand.VoiceFillBrush));
+        return key;
     }
 
     /// <summary>
@@ -1688,11 +1804,11 @@ public sealed class HistoryPage : PageBase
 
     /// <summary>
     /// What was said, under what came of it: the amber bars and "You said", at the line's end the one way to the transcript as
-    /// it came ("Show raw", and back: "Show changes"), and the transcript with the words clean-up dropped struck through and how
-    /// many they were. A long one is folded under its line, open or closed as it was left for the last dictation, on this
+    /// it came ("Show raw", and back: "Show changes"), and in a box what clean-up made of it: the words it dropped struck in
+    /// crimson, the ones it wrote on amber (<see cref="Changes"/>), and how many of each. A long one is folded under its line, open or closed as it was left for the last dictation, on this
     /// computer (<see cref="AppSettings.HistoryChangesOpen"/>), and shows its changes by paragraph (<see cref="LongChangesView"/>)
     /// with "‹ 2 of 5 ›" on the line. What clean-up had no part in (a translation, an edit's instruction) stands as it was said.
-    /// It's compared only while it's open: the transcript shows at once, and the strikes follow.
+    /// It's compared only while it's open: the transcript shows at once, and the marks follow.
     /// </summary>
     private FrameworkElement Said(DictationRecord record, ChangeNavigation navigation)
     {
@@ -1749,7 +1865,7 @@ public sealed class HistoryPage : PageBase
             Say();
             lead = toggle;
         }
-        // A picture is taken with it drawn; a short one that's been compared before shows with its strikes, with no flicker.
+        // A picture is taken with it drawn; a short one that's been compared before shows with its marks, with no flicker.
         if (compares && UISnapshots.Active) ready = Comparison(record);
         else if (compares && KnownComparison(record) is { IsCompletedSuccessfully: true } known && known.Result is { Blocks.IsLong: false }) ready = known;
         Render();
@@ -1769,17 +1885,21 @@ public sealed class HistoryPage : PageBase
             {
                 shown.Child = null;
             }
-            else if (!compares || (raw && compared != null))
+            else if (!compares)
             {
                 shown.Child = Transcript(record.RawText);
             }
+            else if (raw && compared != null)
+            {
+                shown.Child = RawBox(record.RawText);
+            }
             else if (ready == null)
             {
-                // The transcript as it is, its strikes and their count a moment later; a long one comes back shorter, by
+                // The transcript as it is, its marks and their count a moment later; a long one comes back shorter, by
                 // paragraphs, so it isn't drawn twice.
                 shown.Child = folds
                     ? new ProgressRing { IsActive = true, Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Left }
-                    : Noted(Transcript(record.RawText), "\u00A0");
+                    : Noted(RawBox(record.RawText), Note("\u00A0"));
             }
             else if (compared == null)
             {
@@ -1799,7 +1919,7 @@ public sealed class HistoryPage : PageBase
             {
                 shown.Child = compared.Blocks.IsLong && compared.Blocks.Changes > 0
                     ? LongChangesView(compared.Segments, compared.Blocks, navigation, view)
-                    : Noted(Transcript(compared.Said, compared.Segments), CleanupCaption(compared.Segments));
+                    : Noted(ChangesBox(Changes(compared.Marked, compared.Segments)), ChangesKey(compared.Segments));
             }
         }
 
@@ -1827,13 +1947,15 @@ public sealed class HistoryPage : PageBase
         }
     }
 
-    /// <summary><paramref name="text"/>, and under it, smaller, what there is to say of it ("Removed 4 words").</summary>
-    private static StackPanel Noted(FrameworkElement text, string? note)
+    /// <summary><paramref name="text"/>, and under it what there is to say of it ("Removed 4 words").</summary>
+    private static StackPanel Noted(FrameworkElement text, FrameworkElement? note)
     {
-        var view = new StackPanel { Spacing = Space.XS, Children = { text } };
-        if (note != null) view.Children.Add(Ui.Text(note, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
+        var view = new StackPanel { Spacing = Space.S, Children = { text } };
+        if (note != null) view.Children.Add(note);
         return view;
     }
+
+    private static TextBlock Note(string text) => Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
 
     /// <summary>
     /// "‹ 2 of 5 ›" while a long comparison shows (WO-93): Previous, the changed paragraph at hand among the changed ones ("– of
@@ -2024,8 +2146,8 @@ public sealed class HistoryPage : PageBase
 
     /// <summary>
     /// What was said in a long dictation (WO-85): a line with how many changes there are, in how many of the paragraphs,
-    /// wrapping where it doesn't fit; then the changed paragraphs (or the parts round their changes) with the dropped words
-    /// struck, as in a short one, the first sentence of the unchanged paragraph after each, and each run of unchanged paragraphs
+    /// wrapping where it doesn't fit; then the changed paragraphs (or the parts round their changes) with their changes
+    /// marked, as in a short one, the first sentence of the unchanged paragraph after each, and each run of unchanged paragraphs
     /// or sentences as one quiet line ("4 paragraphs unchanged") that opens in place. At most
     /// <see cref="CleanupDiff.ChangedBlocksShown"/> changed blocks show at first, and "Show 12 more changes" adds as many
     /// again, so a dictation that changed throughout doesn't make the page as long as it. "‹ 2 of 5 ›" (WO-93,
@@ -2050,7 +2172,7 @@ public sealed class HistoryPage : PageBase
         var summary = Ui.Text(SummaryLine(blocks), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
         ShowUpTo(CleanupDiff.ShownCount(items, changedShown));
 
-        var view = Noted(new StackPanel { Spacing = Space.M, Children = { summary, column } }, CleanupCaption(segments));
+        var view = Noted(ChangesBox(new StackPanel { Spacing = Space.M, Children = { summary, column } }), ChangesKey(segments));
         Action<int> registered = Step;
         view.Loaded += (_, _) =>
         {
@@ -2160,12 +2282,12 @@ public sealed class HistoryPage : PageBase
             }
         }
 
-        // A changed block as it was said, compared again by itself: a word that only changed its capitals isn't struck.
+        // A changed block, compared again by itself: a word that only changed its capitals isn't marked.
         static TextBlock BlockText(IReadOnlyList<CleanupDiff.Segment> segments)
         {
             var said = string.Concat(segments.Where(segment => segment.Kind != CleanupDiff.Kind.Added).Select(segment => segment.Text));
             var cleaned = string.Concat(segments.Where(segment => segment.Kind != CleanupDiff.Kind.Removed).Select(segment => segment.Text));
-            return Transcript(CleanupDiff.StruckRuns(said, cleaned), segments);
+            return Changes(CleanupDiff.Diff(said, cleaned, ignoringCase: true) ?? segments, segments);
         }
 
         // The changed block `delta` after the one at hand, held at both ends (CleanupDiff.StepTarget, WO-93): with none
@@ -2231,21 +2353,6 @@ public sealed class HistoryPage : PageBase
         var n = UsageFormat.Count(block.Count);
         if (block.Sentences) return block.Count == 1 ? L("1 句未改动", "1 sentence unchanged") : L($"{n} 句未改动", $"{n} sentences unchanged");
         return block.Count == 1 ? L("1 段未改动", "1 paragraph unchanged") : L($"{n} 段未改动", $"{n} paragraphs unchanged");
-    }
-
-    /// <summary>
-    /// A dropped run as runs: its words struck through, the whitespace it starts and ends with plain
-    /// (<see cref="CleanupDiff.StrikeParts"/>; round 13a: "~~um so ~~I" ran into the next word). As macOS' attributed text.
-    /// </summary>
-    private static void AddStruck(Microsoft.UI.Xaml.Documents.InlineCollection inlines, string text)
-    {
-        var (lead, body, trail) = CleanupDiff.StrikeParts(text);
-        if (lead.Length > 0) inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = lead });
-        if (body.Length > 0)
-        {
-            inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = body, TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough });
-        }
-        if (trail.Length > 0) inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = trail });
     }
 
     /// <summary>What was said with its changes, for Narrator: "I think we should go. Removed: Um, so, uh." (<see cref="CleanupDiff.SpokenSummary"/>).</summary>

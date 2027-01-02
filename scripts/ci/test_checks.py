@@ -1233,32 +1233,69 @@ class GateChecks(unittest.TestCase):
             self.assertFalse(only_macos_failed(needs), other)
 
     def test_an_arm64_mac_that_never_came_is_the_only_exception(self):
-        # The jobs and the message are GitHub's own, from run 51192196589.
+        # The jobs and the message are GitHub's own, from run 51192196589 (then one job for each Mac).
         unclaimed = "The job was not acquired by Runner of type hosted even after multiple attempts"
-        arm64 = {"id": 1, "name": "macOS / Build (arm64)", "status": "completed", "conclusion": "cancelled",
-                 "steps": [], "runner_name": ""}
-        intel = {"id": 2, "name": "macOS / Build (x64)", "status": "completed", "conclusion": "success",
-                 "steps": [{"name": "Test with coverage"}], "runner_name": "GitHub Actions 1"}
+        never = {"status": "completed", "conclusion": "cancelled", "steps": [], "runner_name": ""}
+        passed = {"status": "completed", "conclusion": "success", "steps": [{"name": "Test with coverage"}],
+                  "runner_name": "GitHub Actions 1"}
+        test, build = ({"id": 1, "name": name, **never} for name in check_gate.ARM64)
+        intel = [{"id": 2, "name": name, **passed} for name in check_gate.INTEL]
         windows = {"id": 3, "name": "Windows / Build (arm64)", "status": "completed", "conclusion": "success"}
 
         def passes(jobs, message=unclaimed):
             return arm64_got_no_runner(jobs, lambda job: [message, "longer queue times"] if job["id"] == 1 else [])
 
-        self.assertTrue(passes([arm64, intel, windows]))
+        self.assertTrue(passes([test, build, *intel, windows]))
+        # One of the two got a runner, and passed.
+        self.assertTrue(passes([{**test, **passed}, build, *intel]))
+        self.assertTrue(passes([test, {**build, **passed}, *intel]))
+        # Nothing is missing: whatever failed, it isn't this.
+        self.assertFalse(passes([{**test, **passed}, {**build, **passed}, *intel]))
         # Cancelled by hand or by a newer push: no such message.
-        self.assertFalse(passes([arm64, intel, windows], "The run was canceled by @someone."))
+        self.assertFalse(passes([test, build, *intel, windows], "The run was canceled by @someone."))
         # It ran, and failed or was cut off.
-        self.assertFalse(passes([{**arm64, "conclusion": "failure", "runner_name": "GitHub Actions 2",
-                                  "steps": [{"name": "Test with coverage"}]}, intel]))
-        self.assertFalse(passes([{**arm64, "status": "queued", "conclusion": None}, intel]))
-        # The Intel Mac has to have passed, and both have to be there under the names the gate knows.
-        self.assertFalse(passes([arm64, {**intel, "conclusion": "failure"}]))
-        self.assertFalse(passes([arm64]))
-        self.assertFalse(passes([{**arm64, "name": "macOS / Build (arm64e)"}, intel]))
+        ran = {"conclusion": "failure", "runner_name": "GitHub Actions 2", "steps": [{"name": "Test with coverage"}]}
+        self.assertFalse(passes([{**test, **ran}, build, *intel]))
+        self.assertFalse(passes([test, {**build, "status": "queued", "conclusion": None}, *intel]))
+        # The Intel Mac has to have passed, and all have to be there under the names the gate knows: a pull request's quick
+        # run has no Intel Mac, so nothing stands in for the arm64 one.
+        self.assertFalse(passes([test, build, intel[0], {**intel[1], "conclusion": "failure"}]))
+        self.assertFalse(passes([test, build]))
+        self.assertFalse(passes([test, {**build, "name": "macOS / Build (arm64e)"}, *intel]))
         workflow = (ROOT / ".github/workflows/macos.yml").read_text()
+        self.assertIn("name: Test (${{ matrix.arch }})", workflow)
         self.assertIn("name: Build (${{ matrix.arch }})", workflow)
-        for arch in ("arm64", "x64"):
-            self.assertIn(f"- arch: {arch}\n", workflow)
+
+
+class QuickChecks(unittest.TestCase):
+    """A pull request runs the quick half of both builds, and everything else runs it all."""
+
+    def test_only_a_pull_request_is_quick(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertEqual(2, ci.count("full: ${{ github.event_name != 'pull_request' }}"))
+        self.assertNotIn("full:", (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
+        for name, jobs, one in (("macos", 2, "arm64"), ("windows", 1, "x64")):
+            workflow = (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+            # A release, and a run by hand, say nothing and get everything.
+            self.assertEqual(2, workflow.count("type: boolean\n        default: true\n"), name)
+            matrices = re.findall(r"arch: \$\{\{ fromJSON\(inputs\.full && '(.*?)' \|\| '(.*?)'\) \}\}", workflow)
+            self.assertEqual(jobs, len(matrices), name)
+            for full, quick in matrices:
+                self.assertEqual({"arm64", "x64"}, set(json.loads(full)))
+                self.assertEqual([one], json.loads(quick))
+            self.assertIn("--ink-gate ${{ !inputs.full && '--quick' ||", workflow)
+
+    def test_the_quick_scenarios_are_some_of_all(self):
+        quick, every = run_snapshots.scenarios(quick=True), run_snapshots.scenarios()
+        self.assertEqual(list(run_snapshots.QUICK), [name for name, *_ in quick if name in run_snapshots.QUICK])
+        self.assertEqual(len(run_snapshots.QUICK), len(quick))
+        self.assertTrue(all(run in every for run in quick))
+        # Both themes, and the app both new and in use.
+        self.assertEqual({"light", "dark"}, {theme for _, _, theme, *_ in quick})
+        self.assertEqual({True, False}, {seeded for _, _, _, seeded, _ in quick})
+        text = run_snapshots.report([], [], False, quick=True)
+        self.assertIn("Quick, as for a pull request: en-light, zh-dark, de-light", text)
+        self.assertIn("3 scenarios", text)
 
 
 class CutGateChecks(unittest.TestCase):
@@ -1968,11 +2005,11 @@ class IntelBudgetChecks(unittest.TestCase):
         needs = {name: {"result": "success"} for name in ("changes", "quality", "pipeline", "windows")}
         needs["changes"]["outputs"] = {"macos": "true", "windows": "true"}
         needs["macos"] = {"result": "abandoned"}
-        arm64 = {"name": check_gate.ARM64, "id": 1, "status": "completed", "conclusion": "cancelled"}
-        intel = {"name": check_gate.INTEL, "id": 2, "status": "completed", "conclusion": "success"}
+        arm64 = [{"name": name, "id": 1, "status": "completed", "conclusion": "cancelled"} for name in check_gate.ARM64]
+        intel = [{"name": name, "id": 2, "status": "completed", "conclusion": "success"} for name in check_gate.INTEL]
 
         def api(path):
-            return [{"message": check_gate.NO_RUNNER + " of type hosted"}] if "check-runs" in path else {"jobs": [arm64, intel]}
+            return [{"message": check_gate.NO_RUNNER + " of type hosted"}] if "check-runs" in path else {"jobs": [*arm64, *intel]}
 
         with tempfile.TemporaryDirectory() as directory:
             summary = Path(directory) / "summary.md"
@@ -2634,7 +2671,7 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertEqual(len(changed), 2)
             newest = max(records, key=lambda r: r["date"])
             self.assertTrue(newest["rawText"].startswith("Um, let's move"))
-            self.assertEqual(newest["polishedText"], "Let's move the launch review to Friday at 3, and invite the design team.")
+            self.assertEqual(newest["polishedText"], "Let's move the launch to Friday at 3, and post the notes on GitHub.")
             for _, _, text, raw in run_snapshots.SAMPLE_DICTATIONS:
                 match = next(r for r in records if r["polishedText"] == text)
                 self.assertEqual(match["rawText"], raw or text)

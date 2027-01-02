@@ -12,13 +12,19 @@
 # windows/src/TypelessCore, so its test suite also runs on Linux: it reports in about a minute, long before the
 # Windows build, and a third OS keeps the timing-based tests honest about scheduling.
 #
+# A pull request runs the quick half of each build (macos.yml, windows.yml: one architecture, a third of the pictures, no
+# measurements), so it answers in about a quarter of an hour; the push to main that merges it runs everything. To run
+# everything on a branch first: Actions → macOS build / Windows build → Run workflow.
+#
 # Every run also checks translations, workflow syntax, CI gates and packaging templates.
-# Changes to docs/ and README*.md build nothing. Changes to eval/ build both apps. A change to a workflow file builds
+# Changes to docs/ and README*.md build nothing. The README's pictures are drawn again on every push to main (job readme).
+# Changes to eval/ build both apps. A change to a workflow file builds
 # the app it belongs to; a change to this file builds both.
 #
 # "CI passed" is the one check to require in branch protection. It fails if any build that ran failed, and
 # passes when no build needed to run, so a macOS-only pull request isn't left waiting for a Windows build. It also
-# passes, with a warning, when all that's missing is an arm64 Mac that GitHub had no runner for (check_gate.py).
+# passes, with a warning, when all that's missing from a full run is an arm64 Mac that GitHub had no runner for
+# (check_gate.py); a pull request has no Intel Mac to stand in for it, and is run again.
 name: CI
 
 on:
@@ -42,6 +48,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      readme: ${{ steps.filter.outputs.readme }}
       macos: ${{ steps.filter.outputs.macos }}
       windows: ${{ steps.filter.outputs.windows }}
     steps:
@@ -52,6 +59,10 @@ jobs:
         id: filter
         with:
           filters: |
+            readme:
+              - 'scripts/readme/**'
+              - 'scripts/readme_images.py'
+              - '.github/workflows/ci.yml'
             macos:
               - 'macos/**'
               - 'testdata/**'
@@ -80,12 +91,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macos == 'true'
     uses: ./.github/workflows/macos.yml
+    with:
+      full: ${{ github.event_name != 'pull_request' }}
 
   windows:
     name: Windows
     needs: changes
     if: needs.changes.outputs.windows == 'true'
     uses: ./.github/workflows/windows.yml
+    with:
+      full: ${{ github.event_name != 'pull_request' }}
 
   # Users' machines don't all run en-US in UTC: the same suite again under a decimal comma (de-DE), Turkish casing
   # rules (tr-TR, where "i".ToUpper() is "İ") and Chinese with China's time zone (zh-CN, most users), so a price,
@@ -269,6 +284,81 @@ jobs:
           git commit -q -m "Pictures of $FOLDER at ${SHA:0:7} (run $GITHUB_RUN_ID)"
           git push -q --force "$url" HEAD:refs/heads/ci-screenshots
           echo "Pushed to ci-screenshots/$FOLDER"
+
+  # The README's pictures (scripts/readme_images.py), drawn from main's newest captures and put on the readme-pictures
+  # branch, where every README takes them from: one commit with no history, like ci-screenshots. So nobody has to remember
+  # to refresh them. A pull request that changes how they're drawn draws them too, as an artifact to look at; it puts them
+  # on the branch only if there is none yet. Not part of "CI passed", but it does fail, in the open, when it can't draw.
+  readme:
+    name: README pictures
+    needs: [changes, screenshots]
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' ||
+          (needs.changes.outputs.readme == 'true' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: readme-pictures
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/ci/requirements.txt
+      - name: Install the fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends fonts-inter fonts-noto-cjk
+      - name: Draw the pictures
+        id: draw
+        run: |
+          set -euo pipefail
+          git fetch -q --depth 1 origin ci-screenshots
+          mkdir -p "$RUNNER_TEMP/captures"
+          git archive FETCH_HEAD main | tar -x -C "$RUNNER_TEMP/captures"
+          captures="$RUNNER_TEMP/captures/main"
+          code=0
+          python scripts/readme_images.py "$captures/macos" "$captures/windows" "$RUNNER_TEMP/pictures" || code=$?
+          if [ "$code" = 3 ]; then  # an arm64 Mac that never came leaves no live captures; the next push draws them
+            echo "::warning::main has no full set of captures, so the README keeps the pictures it had."
+            exit 0
+          fi
+          [ "$code" = 0 ] || exit "$code"
+          cp "$captures/SOURCE.txt" "$RUNNER_TEMP/pictures/SOURCE.txt"
+          echo "drawn=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: steps.draw.outputs.drawn == 'true'
+        with:
+          name: readme-pictures
+          path: ${{ runner.temp }}/pictures
+      - name: Put them on the readme-pictures branch
+        if: steps.draw.outputs.drawn == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          url="https://github.com/$REPO.git"
+          cd "$RUNNER_TEMP/pictures"
+          git init -q .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config http.extraheader "AUTHORIZATION: basic $auth"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -n "$(git ls-remote "$url" refs/heads/readme-pictures)" ]; then
+            echo "The README keeps main's pictures until this is merged; see the artifact for these."
+            exit 0
+          fi
+          git checkout -q --orphan next
+          printf '%s\n' "# README pictures" "" \
+            "Drawn by .github/workflows/ci.yml (job readme) from main's captures; SOURCE.txt says which. Rewritten each time." \
+            > README.md
+          git add -A
+          git commit -q -m "README pictures (run $GITHUB_RUN_ID)"
+          git push -q --force "$url" HEAD:refs/heads/readme-pictures
 
   quality:
     name: Shared checks

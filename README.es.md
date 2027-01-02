@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="macos/Resources/AppIcon.png" width="112" alt="OpenTypeless">
+  <img src="macos/Resources/AppIcon.png" width="96" alt="OpenTypeless">
 </p>
 
 <h1 align="center">OpenTypeless</h1>
@@ -21,30 +21,28 @@
 </p>
 
 <p align="center">
-  <a href="#instalar">Instalar</a> · <a href="#primeros-pasos">Primeros pasos</a> · <a href="#funciones">Funciones</a> · <a href="#privacidad">Privacidad</a> · <a href="docs/FAQ.md">Preguntas frecuentes</a> · <a href="docs/DEVELOPMENT.md">Compilar desde el código</a>
+  <a href="#instalar">Instalar</a> · <a href="#primeros-pasos">Primeros pasos</a> · <a href="docs/FEATURES.md">Funciones</a> · <a href="#privacidad">Privacidad</a> · <a href="docs/FAQ.md">Preguntas frecuentes</a> · <a href="docs/DEVELOPMENT.md">Compilar desde el código</a>
 </p>
 
 <p align="center">
-  <img src="docs/images/recording.png" width="420" alt="La cápsula de grabación, con tus palabras en vista previa encima">
+  <img src="https://raw.githubusercontent.com/Tyler913/OpenTypeless/readme-pictures/es/hero.webp" width="100%" alt="Inicio en macOS y Windows, con la cápsula de grabación encima">
 </p>
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/home.png" alt="Inicio en macOS: tiempo ahorrado, palabras, gasto y actividad"><br><sub>Inicio en macOS</sub></td>
-    <td width="50%" align="center"><img src="docs/images/home-windows.png" alt="Inicio en Windows: la misma página, con el aspecto de Windows"><br><sub>Inicio en Windows</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/Tyler913/OpenTypeless/readme-pictures/es/long.webp" width="100%" alt="Habla sin parar. Te sigue el ritmo."><br>Se transcribe mientras hablas, así que hasta un dictado largo está listo un momento después de soltar la tecla. Cada grabación se guarda para poder reintentarla.</td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/Tyler913/OpenTypeless/readme-pictures/es/clean.webp" width="100%" alt="Dilo a tu aire. Léelo limpio."><br>Desaparecen las muletillas y los titubeos, «jueves, no, viernes» queda en viernes y las listas salen como listas. Tus palabras, cifras e idiomas se mantienen.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/Tyler913/OpenTypeless/readme-pictures/es/voice.webp" width="100%" alt="Pregunta, edita, traduce. Solo dilo."><br>Selecciona un texto y di «hazlo más formal». Pregunta, y la respuesta se abre en una tarjeta. Habla en un idioma y escribe en otro.</td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/Tyler913/OpenTypeless/readme-pictures/es/keys.webp" width="100%" alt="Tu clave. Tus modelos."><br>OpenRouter, OpenAI, Groq, Gemini, Anthropic y más, o modelos en tu propio ordenador, gratis y sin conexión. Sin cuenta y sin servidor propio.</td>
   </tr>
 </table>
 
-## Por qué OpenTypeless
-
-La mayoría de las apps de dictado van bien con una frase y fallan con dos minutos seguidos de habla: tiempos agotados, resultados vacíos, texto perdido. OpenTypeless está hecho justo para eso.
-
-| | |
-|---|---|
-| 🎙️ **Habla todo lo que quieras** | El audio se corta en tus pausas y se transcribe mientras hablas, así que hasta un dictado largo está listo un momento después de soltar la tecla. |
-| 🛟 **No se pierde ni una palabra** | Cada fragmento se reintenta por separado, un modelo lento tiene respaldo y cada grabación se guarda para poder reintentarla. |
-| ✍️ **Como si lo hubieras escrito** | Desaparecen las muletillas y los titubeos, «miércoles, no, jueves» queda en jueves y las listas salen como listas. Tus palabras, cifras e idiomas se mantienen. |
-| 🔑 **Usa tu propia clave** | OpenRouter, OpenAI, Groq, Gemini, Anthropic, DeepSeek y más, o modelos locales con Ollama y LM Studio. Sin cuenta y sin servidor propio. |
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Tyler913/OpenTypeless/readme-pictures/es/both.webp" width="100%" alt="Páginas de ambas apps, en claro y oscuro"><br>
+  Dos apps nativas con las mismas páginas y las mismas funciones.
+</p>
 
 ## Instalar
 
@@ -79,73 +77,10 @@ Pulsa **Más información → Ejecutar de todas formas**. El instalador no neces
 1. **Abre OpenTypeless.** Vive en la barra de menús (macOS) o en el área de notificación (Windows).
 2. **Añade una clave.** La guía de bienvenida te pide una clave de API. [OpenRouter](https://openrouter.ai/keys) es lo más fácil: una clave sirve para todo. O elige **Usar el reconocimiento en el dispositivo** para empezar sin ninguna clave.
 3. **Da los permisos.** En macOS, permite el acceso al **Micrófono** y a **Accesibilidad** cuando se te pida.
-4. **Dicta.** Mantén el atajo, habla y suelta. El texto aparece en el cursor.
-
-<p align="center">
-  <img src="docs/images/onboarding.png" width="560" alt="La guía de bienvenida: elige un proveedor y pega una clave, o usa el reconocimiento en el dispositivo">
-</p>
+4. **Dicta.** Mantén **Fn** (macOS) o **Alt derecha** (Windows), habla y suelta. El texto aparece en el cursor.
 
 > [!TIP]
 > En macOS, pon **Ajustes del Sistema → Teclado → «Pulsar la tecla 🌐 para»** en **No hacer nada**, para que tocar Fn no abra el selector de emojis.
-
-### Atajos
-
-| Para | macOS | Windows |
-|---|---|---|
-| Dictar | Mantén **Fn** | Mantén **Alt derecha** |
-| Seguir con manos libres | Toca **Fn** | Toca **Alt derecha** |
-| Traducir mientras hablas | Añade **Mayús** | Añade **Mayús** |
-| Editar con la voz el texto seleccionado | Añade **Control (⌃)** | Añade **Ctrl** |
-| Preguntar | Mantén la tecla que elijas | Mantén la tecla que elijas |
-| Usar un modo tuyo | Mantén la tecla que elijas | Mantén la tecla que elijas |
-| Dictar con el ratón | Mantén o pulsa el botón que elijas | Mantén o pulsa el botón que elijas |
-| Cancelar | **Esc** | **Esc** |
-
-Sirve cualquier tecla o combinación; cámbiala en Modos → Teclas. También puedes usar un botón del ratón: el lateral, el central o el del pulgar de cualquier ratón, incluido un MX Master, con receptor o Bluetooth.
-
-## Funciones
-
-<p align="center">
-  <img src="docs/images/menu-bar.png" height="460" alt="El panel de la barra de menús en macOS: cómo dictar, interruptores rápidos y los dictados recientes">
-  <img src="docs/images/tray-windows.png" height="460" alt="El panel de la bandeja en Windows: cómo dictar, interruptores rápidos y los dictados recientes">
-</p>
-
-**Hablar**
-- **Traduce mientras hablas.** Tus palabras salen en el idioma que elegiste.
-- **Edita con la voz.** Selecciona texto y di «hazlo más formal» o «conviértelo en una lista».
-- **Preguntar.** Mantén su tecla y pregunta, también sobre el texto seleccionado; la respuesta se abre en una tarjeta.
-- **Tus modos.** Escribe una instrucción, como «responde como un correo», y dale una tecla, las apps en las que se ejecuta, la selección o el portapapeles como contexto y su propio modelo.
-- **Vista previa en directo (beta).** Ve tus palabras sobre la cápsula mientras hablas.
-- **En el dispositivo, sin clave.** La transcripción también puede hacerse en tu ordenador: gratis, sin conexión y privada, algo menos precisa que los modelos en la nube. También toma el relevo cuando no hay conexión.
-
-**Limpiar**
-- **Limpieza a tu medida.** Desactivada, Ligera, Estándar o Pulida, ya ajustada para apps de chat, correo y código. Por app también puedes pulsar Intro tras insertar, como en Slack.
-- **Un vocabulario que aprende.** Añade nombres y jerga; las palabras que corriges tras pegar se aprenden solas.
-- **Aprende cómo escribes (opcional).** Tu puntuación y tu tono, aprendidos de tus dictados y correcciones en una nota breve que puedes editar.
-- **Fragmentos.** Di «mi correo» y entra el texto que guardaste, palabra por palabra. `{date}`, `{time}`, `{clipboard}` y `{cursor}` se rellenan solos.
-- **Rehacer.** Limpia de nuevo un dictado anterior o pásale un modo. Las versiones anteriores se conservan.
-
-**Llevar la cuenta**
-- **Historial y archivos.** Cada dictado se puede buscar, exportar y volver a escuchar, y también puedes transcribir archivos de audio o vídeo.
-- **Subtítulos y marcas de tiempo.** Guarda un archivo transcrito como SRT o VTT, o como texto con marcas de tiempo.
-- **Bloc de notas.** Un bloc en el que dictar, donde también se guarda un dictado que no tiene dónde ir.
-- **Controla el gasto.** Palabras, tiempo ahorrado y coste en Inicio, con un límite mensual opcional.
-- **Carpeta de sincronización.** Tus palabras, fragmentos, modos y ajustes son los mismos en todos los ordenadores que comparten una carpeta, como iCloud Drive u OneDrive. Las claves API nunca se incluyen.
-- **Enlaces.** Los enlaces `opentypeless://` empiezan un dictado, rehacen el último o abren una página, desde Atajos, un lanzador o un script.
-- **Nueve idiomas, actualizaciones automáticas.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
-
-<table>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/history.png" alt="Historial en macOS: lo que cambió la limpieza en un dictado"><br><sub>Historial: lo que cambió la limpieza en un dictado</sub></td>
-    <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Historial en Windows: cada dictado, con búsqueda"><br><sub>Historial en Windows: cada dictado, con búsqueda</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/models.png" alt="Proveedores de IA: un proveedor y un modelo para cada paso"><br><sub>Proveedores de IA: un proveedor y un modelo para cada paso</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Estilo: cómo escribe la limpieza tu texto"><br><sub>Estilo: cómo escribe la limpieza tu texto</sub></td>
-  </tr>
-</table>
-
-<sub>Las imágenes sin plataforma indicada son de macOS. Windows tiene las mismas páginas.</sub>
 
 ## Privacidad
 
@@ -153,16 +88,7 @@ Sirve cualquier tecla o combinación; cámbiala en Modos → Teclas. También pu
 - **Se queda en tu ordenador.** Las claves, los ajustes y el historial se quedan en tu ordenador. Las grabaciones se guardan un mes por defecto; tú eliges cuánto.
 - **Nada de texto sensible.** Los campos de contraseña nunca se leen. Usar el texto junto al cursor para escribir bien los nombres está desactivado salvo que lo actives.
 
-<details>
-<summary><b>Qué guarda el registro</b></summary>
-
-OpenTypeless guarda un registro en tu ordenador (un archivo al día en la carpeta `logs`, que se guarda 7 días, 5 MB al día como máximo) de lo que pasó: tiempos, códigos de error y ajustes por nombre, nunca lo que dijiste, tu portapapeles ni tus claves. El registro no se envía a ningún sitio; **Copiar diagnóstico** en General → Acerca de y diagnóstico pone un informe en tu portapapeles para que lo pegues en un informe de error si quieres.
-
-</details>
-
 ## Desarrollo
-
-Dos apps nativas en un repositorio, con el mismo proceso, el mismo prompt de limpieza y los mismos ajustes:
 
 - [`macos/`](macos): Swift / SwiftUI
 - [`windows/`](windows): C# / WinUI 3
@@ -171,7 +97,7 @@ Consulta [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) para compilarlas y probarlas
 
 ## Agradecimientos
 
-Inspirado en Typeless. El enfoque de integración con el sistema se aprendió de los proyectos libres [VoiceInk](https://github.com/Beingpax/VoiceInk), [OpenLess](https://github.com/Open-Less/openless) y [OpenTypeless (tover0314-w)](https://github.com/tover0314-w/opentypeless). Este proyecto es independiente y no está afiliado a ninguno de ellos. El reconocimiento en el dispositivo de Windows usa [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) (FunASR Model License) con [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0).
+Inspirado en Typeless. Los botones del ratón vienen de [MasterKey](https://github.com/Tyler913/MasterKey), con ideas de [OpenWhispr](https://github.com/OpenWhispr/openwhispr) y [LinearMouse](https://github.com/linearmouse/linearmouse). El enfoque de integración con el sistema se aprendió de los proyectos libres [VoiceInk](https://github.com/Beingpax/VoiceInk), [OpenLess](https://github.com/Open-Less/openless) y [OpenTypeless (tover0314-w)](https://github.com/tover0314-w/opentypeless). Este proyecto es independiente y no está afiliado a ninguno de ellos. El reconocimiento en el dispositivo de Windows usa [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) (FunASR Model License) con [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0).
 
 ## Licencia
 

@@ -6,6 +6,10 @@
 # The long steps have their own time limits, at least twice their longest recent runs, so a hung step fails in minutes
 # instead of holding the runner until the job's limit.
 #
+# `full` (the default: a push to main, a release, a run by hand) is all of it. A pull request (`full: false`) is the part
+# that finds what a change broke, as in macos.yml: x64 only, three scenarios of pictures instead of nine and the page
+# heap run, and no measurements or soak.
+#
 #   ci.yml calls it          when a push or pull request changes windows/
 #   release.yml calls it     for a version tag like `1.0.2` (together with the macOS build)
 #   Actions tab → Windows build → Run workflow   a manual run
@@ -13,7 +17,17 @@ name: Windows build
 
 on:
   workflow_call:
+    inputs:
+      full:
+        description: Both architectures, every picture, the measurements and the soak
+        type: boolean
+        default: true
   workflow_dispatch:
+    inputs:
+      full:
+        description: Both architectures, every picture, the measurements and the soak
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -21,16 +35,12 @@ permissions:
 jobs:
   build:
     name: Build (${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.arch == 'x64' && 'windows-latest' || 'windows-11-arm' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: x64
-            runner: windows-latest
-          - arch: arm64
-            runner: windows-11-arm
+        arch: ${{ fromJSON(inputs.full && '["x64", "arm64"]' || '["x64"]') }}
     defaults:
       run:
         working-directory: windows
@@ -97,7 +107,7 @@ jobs:
           # squeezed or clipped line fails unless it's allowed there, whether the baseline has it or not (WO-127).
           # WO-127's ink check fails the step here too (--ink-gate), now that WO-130 draws the long answer again.
           python ../scripts/ci/trim_baseline.py "$env:RUNNER_TEMP/trim-baseline" windows
-          python ../scripts/ci/run_snapshots.py $exe "$env:RUNNER_TEMP/snapshots" --baseline "$env:RUNNER_TEMP/trim-baseline" --ink-gate ${{ matrix.arch == 'x64' && '--page-heap' || '' }}
+          python ../scripts/ci/run_snapshots.py $exe "$env:RUNNER_TEMP/snapshots" --baseline "$env:RUNNER_TEMP/trim-baseline" --ink-gate ${{ !inputs.full && '--quick' || matrix.arch == 'x64' && '--page-heap' || '' }}
           if ($LASTEXITCODE) { throw 'Native UI rendering smoke test failed' }
 
       # Real pastes into another app's window, with and without a clipboard monitor running: each is told as what it was, and
@@ -146,7 +156,7 @@ jobs:
       # runners take; a run that gives none is an error annotation. About four minutes and a half, nine at most; once is
       # enough, on the x64 runner, and not for a release tag.
       - name: Measure what the user waits for
-        if: ${{ matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ inputs.full && matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
         timeout-minutes: 10
         shell: pwsh
         run: |
@@ -160,7 +170,7 @@ jobs:
       # every ten and its slope, how each ended, the CPU during a 40 s recording, a microphone that goes away. Told on the
       # summary page, never failing the job. About six minutes.
       - name: Soak many dictations in a row
-        if: ${{ matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ inputs.full && matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
         continue-on-error: true
         timeout-minutes: 12
         shell: pwsh
@@ -171,7 +181,7 @@ jobs:
       # The leak hunt (4.2.1): what keeps pages the settings window has left alive, from the dump --measure-ui took on Home.
       # Report only, into the measurements; the dump itself isn't kept.
       - name: Find what holds the pages left
-        if: ${{ matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ inputs.full && matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
         continue-on-error: true
         timeout-minutes: 8
         shell: pwsh
@@ -234,7 +244,7 @@ jobs:
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
-        if: ${{ always() && matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ always() && inputs.full && matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
         with:
           name: measurements-windows-${{ matrix.arch }}
           path: ${{ runner.temp }}/measurements
@@ -299,9 +309,10 @@ jobs:
 
       # A whole update taken by the packaged app itself, from a release list on the runner (scripts/ci/run_update_check.py):
       # nothing installed with the switch off; installed, without a window, with it on; left alone after failing twice. In
-      # folders of its own, after the installer's check, which looks for what an app leaves behind. About five minutes.
+      # folders of its own, after the installer's check, which looks for what an app leaves behind. About five minutes. Not for
+      # a pull request or a release tag.
       - name: Update by itself
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ inputs.full && !startsWith(github.ref, 'refs/tags/') }}
         timeout-minutes: 12
         shell: pwsh
         run: |

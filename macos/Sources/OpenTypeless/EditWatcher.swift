@@ -13,9 +13,9 @@ import TypelessCore
 /// TypedEdit). A watch ends when the user leaves the field, sends or clears it, starts another dictation,
 /// or after two minutes. Only the state at that point is compared, never a half-finished edit.
 ///
-/// The field is read on a queue of its own, never the main thread: the app being read may be slow to answer, and the
-/// main thread carries the hotkey's event tap and the HUD. One read runs at a time; asks that come while it runs are
-/// folded into one more read after it (as the Windows app's watcher does).
+/// Everything asked of the app, finding its field included, is asked on a queue of its own, never the main thread: the app
+/// may be slow to answer, and the main thread carries the hotkey's event tap and the HUD. One read runs at a time; asks that
+/// come while it runs are folded into one more read after it (as the Windows app's watcher does).
 @MainActor
 final class EditWatcher {
     /// Called with the learnable corrections when a watch ends, and whether it ended quietly (a new
@@ -62,24 +62,50 @@ final class EditWatcher {
     private static let focusAttempts = 8
     private static let focusRetryDelay: TimeInterval = 0.3
     private var generation = 0
-    /// Reads of the watched field, off the main thread.
+    /// Everything asked of the app watched, off the main thread, one at a time.
     private let reader = DispatchQueue(label: "OpenTypeless.EditWatcher.read", qos: .userInitiated)
     private var reading = false
     private var readAgain = false
 
     /// The field handed to the reading queue (AXUIElement is thread-safe, but not marked so).
     private struct FieldRef: @unchecked Sendable { let element: AXUIElement }
+    /// A field's text, as far as it's worth having.
+    private enum FieldText: Sendable {
+        case unreadable
+        case text(String)
+        /// A big document, by its length, not copied.
+        case tooLong(Int)
+    }
     /// What one read found: whether the field still has focus, and its text if so.
     private struct FieldRead: Sendable {
         let focused: Bool
-        let value: String?
+        let text: FieldText
+    }
+    /// What has focus after the paste: nothing that says so, or a field, with its text and whether the dictated text is in it.
+    private struct Found: Sendable {
+        var field: FieldRef?
+        var isSecure = false
+        var text = FieldText.unreadable
+        var holdsText = false
+        /// Of a field whose text can't be read, for the learning log.
+        var role: String?
+    }
+
+    /// Edits whose two texts are compared off the main thread (see `report`), oldest first.
+    private let judge = DispatchQueue(label: "OpenTypeless.EditWatcher.judge", qos: .utility)
+    private var reports: [Report] = []
+    private struct Report {
+        let app: String?
+        let quiet: Bool
+        let fields: [String: Any]
     }
 
     /// Asks the app being dictated into to build its accessibility tree now, while the user is still speaking, so its
     /// field can be read by the time the text is pasted.
     func prepare() {
         guard AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication else { return }
-        Self.switchOnAccessibility(front.processIdentifier)
+        let pid = front.processIdentifier
+        reader.async { Self.switchOnAccessibility(pid) }
     }
 
     /// Starts watching the focused field, which should now contain `inserted`.
@@ -96,39 +122,72 @@ final class EditWatcher {
     /// Finds the focused field, switching on an Electron app's accessibility tree when it shows none and asking again
     /// while the tree is built.
     private func locate(_ front: NSRunningApplication, inserted: String, attempt: Int, generation: Int) {
-        guard generation == self.generation, watch == nil, NSWorkspace.shared.frontmostApplication == front else { return }
+        guard isWanted(front, generation: generation) else { return }
         let pid = front.processIdentifier
-        let element = Self.focusedElement(pid: pid)
-        let found = element.flatMap(Self.value(of:)).map {
-            CorrectionLearner.editedRegion(inserted: inserted, before: $0, after: $0) != nil
-        } ?? false
-        if !found, attempt < Self.focusAttempts {
-            if attempt == 1 { Self.switchOnAccessibility(pid) }
+        reader.async { [weak self] in
+            let found = Self.look(pid: pid, for: inserted)
+            if !found.holdsText, attempt == 1 { Self.switchOnAccessibility(pid) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.located(found, front, inserted: inserted, attempt: attempt, generation: generation)
+                }
+            }
+        }
+    }
+
+    /// A watch of `front` is still to begin: nothing came after its paste, and it's still in front.
+    private func isWanted(_ front: NSRunningApplication, generation: Int) -> Bool {
+        generation == self.generation && watch == nil && NSWorkspace.shared.frontmostApplication == front
+    }
+
+    private func located(_ found: Found, _ front: NSRunningApplication, inserted: String, attempt: Int, generation: Int) {
+        // The app may have taken its time to answer.
+        guard isWanted(front, generation: generation) else { return }
+        if !found.holdsText, attempt < Self.focusAttempts {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.focusRetryDelay) { [weak self] in
                 self?.locate(front, inserted: inserted, attempt: attempt + 1, generation: generation)
             }
             return
         }
-        begin(app: front.bundleIdentifier, pid: pid, element: element, inserted: inserted, attempts: attempt)
+        begin(app: front.bundleIdentifier, pid: front.processIdentifier, found: found, inserted: inserted, attempts: attempt)
     }
 
-    private func begin(app: String?, pid: pid_t, element: AXUIElement?, inserted: String, attempts: Int) {
+    /// What has focus in the app, for `locate`. A password field's text isn't read.
+    nonisolated private static func look(pid: pid_t, for inserted: String) -> Found {
+        guard let element = focusedElement(pid: pid) else { return Found() }
+        var found = Found(field: FieldRef(element: element), isSecure: isSecure(element))
+        guard !found.isSecure else { return found }
+        found.text = text(of: element)
+        switch found.text {
+        case let .text(value):
+            found.holdsText = CorrectionLearner.editedRegion(inserted: inserted, before: value, after: value) != nil
+        case .unreadable: found.role = string(element, kAXRoleAttribute)
+        case .tooLong: break
+        }
+        return found
+    }
+
+    private func begin(app: String?, pid: pid_t, found: Found, inserted: String, attempts: Int) {
         var fields: [String: Any] = ["insertedLength": inserted.count, "attempts": attempts]
         let unreadable: String
-        if let element {
-            if Self.isSecure(element) {
+        if let field = found.field {
+            if found.isSecure {
                 LearningLog.write("start", app: app, fields.merging(["result": "password field"]) { $1 })
                 return
             }
-            if let value = Self.value(of: element) {
+            switch found.text {
+            case let .tooLong(length):
+                LearningLog.write("start", app: app, fields.merging(["result": "field too long", "fieldLength": length]) { $1 })
+                return
+            case let .text(value):
                 guard value.count <= Self.maxFieldLength else {
                     LearningLog.write("start", app: app, fields.merging(["result": "field too long", "fieldLength": value.count]) { $1 })
                     return
                 }
-                if CorrectionLearner.editedRegion(inserted: inserted, before: value, after: value) != nil {
+                if found.holdsText {
                     LearningLog.write("start", app: app, fields.merging(["result": "watching", "fieldLength": value.count]) { $1 })
                     start(Watch(app: app, pid: pid, inserted: inserted, started: Date(),
-                                field: FieldSession(element: element, baseline: value, latest: value)))
+                                field: FieldSession(element: field.element, baseline: value, latest: value)))
                     return
                 }
                 // Found once spacing is ignored: the app reformatted the text (line breaks, list markers…).
@@ -136,9 +195,9 @@ final class EditWatcher {
                 fields["foundIgnoringSpaces"] = squeeze(value).contains(squeeze(inserted))
                 fields["fieldLength"] = value.count
                 unreadable = "dictated text not found in field"
-            } else {
+            case .unreadable:
                 unreadable = "field text unreadable"
-                fields["role"] = Self.string(element, kAXRoleAttribute) ?? NSNull()
+                fields["role"] = found.role ?? NSNull()
             }
         } else {
             unreadable = "no focused field"
@@ -209,7 +268,6 @@ final class EditWatcher {
                                      "mode": watch.keys != nil ? "keys" : "field"]
         if watch.keys != nil { fields["keyEvents"] = watch.keyEvents }
         if let to { fields["to"] = to }
-        defer { LearningLog.write("end", app: watch.app, fields) }
         let edited: String?
         if let keys = watch.keys {
             edited = keys.text != watch.inserted ? keys.text : nil
@@ -220,14 +278,38 @@ final class EditWatcher {
         }
         guard let edited else {
             fields["edited"] = false
+            LearningLog.write("end", app: watch.app, fields)
             return
         }
         fields["edited"] = true
         onEdit?(watch.inserted, edited)
-        let review = CorrectionLearner.review(original: watch.inserted, edited: edited, isCommonWord: Self.isCommonWord)
-        fields.merge(LearningLog.review(review)) { $1 }
+        report(Report(app: watch.app, quiet: quiet, fields: fields), original: watch.inserted, edited: edited)
+    }
+
+    /// Judges an edit and hands on what was learned, in the order the edits were made. A watch often ends because the next
+    /// dictation is starting, and comparing two long texts that differ a lot would hold that up: those are compared off
+    /// the main thread. Short ones are judged at once, so the word just fixed is known to that dictation.
+    private func report(_ report: Report, original: String, edited: String) {
+        if reports.isEmpty, CorrectionLearner.isQuick(original: original, edited: edited) {
+            return learn(from: CorrectionLearner.compare(original: original, edited: edited), report)
+        }
+        reports.append(report)
+        judge.async { [weak self] in
+            let comparison = CorrectionLearner.compare(original: original, edited: edited)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.learn(from: comparison, self.reports.removeFirst())
+                }
+            }
+        }
+    }
+
+    private func learn(from comparison: CorrectionLearner.Comparison, _ report: Report) {
+        let review = CorrectionLearner.judge(comparison, isCommonWord: Self.isCommonWord)
+        LearningLog.write("end", app: report.app, report.fields.merging(LearningLog.review(review)) { $1 })
         let corrections = review.learnable
-        if !corrections.isEmpty { onCorrections?(corrections, quiet) }
+        if !corrections.isEmpty { onCorrections?(corrections, report.quiet) }
     }
 
     private func poll() {
@@ -243,7 +325,7 @@ final class EditWatcher {
         let keysAtRead = field.keysSinceRead
         reader.async { [weak self] in
             let focused = Self.focusedElement(pid: pid).map { CFEqual($0, ref.element) } ?? false
-            let read = FieldRead(focused: focused, value: focused ? Self.value(of: ref.element) : nil)
+            let read = FieldRead(focused: focused, text: focused ? Self.text(of: ref.element) : .unreadable)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.apply(read, generation: generation, keysAtRead: keysAtRead) }
             }
@@ -262,7 +344,10 @@ final class EditWatcher {
         }
         guard generation == self.generation, var watch, let field = watch.field else { return }
         guard read.focused else { return finish(quiet: false, reason: "focus left the field") }
-        if let value = read.value, value != field.latest {
+        if case .tooLong = read.text {
+            return finish(quiet: false, reason: "sent, cleared or edited outside the dictated text")
+        }
+        if case let .text(value) = read.text, value != field.latest {
             // Sent, cleared or rewritten beyond the dictated text: judge the last state that still made sense.
             guard value.count <= Self.maxFieldLength,
                   let region = CorrectionLearner.editedRegion(inserted: watch.inserted, before: field.baseline, after: value,
@@ -312,7 +397,7 @@ final class EditWatcher {
         Task { @MainActor [weak self] in
             // Let the app apply the selection first.
             try? await Task.sleep(for: .milliseconds(120))
-            guard let self, let selected = await self.selectedText(pid: watch.pid), self.watch?.started == started,
+            guard let self, let selected = await self.selectedText(pid: watch.pid, started: started), self.watch?.started == started,
                   var current = self.watch, var keys = current.keys else { return }
             keys.select(selected)
             current.keys = keys
@@ -320,12 +405,16 @@ final class EditWatcher {
         }
     }
 
-    /// The text selected in the app: from Accessibility where it answers, else copied with ⌘C (the clipboard is put back).
-    private func selectedText(pid: pid_t) async -> String? {
-        if let element = Self.focusedElement(pid: pid), let text = Self.string(element, kAXSelectedTextAttribute), !text.isEmpty {
-            return text
+    /// The text selected in the app: from Accessibility where it answers, else copied with ⌘C (the clipboard is put back),
+    /// while the watch `started` then is still on.
+    private func selectedText(pid: pid_t, started: Date) async -> String? {
+        let selected = await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+            reader.async {
+                continuation.resume(returning: Self.focusedElement(pid: pid).flatMap { Self.string($0, kAXSelectedTextAttribute) })
+            }
         }
-        guard !IsSecureEventInputEnabled() else { return nil }
+        if let selected, !selected.isEmpty { return selected }
+        guard watch?.started == started, !IsSecureEventInputEnabled() else { return nil }
         return await TextInserter.copySelection()
     }
 
@@ -350,10 +439,11 @@ final class EditWatcher {
         case kVK_LeftArrow, kVK_RightArrow:
             guard !command, !flags.contains(.control) else { return finish(quiet: false, reason: "key not followed") }
             key = Int(event.keyCode) == kVK_LeftArrow ? .left(unit, extend: shift) : .right(unit, extend: shift)
-        case kVK_ANSI_V where command:
+        // By the letter the layout gives under ⌘, not by the key's place (see `CommandKeys`).
+        case _ where command && KeyboardLayout.commandKeys.isKey(event.keyCode, for: "v"):
             guard let pasted = NSPasteboard.general.string(forType: .string) else { return finish(quiet: false, reason: "key not followed") }
             key = .insert(pasted)
-        case kVK_ANSI_C where command:
+        case _ where command && KeyboardLayout.commandKeys.isKey(event.keyCode, for: "c"):
             return
         default:
             // Other shortcuts (undo, select all…), up / down, Home / End, function keys.
@@ -385,7 +475,7 @@ final class EditWatcher {
     /// an assistive app reads their role. AXEnhancedUserInterface is left alone on purpose: it puts the app in
     /// screen-reader mode, which in Chromium apps such as Claude takes keyboard focus away from the field being typed in
     /// (seen by OpenWhispr).
-    private static func switchOnAccessibility(_ pid: pid_t) {
+    nonisolated private static func switchOnAccessibility(_ pid: pid_t) {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.2)
         _ = string(app, kAXRoleAttribute)
@@ -411,20 +501,26 @@ final class EditWatcher {
     }
 
     /// The field's text: its value, or for editors that have none (rich text, web content), the text of its whole range.
-    nonisolated private static func value(of element: AXUIElement) -> String? {
+    /// A text area says how long it is first: one well past what's watched (a big document, a terminal's scrollback) isn't
+    /// copied to find that out. Twice as long, since this counts an emoji or a Windows line break as two; and only where
+    /// the value is the text: a web page has a length too, and an empty value.
+    nonisolated private static func text(of element: AXUIElement) -> FieldText {
+        var count: CFTypeRef?
+        let length = AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &count) == .success
+            ? count as? Int : nil
+        if let length, length > 2 * maxFieldLength,
+           [kAXTextAreaRole, kAXTextFieldRole].contains(string(element, kAXRoleAttribute)) { return .tooLong(length) }
         var value: CFTypeRef?
         if AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success, let text = value as? String {
-            return text
+            return .text(text)
         }
-        var count: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &count) == .success,
-              let length = count as? Int, length <= maxFieldLength + 1 else { return nil }
+        guard let length, length <= maxFieldLength + 1 else { return .unreadable }
         var range = CFRange(location: 0, length: length)
-        guard let rangeValue = AXValueCreate(.cfRange, &range) else { return nil }
+        guard let rangeValue = AXValueCreate(.cfRange, &range) else { return .unreadable }
         var text: CFTypeRef?
         guard AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString,
-                                                         rangeValue, &text) == .success else { return nil }
-        return text as? String
+                                                         rangeValue, &text) == .success, let text = text as? String else { return .unreadable }
+        return .text(text)
     }
 
     nonisolated private static func string(_ element: AXUIElement, _ attribute: String) -> String? {

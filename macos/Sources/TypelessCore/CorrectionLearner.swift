@@ -71,16 +71,46 @@ public enum CorrectionLearner {
     public static func review(original: String, edited: String,
                               isCommonWord: (String) -> Bool = { _ in false },
                               words: (String) -> [Range<String.Index>] = chineseWords) -> Review {
-        guard original != edited else { return Review(skipped: "unchanged", changes: []) }
+        judge(compare(original: original, edited: edited, words: words), isCommonWord: isCommonWord)
+    }
+
+    /// How two texts differ, before any of it is judged: why the edit says nothing as a whole, or its replacements.
+    public enum Comparison: Sendable, Equatable {
+        case skipped(String)
+        case changed([Correction])
+    }
+
+    /// The first half of a review, all of its cost (it grows with the square of what was changed), and free to run on any
+    /// thread.
+    public static func compare(original: String, edited: String,
+                               words: (String) -> [Range<String.Index>] = chineseWords) -> Comparison {
+        guard original != edited else { return .skipped("unchanged") }
         // A heavy rewrite says nothing about recognition errors. In a short dictation, though, one fixed word is most of
         // the text ("用克劳德" → "用 Claude"), so there a single replacement still goes on to be judged by itself.
         let similar = PolishMetrics.similarity(original, edited) >= 0.5
-        guard similar || original.count <= shortDictation else { return Review(skipped: "rewrite", changes: []) }
+        guard similar || original.count <= shortDictation else { return .skipped("rewrite") }
         let hunks = changes(original: original, edited: edited, words: words(edited))
-        guard !hunks.isEmpty else { return Review(skipped: "punctuation only", changes: []) }
-        guard similar || hunks.count == 1 else { return Review(skipped: "rewrite", changes: []) }
-        guard hunks.count <= 5 else { return Review(skipped: "\(hunks.count) changes", changes: []) }
-        return Review(skipped: nil, changes: hunks.map { Change(correction: $0, rejected: rejection($0, isCommonWord: isCommonWord)) })
+        guard !hunks.isEmpty else { return .skipped("punctuation only") }
+        guard similar || hunks.count == 1 else { return .skipped("rewrite") }
+        guard hunks.count <= 5 else { return .skipped("\(hunks.count) changes") }
+        return .changed(hunks)
+    }
+
+    /// The second half: the verdict on each of at most five replacements. `isCommonWord` asks the system's spelling
+    /// dictionary, which belongs on the main thread.
+    public static func judge(_ comparison: Comparison, isCommonWord: (String) -> Bool = { _ in false }) -> Review {
+        switch comparison {
+        case let .skipped(why): return Review(skipped: why, changes: [])
+        case let .changed(hunks):
+            return Review(skipped: nil, changes: hunks.map { Change(correction: $0, rejected: rejection($0, isCommonWord: isCommonWord)) })
+        }
+    }
+
+    /// Whether two texts are short enough to compare at once, in a few milliseconds at worst. What was fixed is then known
+    /// before the dictation that follows it starts, whose speech-to-text is given the word; a longer text's fixes come a
+    /// moment later.
+    public static func isQuick(original: String, edited: String) -> Bool {
+        original.utf16.count * edited.utf16.count <= 250_000
     }
 
     /// Up to this many characters, a dictation is short enough that one replacement can be most of it.
@@ -92,7 +122,7 @@ public enum CorrectionLearner {
     static func changes(original: String, edited: String, words wordRanges: [Range<String.Index>] = []) -> [Correction] {
         let a = tokens(original), b = tokens(edited)
         // Longest common subsequence over token text. The tokens both texts start and end with are left out of the
-        // table: after a small fix to a long dictation they are nearly all of it, and this runs on the main thread.
+        // table: after a small fix to a long dictation they are nearly all of it.
         let n = a.count, m = b.count
         var start = 0
         while start < n, start < m, a[start].text == b[start].text { start += 1 }

@@ -142,4 +142,10 @@ public sealed class ScratchpadStore
         _saveTimer?.Stop();
         if (_path != null) Notes.Save(_path);
     }
+
+    /// <summary>Writes an edit still waiting for its save, if there is one: Windows is ending the session.</summary>
+    public static void SavePending()
+    {
+        if (_shared is { _saveTimer.IsRunning: true } store) store.Save();
+    }
 }

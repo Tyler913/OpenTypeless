@@ -22,6 +22,7 @@ The whole list. The [README](../README.md) shows only what makes OpenTypeless wo
 ## Keep track
 
 - **History and files.** Every dictation is searchable, exportable and can be played back, and audio or video files can be transcribed too.
+- **See what clean-up changed.** Under each dictation, the words it dropped are struck in red and the ones it wrote stand on amber, counted, however long the dictation.
 - **Subtitles and timestamps.** Save a transcribed file as SRT or VTT, or as text with timestamps.
 - **Scratchpad.** A notepad to dictate into, where a dictation with nowhere to go is kept too.
 - **Know your spend.** Words, time saved and cost on the Home page, with an optional monthly limit.

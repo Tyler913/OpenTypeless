@@ -84,6 +84,11 @@ enum Brand {
     static let tile = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.07, darkOpacity: 0.10) // token: tile
     /// The stage's wash (round 9, "Ember Stage"): `voiceFill` faint, the top-left of Home's stage band and the onboarding.
     static let stageTint = Color.dynamic(light: 0xFFA000, dark: 0xFFB020, lightOpacity: 0.10, darkOpacity: 0.14) // token: stage.tint
+    /// What clean-up changed, in History: a dropped word's letters and its tint (the caret's crimson), and the tint of a
+    /// word it wrote (the voice's amber, under letters of the text's own colour). The icon's two colours, for what the app does.
+    static let dropped = Color.dynamic(light: 0xB3183C, dark: 0xFF8B9B) // token: change.dropped
+    static let droppedTint = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A, lightOpacity: 0.12, darkOpacity: 0.16) // token: change.droppedTint
+    static let writtenTint = Color.dynamic(light: 0xFFA000, dark: 0xFFB020, lightOpacity: 0.30, darkOpacity: 0.30) // token: change.writtenTint
 }
 
 /// The page hues (round 9, `PageHue`): one colour per settings page, the same in Light and Dark mode, as System Settings

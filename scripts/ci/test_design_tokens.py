@@ -96,6 +96,8 @@ REQUIRED_TOKENS = {
     *PAGE_HUES, *MONOGRAM_HUES, "stage.tint",
     # Round 9b judge: the page hues lifted for glyphs in Dark mode.
     *PAGE_HUES_DARK,
+    # What clean-up changed, in History.
+    "change.dropped", "change.droppedTint", "change.writtenTint",
 }
 # Tokens one platform must define (and only it, PLATFORM_ONLY): macOS' raised cards on their canvas (Windows uses the
 # system's card brushes on Mica) and its own switch (WO-37; Windows' ToggleSwitch draws from the accent ramp).
@@ -835,6 +837,18 @@ class RepositoryTokens(unittest.TestCase):
                 if not least <= contrast(prompts[index], under) <= 6.5:
                     problems.append(f"sheet.prompt #{prompts[index]:06X} is {contrast(prompts[index], under):.2f}:1 in {where} "
                                     f"in {mode}, not {least} to 6.5")
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_what_cleanup_changed_reads_on_its_tint(self):
+        # History: the dropped words on their tint and the written ones on theirs, in the box they stand in.
+        problems = []
+        for index, mode in enumerate(("Light", "Dark")):
+            box = self.swift["sheet.controlFill"][0][index]
+            for letters, tint in (("change.dropped", "change.droppedTint"), ("sheet.primary", "change.writtenTint")):
+                colours, opacities = self.swift[tint]
+                ratio = contrast(self.swift[letters][0][index], blend(colours[index], opacities[index], box))
+                if ratio < 4.5:
+                    problems.append(f"{letters} on {tint} is {ratio:.2f}:1 in {mode}")
         self.assertFalse(problems, "\n".join(problems))
 
     def test_tertiary_is_for_decoration_and_placeholders(self):

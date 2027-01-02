@@ -46,7 +46,7 @@ public class LatencyTests
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "voice-activity-cases.json")))!.AsObject();
 
     /// <summary>The audio a shared case describes (see the file's comment).</summary>
-    private static short[] Signal(JsonNode segments)
+    internal static short[] Signal(JsonNode segments)
     {
         var samples = new List<short>();
         long state = 1;

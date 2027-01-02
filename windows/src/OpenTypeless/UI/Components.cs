@@ -24,7 +24,7 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// The page hues (<see cref="Hue"/>): one colour per settings page, the same in Light and Dark mode. They mark the
 /// navigation and Home's mode tiles (as a glyph tint), nowhere else; amber, crimson and the
-/// warning yellow stay the only state colours. Home has no hue: its tile is the app's own (<see cref="AppTile"/>). In high
+/// warning yellow stay the only state colours. Home has no hue: its tile is the app's own (<see cref="AppMark"/>). In high
 /// contrast the hue gives way to the system's button text colour.
 /// </summary>
 public static class PageHue
@@ -514,8 +514,6 @@ public sealed class MetaChip : UserControl
         _icon.Foreground = brush ?? Ui.Secondary;
     }
 
-    /// <summary>The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready · Right Alt".</summary>
-    public static string ReadyText(string key) => L($"就绪 · {key}", $"Ready · {key}");
     /// <summary>The foot's words (the sidebar's, WO-217) when something blocks dictation.</summary>
     public static string NeedsSetupText => L("需要设置", "Needs setup");
 }

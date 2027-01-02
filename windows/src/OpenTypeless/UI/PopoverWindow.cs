@@ -1068,7 +1068,7 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>
-    /// The head's mark: the brand's voice bars and caret in a pale 40 px circle. At rest all ink; while
+    /// The head's mark: the brand's voice bars and text cursor in a pale 40 px circle. At rest all ink; while
     /// recording the bars are amber and breathe; while processing the caret is crimson and a 2 px crimson arc turns
     /// round the circle once every 1.2 s. With animations off nothing moves: the bars stay still and the arc stands at
     /// 30 %.

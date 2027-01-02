@@ -130,7 +130,6 @@ struct SettingsFileSection: View {
                 .rowButton()
                 .fixedSize()
             }
-            CardDivider()
             SyncFolderRow()
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json,

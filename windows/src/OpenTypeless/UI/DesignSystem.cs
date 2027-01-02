@@ -43,9 +43,9 @@ public static class Brand
     /// ember (redder and darker) up toward voiceFill, every level at hue 30–42° and HSV saturation at least 0.85, level 1
     /// at least 1.8:1 on the card and each level at least 1.3:1 above the one before (scripts/ci/test_design_tokens.py).
     /// </summary>
-    public static readonly (uint Light, uint Dark) Heat1 = (0xFADEAE, 0xA75C0D); // token: heat.1
-    public static readonly (uint Light, uint Dark) Heat2 = (0xFBCC7C, 0xC07613); // token: heat.2
-    public static readonly (uint Light, uint Dark) Heat3 = (0xFEB63E, 0xDB931A); // token: heat.3
+    public static readonly (uint Light, uint Dark) Heat1 = (0xFADEAE, 0x6C440F); // token: heat.1
+    public static readonly (uint Light, uint Dark) Heat2 = (0xFBCC7C, 0x976314); // token: heat.2
+    public static readonly (uint Light, uint Dark) Heat3 = (0xFEB63E, 0xC6871A); // token: heat.3
     /// <summary>Crimson: "text lands here", the processing ring, the Home hero rule.</summary>
     public static readonly (uint Light, uint Dark) Caret = (0xD41239, 0xFF4D6A); // token: caret
     /// <summary>The setup-warning dot, and a warning glyph's tint.</summary>
@@ -53,10 +53,10 @@ public static class Brand
     /// <summary>A warning's dot and its sign (4.10): the text's dark gold is a brown speck at 6 px. Never a text colour.</summary>
     public static readonly (uint Light, uint Dark) WarningFill = (0xEBA500, 0xFFD60A); // token: warningFill
     /// <summary>
-    /// The soft selection: ink at 8 % in Light, white at 16 % in Dark. The setting a search result, a Fix or the launch
+    /// The soft selection: ink at 8 % in Light, white at 10 % in Dark. The setting a search result, a Fix or the launch
     /// lands on is lit with it for <see cref="Motion.Feedback"/> (WO-22); macOS's selected sidebar row is drawn in it too.
     /// </summary>
-    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Selection = (0x2C2C30, 0.08, 0xFFFFFF, 0.16); // token: selection.soft
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Selection = (0x2C2C30, 0.08, 0xFFFFFF, 0.10); // token: selection.soft
 
     /// <summary>
     /// The neutral tile under a settings row's icon (WO-32, <see cref="CardRow.Glyph"/>): ink at 7 % in Light, white at
@@ -228,6 +228,8 @@ public static class KeyCapColors
 /// </summary>
 public static class Sheet
 {
+    /// <summary>The sidebar's ground, a step under the page's: the two meet without a line (docs/DESIGN-LANGUAGE.md).</summary>
+    public static readonly (uint Light, uint Dark) Sidebar = (0xEFEFF2, 0x0F0F11); // token: surface.sidebar
     /// <summary>The page behind the sections.</summary>
     public static readonly (uint Light, uint Dark) Page = (0xF5F5F7, 0x151517); // token: sheet.page
     /// <summary>A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.</summary>
@@ -244,7 +246,7 @@ public static class Sheet
     /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
     public static readonly (uint Light, uint Dark) Secondary = (0x626267, 0xA9A9AE); // token: sheet.secondary
     /// <summary>What an empty field says: as <see cref="Secondary"/>, a step quieter on the fields' deep grey in Dark, so it doesn't read as typed.</summary>
-    public static readonly (uint Light, uint Dark) Prompt = (0x626267, 0x96969C); // token: sheet.prompt
+    public static readonly (uint Light, uint Dark) Prompt = (0x626267, 0x9A9AA0); // token: sheet.prompt
     /// <summary>The fill of a pop-up and a button: what's pressed is filled and has no edge, what's typed in
     /// (<see cref="Field"/>) has an edge, so a form doesn't read as a stack of grey blocks (4.10).</summary>
     public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0F3, 0x2D2D31); // token: sheet.controlFill
@@ -252,16 +254,20 @@ public static class Sheet
     /// <summary>A field's ground and its edge at rest (4.10); typed in, the edge is ink.</summary>
     public static readonly (uint Light, uint Dark) Field = (0xFFFFFF, 0x19191B); // token: sheet.field
     public static readonly (uint Light, uint Dark) FieldBorder = (0xDADADF, 0x3A3A3F); // token: sheet.fieldBorder
+    /// <summary>A search field's ground, and no edge: a tint of whatever it stands on, so the sidebar's, a list's and a panel's are
+    /// one field.</summary>
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Search = (0x000000, 0.05, 0xFFFFFF, 0.06); // token: sheet.search
     /// <summary>A row of segments or tabs (4.10): the track they stand in, and the chosen one on it, white and lifted by a faint edge.</summary>
     public static readonly (uint Light, uint Dark) Track = (0xEAEAEE, 0x2A2A2E); // token: sheet.track
     public static readonly (uint Light, uint Dark) Thumb = (0xFFFFFF, 0x48484E); // token: sheet.thumb
-    /// <summary>An "on" switch's track and the selection: a calm green.</summary>
-    public static readonly (uint Light, uint Dark) Accent = (0x3E9B6E, 0x5FB38A); // token: sheet.accent
+    /// <summary>What's on: a switch's track, a finished check, Undo. Ink, as the button that leads on and the chosen place: the
+    /// window has no colour of its own but the voice's amber and the caret's crimson (docs/DESIGN-LANGUAGE.md).</summary>
+    public static readonly (uint Light, uint Dark) Accent = (0x2C2C30, 0xE6E6EA); // token: sheet.accent
     /// <summary>An "on" switch's knob, and text on an <see cref="Accent"/> fill.</summary>
-    public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0xF2F2F2); // token: sheet.onAccent
+    public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0x1C1C1E); // token: sheet.onAccent
     /// <summary>An "off" switch: a neutral track and knob.</summary>
-    public static readonly (uint Light, uint Dark) SwitchOff = (0xD9D9DE, 0x3B3B40); // token: sheet.switchOff
-    public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9B9BA0); // token: sheet.switchOffKnob
+    public static readonly (uint Light, uint Dark) SwitchOff = (0xD4D4DA, 0x46464C); // token: sheet.switchOff
+    public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0xD0D0D5); // token: sheet.switchOffKnob
 
     /// <summary>The page's column: centred, at most this wide, <see cref="Padding"/> in from the content area's sides.</summary>
     public const double ColumnMax = 960; // metric: sheet.columnMax
@@ -290,14 +296,14 @@ public static class Sheet
     public const double FoldIndent = 16; // metric: sheet.foldIndent
     /// <summary>A pop-up's, a button's and a field's height and corners.</summary>
     public const double ControlHeight = 28; // metric: sheet.controlHeight
-    public const double ControlRadius = 7; // metric: sheet.controlRadius
+    public const double ControlRadius = 8; // metric: sheet.controlRadius
     /// <summary>Between two controls at a row's end.</summary>
     public const double ControlGap = 10; // metric: sheet.controlGap
     /// <summary>The switch: 28 × 16, a 12 px knob 2 in from the track's edge (App.xaml's SheetToggleSwitchStyle draws it so).</summary>
     public const double SwitchWidth = 36; // metric: sheet.switchWidth
     public const double SwitchHeight = 20; // metric: sheet.switchHeight
     public const double SwitchKnob = 16; // metric: sheet.switchKnob
-    /// <summary>A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).</summary>
+    /// <summary>A section's panel (3.0): its corners, and how far its rows are set in from its edges.</summary>
     public const double PanelRadius = 12; // metric: sheet.panelRadius
     public const double PanelInset = 20; // metric: sheet.panelInset
     /// <summary>A row on a sheet: no inset and no icon, at least 36 tall, 5 above and below its content.</summary>
@@ -305,6 +311,8 @@ public static class Sheet
     public const double RowVerticalPadding = 8; // metric: row.sheetVerticalPadding
 
     /// <summary>The theme brushes (App.xaml); in high contrast, where App.xaml has none, the system's own.</summary>
+    public static Brush SidebarBrush => Brand.Theme("SidebarBrush", "SolidBackgroundFillColorBaseBrush");
+    public static Brush SearchBrush => Brand.Theme("SheetSearchBrush", "ControlFillColorDefaultBrush");
     public static Brush PageBrush => Brand.Theme("SheetPageBrush", "SolidBackgroundFillColorBaseBrush");
     public static Brush HairlineBrush => Brand.Theme("SheetHairlineBrush", "DividerStrokeColorDefaultBrush");
     public static Brush RuleBrush => Brand.Theme("SheetRuleBrush", "DividerStrokeColorDefaultBrush");
@@ -420,7 +428,7 @@ public static class Sheet
     }
 
     /// <summary>
-    /// The sheet's field look for a box that stands on no sheet page: the sidebar's search (<see cref="PageResources"/> gives
+    /// The sheet's field look for a box that stands on no sheet page: the onboarding's (<see cref="PageResources"/> gives
     /// it to a page's boxes). Nothing in high contrast.
     /// </summary>
     public static void ShapeField(Control box)
@@ -433,6 +441,102 @@ public static class Sheet
             box.Resources.ThemeDictionaries[name] = dictionary;
         }
         box.CornerRadius = new CornerRadius(ControlRadius);
+    }
+
+    /// <summary>A search field's height, and a place's row's in the sidebar; where its text starts, which is where a place's name does.</summary>
+    public const double SearchHeight = 32; // metric: sheet.searchHeight
+    public const double SearchText = 36; // metric: sheet.searchText
+
+    /// <summary>
+    /// Every search field in the app (the sidebar's, History's, a list's, the Scratchpad's): the magnifier at the left where
+    /// what follows has its icons, the words where it has its names, a tint of the ground (<see cref="Search"/>) and no edge
+    /// but while it's typed in. <paramref name="shortcut"/> stands at its end while it's empty. High contrast keeps the
+    /// system's box.
+    /// </summary>
+    public static Grid SearchField(Control box, string? shortcut = null)
+    {
+        box.Height = SearchHeight;
+        box.MinHeight = SearchHeight;
+        box.CornerRadius = new CornerRadius(ControlRadius);
+        box.VerticalAlignment = VerticalAlignment.Center;
+        if (!Brand.HighContrast)
+        {
+            foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
+            {
+                var dark = theme == ElementTheme.Dark;
+                var fill = new SolidColorBrush(dark ? Brand.Rgb(Search.Dark, Search.DarkOpacity) : Brand.Rgb(Search.Light, Search.LightOpacity));
+                var dictionary = new ResourceDictionary();
+                foreach (var state in new[] { "", "PointerOver", "Focused" }) dictionary["TextControlBackground" + state] = fill;
+                dictionary["TextControlBorderBrush"] = dictionary["TextControlBorderBrushPointerOver"] = new SolidColorBrush(Colors.Transparent);
+                dictionary["TextControlBorderBrushFocused"] = new SolidColorBrush(Brand.Of(Secondary, theme));
+                dictionary["TextControlBorderThemeThickness"] = new Thickness(0);
+                dictionary["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
+                box.Resources.ThemeDictionaries[name] = dictionary;
+            }
+        }
+        var glyph = Ui.Icon(Glyphs.Search, IconSize.Regular, SecondaryBrush);
+        glyph.Width = IconSize.Medium;
+        glyph.HorizontalAlignment = HorizontalAlignment.Left;
+        glyph.Margin = new Thickness(Space.M, 0, 0, 0);
+        var hint = Ui.Text(shortcut ?? "", TextRole.Detail, SecondaryBrush);
+        hint.HorizontalAlignment = HorizontalAlignment.Right;
+        hint.Margin = new Thickness(0, 0, Space.M, TextLift);
+        foreach (var mark in new FrameworkElement[] { glyph, hint })
+        {
+            mark.VerticalAlignment = VerticalAlignment.Center;
+            mark.IsHitTestVisible = false;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        }
+        void Shape(TextBox input)
+        {
+            input.Padding = new Thickness(SearchText, SearchTop, Space.S, 0);
+            input.PlaceholderForeground = PromptBrush;
+            if (!Brand.HighContrast) input.BorderThickness = new Thickness(0);
+        }
+        switch (box)
+        {
+            case AutoSuggestBox suggest:
+                suggest.QueryIcon = null;
+                suggest.TextChanged += (_, _) => Hint(suggest.Text);
+                break;
+            case TextBox text:
+                Shape(text);
+                text.TextChanged += (_, _) => Hint(text.Text);
+                break;
+        }
+        void Hint(string typed) => hint.Visibility = typed.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        // An AutoSuggestBox's own text box is there once it has its template.
+        void Inner()
+        {
+            foreach (var input in PageBase.Descendants<TextBox>(box)) Shape(input);
+        }
+        box.Loaded += (_, _) => Inner();
+        var field = new Grid { Children = { box, glyph, hint } };
+        field.ActualThemeChanged += (_, _) =>
+        {
+            glyph.Foreground = hint.Foreground = SecondaryBrush;
+            if (box is TextBox text) Shape(text);
+            else Inner();
+        };
+        return field;
+    }
+
+    /// <summary>Over a search field's words, which a text box sets from its top: centred in the field, and up by half of <see cref="TextLift"/>.</summary>
+    private const double SearchTop = 6;
+
+    /// <summary>
+    /// The room under a control's words that isn't over them. A line of Segoe UI or Microsoft YaHei has more of its room over
+    /// its letters than under them, so words centred by their line stand low in a 28 px control: at 125 % scaling, by a pixel
+    /// and a half that anyone sees. Half of this brings their letters to the middle.
+    /// </summary>
+    public const double TextLift = 1.5;
+
+    /// <summary><paramref name="text"/> with its letters, not its line, in the middle of the control it stands in.</summary>
+    public static TextBlock Lift(TextBlock text)
+    {
+        text.Margin = new Thickness(text.Margin.Left, text.Margin.Top, text.Margin.Right, TextLift);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        return text;
     }
 
     /// <summary>
@@ -450,6 +554,12 @@ public static class Sheet
         segment.Padding = new Thickness(Space.M, 0, Space.M, 0);
         segment.CornerRadius = new CornerRadius(ControlRadius - 2);
         segment.BorderThickness = new Thickness(0);
+        foreach (var text in segment.Content switch
+                 {
+                     TextBlock alone => new[] { alone },
+                     Panel panel => panel.Children.OfType<TextBlock>().ToArray(),
+                     _ => [],
+                 }) Lift(text);
     }
 
     /// <summary>
@@ -488,7 +598,7 @@ public static class Sheet
         }
     }
 
-    /// <summary>App.xaml's switch for a sheet (28 × 16, the calm green when on); null in high contrast, which keeps the system's.</summary>
+    /// <summary>App.xaml's switch for a sheet (28 × 16, ink when on); null in high contrast, which keeps the system's.</summary>
     public static Style? SwitchStyle => Brand.HighContrast ? null : Palette.Resource<Style?>("SheetToggleSwitchStyle", null);
 
     /// <summary>
@@ -512,16 +622,20 @@ public static class Sheet
         control.Height = ControlHeight;
         control.FontSize = Ui.SizeOf(TextRole.RowTitle);
         control.VerticalAlignment = VerticalAlignment.Center;
-        // No edge, so the fill ends where the switches and the hairlines do (a clear 1 px edge left it a pixel short of them).
+        // No edge, so the fill ends where the switches do (a clear 1 px edge left it a pixel short of them).
         if (!Brand.HighContrast && control.ReadLocalValue(Control.BorderThicknessProperty) == DependencyProperty.UnsetValue)
             control.BorderThickness = new Thickness(0);
-        if (control is ComboBox) control.Padding = new Thickness(Space.M, 0, 0, 0);
-        else if (control.ReadLocalValue(Control.PaddingProperty) == DependencyProperty.UnsetValue) control.Padding = new Thickness(Space.M, 0, Space.M, 0);
+        // A word alone is set by the padding; words beside an icon by their own margin, so the icon stays where it is.
+        if (control is ComboBox) control.Padding = new Thickness(Space.M, 0, 0, TextLift);
+        else if (control.ReadLocalValue(Control.PaddingProperty) == DependencyProperty.UnsetValue)
+            control.Padding = new Thickness(Space.M, 0, Space.M, control is ContentControl { Content: string } ? TextLift : 0);
+        if (control is ContentControl { Content: Panel panel })
+            foreach (var text in panel.Children.OfType<TextBlock>()) Lift(text);
+        else if (control is ContentControl { Content: TextBlock alone }) Lift(alone);
     }
 
     /// <summary>
-    /// A sheet's prominent button (WO-180, a snippet's Save): ink, as every button that leads on (the green is for what's on, and
-    /// white on it is too faint to read), the height and corners of the buttons beside it, dimmed while it can't be pressed. As
+    /// A sheet's prominent button (WO-180, a snippet's Save): ink, as every button that leads on, the height and corners of the buttons beside it, dimmed while it can't be pressed. As
     /// macOS' <c>SheetButtonStyle(prominent: true)</c>. In high contrast, the system's accent button.
     /// </summary>
     public static Button Prominent(string text)
@@ -535,7 +649,7 @@ public static class Sheet
             MinHeight = ControlHeight,
             Height = ControlHeight,
             FontSize = Ui.SizeOf(TextRole.RowTitle),
-            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            Padding = new Thickness(Space.M, 0, Space.M, TextLift),
             VerticalAlignment = VerticalAlignment.Center,
         };
     }
@@ -595,12 +709,10 @@ public static class Sheet
         box.Background = new SolidColorBrush(Colors.Transparent);
         box.VerticalAlignment = VerticalAlignment.Center;
         var label = Ui.Text(unit, TextRole.RowTitle, SecondaryBrush);
-        label.VerticalAlignment = VerticalAlignment.Center;
+        Lift(label);
         return new Border
         {
-            Background = FieldBrush,
-            BorderBrush = FieldBorderBrush,
-            BorderThickness = new Thickness(1),
+            Background = ControlFillBrush,
             CornerRadius = new CornerRadius(ControlRadius),
             Padding = new Thickness(0, 0, Space.M, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -627,7 +739,7 @@ public static class Sheet
         box.VerticalAlignment = VerticalAlignment.Center;
         var label = Ui.Text(unit, TextRole.RowTitle, SecondaryBrush);
         label.VerticalAlignment = VerticalAlignment.Center;
-        label.Margin = new Thickness(Space.XS, 0, Space.XS, 0);
+        label.Margin = new Thickness(Space.XS, 0, Space.XS, TextLift);
         // The box's text field is WinUI's 32 tall with its padding: brought to the sheet's height, the number at its end,
         // on the unit's baseline (WO-184: the field sets its text from the top, which put the number 3 px over its unit).
         box.Loaded += (_, _) =>
@@ -688,9 +800,8 @@ public static class Sheet
         grid.Children.Add(stepper);
         return new Border
         {
-            Background = FieldBrush,
-            BorderBrush = FieldBorderBrush,
-            BorderThickness = new Thickness(1),
+            // The body of the pop-up over it: its number is changed as often with the arrows as it's typed.
+            Background = ControlFillBrush,
             CornerRadius = new CornerRadius(ControlRadius),
             Height = ControlHeight,
             MinWidth = width,
@@ -722,7 +833,7 @@ public static class Sheet
         });
         // A probe that measured nothing: a 14-px line's height, centred.
         if (number.Height <= 0 || beside.Height <= 0) return (ControlHeight - 19) / 2;
-        return Math.Max(0, (ControlHeight - beside.Height) / 2 + beside.Baseline - number.Baseline);
+        return Math.Max(0, (ControlHeight - TextLift - beside.Height) / 2 + beside.Baseline - number.Baseline);
     }
 
     /// <summary>Whether <paramref name="element"/> is on a sheet page (<see cref="PageBase.IsSheet"/>), going by its place in the tree.</summary>
@@ -765,7 +876,7 @@ public enum TextRole
     Reading,
     /// <summary>17 px on 29 px lines: what you get, on the stage (4.0, <see cref="Stage"/>), the largest running text in the app.</summary>
     Stage,
-    /// <summary>24 px semibold, tracked −0.015 em: a settings page's plain title on its sheet (round 11, <see cref="Sheet"/>).</summary>
+    /// <summary>22 px semibold, tracked −0.015 em: a page's title, on the line the sidebar's search stands on (<see cref="Sheet"/>).</summary>
     PageTitle,
     /// <summary>14 px semibold: a section's label over its panel, in ink: it leads the rows under it.</summary>
     SectionLabel,
@@ -1170,7 +1281,7 @@ public static class Ui
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
             TextRole.Caption => 12, // metric: text.caption
             TextRole.Stage => 17, // metric: text.stage
-            TextRole.PageTitle => 28, // metric: text.pageTitle
+            TextRole.PageTitle => 22, // metric: text.pageTitle
             TextRole.SectionLabel => 14, // metric: text.sectionLabel
             TextRole.RowTitle => 14, // metric: text.rowTitle
             TextRole.Detail => 12, // metric: text.detail
@@ -1264,97 +1375,109 @@ public static class Ui
 }
 
 /// <summary>
-/// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same
-/// geometry and colours as the app icon (scripts/make_icon.py draws that), in tile units (0…1, y down); the bars and
-/// the caret are all <see cref="Stroke"/> wide and centred on y = 0.5. The tray glyphs draw it too.
+/// The app's mark as a glyph in one colour: three voice bars running into a text cursor, so what you say becomes text at
+/// your cursor. In units of its frame (0…1, y down), the same numbers as macOS' <c>Logo</c>; the bars and the cursor's
+/// stem are all <see cref="Stroke"/> wide and centred on y = 0.5. The tray draws it too. The coloured icon is never
+/// drawn here: it is a picture (<see cref="AppMark"/>).
 /// </summary>
 public static class Logo
 {
     /// <summary>Centre x and height of each voice bar.</summary>
-    public static readonly (double X, double Height)[] Bars = [(0.245, 0.26), (0.395, 0.50), (0.545, 0.34)];
-    public static readonly (double X, double Height) Caret = (0.725, 0.62);
+    public static readonly (double X, double Height)[] Bars = [(0.22, 0.26), (0.37, 0.50), (0.52, 0.34)];
+
+    /// <summary>The text cursor: a stem with a round-ended arm across its top and its bottom.</summary>
+    public static readonly (double X, double Height, double Arm, double ArmHeight) Caret = (0.71, 0.62, 0.25, 0.09);
+
     public const double Stroke = 0.104;
 
-    /// <summary>Two colours, one per part: amber for the voice, crimson for the caret.</summary>
-    public static readonly Color VoiceColor = Color.FromArgb(255, 0xFF, 0xA0, 0x00);
-    public static readonly Color CaretColor = Color.FromArgb(255, 0xE8, 0x17, 0x3F);
-    public static readonly Color TileTop = Color.FromArgb(255, 0x2E, 0x2D, 0x31);
-    public static readonly Color TileBottom = Color.FromArgb(255, 0x16, 0x16, 0x18);
+    /// <summary>Horizontal centre of the whole glyph, bars and cursor.</summary>
+    public static double CenterX => (Bars[0].X - Stroke / 2 + Caret.X + Caret.Arm / 2) / 2;
 
-    /// <summary>Horizontal centre of the whole mark, bars and caret.</summary>
-    public static double CenterX => (Bars[0].X - Stroke / 2 + Caret.X + Stroke / 2) / 2;
-}
-
-/// <summary>The app's tile: the mark on a charcoal tile, the same artwork as the macOS app icon.</summary>
-public sealed class AppTile : UserControl
-{
-    private double _tileSize = 32;
-    public double TileSize
+    /// <summary>The cursor in a frame of <paramref name="size"/>, one outline.</summary>
+    public static Geometry CaretGeometry(double size)
     {
-        get => _tileSize;
-        set { _tileSize = value; Render(); }
-    }
-
-    public AppTile()
-    {
-        Render();
-    }
-
-    private void Render()
-    {
-        var size = _tileSize;
-        var canvas = new Canvas { Width = size, Height = size };
-        foreach (var bar in Logo.Bars)
+        var (top, bottom) = ((0.5 - Caret.Height / 2) * size, (0.5 + Caret.Height / 2) * size);
+        var (left, right) = ((Caret.X - Caret.Arm / 2) * size, (Caret.X + Caret.Arm / 2) * size);
+        var (stemLeft, stemRight) = ((Caret.X - Stroke / 2) * size, (Caret.X + Stroke / 2) * size);
+        var arm = Caret.ArmHeight * size;
+        var end = arm / 2;
+        static Windows.Foundation.Point At(double x, double y) => new(x, y);
+        PathSegment To(double x, double y) => new LineSegment { Point = At(x, y) };
+        PathSegment Round(double x, double y) => new ArcSegment { Point = At(x, y), Size = new Windows.Foundation.Size(end, end), SweepDirection = SweepDirection.Clockwise };
+        return new PathGeometry
         {
-            canvas.Children.Add(Capsule(bar, size, Logo.VoiceColor));
-        }
-        canvas.Children.Add(Capsule(Logo.Caret, size, Logo.CaretColor));
-        Content = new Border
-        {
-            Width = size,
-            Height = size,
-            CornerRadius = new CornerRadius(size * 0.26),
-            // A white hairline inside the edge, lit from above, so the dark tile holds on a dark background.
-            BorderThickness = new Thickness(Math.Max(0.5, size * 0.006)),
-            BorderBrush = new LinearGradientBrush
+            Figures =
             {
-                StartPoint = new Windows.Foundation.Point(0, 0),
-                EndPoint = new Windows.Foundation.Point(0, 1),
-                GradientStops =
+                new PathFigure
                 {
-                    new GradientStop { Color = Color.FromArgb(41, 0xFF, 0xFF, 0xFF), Offset = 0 },
-                    new GradientStop { Color = Color.FromArgb(10, 0xFF, 0xFF, 0xFF), Offset = 1 },
+                    StartPoint = At(left + end, top),
+                    IsClosed = true,
+                    Segments =
+                    {
+                        To(right - end, top), Round(right - end, top + arm), To(stemRight, top + arm),
+                        To(stemRight, bottom - arm), To(right - end, bottom - arm), Round(right - end, bottom),
+                        To(left + end, bottom), Round(left + end, bottom - arm), To(stemLeft, bottom - arm),
+                        To(stemLeft, top + arm), To(left + end, top + arm), Round(left + end, top),
+                    },
                 },
             },
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new Windows.Foundation.Point(0, 0),
-                EndPoint = new Windows.Foundation.Point(0, 1),
-                GradientStops = { new GradientStop { Color = Logo.TileTop, Offset = 0 }, new GradientStop { Color = Logo.TileBottom, Offset = 1 } },
-            },
-            Child = canvas,
         };
-    }
-
-    private static Rectangle Capsule((double X, double Height) item, double size, Color color)
-    {
-        var width = Logo.Stroke * size;
-        var capsule = new Rectangle
-        {
-            Width = width,
-            Height = item.Height * size,
-            RadiusX = width / 2,
-            RadiusY = width / 2,
-            Fill = new SolidColorBrush(color),
-        };
-        Canvas.SetLeft(capsule, (item.X - Logo.Stroke / 2) * size);
-        Canvas.SetTop(capsule, (0.5 - item.Height / 2) * size);
-        return capsule;
     }
 }
 
 /// <summary>
-/// The brand mark on its own, without the tile: the three voice bars and the caret, in TileSize × TileSize. For empty
+/// The app's icon without a plate, beside the app's name: the artwork's own drawing for the pixels it takes on this screen
+/// (<c>Assets/Mark</c>, which <c>scripts/app_marks.py</c> takes out of the icon), so its strokes stay on whole pixels
+/// at every scale, as the taskbar's do.
+/// </summary>
+public sealed class AppMark : UserControl
+{
+    private static readonly int[] Drawings = [16, 20, 24, 32, 40, 48, 64];
+    private readonly Image _image = new() { Stretch = Stretch.Uniform };
+    private readonly double _size;
+    private int _drawing;
+
+    public AppMark(double size)
+    {
+        _size = size;
+        Width = size;
+        Height = size;
+        IsTabStop = false;
+        IsHitTestVisible = false;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Content = _image;
+        Loaded += (_, _) =>
+        {
+            Show();
+            if (XamlRoot is not { } root) return;
+            root.Changed += OnRootChanged;
+            _root = root;
+        };
+        Unloaded += (_, _) =>
+        {
+            if (_root != null) _root.Changed -= OnRootChanged;
+            _root = null;
+        };
+    }
+
+    private XamlRoot? _root;
+
+    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => Show();
+
+    /// <summary>The smallest drawing with a pixel for each of the screen's.</summary>
+    private void Show()
+    {
+        var pixels = _size * (XamlRoot?.RasterizationScale ?? 1);
+        var drawing = Array.Find(Drawings, side => side >= pixels - 0.5);
+        if (drawing == 0) drawing = Drawings[^1];
+        if (drawing == _drawing) return;
+        _drawing = drawing;
+        _image.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri($"ms-appx:///Assets/Mark/{drawing}.png"));
+    }
+}
+
+/// <summary>
+/// The brand's glyph: the three voice bars and the text cursor, in TileSize × TileSize. For empty
 /// states, the tray panel's status and the onboarding's finale. <see cref="Animated"/> plays it once as it loads: the
 /// bars rise one after another, then the caret blinks once. With <see cref="Motion.Reduced"/> it is drawn finished.
 /// </summary>
@@ -1364,7 +1487,7 @@ public sealed class VoiceBars : UserControl
     private Brush? _barBrush;
     private Brush? _caretBrush;
     private readonly List<Rectangle> _bars = [];
-    private Rectangle? _caret;
+    private Microsoft.UI.Xaml.Shapes.Path? _caret;
     private bool _played;
 
     public VoiceBars()
@@ -1397,7 +1520,7 @@ public sealed class VoiceBars : UserControl
             _bars.Add(rectangle);
             canvas.Children.Add(rectangle);
         }
-        _caret = Capsule(Logo.Caret, size, CaretBrush);
+        _caret = new Microsoft.UI.Xaml.Shapes.Path { Data = Logo.CaretGeometry(size), Fill = CaretBrush };
         canvas.Children.Add(_caret);
         Content = canvas;
     }
@@ -1722,8 +1845,7 @@ public sealed class CardSection : UserControl
     {
         _footer.Margin = new Thickness(0, Space.XS, 0, 0);
         _footer.Visibility = Visibility.Collapsed;
-        // 3.0: the rows stand in a rounded panel (Sheet.Panel, a 1 px edge), PanelInset in from its sides, a hairline
-        // between two of them and none above the first or under the last; the label over it on the panel's edge, which
+        // 3.0: the rows stand in a rounded panel (Sheet.Panel, a 1 px edge), PanelInset in from its sides; the label over it on the panel's edge, which
         // is the page's. The same as macOS' CardSection.
         var card = new Border
         {
@@ -1731,7 +1853,8 @@ public sealed class CardSection : UserControl
             BorderBrush = Sheet.PanelBorderBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(Sheet.PanelRadius),
-            Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS),
+            // With no line between the rows, a step more room round them than between them.
+            Padding = new Thickness(Sheet.PanelInset, Space.S, Sheet.PanelInset, Space.S),
         };
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
@@ -1811,8 +1934,7 @@ public sealed class CardSection : UserControl
 
 /// <summary>
 /// The heading of a part that stands open on the page, with no panel: <see cref="Title"/> in <see cref="TextRole.Title3"/>
-/// and ink at the page's edge, and under it a rule the whole width (<see cref="Sheet.Rule"/>), <see cref="Sheet.LabelGap"/>
-/// above and below it, so what follows needs no gap of its own. At the line's end, on the title's baseline, what
+/// and ink at the page's edge, <see cref="HeadingGap"/> over what follows, which needs no gap of its own. At the line's end, on the title's baseline, what
 /// <c>trailing</c> says: with an <c>action</c>, the way to all of it ("History ›": the "›" is drawn
 /// here, the words come without); with none, a quiet fact. Between two parts stand <see cref="Sheet.PartGap"/>. What's
 /// operated stands in a <see cref="CardSection"/>. The same as macOS' <c>PartHeading</c>.
@@ -1867,9 +1989,12 @@ public sealed class PartHeading : UserControl
             _title.SizeChanged += (_, _) => AlignEnd();
             _end.SizeChanged += (_, _) => AlignEnd();
         }
-        var rule = new Rectangle { Height = 1, Fill = Sheet.RuleBrush, Margin = new Thickness(0, Sheet.LabelGap, 0, Sheet.LabelGap) };
-        Content = new StackPanel { Children = { line, rule } };
+        line.Margin = new Thickness(0, 0, 0, HeadingGap);
+        Content = line;
     }
+
+    /// <summary>Between the title and what it's over.</summary>
+    private const double HeadingGap = Space.M;
 
     public string Title { get => _title.Text; set => _title.Text = value; }
 
@@ -1889,11 +2014,9 @@ public sealed class PartHeading : UserControl
 }
 
 /// <summary>
-/// A section's rows (round 11, the quiet sheet): a 1 px <see cref="Sheet.Hairline"/> on top of every visible row, the
-/// first's included (it sits under the section's label), the whole width of the column. The rows it holds take the
-/// sheet's look (<see cref="CardRow.SheetLook"/>). The hairlines follow the rows' visibility, so a row that's hidden takes
-/// its line with it, and a section with nothing showing hides its rows' holder too. A <see cref="CardDivider"/> added
-/// here draws nothing (the section draws its own lines) but still counts.
+/// A section's rows, one under the other with no line between (docs/DESIGN-LANGUAGE.md): each has room of its own, and the
+/// panel says what belongs together. They take the sheet's look (<see cref="CardRow.SheetLook"/>); with none showing, the
+/// panel goes too.
 /// </summary>
 public sealed class SectionBody
 {
@@ -1901,8 +2024,8 @@ public sealed class SectionBody
     private readonly StackPanel _rows = new();
     private readonly List<Item> _items = [];
 
-    /// <summary>A row on the card: the row, what holds it with its hairline, and its visibility callback.</summary>
-    private sealed record Item(UIElement Element, Grid Holder, Rectangle Line, long Token);
+    /// <summary>A row on the card: the row, what holds it, and its visibility callback.</summary>
+    private sealed record Item(UIElement Element, Grid Holder, long Token);
 
     internal SectionBody(Border card)
     {
@@ -1911,41 +2034,27 @@ public sealed class SectionBody
         Restyle();
     }
 
-    /// <summary>How many have been added since the last <see cref="Clear"/>, dividers included.</summary>
+    /// <summary>How many have been added since the last <see cref="Clear"/>.</summary>
     public int Count { get; private set; }
 
     public void Add(UIElement element)
     {
         Count++;
-        if (element is CardDivider) return;
         CardRow.UseSheetLook(element);
-        var line = new Rectangle
-        {
-            Height = 1,
-            VerticalAlignment = VerticalAlignment.Top,
-            IsHitTestVisible = false,
-            Fill = Sheet.HairlineBrush,
-        };
         var holder = new Grid { Visibility = element.Visibility };
         holder.Children.Add(element);
-        holder.Children.Add(line);
         var token = element.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (sender, _) =>
         {
             holder.Visibility = ((UIElement)sender).Visibility;
             Restyle();
         });
-        _items.Add(new Item(element, holder, line, token));
+        _items.Add(new Item(element, holder, token));
         _rows.Children.Add(holder);
         Restyle();
     }
 
     public void Remove(UIElement element)
     {
-        if (element is CardDivider)
-        {
-            Count = Math.Max(0, Count - 1);
-            return;
-        }
         if (_items.FirstOrDefault(item => ReferenceEquals(item.Element, element)) is not { } found) return;
         Detach(found);
         _rows.Children.Remove(found.Holder);
@@ -1970,31 +2079,18 @@ public sealed class SectionBody
         item.Holder.Children.Remove(item.Element);
     }
 
-    /// <summary>
-    /// A hairline on top of every row shown but the first (3.0: the panel's edge is above it); each follows its row's
-    /// visibility. The panel only while a row shows.
-    /// </summary>
-    private void Restyle()
-    {
-        var first = true;
-        foreach (var item in _items)
-        {
-            if (item.Holder.Visibility != Visibility.Visible) continue;
-            item.Line.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
-            first = false;
-        }
-        _card.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
-    }
+    /// <summary>The panel only while a row shows.</summary>
+    private void Restyle() =>
+        _card.Visibility = _items.Exists(item => item.Holder.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
 }
 
 /// <summary>
 /// A section's list of rows that never grows without bound (WO-51), as macOS' <c>BoundedList</c>: up to
-/// <see cref="MaxHeightDefault"/> it is the rows, a hairline between them, as the section's other rows are; past it, it
+/// <see cref="MaxHeightDefault"/> it is the rows, as the section's other rows are; past it, it
 /// scrolls inside the panel (the scroll bar at the panel's edge), with a fade over the edge that has more rows past it.
 /// From <see cref="SearchFrom"/> rows it has a search field over it (<see cref="TypelessCore.ListFilter"/> keeps the rows it finds),
 /// unless the page says which rows show, from a field of its own (<see cref="Set"/> and <see cref="Show"/>: Words). Added to a
-/// <see cref="SectionBody"/> as one item, so the section's hairline above it is the line on top of its first row (or
-/// its field). Rows that open in place stay in the list; give such a list <see cref="TallMaxHeight"/>. A page keeps its
+/// <see cref="SectionBody"/> as one item. Rows that open in place stay in the list; give such a list <see cref="TallMaxHeight"/>. A page keeps its
 /// proportions with 5 terms or 100, 3 apps or 40, and in two columns a long list doesn't stretch its column.
 /// </summary>
 /// <remarks>
@@ -2069,20 +2165,17 @@ public sealed class BoundedList : UserControl
     }
 
     /// <summary>
-    /// A row in the panel: the row and what holds it with its hairline. What's set is kept here too, so nothing asks or tells
+    /// A row in the panel: the row and what holds it. What's set is kept here too, so nothing asks or tells
     /// WinUI what's as it was (WO-208).
     /// </summary>
     private sealed class Slot
     {
-        private readonly Rectangle _line = Hairline();
-        private bool _lined = true;
-
         public Slot(Entry entry, UIElement row, bool isFixed)
         {
             Entry = entry;
             Row = row;
             IsFixed = isFixed;
-            Holder = new Grid { Children = { row, _line } };
+            Holder = new Grid { Children = { row } };
         }
 
         /// <summary>What it shows; null once that has left the list or has another row.</summary>
@@ -2102,14 +2195,7 @@ public sealed class BoundedList : UserControl
             Holder.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        public void ShowLine(bool lined)
-        {
-            if (lined == _lined) return;
-            _lined = lined;
-            _line.Visibility = lined ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        /// <summary>Another row in place of the one there, under the hairline.</summary>
+        /// <summary>Another row in place of the one there.</summary>
         public void Put(UIElement row)
         {
             Place = default;
@@ -2155,7 +2241,7 @@ public sealed class BoundedList : UserControl
         IsTabStop = false;
         _maxHeight = maxHeight;
         _panel = new RowsPanel(MeasureRows, ArrangeRows);
-        _emptyRow = new Grid { MinHeight = Sheet.RowMinHeight, Visibility = Visibility.Collapsed, Children = { _empty, Hairline() } };
+        _emptyRow = new Grid { MinHeight = Sheet.RowMinHeight, Visibility = Visibility.Collapsed, Children = { _empty } };
         _empty.VerticalAlignment = VerticalAlignment.Center;
         _scroll = new ScrollViewer
         {
@@ -2200,11 +2286,6 @@ public sealed class BoundedList : UserControl
             _search = new TextBox
             {
                 PlaceholderText = searchPrompt,
-                Height = Sheet.ControlHeight,
-                MinHeight = Sheet.ControlHeight,
-                CornerRadius = new CornerRadius(Sheet.ControlRadius),
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Padding = new Thickness(Space.XXL, Space.XS, Space.S, Space.XS),
                 FontSize = Ui.SizeOf(TextRole.RowTitle),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_search, searchPrompt);
@@ -2215,17 +2296,11 @@ public sealed class BoundedList : UserControl
                 _search.Text = "";
                 e.Handled = true;
             };
-            var glyph = Ui.Icon(Glyphs.Search, IconSize.Small, Sheet.SecondaryBrush);
-            glyph.HorizontalAlignment = HorizontalAlignment.Left;
-            glyph.VerticalAlignment = VerticalAlignment.Center;
-            glyph.Margin = new Thickness(Space.M, 0, 0, 0);
-            glyph.IsHitTestVisible = false;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(glyph, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
             _searchRow = new Grid
             {
                 Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding),
                 Visibility = Visibility.Collapsed,
-                Children = { _search, glyph },
+                Children = { Sheet.SearchField(_search) },
             };
             stack.Children.Add(_searchRow);
         }
@@ -2427,7 +2502,6 @@ public sealed class BoundedList : UserControl
             TakeOut(place.From);
             changed = true;
         }
-        var searching = Searching;
         for (var i = 0; i < plan.Count; i++)
         {
             var slot = plan[i].From >= 0 ? before[plan[i].From] : null;
@@ -2450,7 +2524,6 @@ public sealed class BoundedList : UserControl
             }
             changed |= !slot.Shown;
             slot.Show(true);
-            slot.ShowLine(plan[i].Row > 0 || searching);
             if (entry.Lazy?.Place is { } tell && slot.Place != (plan[i].Row + 1, _shown.Count))
             {
                 slot.Place = (plan[i].Row + 1, _shown.Count);
@@ -2593,7 +2666,7 @@ public sealed class BoundedList : UserControl
         });
     }
 
-    /// <summary>Shows the rows <paramref name="query"/> finds, a hairline on top of each but the first (or on the first too under the field).</summary>
+    /// <summary>Shows the rows <paramref name="query"/> finds.</summary>
     private void Apply(string query)
     {
         _query = query;
@@ -2622,7 +2695,7 @@ public sealed class BoundedList : UserControl
 
     /// <summary>
     /// Past its most, the list ends partway into a row, so the row cut by the edge says there is more (WO-64, as macOS):
-    /// the shown rows' heights, with their hairlines, as last laid out. Their sizes don't depend on the list's height, so
+    /// the shown rows' heights as last laid out. Their sizes don't depend on the list's height, so
     /// this can't loop.
     /// </summary>
     private void UpdateCut()
@@ -2673,14 +2746,6 @@ public sealed class BoundedList : UserControl
         Height = EdgeFade,
         IsHitTestVisible = false,
         Visibility = Visibility.Collapsed,
-    };
-
-    private static Rectangle Hairline() => new()
-    {
-        Height = 1,
-        VerticalAlignment = VerticalAlignment.Top,
-        IsHitTestVisible = false,
-        Fill = Sheet.HairlineBrush,
     };
 }
 
@@ -2745,7 +2810,7 @@ public sealed class CardRow : UserControl
     public const double GlyphSide = 20; // metric: row.glyph
     /// <summary>Between the glyph and the title.</summary>
     public const double GlyphGap = 12; // metric: row.glyphGap
-    /// <summary>Where the text starts in a row with a glyph: a section's hairline under it starts here (48).</summary>
+    /// <summary>Where the text starts in a row with a glyph (48).</summary>
     public const double TextInsetWithIcon = Inset + GlyphSide + GlyphGap;
     /// <summary>The row's height at least, with a title alone and with a line under it.</summary>
     private const double MinRowHeight = 48; // metric: row.minHeight
@@ -2854,8 +2919,7 @@ public sealed class CardRow : UserControl
     /// The quiet sheet's row (round 11 §1): no icon, no inset, at least <see cref="Sheet.RowMinHeight"/> tall with
     /// <see cref="Sheet.RowVerticalPadding"/> above and below, the title in <see cref="TextRole.RowTitle"/>, the line under
     /// it in <see cref="TextRole.Detail"/> and the secondary colour, and the controls at its end shaped as the sheet's
-    /// (<see cref="Sheet.Shape"/>), <see cref="Sheet.ControlGap"/> apart. The hairline on top is the section's
-    /// (<see cref="SectionBody"/>). Set by the section that holds the row, or once the row is on a sheet page; never undone.
+    /// (<see cref="Sheet.Shape"/>), <see cref="Sheet.ControlGap"/> apart. Set by the section that holds the row, or once the row is on a sheet page; never undone.
     /// </summary>
     public bool SheetLook
     {
@@ -3447,29 +3511,6 @@ public sealed class LandingHighlight
     }
 }
 
-public sealed class CardDivider : UserControl
-{
-    private readonly Rectangle _line = new() { Height = 1 };
-
-    public CardDivider()
-    {
-        _line.Fill = Palette.Theme("DividerStrokeColorDefaultBrush");
-        Content = _line;
-        Inset = 14;
-        // On a sheet page (round 11) a hairline is the sheet's colour; where it starts is still its holder's to say.
-        Loaded += (_, _) =>
-        {
-            if (Sheet.IsOn(this)) _line.Fill = Sheet.HairlineBrush;
-        };
-    }
-
-    public double Inset
-    {
-        get => _line.Margin.Left;
-        set => _line.Margin = new Thickness(value, 0, 0, 0);
-    }
-}
-
 /// <summary>
 /// Children laid out left to right in rows, starting a new row where the next one doesn't fit (chips such as the
 /// vocabulary's terms). Each row's children are centred on the row; a child wider than the whole width gets that width.
@@ -3736,11 +3777,14 @@ public sealed class NoticeBar : UserControl
             _ => InfoBarSeverity.Informational,
         };
         // The severity's own icon for the usual cases; the app's for a key, a download, a retry…
+        // In ink for a notice that is news and no state (Tint.Gray): the severity's blue is no colour of the window's.
+        var inInk = _tint == Tint.Gray;
         var ownIcon = !string.IsNullOrEmpty(_glyph)
-            && _glyph != Glyphs.Warning && _glyph != Glyphs.Info && _glyph != Glyphs.ErrorBadge && _glyph != Glyphs.Completed;
+            && (inInk || _glyph != Glyphs.Warning && _glyph != Glyphs.Info && _glyph != Glyphs.ErrorBadge && _glyph != Glyphs.Completed);
         _bar.IconSource = ownIcon
             ? new FontIconSource { Glyph = Icons.Glyph(_glyph, IconSize.Medium, filled: true), FontFamily = Icons.Font, FontSize = IconSize.Medium }
             : null;
+        if (inInk && _bar.IconSource is { } icon) icon.Foreground = Sheet.PrimaryBrush;
     }
 }
 

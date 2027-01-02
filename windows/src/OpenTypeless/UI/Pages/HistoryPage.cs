@@ -96,9 +96,6 @@ public sealed class HistoryPage : PageBase
     private readonly AutoSuggestBox _search = new()
     {
         PlaceholderText = L("搜索听写内容", "Search dictations"),
-        QueryIcon = Ui.Icon(Glyphs.Search, 12),
-        Margin = new Thickness(0, 0, 0, Space.S), // on the title's edge (round 11a), as on macOS
-        CornerRadius = new CornerRadius(Sheet.ControlRadius),
     };
     /// <summary>How many dictations there are and how much room History takes ("128 dictations · 90 KB"), at the list's foot.</summary>
     private readonly TextBlock _storage = Ui.Text("…", TextRole.Detail, Sheet.SecondaryBrush);
@@ -232,15 +229,17 @@ public sealed class HistoryPage : PageBase
         var head = Head(actions: true);
         head.Margin = new Thickness(0, 0, 0, Sheet.TitleBottom);
         listPane.Children.Add(head);
-        Grid.SetRow(_search, 1);
-        listPane.Children.Add(_search);
+        var search = Sheet.SearchField(_search);
+        search.Margin = new Thickness(0, 0, 0, Space.S);
+        Grid.SetRow(search, 1);
+        listPane.Children.Add(search);
         // The filter chips under the search box (WO-99).
         Grid.SetRow(_chips, 2);
         listPane.Children.Add(_chips);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_chips, L("按类型筛选", "Filter by kind"));
         Grid.SetRow(_listHost, 3);
         listPane.Children.Add(_listHost);
-        // The entries fade out over the list's last 16 px rather than end mid-line at the foot's hairline (round 11a), over
+        // The entries fade out over the list's last 16 px rather than end mid-line at the foot (round 11a), over
         // the whole list, its fill's 12 past the column too.
         var listFade = PageFade(ListFade);
         listFade.Margin = new Thickness(-RowInset, 0, -RowInset, 0);
@@ -464,7 +463,7 @@ public sealed class HistoryPage : PageBase
                                               "Transcribe a voice memo, meeting recording or video (or drop it here)");
 
     /// <summary>
-    /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes ("128
+    /// The list's foot, 36 tall, the entries fading out over it: how many dictations there are and how much room History takes ("128
     /// dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it (no fill or border
     /// until the pointer is over it). The count and the size are the facts and always show whole (round 11a): where
     /// "Recordings: 1 month" doesn't fit beside them, the menu says "1 month" after a waveform (<see cref="FitFooter"/>,
@@ -472,7 +471,6 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private Grid Footer()
     {
-        var hairline = new Rectangle { Height = 1, Fill = Sheet.HairlineBrush, VerticalAlignment = VerticalAlignment.Top };
         _storage.VerticalAlignment = VerticalAlignment.Center;
         _storage.MaxLines = 1;
         _storage.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -495,7 +493,7 @@ public sealed class HistoryPage : PageBase
         Grid.SetColumn(retention, 1);
         row.Children.Add(retention);
         row.SizeChanged += (_, _) => FitFooter();
-        return new Grid { Height = FooterHeight, Children = { hairline, row } };
+        return new Grid { Height = FooterHeight, Children = { row } };
     }
 
     private Grid? _footerRow;
@@ -1426,16 +1424,15 @@ public sealed class HistoryPage : PageBase
             : L($"较早的版本 · {versions.Count}", $"Earlier versions · {versions.Count}");
 
     /// <summary>
-    /// The earlier versions (WO-142), a hairline between two: what made it and when, its text (folded at
+    /// The earlier versions (WO-142): what made it and when, its text (folded at
     /// <see cref="RedoVersions.FoldedLines"/> behind "Show all"), and Copy and Use this version under it. Use this version
     /// swaps it with the text the entry has, and copies it; nothing is pasted or sent.
     /// </summary>
     private StackPanel EarlierVersions(DictationRecord record, List<EarlierVersion> versions)
     {
-        var list = new StackPanel { Spacing = Space.M };
+        var list = new StackPanel { Spacing = Space.XL };
         for (var i = 0; i < versions.Count; i++)
         {
-            if (i > 0) list.Children.Add(new Rectangle { Height = 1, Fill = Sheet.HairlineBrush });
             var version = versions[i];
             var index = i;
             var heading = Ui.Text(version.At is { } at ? version.Label + " · " + Formatting.ShortStamp(at) : version.Label,
@@ -3166,7 +3163,6 @@ public sealed class HistoryPage : PageBase
             var durations = new Dictionary<string, TextBlock>();
             foreach (var path in media)
             {
-                if (list.Children.Count > 0) list.Children.Add(new CardDivider());
                 var name = Ui.Text(System.IO.Path.GetFileName(path), TextRole.Body);
                 name.TextTrimming = TextTrimming.CharacterEllipsis;
                 var length = Ui.Text("…", TextRole.Caption, Ui.Secondary);

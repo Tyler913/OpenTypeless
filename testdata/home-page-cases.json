@@ -1,47 +1,20 @@
 {
-  "about": "Home's layout (HomeLayout on both platforms). abreast: whether the band of a page so wide has its four figures in a row. saved: how wide the time saved is in such a band with so much padding, the chart beside it; 0 with the chart under it. bars: a day's bar for its words and the busiest day's, and steps: from one of 30 bars to the next, both to 0.01. growth: how much of its way to its height the bar at a place has gone so many milliseconds after the first one started. activity: how many weeks the grid shows and a day's square, to 0.01. log: the lines for dictations made so many days ago, newest first, 'day 3' the day the fourth opens. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
+  "about": "Home's layout (HomeLayout on both platforms). abreast: whether the first card of a page so wide has its two parts beside each other. activity: how many weeks the grid shows and a day's square, to 0.01. log: the lines for dictations made so many days ago, newest first, 'day 3' the day the fourth opens. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
   "abreast": [
     {"width": 890, "abreast": true},
     {"width": 720, "abreast": true},
     {"width": 719, "abreast": false},
     {"width": 596, "abreast": false}
   ],
-  "saved": [
-    {"width": 890, "inset": 20, "saved": 200.5},
-    {"width": 720, "inset": 20, "saved": 158},
-    {"width": 719, "inset": 20, "saved": 168},
-    {"width": 560, "inset": 20, "saved": 168},
-    {"width": 559, "inset": 20, "saved": 0}
-  ],
-  "bars": [
-    {"words": 1200, "busiest": 1200, "height": 88},
-    {"words": 600, "busiest": 1200, "height": 44},
-    {"words": 5, "busiest": 1200, "height": 7},
-    {"words": 0, "busiest": 1200, "height": 7},
-    {"words": 0, "busiest": 0, "height": 7}
-  ],
-  "steps": [
-    {"width": 634, "step": 21.07},
-    {"width": 596, "step": 19.76},
-    {"width": 320, "step": 10.24}
-  ],
-  "growth": [
-    {"elapsed": 0, "place": 0, "grown": 0},
-    {"elapsed": 166.5, "place": 0, "grown": 0.9375},
-    {"elapsed": 333, "place": 0, "grown": 1},
-    {"elapsed": 300, "place": 30, "grown": 0},
-    {"elapsed": 633, "place": 30, "grown": 1},
-    {"elapsed": 86400000, "place": 30, "grown": 1}
-  ],
   "activity": [
-    {"width": 285, "weeks": 16, "square": 13},
-    {"width": 680, "weeks": 41, "square": 12.88},
-    {"width": 596, "weeks": 36, "square": 12.75},
-    {"width": 320, "weeks": 19, "square": 12.32},
-    {"width": 222, "weeks": 16, "square": 9.06},
-    {"width": 0, "weeks": 16, "square": 4},
-    {"width": 799, "weeks": 49, "square": 12.71},
-    {"width": 960, "weeks": 53, "square": 13}
+    {"width": 616, "weeks": 28, "square": 17},
+    {"width": 572, "weeks": 26, "square": 16.92},
+    {"width": 326, "weeks": 15, "square": 15.87},
+    {"width": 226, "weeks": 10, "square": 15.8},
+    {"width": 1200, "weeks": 53, "square": 17},
+    {"width": 160, "weeks": 8, "square": 12.5},
+    {"width": 100, "weeks": 8, "square": 5},
+    {"width": 0, "weeks": 8, "square": 4}
   ],
   "log": [
     {"daysAgo": [0, 0, 0, 0, 0, 0], "lines": ["0", "1", "2", "3", "4"]},

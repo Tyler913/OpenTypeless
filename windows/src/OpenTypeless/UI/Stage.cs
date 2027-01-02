@@ -233,7 +233,7 @@ internal class Stage : UserControl
 
     private static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>A side's mark and name; what's said has a hairline after it (<paramref name="ruled"/>) that runs on to the caret.</summary>
+    /// <summary>A side's mark and name; what's said has a hairline after it (<paramref name="ruled"/>) that runs on to the caret beside it, and none where the sides stand one over the other.</summary>
     private static Grid Heading(TextBlock label, double height, bool ruled, params Rectangle[] bars)
     {
         var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
@@ -475,7 +475,14 @@ internal sealed class StageSides : Panel
         var y = 0.0;
         for (var i = 0; i < _places.Length; i++)
         {
-            var tall = Tall(i, width);
+            var across = width;
+            if (i == 0)
+            {
+                // What's said has no caret beside it here: its heading is as wide as its words, which leaves its line no room.
+                Children[i].Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                across = Math.Min(width, Math.Ceiling(Children[i].DesiredSize.Width));
+            }
+            var tall = Tall(i, across);
             if (tall > 0)
             {
                 // Over each part: a heading's room from the side before it, the words' from their heading or what came before
@@ -488,7 +495,7 @@ internal sealed class StageSides : Panel
                     _ => Space.M,
                 };
             }
-            _places[i] = new(0, y, width, tall);
+            _places[i] = new(0, y, across, tall);
             y += tall;
         }
         return y;

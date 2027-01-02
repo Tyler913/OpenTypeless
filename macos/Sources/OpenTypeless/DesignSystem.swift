@@ -67,9 +67,9 @@ enum Brand {
     /// Light: what `voiceFill` at 30, 50 and 75 % made on the light card. Dark: a ramp from ember (redder and darker) up
     /// toward `voiceFill`, every level at hue 30–42° and HSV saturation at least 0.85, level 1 at least 1.8:1 on the
     /// card and each level at least 1.3:1 above the one before (scripts/ci/test_design_tokens.py checks it).
-    static let heat1 = Color.dynamic(light: 0xFADEAE, dark: 0xA75C0D) // token: heat.1
-    static let heat2 = Color.dynamic(light: 0xFBCC7C, dark: 0xC07613) // token: heat.2
-    static let heat3 = Color.dynamic(light: 0xFEB63E, dark: 0xDB931A) // token: heat.3
+    static let heat1 = Color.dynamic(light: 0xFADEAE, dark: 0x6C440F) // token: heat.1
+    static let heat2 = Color.dynamic(light: 0xFBCC7C, dark: 0x976314) // token: heat.2
+    static let heat3 = Color.dynamic(light: 0xFEB63E, dark: 0xC6871A) // token: heat.3
     /// Crimson: "text lands here", the processing ring, the Home hero rule.
     static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
     /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.
@@ -77,9 +77,8 @@ enum Brand {
     /// A warning's dot and its sign (4.10): the text's dark gold is a brown speck at 6 pt. Never a text colour.
     static let warningFill = Color.dynamic(light: 0xEBA500, dark: 0xFFD60A) // token: warningFill
     /// The soft selection: the selected sidebar row and search result, and the row a search or a Fix lands on. Ink at 8 %
-    /// in Light mode; white at 16 % in Dark mode (on the dark sidebar, #141414, white at 10 % came to only #2C2C2C, a step
-    /// the eye barely finds; 16 % gives about #3A3A3A).
-    static let selection = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.16) // token: selection.soft
+    /// in Light mode; white at 10 % in Dark mode, where the chosen place's filled icon and ink words say it too.
+    static let selection = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.10) // token: selection.soft
     /// The neutral tile under a settings row's icon (`RowIcon`, WO-32): ink at 7 % in Light mode, white at 10 % in Dark,
     /// a step off the card so the icon has a place of its own without colour (colour still means state).
     static let tile = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.07, darkOpacity: 0.10) // token: tile
@@ -162,8 +161,8 @@ enum Surface {
 
 /// The quiet sheet (round 11, docs/evolution/research/design-direction-round11.md §3): the colours of every settings page
 /// (General, Shortcut, Vocabulary & Style, Apps, Providers, Models). A flat page with no cards: a plain title, quiet
-/// section labels, rows between hairlines, a control at each row's end. Home, the sidebar, the capsule and the onboarding
-/// keep their own colours. The shared building blocks (`CardSection`, `CardRow`, `CardDivider`, `Card`, `Banner`, the
+/// section labels, rows with no line between them, a control at each row's end. Home, the sidebar, the capsule and the onboarding
+/// keep their own colours. The shared building blocks (`CardSection`, `CardRow`, `Card`, `Banner`, the
 /// switch and `SheetButtonStyle`) take these whenever they are on a sheet (`\.settingsCards`, set by `PageScaffold`).
 enum Sheet {
     /// The page behind the sections.
@@ -189,7 +188,7 @@ enum Sheet {
     /// `.tertiary` is for glyphs, separators and placeholders only.
     static let secondary = Color.dynamic(light: 0x626267, dark: 0xA9A9AE) // token: sheet.secondary
     /// What an empty field says: as `secondary`, a step quieter on the fields' deep grey in Dark, so it doesn't read as typed.
-    static let prompt = Color.dynamic(light: 0x626267, dark: 0x96969C) // token: sheet.prompt
+    static let prompt = Color.dynamic(light: 0x626267, dark: 0x9A9AA0) // token: sheet.prompt
     /// The fill of what is pressed: a pop-up and a button (no border). What is typed in has an edge instead (`field`).
     static let controlFill = Color.dynamic(light: 0xF0F0F3, dark: 0x2D2D31) // token: sheet.controlFill
     static let controlFillHover = Color.dynamic(light: 0xE6E6EA, dark: 0x38383D) // token: sheet.controlFillHover
@@ -197,17 +196,21 @@ enum Sheet {
     /// field never reads as a grey slab or as a button.
     static let field = Color.dynamic(light: 0xFFFFFF, dark: 0x19191B) // token: sheet.field
     static let fieldBorder = Color.dynamic(light: 0xDADADF, dark: 0x3A3A3F) // token: sheet.fieldBorder
+    /// A search field's ground, and no edge: a tint of whatever it stands on, so the sidebar's, a list's and a panel's are one
+    /// field.
+    static let search = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.06) // token: sheet.search
     /// A row of segments: the track, and the chosen one raised on it (`SegmentThumb`). The track is also the
     /// ground of a list's chosen row, History's and Modes'.
     static let track = Color.dynamic(light: 0xEAEAEE, dark: 0x2A2A2E) // token: sheet.track
     static let thumb = Color.dynamic(light: 0xFFFFFF, dark: 0x48484E) // token: sheet.thumb
-    /// An "on" switch's track and the selection: a calm green.
-    static let accent = Color.dynamic(light: 0x3E9B6E, dark: 0x5FB38A) // token: sheet.accent
+    /// What's on: a switch's track, a finished check, Undo. Ink, as the button that leads on and the chosen place: the window
+    /// has no colour of its own but the voice's amber and the caret's crimson (docs/DESIGN-LANGUAGE.md).
+    static let accent = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: sheet.accent
     /// An "on" switch's knob, and text on an `accent` fill.
-    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xF2F2F2) // token: sheet.onAccent
+    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x1C1C1E) // token: sheet.onAccent
     /// An "off" switch: a neutral track and knob.
-    static let switchOff = Color.dynamic(light: 0xD9D9DE, dark: 0x3B3B40) // token: sheet.switchOff
-    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9B9BA0) // token: sheet.switchOffKnob
+    static let switchOff = Color.dynamic(light: 0xD4D4DA, dark: 0x46464C) // token: sheet.switchOff
+    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0xD0D0D5) // token: sheet.switchOffKnob
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
     static let columnMax: CGFloat = 960 // metric: sheet.columnMax
@@ -233,14 +236,17 @@ enum Sheet {
     static let foldIndent: CGFloat = 16 // metric: sheet.foldIndent
     /// A pop-up's, a button's and a field's height and corners.
     static let controlHeight: CGFloat = 28 // metric: sheet.controlHeight
-    static let controlRadius: CGFloat = 7 // metric: sheet.controlRadius
+    static let controlRadius: CGFloat = 8 // metric: sheet.controlRadius
+    /// A search field's height, and a place's row's in the sidebar; where its text starts, which is where a place's name does.
+    static let searchHeight: CGFloat = 32 // metric: sheet.searchHeight
+    static let searchText: CGFloat = 36 // metric: sheet.searchText
     /// Between two controls at a row's end.
     static let controlGap: CGFloat = 10 // metric: sheet.controlGap
     /// The switch: 28 × 16, a 12 pt knob 2 in from the track's edge.
     static let switchWidth: CGFloat = 36 // metric: sheet.switchWidth
     static let switchHeight: CGFloat = 20 // metric: sheet.switchHeight
     static let switchKnob: CGFloat = 16 // metric: sheet.switchKnob
-    /// A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).
+    /// A section's panel (3.0): its corners, and how far its rows are set in from its edges.
     static let panelRadius: CGFloat = 12 // metric: sheet.panelRadius
     static let panelInset: CGFloat = 20 // metric: sheet.panelInset
 }
@@ -293,7 +299,7 @@ enum TextStyle {
     case reading
     /// 17 pt with 8 pt between lines: what you get, on the stage (4.0, `Stage`), the largest running text in the app.
     case stage
-    /// 28 pt semibold, tight: a settings page's plain title on its sheet (3.0; Windows 28 px Semibold).
+    /// 22 pt semibold, tight: a page's title, on the line the sidebar's search stands on. As Windows.
     case pageTitle
     /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
     /// settings reads without leaning in.
@@ -315,7 +321,7 @@ enum TextStyle {
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
         case .stage: return 17 // metric: text.stage
-        case .pageTitle: return 28 // metric: text.pageTitle
+        case .pageTitle: return 22 // metric: text.pageTitle
         case .rowTitle: return 14 // metric: text.rowTitle
         case .sectionLabel: return 14 // metric: text.sectionLabel
         case .detail: return 12 // metric: text.detail
@@ -366,7 +372,7 @@ private struct TextStyleModifier: ViewModifier {
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
         case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
         // −0.015 em.
-        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.42)
+        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.33)
         default: content.font(style.font(numeric: numeric))
         }
     }
@@ -461,7 +467,7 @@ enum Theme {
     static let cardBorder = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.06, darkOpacity: 0.08)
 }
 
-/// A settings row's measures (WO-32; round 9 took the tile away), shared by `CardRow`, `CardDivider` and the rows pages
+/// A settings row's measures (WO-32; round 9 took the tile away), shared by `CardRow` and the rows pages
 /// draw themselves. Windows' `CardRow` has the same glyph frame, a 16 inset and a 12 gap (its grid), and 48 for one line.
 enum RowMetrics {
     /// How far a card's row is set in from the card's edges.
@@ -483,64 +489,96 @@ enum RowMetrics {
     static let sheetVerticalPadding: CGFloat = 8 // metric: row.sheetVerticalPadding
 }
 
-/// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same
-/// geometry and colours as the app icon (`scripts/make_icon.py` draws that), in tile units (0…1, y down).
+/// The app's mark in one colour: three voice bars running into a text cursor, so what you say becomes text at your
+/// cursor. Two drawings of it. The glyph is the bars and the cursor alone (`VoiceBars`, and the menu-bar icon while it
+/// works), in units of its frame (0…1, y down), the same numbers as Windows' `Logo`. The one-colour icon is the artwork's
+/// own (`docs/brand/mark-mono.svg`), for the menu bar at rest. The coloured icon is never drawn here: it is a picture
+/// (`AppMark`).
 enum Logo {
-    /// Centre x and height of each voice bar; the bars and the caret are all `stroke` wide and centred on y = 0.5.
-    static let bars: [(x: CGFloat, height: CGFloat)] = [(0.245, 0.26), (0.395, 0.50), (0.545, 0.34)]
-    static let caret: (x: CGFloat, height: CGFloat) = (0.725, 0.62)
+    /// Centre x and height of each voice bar; the bars and the cursor's stem are all `stroke` wide and centred on y = 0.5.
+    static let bars: [(x: CGFloat, height: CGFloat)] = [(0.22, 0.26), (0.37, 0.50), (0.52, 0.34)]
+    /// The text cursor: a stem with a round-ended arm across its top and its bottom.
+    static let caret: (x: CGFloat, height: CGFloat, arm: CGFloat, armHeight: CGFloat) = (0.71, 0.62, 0.25, 0.09)
     static let stroke: CGFloat = 0.104
 
-    /// Two colours, one per part: amber for the voice, crimson for the caret.
-    static let voiceColor = rgb(0xFFA000)
-    static let caretColor = rgb(0xE8173F)
-    static let tile = LinearGradient(colors: [rgb(0x2E2D31), rgb(0x161618)], startPoint: .top, endPoint: .bottom)
-    /// The white hairline inside the tile's edge, lit from above.
-    static let edge = LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom)
-
-    private static func rgb(_ hex: Int) -> Color {
-        Color(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
-    }
-
-    /// The bars (or the caret) laid out in `rect`, the tile's frame.
-    static func capsules(_ items: [(x: CGFloat, height: CGFloat)], in rect: CGRect) -> [CGRect] {
-        items.map { item in
-            CGRect(x: rect.minX + (item.x - stroke / 2) * rect.width, y: rect.minY + (0.5 - item.height / 2) * rect.height,
-                   width: stroke * rect.width, height: item.height * rect.height)
+    /// The glyph's bars in `rect`, its frame.
+    static func barsPath(_ items: [(x: CGFloat, height: CGFloat)], in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        for item in items {
+            let bar = CGRect(x: rect.minX + (item.x - stroke / 2) * rect.width,
+                             y: rect.minY + (0.5 - item.height / 2) * rect.height,
+                             width: stroke * rect.width, height: item.height * rect.height)
+            path.addRoundedRect(in: bar, cornerWidth: bar.width / 2, cornerHeight: bar.width / 2)
         }
+        return path
     }
 
-    /// The menu-bar icon, a template image: the voice bars at half strength and the caret solid; while recording, the
-    /// whole mark is cut out of a filled disc. `UISnapshots` calls this one; the status item goes by `menuBarImage(state:)`.
+    /// The glyph's cursor in `rect`, one outline, so it can be cut out of a shape as it is.
+    static func caretPath(in rect: CGRect) -> CGPath {
+        cursor(centre: rect.minX + caret.x * rect.width, top: rect.minY + (0.5 - caret.height / 2) * rect.height,
+               bottom: rect.minY + (0.5 + caret.height / 2) * rect.height, stem: stroke * rect.width,
+               arm: caret.arm * rect.width, armHeight: caret.armHeight * rect.height, fillet: 0)
+    }
+
+    /// A text cursor: the stem, an arm with round ends across each of its ends, and a fillet where they meet.
+    private static func cursor(centre x: CGFloat, top: CGFloat, bottom: CGFloat, stem: CGFloat, arm: CGFloat, armHeight: CGFloat,
+                               fillet: CGFloat) -> CGPath {
+        let end = armHeight / 2
+        let (left, right) = (x - arm / 2, x + arm / 2)
+        let (stemLeft, stemRight) = (x - stem / 2, x + stem / 2)
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: left + end, y: top))
+        path.addLine(to: CGPoint(x: right - end, y: top))
+        path.addArc(center: CGPoint(x: right - end, y: top + end), radius: end, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+        path.addArc(tangent1End: CGPoint(x: stemRight, y: top + armHeight), tangent2End: CGPoint(x: stemRight, y: bottom), radius: fillet)
+        path.addArc(tangent1End: CGPoint(x: stemRight, y: bottom - armHeight), tangent2End: CGPoint(x: right, y: bottom - armHeight), radius: fillet)
+        path.addArc(center: CGPoint(x: right - end, y: bottom - end), radius: end, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+        path.addLine(to: CGPoint(x: left + end, y: bottom))
+        path.addArc(center: CGPoint(x: left + end, y: bottom - end), radius: end, startAngle: .pi / 2, endAngle: .pi * 1.5, clockwise: false)
+        path.addArc(tangent1End: CGPoint(x: stemLeft, y: bottom - armHeight), tangent2End: CGPoint(x: stemLeft, y: top), radius: fillet)
+        path.addArc(tangent1End: CGPoint(x: stemLeft, y: top + armHeight), tangent2End: CGPoint(x: left, y: top + armHeight), radius: fillet)
+        path.addArc(center: CGPoint(x: left + end, y: top + end), radius: end, startAngle: .pi / 2, endAngle: .pi * 1.5, clockwise: false)
+        path.closeSubpath()
+        return path
+    }
+
+    /// `UISnapshots` calls this one; the status item goes by `menuBarImage(state:)`.
     static func menuBarImage(recording: Bool) -> NSImage {
         menuBarImage(state: recording ? .recording : .idle)
     }
 
-    /// The status item's three looks, all drawn from the mark (the Windows tray draws the same three, `TrayGlyphs`):
-    /// at rest the mark; recording, the mark cut out of a filled disc; processing, the mark a little smaller inside a
-    /// thin ring.
+    /// The status item's three looks, template images the menu bar tints (the Windows tray draws the same three,
+    /// `TrayGlyphs`). What you speak into changes shape round the same bars and cursor: at rest the icon's key, at half
+    /// strength with the bars cut out of it; recording, a filled disc with the glyph cut out; processing, a ring round
+    /// the glyph.
     static func menuBarImage(state: SessionController.State) -> NSImage {
         let image = NSImage(size: NSSize(width: menuBarSide, height: menuBarSide), flipped: true) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
             switch state {
             case .recording:
-                let path = NSBezierPath(ovalIn: rect.insetBy(dx: 0.5, dy: 0.5))
-                for r in Logo.capsules(Logo.bars + [Logo.caret], in: Logo.frame(centredIn: rect, caretHeight: 9.5)) {
-                    path.appendRoundedRect(r, xRadius: r.width / 2, yRadius: r.width / 2)
-                }
-                path.windingRule = .evenOdd // the capsules don't overlap, so each one is a hole
-                NSColor.black.setFill()
-                path.fill()
+                let frame = Logo.frame(centredIn: rect, caretHeight: 0.54 * rect.height)
+                let path = CGMutablePath()
+                path.addEllipse(in: rect.insetBy(dx: 0.5, dy: 0.5))
+                path.addPath(Logo.barsPath(Logo.bars, in: frame))
+                path.addPath(Logo.caretPath(in: frame))
+                context.addPath(path)
+                context.setFillColor(.black)
+                context.fillPath(using: .evenOdd) // the glyph's strokes don't overlap, so each one is a hole
             case .processing:
-                // The Windows tray's geometry, in fractions of the icon: a ring of radius 0.41 and 0.11 wide, round the
-                // mark with its caret 0.56 of the icon tall.
-                let radius = processingRing.radius * rect.width
-                let ring = NSBezierPath(ovalIn: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: radius * 2, height: radius * 2))
-                ring.lineWidth = processingRing.width * rect.width
-                NSColor.black.setStroke()
-                ring.stroke()
-                drawMark(in: Logo.frame(centredIn: rect, caretHeight: processingRing.caretHeight * rect.height))
+                // A ring of radius 0.41 of the icon and 0.11 wide, round the glyph with its cursor 0.46 tall.
+                let radius = 0.41 * rect.width
+                context.setLineWidth(0.11 * rect.width)
+                context.setStrokeColor(.black)
+                context.strokeEllipse(in: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: radius * 2, height: radius * 2))
+                let frame = Logo.frame(centredIn: rect, caretHeight: 0.46 * rect.height)
+                context.addPath(Logo.barsPath(Logo.bars, in: frame))
+                context.setFillColor(CGColor(gray: 0, alpha: 0.5))
+                context.fillPath()
+                context.addPath(Logo.caretPath(in: frame))
+                context.setFillColor(.black)
+                context.fillPath()
             case .idle:
-                drawMark(in: Logo.frame(centredIn: rect, caretHeight: 13.5))
+                drawMono(in: rect, height: 16, context: context)
             }
             return true
         }
@@ -551,63 +589,85 @@ enum Logo {
 
     /// The status item's side, in points.
     private static let menuBarSide: CGFloat = 18
-    /// The processing icon's ring and mark, as fractions of the icon's side (Windows: `TrayGlyphs.Ink`).
-    private static let processingRing: (radius: CGFloat, width: CGFloat, caretHeight: CGFloat) = (0.41, 0.11, 0.56)
 
-    /// The mark as the menu bar draws it, in a template's black: the voice bars at half strength, the caret solid.
-    private static func drawMark(in tile: CGRect) {
-        let layers: [(items: [(x: CGFloat, height: CGFloat)], alpha: CGFloat)] = [(Logo.bars, 0.5), ([Logo.caret], 1)]
-        for layer in layers {
-            NSColor.black.withAlphaComponent(layer.alpha).setFill()
-            for r in Logo.capsules(layer.items, in: tile) {
-                NSBezierPath(roundedRect: r, xRadius: r.width / 2, yRadius: r.width / 2).fill()
-            }
-        }
+    /// The one-colour icon, `height` tall and centred in `rect`, in the artwork's own units (`docs/brand/mark-mono.svg`):
+    /// the key at half strength with the bars cut out, and the cursor solid in front of it.
+    private static func drawMono(in rect: CGRect, height: CGFloat, context: CGContext) {
+        let key = CGRect(x: 166, y: 286, width: 684, height: 452)
+        let bars = [CGRect(x: 251, y: 442, width: 66, height: 140), CGRect(x: 353, y: 377, width: 66, height: 270),
+                    CGRect(x: 455, y: 420, width: 66, height: 184)]
+        let (top, bottom): (CGFloat, CGFloat) = (138, 886)
+        let scale = height / (bottom - top)
+        context.saveGState()
+        context.translateBy(x: rect.midX, y: rect.midY)
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: -key.midX, y: -key.midY)
+        let shape = CGMutablePath()
+        shape.addPath(RoundedRectangle(cornerRadius: 120, style: .continuous).path(in: key).cgPath)
+        for bar in bars { shape.addRoundedRect(in: bar, cornerWidth: 33, cornerHeight: 33) }
+        context.addPath(shape)
+        context.setFillColor(CGColor(gray: 0, alpha: 0.5))
+        context.fillPath(using: .evenOdd)
+        context.addPath(cursor(centre: 642, top: top, bottom: bottom, stem: 88, arm: 236, armHeight: 70, fillet: 34))
+        context.setFillColor(.black)
+        context.fillPath()
+        context.restoreGState()
     }
 
-    /// The tile frame that centres the mark in `rect` with the caret `caretHeight` points tall.
+    /// The frame that centres the glyph in `rect` with its cursor `caretHeight` points tall.
     private static func frame(centredIn rect: CGRect, caretHeight: CGFloat) -> CGRect {
         let side = caretHeight / caret.height
-        let markCentre = (bars[0].x - stroke / 2 + caret.x + stroke / 2) / 2
-        return CGRect(x: rect.midX - markCentre * side, y: rect.midY - side / 2, width: side, height: side)
+        let centre = (bars[0].x - stroke / 2 + caret.x + caret.arm / 2) / 2
+        return CGRect(x: rect.midX - centre * side, y: rect.midY - side / 2, width: side, height: side)
     }
 }
 
-/// One stroke of the mark (a voice bar or the caret) drawn across the tile's frame.
-struct LogoStroke: Shape {
+/// One voice bar of the glyph, drawn across its frame.
+struct LogoBar: Shape {
     let item: (x: CGFloat, height: CGFloat)
 
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        for r in Logo.capsules([item], in: rect) {
-            path.addRoundedRect(in: r, cornerSize: CGSize(width: r.width / 2, height: r.width / 2), style: .circular)
-        }
-        return path
-    }
+    func path(in rect: CGRect) -> Path { Path(Logo.barsPath([item], in: rect)) }
 }
 
-/// The app's tile: the mark on a charcoal tile, the same artwork as the macOS app icon.
-struct AppTile: View {
+/// The glyph's text cursor, drawn across its frame.
+struct LogoCaret: Shape {
+    func path(in rect: CGRect) -> Path { Path(Logo.caretPath(in: rect)) }
+}
+
+/// The app's icon without a plate, beside the app's name: the artwork's own drawings for this size (`Resources/Mark`,
+/// which `scripts/app_marks.py` takes out of the icon), as Windows' `AppMark` shows them.
+struct AppMark: View {
     var size: CGFloat = 32
 
     var body: some View {
-        let tile = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-        ZStack {
-            tile.fill(Logo.tile)
-            tile.strokeBorder(Logo.edge, lineWidth: max(0.5, size * 0.006))
-            ForEach(Logo.bars.indices, id: \.self) { i in
-                LogoStroke(item: Logo.bars[i]).fill(Logo.voiceColor)
+        Group {
+            if let image = Self.image {
+                Image(nsImage: image).resizable().interpolation(.high)
+            } else {
+                Color.clear
             }
-            LogoStroke(item: Logo.caret).fill(Logo.caretColor)
         }
         .frame(width: size, height: size)
-        .shadow(color: .black.opacity(0.18), radius: size * 0.1, y: size * 0.04)
+        .accessibilityHidden(true)
     }
+
+    /// One picture with a drawing for a plain screen and one for Retina; AppKit takes the one that fits.
+    private static let image: NSImage? = {
+        let side: CGFloat = 32
+        let image = NSImage(size: NSSize(width: side, height: side))
+        for pixels in [32, 64] {
+            guard let url = Bundle.main.url(forResource: "\(pixels)", withExtension: "png", subdirectory: "Mark"),
+                  let drawing = NSImageRep(contentsOf: url) else { continue }
+            drawing.size = image.size
+            image.addRepresentation(drawing)
+        }
+        return image.representations.isEmpty ? nil : image
+    }()
 }
 
-/// The brand mark on its own, without the tile: the three voice bars and the caret, in `size × size`. For empty states,
+/// The brand's glyph: the three voice bars and the text cursor, in `size × size`. For empty states,
 /// the menu-bar panel's status and the onboarding's finale. `animated` plays it once as it appears: the bars rise one
-/// after another, then the caret blinks once. With Reduce Motion it is drawn finished at once.
+/// after another, then the cursor blinks once. With Reduce Motion it is drawn finished at once.
 struct VoiceBars: View {
     var size: CGFloat
     var barColor: Color = Brand.ink
@@ -621,11 +681,11 @@ struct VoiceBars: View {
     var body: some View {
         ZStack {
             ForEach(Logo.bars.indices, id: \.self) { i in
-                LogoStroke(item: Logo.bars[i])
+                LogoBar(item: Logo.bars[i])
                     .fill(barColor)
                     .scaleEffect(x: 1, y: !animated || played || risen[i] ? 1 : 0.3, anchor: .center)
             }
-            LogoStroke(item: Logo.caret)
+            LogoCaret()
                 .fill(caretColor)
                 .opacity(caretDimmed ? 0.15 : 1)
         }
@@ -687,7 +747,7 @@ struct RowIcon: View {
 extension EnvironmentValues {
     /// True on a settings page's quiet sheet (round 11; `PageScaffold` sets it on General, Shortcut, Vocabulary & Style,
     /// Apps, Providers and Models): the building blocks then draw the sheet's look (`Sheet`): a section is a label over
-    /// its rows with no card, a row has no icon and a hairline on its top, a `Card` is flat, a `Banner` is a tinted
+    /// its rows with no card, a row has no icon, a `Card` is flat, a `Banner` is a tinted
     /// outline, the switch is the sheet's. Elsewhere (Home, History, the panel, the onboarding) they keep their cards.
     var settingsCards: Bool {
         get { self[SettingsCardsKey.self] }
@@ -760,7 +820,7 @@ struct Card<Content: View>: View {
 
     var body: some View {
         if onSheet {
-            // On a sheet (round 11) a card is flat: its rows stand on the page between their hairlines.
+            // On a sheet (round 11) a card is flat: its rows stand on the page.
             VStack(alignment: .leading, spacing: 0) { content }
         } else {
             VStack(alignment: .leading, spacing: 0) { content }
@@ -866,8 +926,7 @@ struct SectionTitle: View {
 }
 
 /// The heading of a part that stands open on the page, with no panel: `title` in `title3` and ink at the page's edge, and
-/// under it a rule the whole width (`Sheet.rule`), `Sheet.labelGap` above and below it, so what follows needs no gap of its
-/// own. At the line's end, on the title's baseline, what `trailing` says: with an `action`, the way to all of it ("History"
+/// `gap` over what follows, which needs no gap of its own. At the line's end, on the title's baseline, what `trailing` says: with an `action`, the way to all of it ("History"
 /// with the chevron drawn here); with none, a quiet fact. Between two parts stand `Sheet.partGap`. What's operated stands in
 /// a `CardSection`. Windows: `PartHeading`.
 struct PartHeading: View {
@@ -875,25 +934,21 @@ struct PartHeading: View {
     var trailing: String? = nil
     var action: (() -> Void)? = nil
 
+    /// Between the title and what it's over.
+    private static let gap: CGFloat = Space.m
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.l) {
-                Text(title)
-                    .textStyle(.title3)
-                    .foregroundStyle(Sheet.primary)
-                    .lineLimit(1)
-                    .fitProbe(title, .title3)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                end
-            }
-            Rectangle()
-                .fill(Sheet.rule)
-                .frame(height: 1)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Sheet.labelGap)
-                .accessibilityHidden(true)
+        HStack(alignment: .firstTextBaseline, spacing: Space.l) {
+            Text(title)
+                .textStyle(.title3)
+                .foregroundStyle(Sheet.primary)
+                .lineLimit(1)
+                .fitProbe(title, .title3)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            end
         }
+        .padding(.bottom, Self.gap)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -944,8 +999,7 @@ struct CardSection<Content: View>: View {
     var body: some View {
         if onSheet {
             // The label on the panel's edge (4.0), 8 over a rounded panel (`CardSurface`) whose rows
-            // stand `Sheet.panelInset` in from its sides, a hairline between two of them (`CardDivider`), none above the
-            // first or under the last. A footer under the panel, on the label's edge.
+            // stand `Sheet.panelInset` in from its sides, one under the other with no line between. A footer under the panel, on the label's edge.
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Space.l) {
                     heading
@@ -959,7 +1013,8 @@ struct CardSection<Content: View>: View {
                 lead
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.horizontal, Sheet.panelInset)
-                    .padding(.vertical, Space.xs)
+                    // With no line between the rows, a step more room round them than between them.
+                    .padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, maxHeight: fills ? CGFloat.infinity : nil, alignment: .topLeading)
                     .background { CardSurface() }
                 if let footer {
@@ -1037,8 +1092,7 @@ struct CardRow<Trailing: View>: View {
 
     /// On a sheet (round 11): no icon (`icon` stays in the API, for search and accessibility, but isn't drawn), the title
     /// in `body`, an optional short description of up to two lines in `detail` (whole in a tooltip), the "?" with the full
-    /// help beside the title, and the control at the end. No inset and no fill; the hairline above is the section's or a
-    /// `CardDivider`'s. At least 36 tall.
+    /// help beside the title, and the control at the end. No inset and no fill. At least 36 tall.
     private var sheetTitle: some View {
         HStack(spacing: 5) {
             Text(title)
@@ -1622,7 +1676,7 @@ private struct InkSwitch: View {
             withAnimation(Motion.reduced ? nil : Motion.quick) { configuration.isOn.toggle() }
         } label: {
             ZStack(alignment: on ? .trailing : .leading) {
-                // On a sheet: a calm green track with a light knob when on, a neutral track and knob when off, flat.
+                // On a sheet: an ink track with a light knob when on, a neutral track and knob when off, flat.
                 Capsule().fill(onSheet ? (on ? Sheet.accent : Sheet.switchOff) : (on ? Brand.switchOn : Brand.switchOff))
                 Circle()
                     .fill(onSheet ? (on ? Sheet.onAccent : Sheet.switchOffKnob) : (on ? Brand.onInk : Brand.switchOffKnob))
@@ -1637,26 +1691,6 @@ private struct InkSwitch: View {
         .opacity(isEnabled ? 1 : 0.4)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
-        }
-    }
-}
-
-/// A hairline between a card's rows. On a sheet (`settingsCards`) it runs across the rows' whole width; elsewhere it
-/// starts at `inset`, by default the rows' inset (14).
-struct CardDivider: View {
-    var inset: CGFloat? = nil
-    @Environment(\.settingsCards) private var onSheet
-
-    var body: some View {
-        if onSheet {
-            // On a sheet (round 11) the hairline on top of the next row: across the rows' whole width (a fold's rows are
-            // set in by their container, so theirs starts at the fold's indent). `inset` is for the cards elsewhere.
-            SheetHairline()
-        } else {
-            Rectangle()
-                .fill(Theme.hairline)
-                .frame(height: 1)
-                .padding(.leading, inset ?? RowMetrics.inset)
         }
     }
 }
@@ -1888,7 +1922,8 @@ struct InkButtonStyle: ButtonStyle {
 
 // MARK: - The quiet sheet (round 11)
 
-/// The sheet's 1 px line (`sheet.hairline`): under a section's label and on top of every row after the first.
+/// The sheet's 1 pt line (`sheet.hairline`), for an edge something scrolls under and the stage's flow; never between rows
+/// (docs/DESIGN-LANGUAGE.md).
 struct SheetHairline: View {
     var body: some View {
         Rectangle()
@@ -1899,7 +1934,7 @@ struct SheetHairline: View {
     }
 }
 
-/// A button on a sheet (round 11 §2): 26 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
+/// A button on a sheet (round 11 §2): 28 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
 /// pointer), no border, 13 pt text. `popUp` is a menu's look: the value in a softer colour and a small chevron after it.
 /// `prominent` fills it with ink, for the one action that must stand out (Restart to update). `PageScaffold` sets
 /// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.
@@ -2128,16 +2163,35 @@ struct SheetNumberField: View {
                 .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .accessibilityHidden(true)
-            Stepper(title, value: clamped, in: range, step: step)
-                .labelsHidden()
-                .controlSize(.mini)
+            VStack(spacing: 0) {
+                arrow("chevron.up", by: step)
+                arrow("chevron.down", by: -step)
+            }
+            .accessibilityRepresentation { Stepper(title, value: clamped, in: range, step: step) }
         }
         .padding(.leading, 10)
         .padding(.trailing, Space.xs)
         .frame(height: Sheet.controlHeight)
-        .sheetFieldGround()
+        // The body of the pop-up over it: its number is changed as often with the arrows as it's typed.
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         .fixedSize()
         .accessibilityElement(children: .contain)
+    }
+
+    /// Up or down, held for more: the pop-up's chevron, half the field tall. The system's stepper is a second body inside
+    /// this one.
+    private func arrow(_ symbol: String, by change: Int) -> some View {
+        Button { clamped.wrappedValue = value + change } label: {
+            Image(systemName: symbol)
+                .font(.icon(IconSize.small, weight: .semibold))
+                .imageScale(.small)
+                .foregroundStyle(Sheet.secondary)
+                .frame(width: IconSize.medium, height: Sheet.controlHeight / 2)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+        .focusable(false)
     }
 }
 
@@ -2374,15 +2428,14 @@ enum BoundedListMetrics {
     static let measured = 16
 }
 
-/// A section's list of rows that never grows without bound (WO-51). Up to `maxHeight` it is the rows, a hairline between
-/// them, as the section's other rows are; past it, it scrolls inside the panel (the scroller at the panel's edge), with a
+/// A section's list of rows that never grows without bound (WO-51). Up to `maxHeight` it is the rows,
+/// as the section's other rows are; past it, it scrolls inside the panel (the scroller at the panel's edge), with a
 /// fade over the edge that has more rows past it. From `BoundedListMetrics.searchFrom` rows it has a search field over
 /// it (`searchKey` gives an item's text, `ListFilter` keeps the rows it finds), unless the page filters it from a field
-/// of its own (`query`, the vocabulary's add field). `divided`: rows stand above it in the section, so a hairline goes on
-/// top of its first row (or its field). `reveal`: an item brought into view inside the list, the least scroll that shows
+/// of its own (`query`, the vocabulary's add field). `reveal`: an item brought into view inside the list, the least scroll that shows
 /// it, when it changes (a row just opened or added). Past `BoundedListMetrics.lazyFrom` rows, a row is made as it comes near
 /// what can be seen (WO-190). Rows that open in place stay in the list; give such a list `BoundedListMetrics.tallMaxHeight`.
-/// `rowHeight`: every row is this tall, the hairline over it included (4.0, the vocabulary's words), so nothing is measured
+/// `rowHeight`: every row is this tall (4.0, the vocabulary's words), so nothing is measured
 /// and a keystroke lays out only the rows it brings.
 struct BoundedList<Item: Identifiable, Row: View>: View {
     let items: [Item]
@@ -2391,7 +2444,6 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     /// The page's own field's text, filtering the list in place of a field of the list's own.
     var query: String? = nil
     var maxHeight: CGFloat = BoundedListMetrics.maxHeight
-    var divided = false
     var reveal: Item.ID? = nil
     /// How many rows there are without the page's own filter, for a page that passes the ones it leaves; nil: `items`' count.
     var held: Int? = nil
@@ -2402,7 +2454,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     /// The rows' height as last measured; until then, a sheet row's each.
     @State private var contentHeight: CGFloat?
     @State private var edges = ScrollEdges()
-    /// Each row's height with its hairline, as last measured: where the list ends cuts one visibly (`ListCut`).
+    /// Each row's height as last measured: where the list ends cuts one visibly (`ListCut`).
     @State private var rowHeights: [Item.ID: CGFloat] = [:]
     /// Every made row's height, for one that moves up among a long list's first (a word just starred, WO-200): the list's
     /// end is right at once. Not in the view's state, so scrolling draws nothing again.
@@ -2462,7 +2514,6 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                                          maxHeight: Double(maxHeight)))
         VStack(alignment: .leading, spacing: 0) {
             if searches {
-                if divided { CardDivider() }
                 SheetSearchField(prompt: searchPrompt, text: $ownQuery)
                     .padding(.vertical, RowMetrics.sheetVerticalPadding)
             }
@@ -2472,7 +2523,6 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                         RowStack(isLong: isLong) {
                             if let rowHeight { evenRows(shown, rowHeight) } else { measuredRows(shown, isLong: isLong) }
                             if shown.isEmpty, query == nil {
-                                if divided || searches { CardDivider() }
                                 Text(L("没有匹配“\(ownQuery)”的项", "Nothing matches “\(ownQuery)”"))
                                     .textStyle(.detail)
                                     .foregroundStyle(Sheet.secondary)
@@ -2515,11 +2565,10 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// The rows of a list that doesn't measure them, a hairline over each.
+    /// The rows of a list that doesn't measure them.
     private func evenRows(_ shown: [Item], _ height: CGFloat) -> some View {
         ForEach(shown) { item in
             VStack(alignment: .leading, spacing: 0) {
-                CardDivider()
                 row(item).frame(maxHeight: .infinity)
             }
             .frame(height: height)
@@ -2530,7 +2579,6 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
         ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
             let taken = height(of: item.id, isLong: isLong)
             VStack(alignment: .leading, spacing: 0) {
-                if index > 0 || divided || searches { CardDivider() }
                 row(item)
             }
             .id(item.id)
@@ -2641,20 +2689,60 @@ extension View {
     }
 }
 
-/// A list's search field on a sheet (WO-51): a magnifier and the text on the field's ground, the control's height and
-/// corners, an ink edge while it has the focus (as the vocabulary's add field), a ✕ that clears it, and Esc clears it.
+/// Every search field in the app (the sidebar's, History's, a list's): the magnifier at the left where what follows has its
+/// icons, the words where it has its names, a tint of the ground (`Sheet.search`) and no edge but while it's typed in. `shortcut`
+/// stands at its end while it's empty, a ✕ that clears it while it isn't. Windows: `Sheet.SearchField`.
+struct SearchField<Input: View>: View {
+    let isEmpty: Bool
+    let focused: Bool
+    var shortcut: String? = nil
+    let clear: () -> Void
+    @ViewBuilder let input: Input
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+        HStack(spacing: Sheet.searchText - Space.m - IconSize.medium) {
+            Image(systemName: "magnifyingglass")
+                .font(.icon(IconSize.regular, weight: .medium))
+                .foregroundStyle(Sheet.secondary)
+                .frame(width: IconSize.medium)
+                .accessibilityHidden(true)
+            input.frame(maxWidth: .infinity, alignment: .leading)
+            if !isEmpty {
+                Button(action: clear) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.icon(IconSize.small, weight: .medium))
+                        .foregroundStyle(Sheet.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(L("清除", "Clear"))
+                .accessibilityLabel(L("清除", "Clear"))
+            } else if let shortcut {
+                Text(verbatim: shortcut)
+                    .textStyle(.caption)
+                    .foregroundStyle(Sheet.secondary)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, Space.m)
+        .frame(maxWidth: .infinity)
+        .frame(height: Sheet.searchHeight)
+        .background(shape.fill(Sheet.search))
+        .overlay(shape.strokeBorder(Brand.ink.opacity(focused ? 0.55 : 0), lineWidth: 1).allowsHitTesting(false))
+        .contentShape(shape)
+        .animation(Motion.reduced ? nil : Motion.quick, value: focused)
+    }
+}
+
+/// A list's own search (WO-51); Esc clears it.
 struct SheetSearchField: View {
     let prompt: String
     @Binding var text: String
     @FocusState private var focused: Bool
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-        HStack(spacing: Space.s) {
-            Image(systemName: "magnifyingglass")
-                .font(.icon(IconSize.small, weight: .semibold))
-                .foregroundStyle(Sheet.secondary)
-                .accessibilityHidden(true)
+        SearchField(isEmpty: text.isEmpty, focused: focused, clear: { text = "" }) {
             TextField("", text: $text)
                 .fieldPrompt(prompt, isEmpty: text.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
@@ -2663,23 +2751,8 @@ struct SheetSearchField: View {
                 .multilineTextAlignment(.leading)
                 .focused($focused)
                 .onExitCommand { text = "" }
-            if !text.isEmpty {
-                Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.icon(IconSize.small, weight: .medium))
-                        .foregroundStyle(Sheet.secondary)
-                }
-                .buttonStyle(.plain)
-                .help(L("清除", "Clear"))
-                .accessibilityLabel(L("清除", "Clear"))
-            }
         }
-        .padding(.horizontal, Space.m)
-        .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
-        .sheetFieldGround(focused: focused)
-        .contentShape(shape)
         .onTapGesture { focused = true }
-        .animation(Motion.reduced ? nil : Motion.quick, value: focused)
     }
 }
 

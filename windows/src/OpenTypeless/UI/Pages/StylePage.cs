@@ -203,7 +203,7 @@ public sealed class StylePage : PageBase
     }
 
     /// <summary>
-    /// You (4.0): one card with About me (WO-186), Writing style and Clean-up preferences, a hairline between them. The clean-up
+    /// You (4.0): one card with About me (WO-186), Writing style and Clean-up preferences. The clean-up
     /// strength's one home is Dictate's page in Modes.
     /// </summary>
     private void BuildYou()
@@ -987,7 +987,6 @@ public sealed class StylePage : PageBase
             {
                 // An editor is a panel of its own, not a row, but it has no line either: its fields and its room set it off.
                 var editor = SnippetEditor(snippet, snippets);
-                ListRowGround.LeaveLine(editor);
                 list.Add(editor, key);
                 list.Reveal(editor);
                 continue;

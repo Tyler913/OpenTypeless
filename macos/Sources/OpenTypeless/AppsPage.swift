@@ -6,7 +6,7 @@ import TypelessCore
 import UniformTypeIdentifiers
 
 /// Settings for particular apps (see AppProfile), on the quiet sheet (round 11 §4): one column. "App profiles" has each
-/// as a row between hairlines: the app's own icon (it identifies the app) or a website's globe, its name and what it
+/// as a row: the app's own icon (it identifies the app) or a website's globe, its name and what it
 /// changes in one line. Clicking a row folds its settings open under it, from the name's edge on, one app at a time. What
 /// adds an app and a website (WO-209) stands at the end of the section's title line; until there's a profile, which there
 /// is none of to start with, the two are the card's rows and say what they're for. Below them, the recommended settings for
@@ -69,11 +69,9 @@ struct AppsPage: View {
                 if addingWebsite {
                     AddWebsiteField(asRow: true, add: { addWebsite(host: $0) }, close: closeWebsite)
                         .transition(.opacity)
-                    CardDivider()
                 }
             } else {
                 AddAppRow(add: chooseApp)
-                CardDivider()
                 AddWebsiteRow { addWebsite(host: $0) }
             }
             profileList
@@ -652,7 +650,7 @@ struct AppMonogram: View {
 
 
 /// One app's settings, folded open under its row (round 11 §4): from the app's name on (`AppRowMetrics.nameEdge`),
-/// so one edge runs through the names and the settings, with a hairline on top of each row. First what people change (WO-173): the mode, the spoken language and Return as pop-ups
+/// so one edge runs through the names and the settings. First what people change (WO-173): the mode, the spoken language and Return as pop-ups
 /// that name what Default gives, and the app's own preferences in a field under their title (for the clean-up and the
 /// mode, WO-141). Then the strength and the layout (only used while the text is cleaned up) under one line, "Clean-up and
 /// layout ›", which says both while it's closed; under a mode that runs they're for when it can't, and say so. Last, what
@@ -685,7 +683,6 @@ private struct AppProfileFold: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardDivider()
             // WO-135: what the dictation key runs here, first, since it decides what the other rows are for.
             CardRow(title: L("模式", "Mode"), help: modeHelp) {
                 SheetPopUp(title: L("模式", "Mode"), selection: modeSelection, value: Self.modeName(current, modes: settings.customModes)) {
@@ -702,7 +699,6 @@ private struct AppProfileFold: View {
                     Text(L("新建模式…", "New mode…")).tag(String?.some(Self.newModeTag))
                 }
             }
-            CardDivider()
             CardRow(title: L("说话语言", "Spoken language")) {
                 SheetPopUp(title: L("说话语言", "Spoken language"), selection: binding(\.language),
                            value: current.language.map(Self.languageName) ?? defaultLanguageName) {
@@ -720,7 +716,6 @@ private struct AppProfileFold: View {
                     }
                 }
             }
-            CardDivider()
             CardRow(title: L("插入后自动回车", "Press Return after inserting")) {
                 SheetPopUp(title: L("插入后自动回车", "Press Return after inserting"), selection: binding(\.pressEnter),
                            value: Self.overrideName(current.pressEnter, global: settings.pressEnterAfterInsert)) {
@@ -730,23 +725,18 @@ private struct AppProfileFold: View {
                     Text(L("关", "Off")).tag(Bool?.some(false))
                 }
             }
-            CardDivider()
             // They go with the clean-up and with a mode that runs (WO-141): dimmed only when neither runs.
             preferences
                 .disabled(!usesPreferences)
                 .opacity(usesPreferences ? 1 : 0.5)
-            CardDivider()
             cleanUpLine
             if lineOpen {
                 Group {
-                    CardDivider(inset: FoldIndent.divider)
                     strengthRow
-                    CardDivider(inset: FoldIndent.divider)
                     layoutRow
                 }
                 .padding(.leading, FoldIndent.rows)
             }
-            CardDivider()
             footer
         }
         .padding(.leading, AppRowMetrics.nameEdge)
@@ -1081,7 +1071,6 @@ private struct RecommendedAppsSection: View {
                             "These common apps get the recommended clean-up strength. Only the strength changes, never Return or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins."),
                     isOn: $settings.recommendedAppSettings)
             ForEach(AppCategory.allCases) { kind in
-                CardDivider()
                 // The first few apps on one line and how many more, the whole list in the tooltip (round-9b judge: it
                 // wrapped to three lines).
                 CardRow(icon: Self.symbol(kind), title: kind.displayName, subtitle: Self.shortNames(kind)) {

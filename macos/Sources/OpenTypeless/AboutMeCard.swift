@@ -43,7 +43,7 @@ enum AboutMeText {
     static var anchor: SettingsAnchor { SettingsAnchor(page: .you, section: heading) }
 }
 
-/// You (4.0): what the clean-up and the modes know of the writer, three parts of one card with a hairline between them:
+/// You (4.0): what the clean-up and the modes know of the writer, three parts of one card:
 /// About me (WO-186), the learned writing style and the clean-up preferences. On the right of Words where both have room,
 /// the tab You where they haven't. Each part is what a search or a link lands on, by the names the settings index has
 /// always had for them. Windows: `YouCard`.
@@ -53,9 +53,7 @@ struct YouCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             AboutMePart(settings: settings)
-            CardDivider()
             StylePart(settings: settings)
-            CardDivider()
             PreferencesPart(settings: settings)
         }
     }

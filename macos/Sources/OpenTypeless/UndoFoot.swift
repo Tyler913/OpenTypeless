@@ -231,7 +231,7 @@ final class UndoFootModel: ObservableObject {
     }
 }
 
-/// The foot of a list (WO-68, WO-78): while the page can undo a removal from this list, a hairline and its `UndoNote`,
+/// The foot of a list (WO-68, WO-78): while the page can undo a removal from this list, its `UndoNote`,
 /// "Removed “Neovim” · Undo"; or the one line it was told to say (`UndoFootModel.tell`). Nothing otherwise.
 struct UndoFoot: View {
     @ObservedObject var model: UndoFootModel
@@ -240,29 +240,23 @@ struct UndoFoot: View {
 
     var body: some View {
         if let offer = model.current(in: list), let message = model.message(in: list) {
-            VStack(alignment: .leading, spacing: 0) {
-                CardDivider()
-                HStack(spacing: 0) {
-                    UndoNote(message: message) { self.model.undo(in: self.list) }
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: RowMetrics.sheetMinHeight)
+            HStack(spacing: 0) {
+                UndoNote(message: message) { self.model.undo(in: self.list) }
+                Spacer(minLength: 0)
             }
+            .frame(minHeight: RowMetrics.sheetMinHeight)
             .id(offer.id)
             .transition(.opacity)
         } else if let note = model.note, note.list == list {
-            VStack(alignment: .leading, spacing: 0) {
-                CardDivider()
-                Text(note.message)
-                    .textStyle(.body)
-                    .foregroundStyle(Sheet.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, RowMetrics.sheetVerticalPadding)
-                    .frame(minHeight: RowMetrics.sheetMinHeight)
-            }
-            .id(note.message)
-            .transition(.opacity)
-            .onAppear { self.model.noteShown() }
+            Text(note.message)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, RowMetrics.sheetVerticalPadding)
+                .frame(minHeight: RowMetrics.sheetMinHeight)
+                .id(note.message)
+                .transition(.opacity)
+                .onAppear { self.model.noteShown() }
         }
     }
 }

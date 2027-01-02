@@ -1869,13 +1869,13 @@ public static class UISnapshots
 
     /// <summary>
     /// The sidebar in <paramref name="root"/>, if it holds one: "<c>&lt;picture&gt;\t&lt;lastRowBottom&gt;\t&lt;footerTop&gt;</c>",
-    /// in DIPs from the picture's top, the last page's item (its whole row) and the pane footer (the foot's row).
+    /// in DIPs from the picture's top, the last place's item (its whole row) and the foot, which keeps its place while it says nothing.
     /// An item that isn't laid out (scrolled away, never realised) is "none", which check_snapshots.py fails too.
     /// </summary>
     private static void RecordSidebar(FrameworkElement root, string picture)
     {
-        if (Descendants<NavigationView>(root).FirstOrDefault() is not { } nav || nav.PaneFooter is not FrameworkElement footer) return;
-        var last = nav.MenuItems.OfType<NavigationViewItem>().LastOrDefault();
+        if (Descendants<PlacesSidebar>(root).FirstOrDefault() is not { } sidebar) return;
+        var (last, footer) = sidebar.Ends;
         double? Top(FrameworkElement element) => element.XamlRoot != null && element.ActualHeight > 0
             ? element.TransformToVisual(root).TransformPoint(new Windows.Foundation.Point(0, 0)).Y
             : null;

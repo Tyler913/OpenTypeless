@@ -21,7 +21,7 @@ internal static class ModePage
     public static string Runs => L("怎么运行", "How it runs");
 
     /// <summary>The height of the pane's first line, whose name stands on the list's title's.</summary>
-    public const double HeadHeight = 36;
+    public const double HeadHeight = Space.XXL;
 
     /// <summary>The pane's parts one under the other.</summary>
     public static StackPanel Pane(FrameworkElement head, TextBlock use, params FrameworkElement[] parts)

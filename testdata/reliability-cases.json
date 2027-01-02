@@ -1,0 +1,95 @@
+{
+  "_comment": "How dictations went lately, for the copied diagnostics (Reliability). Each case: History's entries, each 'ago' seconds before now, 'count' times over (1 when not given); 'waits' makes one done and pasted entry of each. expected: a line for 7 days and one for 30. Read by macos/Tests/TypelessCoreTests/ReliabilityTests.swift and windows/tests/TypelessCore.Tests/ReliabilityTests.cs; both must produce exactly this.",
+  "cases": [
+    {
+      "name": "nothing in History",
+      "entries": [],
+      "expected": [
+        "last 7 days: 0 finished, 0 recovered by themselves, 0 failed, 0 without clean-up, 0 copied instead of pasted, no wait measured",
+        "last 30 days: 0 finished, 0 recovered by themselves, 0 failed, 0 without clean-up, 0 copied instead of pasted, no wait measured"
+      ]
+    },
+    {
+      "name": "each way a dictation can end",
+      "entries": [
+        { "ago": 60, "status": "done", "delivery": "pasted", "wait": 1.24 },
+        { "ago": 120, "status": "done", "delivery": "copied", "wait": 0.8 },
+        { "ago": 180, "status": "done", "delivery": "failed", "wait": 0.9 },
+        { "ago": 240, "status": "done", "delivery": "scratchpad", "wait": 1.0 },
+        { "ago": 300, "status": "polishFailed", "delivery": "pasted", "wait": 6.0 },
+        { "ago": 360, "status": "failed", "cause": "network", "errorKind": "error" },
+        { "ago": 420, "status": "failed", "errorKind": "http 401" },
+        { "ago": 480, "status": "cancelled", "delivery": "cancelled", "wait": 99 },
+        { "ago": 540, "status": "recording" },
+        { "ago": 600, "status": "processing" }
+      ],
+      "expected": [
+        "last 7 days: 5 finished, 0 recovered by themselves, 2 failed (http 401 × 1, network × 1), 1 without clean-up, 2 copied instead of pasted, release to text 1.0s median, 6.0s 95th percentile",
+        "last 30 days: 5 finished, 0 recovered by themselves, 2 failed (http 401 × 1, network × 1), 1 without clean-up, 2 copied instead of pasted, release to text 1.0s median, 6.0s 95th percentile"
+      ]
+    },
+    {
+      "name": "a run again is no wait after the key, and only one with its text recovered",
+      "entries": [
+        { "ago": 60, "status": "done", "rerun": "itself" },
+        { "ago": 120, "status": "polishFailed", "rerun": "itself" },
+        { "ago": 180, "status": "done", "rerun": "itself", "hasText": false },
+        { "ago": 240, "status": "done", "rerun": "user", "delivery": "copied", "wait": 40 },
+        { "ago": 300, "status": "done", "delivery": "pasted", "wait": 2 }
+      ],
+      "expected": [
+        "last 7 days: 5 finished, 2 recovered by themselves, 0 failed, 1 without clean-up, 0 copied instead of pasted, release to text 2.0s median, 2.0s 95th percentile",
+        "last 30 days: 5 finished, 2 recovered by themselves, 0 failed, 1 without clean-up, 0 copied instead of pasted, release to text 2.0s median, 2.0s 95th percentile"
+      ]
+    },
+    {
+      "name": "the spans end at the very millisecond, and a clock set back loses nothing",
+      "entries": [
+        { "ago": -3600, "status": "done", "delivery": "pasted", "wait": 1 },
+        { "ago": 604799, "status": "done", "delivery": "pasted", "wait": 1 },
+        { "ago": 604800, "status": "done", "delivery": "pasted", "wait": 3 },
+        { "ago": 2591999, "status": "failed", "cause": "busy" },
+        { "ago": 2592000, "status": "failed", "cause": "busy" }
+      ],
+      "expected": [
+        "last 7 days: 2 finished, 0 recovered by themselves, 0 failed, 0 without clean-up, 0 copied instead of pasted, release to text 1.0s median, 1.0s 95th percentile",
+        "last 30 days: 3 finished, 0 recovered by themselves, 1 failed (busy × 1), 0 without clean-up, 0 copied instead of pasted, release to text 1.0s median, 3.0s 95th percentile"
+      ]
+    },
+    {
+      "name": "translations count; questions, edits and files don't",
+      "entries": [
+        { "ago": 60, "kind": "translation", "status": "done", "delivery": "pasted", "wait": 1.5 },
+        { "ago": 60, "kind": "question", "status": "done", "delivery": "answered", "wait": 9 },
+        { "ago": 60, "kind": "edit", "status": "failed", "errorKind": "error" },
+        { "ago": 60, "kind": "file", "status": "failed", "errorKind": "http 500" }
+      ],
+      "expected": [
+        "last 7 days: 1 finished, 0 recovered by themselves, 0 failed, 0 without clean-up, 0 copied instead of pasted, release to text 1.5s median, 1.5s 95th percentile",
+        "last 30 days: 1 finished, 0 recovered by themselves, 0 failed, 0 without clean-up, 0 copied instead of pasted, release to text 1.5s median, 1.5s 95th percentile"
+      ]
+    },
+    {
+      "name": "the most frequent cause first; a cause nobody knows is never repeated",
+      "entries": [
+        { "ago": 60, "status": "failed", "cause": "timeout", "count": 2 },
+        { "ago": 60, "status": "failed", "cause": "server", "errorKind": "http 503", "count": 5 },
+        { "ago": 60, "status": "failed", "cause": "what the user said", "errorKind": "http 402", "count": 2 },
+        { "ago": 60, "status": "failed", "cause": "what the user said" }
+      ],
+      "expected": [
+        "last 7 days: 0 finished, 0 recovered by themselves, 10 failed (server × 5, http 402 × 2, timeout × 2, error × 1), 0 without clean-up, 0 copied instead of pasted, no wait measured",
+        "last 30 days: 0 finished, 0 recovered by themselves, 10 failed (server × 5, http 402 × 2, timeout × 2, error × 1), 0 without clean-up, 0 copied instead of pasted, no wait measured"
+      ]
+    },
+    {
+      "name": "percentiles are the nearest rank, in any order",
+      "waits": [20, 1, 19, 2, 18, 3, 17, 4, 16, 5, 15, 6, 14, 7, 13, 8, 12, 9, 11, 10],
+      "entries": [],
+      "expected": [
+        "last 7 days: 20 finished, 0 recovered by themselves, 0 failed, 0 without clean-up, 0 copied instead of pasted, release to text 10.0s median, 19.0s 95th percentile",
+        "last 30 days: 20 finished, 0 recovered by themselves, 0 failed, 0 without clean-up, 0 copied instead of pasted, release to text 10.0s median, 19.0s 95th percentile"
+      ]
+    }
+  ]
+}

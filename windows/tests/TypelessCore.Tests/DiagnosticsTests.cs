@@ -207,8 +207,14 @@ public class DiagnosticsTests
         [
             "Generated", "AppVersion", "Build", "Os", "Architecture", "UiLanguage", "SpeechEngine", "SttProvider", "SttModel",
             "SttKeySet", "CleanupEnabled", "CleanupProvider", "CleanupModel", "CleanupKeySet", "Hotkey", "Permissions",
-            "UncleanExit", "Dictations", "Log", "Home",
+            "UncleanExit", "Crash", "Reliability", "HistoryKept", "Dictations", "Log", "Home",
         ];
+        string[] crash = ["EpochMilliseconds", "Version", "Exception", "Termination", "Stack", "Frames"];
+        Assert.Equal(crash.Order(StringComparer.Ordinal).ToArray(),
+                     typeof(Diagnostics.Crash).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
+        string[] figures = ["Days", "Finished", "Recovered", "WithoutCleanup", "Copied", "Failures", "MedianWait", "SlowWait"];
+        Assert.Equal(figures.Order(StringComparer.Ordinal).ToArray(),
+                     typeof(Reliability.Figures).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
         string[] dictation =
         [
             "Id", "Status", "Duration", "Transcription", "TranscriptionBackupChunks", "PolishFirstToken", "Polish",
@@ -239,6 +245,7 @@ public class DiagnosticsTests
             CleanupModel = (string?)json["cleanupModel"] ?? "",
             CleanupKeySet = (bool?)json["cleanupKeySet"] ?? false,
             Hotkey = (string?)json["hotkey"] ?? "",
+            HistoryKept = (string?)json["historyKept"] ?? "",
             Home = (string?)json["home"] ?? "",
         };
         foreach (var p in json["permissions"]?.AsArray() ?? new JsonArray())
@@ -248,6 +255,31 @@ public class DiagnosticsTests
         if (json["uncleanExit"] is JsonObject exit)
         {
             input.UncleanExit = new Diagnostics.UncleanExit((long)exit["ms"]!, (string?)exit["detail"], (long?)exit["responsive"]);
+        }
+        if (json["crash"] is JsonObject crash)
+        {
+            input.Crash = new Diagnostics.Crash
+            {
+                EpochMilliseconds = (long?)crash["ms"],
+                Version = (string?)crash["version"],
+                Exception = (string?)crash["exception"],
+                Termination = (string?)crash["termination"],
+                Stack = (string?)crash["stack"],
+                Frames = crash["frames"]!.AsArray().Select(frame => (string)frame!).ToList(),
+            };
+        }
+        foreach (var f in json["reliability"]?.AsArray() ?? new JsonArray())
+        {
+            input.Reliability.Add(new Reliability.Figures((int)f!["days"]!)
+            {
+                Finished = (int)f["finished"]!,
+                Recovered = (int)f["recovered"]!,
+                WithoutCleanup = (int)f["withoutCleanup"]!,
+                Copied = (int)f["copied"]!,
+                Failures = f["failures"]!.AsArray().Select(c => new Reliability.Failure((string)c!["cause"]!, (int)c["count"]!)).ToList(),
+                MedianWait = (double?)f["medianWait"],
+                SlowWait = (double?)f["slowWait"],
+            });
         }
         foreach (var d in json["dictations"]?.AsArray() ?? new JsonArray())
         {

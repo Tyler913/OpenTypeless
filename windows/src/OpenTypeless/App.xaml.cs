@@ -244,6 +244,8 @@ public partial class App : Application
 
         // Dictations that failed for want of a network or a provider are sent again by themselves, those of the last day too.
         _controller.Retrier.Start();
+        // From here on a crash isn't the end of the hotkey.
+        CrashRestarter.Start(Program.RestartedAfterCrash);
 
         // The very first launch shows the guide; it marks itself as seen as soon as it appears.
         if (!_settings.AreStandIns && Onboarding.ShouldShow(_settings))
@@ -258,6 +260,8 @@ public partial class App : Application
         }
         // Updated by itself (4.13): nobody asked, so nothing opens. The panel says what's missing, if anything is.
         else if (Updater.Shared.RelaunchedSilently) AppLog.Info("launch", "after an update that installed by itself: no window");
+        // Nor after a crash, whoever is at the keyboard is in the middle of something else.
+        else if (Program.RestartedAfterCrash) AppLog.Info("launch", "opened again by Windows after a crash or a hang: no window");
         else if (Updater.Shared.IsUnderTest) { }
         // Otherwise ask for what we need up front, so the first dictation just works.
         else if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.Recording, SettingsOpenSource.Launch);
@@ -436,6 +440,7 @@ public partial class App : Application
     {
         // Quitting takes the UI thread for a moment on purpose: that isn't a stall to log.
         StallWatch.Shared.Stop();
+        CrashRestarter.Stop();
         _popover?.Dismiss();
         // Quitting mid-recording keeps what was said, retryable from History; so does a file being transcribed.
         _controller.StopRecovery("quitting");

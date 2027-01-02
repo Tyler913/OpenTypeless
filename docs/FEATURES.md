@@ -23,6 +23,7 @@ The whole list. The [README](../README.md) shows only what makes OpenTypeless wo
 
 - **History and files.** Every dictation is searchable, exportable and can be played back, and audio or video files can be transcribed too.
 - **Failed dictations come back.** One that failed because the network or the provider was down is transcribed by itself once that has passed, and its text waits in History. A file that stopped part-way goes on the same way, from where it was.
+- **Back after a crash (Windows).** Should the app ever crash, Windows opens it again in the tray, with the hotkey working.
 - **See what clean-up changed.** Under each dictation, the words it dropped are struck in red and the ones it wrote stand on amber, counted, however long the dictation.
 - **Subtitles and timestamps.** Save a transcribed file as SRT or VTT, or as text with timestamps.
 - **Scratchpad.** A notepad to dictate into, where a dictation with nowhere to go is kept too.

@@ -1603,6 +1603,7 @@ final class SessionController: ObservableObject {
             guard isCurrent(generation) else { return }
             bar?.reach(.transcribed)
             record.timing = DictationRecord.Timing(transcription: ProcessInfo.processInfo.systemUptime - started)
+            if before != nil { record.timing?.rerun = (quietly ? Reliability.Rerun.itself : .user).rawValue }
             let backupChunks = pipeline.backupChunkCount()
             if backupChunks > 0 { record.timing?.transcriptionBackupChunks = backupChunks }
             record.timing?.speculativeTail = pipeline.tailWasSpeculative

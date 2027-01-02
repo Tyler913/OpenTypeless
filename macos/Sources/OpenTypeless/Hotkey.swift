@@ -481,6 +481,8 @@ private final class HotkeyTaps: @unchecked Sendable {
     private func askAndSee(_ reason: Reason) {
         let access = Permissions.inputAccess
         thread.perform { self.see(access, reason) }
+        // After the taps, which mustn't wait for it. With every tap in order, another app may still keep the keys from them.
+        SecureInput.look()
     }
 
     /// Sees to the taps (`EventTapHealth`). Turns one macOS has turned off back on: macOS sends `tapDisabledByTimeout` when

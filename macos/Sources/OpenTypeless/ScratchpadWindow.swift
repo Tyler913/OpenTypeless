@@ -6,7 +6,8 @@ import SwiftUI
 import TypelessCore
 
 /// The Scratchpad's notes on disk (`scratchpad.json` in the data folder, see `Scratchpad`). Typing is saved a second
-/// after it stops, everything else at once; the file is written off the main thread, in order. Main thread only.
+/// after it stops, everything else at once; the file is written off the main thread, in order (`AppDataWrites`). Main
+/// thread only.
 @MainActor
 final class ScratchpadStore: ObservableObject {
     static let shared = ScratchpadStore(file: AppPaths.support.appendingPathComponent("scratchpad.json"))
@@ -15,7 +16,6 @@ final class ScratchpadStore: ObservableObject {
     /// nil for the snapshots' sample notes, which are never saved.
     private let file: URL?
     private var saveTimer: Timer?
-    private let writer = DispatchQueue(label: "OpenTypeless.scratchpad", qos: .utility)
 
     init(file: URL?, notes: Scratchpad? = nil) {
         self.file = file
@@ -112,14 +112,17 @@ final class ScratchpadStore: ObservableObject {
     func save() {
         saveTimer?.invalidate()
         saveTimer = nil
-        guard let file, !notes.isUnreadable, let data = notes.jsonData() else { return }
-        writer.async { try? data.write(to: file, options: .atomic) }
+        guard let file else { return }
+        // Not readable at launch: read now, or what was added since would be gone when the app quits.
+        if notes.isUnreadable { notes.joinSaved(at: file) }
+        guard !notes.isUnreadable, let data = notes.jsonData() else { return }
+        AppDataWrites.queue.enqueue(data, to: file)
     }
 
     /// Saves, and waits until it's on disk: on quit.
     func flush() {
-        if saveTimer != nil { save() }
-        writer.sync {}
+        if saveTimer != nil || (notes.isUnreadable && !notes.entries.isEmpty) { save() }
+        AppDataWrites.queue.flush()
     }
 }
 

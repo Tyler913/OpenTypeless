@@ -829,7 +829,7 @@ private struct TryStep: View {
             }
             if needsAccessibility {
                 CardRow(icon: "accessibility", title: L("辅助功能", "Accessibility"),
-                        subtitle: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor")) {
+                        subtitle: Permissions.accessibilitySetup) {
                     Button(L("授权…", "Grant…")) {
                         Permissions.promptAccessibility()
                         Permissions.openAccessibilitySettings()

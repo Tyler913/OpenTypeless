@@ -818,6 +818,24 @@
     "fr": "Pour détecter le raccourci et coller le texte au curseur",
     "de": "Um das Tastenkürzel zu erkennen und Text am Cursor einzufügen"
   },
+  "In System & App Protection Override, add OpenTypeless and choose Override System Protections": {
+    "ja": "「システムとアプリの保護の上書き」で OpenTypeless を追加し、「システム保護を上書き」を選択",
+    "ko": "‘시스템 및 앱 보호 기능 오버라이드’에서 OpenTypeless를 추가하고 ‘시스템 보호 기능 오버라이드’를 선택하세요",
+    "es": "En «Anulación de las protecciones del sistema y las apps», añade OpenTypeless y elige «Anular protecciones del sistema»",
+    "pt": "Em “Ignorar Proteção do Sistema e dos Apps”, adicione o OpenTypeless e escolha “Ignorar Proteções do Sistema”",
+    "ru": "В разделе «Обход защиты системы и приложений» добавьте OpenTypeless и выберите «Обойти защиту системы»",
+    "fr": "Dans « Ignorer les protections du système et des apps », ajoutez OpenTypeless et choisissez « Ignorer les protections système »",
+    "de": "Füge OpenTypeless unter „Umgehen von Schutzfunktionen für System und Apps“ hinzu und wähle „Schutzfunktionen des Systems umgehen“"
+  },
+  "To listen for the shortcut and paste text at the cursor. In System & App Protection Override, add OpenTypeless with + and choose Override System Protections: with Choose Apps, macOS doesn’t let the shortcut be heard.": {
+    "ja": "ショートカットを検知し、カーソル位置にテキストをペーストするため。「システムとアプリの保護の上書き」の＋で OpenTypeless を追加し、「システム保護を上書き」を選択してください。「アプリを選択」では、macOS によりショートカットを検知できません。",
+    "ko": "단축키를 감지하고 커서 위치에 텍스트를 붙여넣는 데 사용합니다. ‘시스템 및 앱 보호 기능 오버라이드’에서 +로 OpenTypeless를 추가하고 ‘시스템 보호 기능 오버라이드’를 선택하세요. ‘앱 선택’으로는 macOS가 단축키 감지를 허용하지 않습니다.",
+    "es": "Para detectar el atajo y pegar texto en el cursor. En «Anulación de las protecciones del sistema y las apps», añade OpenTypeless con + y elige «Anular protecciones del sistema»: con «Seleccionar apps», macOS no deja detectar el atajo.",
+    "pt": "Para detectar o atalho e colar texto no cursor. Em “Ignorar Proteção do Sistema e dos Apps”, adicione o OpenTypeless com + e escolha “Ignorar Proteções do Sistema”: com “Escolher Apps”, o macOS não deixa detectar o atalho.",
+    "ru": "Чтобы отслеживать сочетание клавиш и вставлять текст у курсора. В разделе «Обход защиты системы и приложений» добавьте OpenTypeless кнопкой + и выберите «Обойти защиту системы»: с вариантом «Выбор приложений» macOS не даёт отслеживать сочетание клавиш.",
+    "fr": "Pour détecter le raccourci et coller le texte au curseur. Dans « Ignorer les protections du système et des apps », ajoutez OpenTypeless avec + et choisissez « Ignorer les protections système » : avec « Choisir des apps », macOS ne laisse pas détecter le raccourci.",
+    "de": "Um das Tastenkürzel zu erkennen und Text am Cursor einzufügen. Füge OpenTypeless unter „Umgehen von Schutzfunktionen für System und Apps“ mit + hinzu und wähle „Schutzfunktionen des Systems umgehen“: Bei einer Auswahl einzelner Apps lässt macOS das Tastenkürzel nicht erkennen."
+  },
   "Language": {
     "ja": "言語",
     "ko": "언어",

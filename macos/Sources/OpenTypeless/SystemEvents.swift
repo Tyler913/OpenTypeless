@@ -36,5 +36,15 @@ enum SystemEvents {
             AppLog.info("system", "screen unlocked")
             HotkeyMonitor.shared.checkTap(reason: "unlock")
         })
+        // An app was let in or out under Accessibility: should it be this one, out, its taps mustn't wait for the next look,
+        // with the keyboard held up meanwhile. Posted around the change, so looked at now and a moment later.
+        observers.append(distributed.addObserver(forName: Notification.Name("com.apple.accessibility.api"), object: nil,
+                                                 queue: .main) { _ in
+            for delay in [0, 0.3, 1] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    HotkeyMonitor.shared.checkTap(reason: "a change under Accessibility")
+                }
+            }
+        })
     }
 }

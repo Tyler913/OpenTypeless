@@ -304,10 +304,7 @@ enum AppLog {
         input.cleanupModel = settings.polishModel
         input.cleanupKeySet = !settings.apiKey(for: settings.polishProvider).isEmpty
         input.hotkey = settings.hotkey.displayName
-        input.permissions = [
-            Diagnostics.Permission(name: "microphone", state: Permissions.microphoneGranted ? "granted" : "not granted"),
-            Diagnostics.Permission(name: "accessibility", state: Permissions.accessibilityGranted ? "granted" : "not granted"),
-        ]
+        input.permissions = Permissions.summary
         input.uncleanExit = uncleanExit()
         input.dictations = HistoryStore.shared.records.prefix(Diagnostics.reportDictations).map { record in
             Diagnostics.Dictation(

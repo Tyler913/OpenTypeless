@@ -467,7 +467,7 @@ private struct PermissionsSection: View {
             if AVAuthorizationDenied.isDenied { Permissions.openMicrophoneSettings() }
         }
         PermissionRow(title: L("辅助功能", "Accessibility"),
-                      help: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor"),
+                      help: Permissions.accessibilityHelp,
                       granted: permissions.accessibilityGranted) {
             Permissions.promptAccessibility()
             Permissions.openAccessibilitySettings()

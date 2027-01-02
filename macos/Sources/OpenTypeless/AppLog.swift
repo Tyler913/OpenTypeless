@@ -305,6 +305,7 @@ enum AppLog {
         input.cleanupKeySet = !settings.apiKey(for: settings.polishProvider).isEmpty
         input.hotkey = settings.hotkey.displayName
         input.permissions = Permissions.summary
+        input.secureInput = SecureInput.summary
         input.uncleanExit = uncleanExit()
         input.reliability = reliability()
         input.historyKept = settings.historyRetention.rawValue

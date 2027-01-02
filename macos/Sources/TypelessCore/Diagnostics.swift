@@ -297,6 +297,8 @@ public enum Diagnostics {
         public var cleanupKeySet = false
         public var hotkey: String = ""
         public var permissions: [Permission] = []
+        /// `SecureInputWatch.summary`: times and counts. nil where there's no such thing (Windows, whose report has no line).
+        public var secureInput: String?
         public var uncleanExit: UncleanExit?
         /// How dictations went lately (`Reliability`); empty while History is still being read.
         public var reliability: [Reliability.Figures] = []
@@ -328,6 +330,7 @@ public enum Diagnostics {
         lines.append("Hotkey: " + input.hotkey)
         lines.append("Permissions: " + (input.permissions.isEmpty
                                         ? "none" : input.permissions.map { $0.name + " " + $0.state }.joined(separator: ", ")))
+        if let secureInput = input.secureInput { lines.append("Secure Input: " + secureInput) }
         if let exit = input.uncleanExit {
             lines.append("Quit unexpectedly: " + uncleanExitSummary(exit))
         } else {

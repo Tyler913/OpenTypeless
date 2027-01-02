@@ -174,7 +174,7 @@ import Testing
         let input = Mirror(reflecting: Diagnostics.Input()).children.compactMap(\.label)
         #expect(input == ["generated", "appVersion", "build", "os", "architecture", "uiLanguage", "speechEngine", "sttProvider",
                           "sttModel", "sttKeySet", "cleanupEnabled", "cleanupProvider", "cleanupModel", "cleanupKeySet",
-                          "hotkey", "permissions", "uncleanExit", "reliability", "historyKept", "dictations", "log", "home"])
+                          "hotkey", "permissions", "secureInput", "uncleanExit", "reliability", "historyKept", "dictations", "log", "home"])
         let figures = Mirror(reflecting: Reliability.Figures(days: 7)).children.compactMap(\.label)
         #expect(figures == ["days", "finished", "recovered", "withoutCleanup", "copied", "failures", "medianWait", "slowWait"])
         let dictation = Mirror(reflecting: Diagnostics.Dictation(id: "", status: "", duration: 0)).children.compactMap(\.label)

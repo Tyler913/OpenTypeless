@@ -48,7 +48,9 @@ public class CaptureTests
             }
             var expected = item["events"]!.AsArray().Select(e => ((double)e![0]!, (string)e[1]!)).ToList();
             Assert.True(expected.SequenceEqual(events), $"{name}: {string.Join(", ", events)}");
-            Assert.True(watch.IsIncomplete == expected.Any(e => e.Item2 == "incomplete"), name);
+            var incomplete = expected.Any(e => e.Item2 == "incomplete");
+            Assert.True(watch.IsIncomplete == incomplete, name);
+            Assert.True(watch.MissesSome(lastBlock) == ((bool?)item["misses"] ?? incomplete), name);
         }
         foreach (var item in file["summaries"]!.AsArray())
         {

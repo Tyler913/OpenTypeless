@@ -66,7 +66,7 @@ enum PolishEval {
             guard !(segmented && asks) else { throw APIError.badResponse("--segmented and --ask don't go together") }
             // Opt-in: `--key-from-keychain` (name kept from when keys lived there) uses the key saved by the app.
             let key = args.contains("--key-from-keychain")
-                ? (Credentials.load()["openrouter"] ?? "")
+                ? (Credentials.load()?["openrouter"] ?? "")
                 : (ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"] ?? "")
             guard dryRun || !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw APIError.missingAPIKey("OPENROUTER_API_KEY environment variable")

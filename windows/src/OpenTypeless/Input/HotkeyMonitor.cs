@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using OpenTypeless.Native;
+using OpenTypeless.Services;
 using TypelessCore;
 
 namespace OpenTypeless.Input;
@@ -216,6 +217,13 @@ public sealed class HotkeyMonitor
 
     /// <summary>How often the hook is installed again while idle (see <see cref="Run"/>).</summary>
     private const uint ReinstallIntervalMs = 60 * 1000;
+    /// <summary>
+    /// How often a key held to dictate, to ask or for a mode is looked at (see <see cref="ClearStaleDown"/>). Only while one
+    /// is: an idle app stays asleep.
+    /// </summary>
+    private const uint HeldCheckIntervalMs = 1500;
+    /// <summary>The timer that does, 0 while nothing is held. Hook thread only.</summary>
+    private nuint _heldTimer;
     /// <summary>Routine re-installs so far, for one log line an hour rather than one a minute. Hook thread only.</summary>
     private int _routineReinstalls;
 
@@ -303,9 +311,17 @@ public sealed class HotkeyMonitor
         UpdateMouseHook();
         while (Win32.GetMessage(out var msg, 0, 0, 0) > 0)
         {
+            if (msg.message == Win32.WM_TIMER && _heldTimer != 0 && unchecked((nuint)msg.wParam) == _heldTimer)
+            {
+                ClearStaleDown(Check.WhileHeld);
+                if (_isDown || IsKey(_dictateHeldKey) || IsKey(_askHeldKey) || IsKey(_modeHeldKey)) continue;
+                Win32.KillTimer(0, _heldTimer);
+                _heldTimer = 0;
+                continue;
+            }
             if (msg.message == Win32.WM_TIMER)
             {
-                ClearStaleDown(routine: true);
+                ClearStaleDown(Check.Routine);
                 ReinstallMouseHook();
                 if (!_isDown && Install())
                 {
@@ -320,7 +336,7 @@ public sealed class HotkeyMonitor
             if (msg.message == WM_REINSTALL)
             {
                 var after = msg.wParam == 1 ? "resume" : "unlock";
-                ClearStaleDown();
+                ClearStaleDown(Check.AfterAway);
                 ReinstallMouseHook();
                 if (_isDown) Services.AppLog.Info("hotkey", $"hook not re-installed after {after}: the hotkey is held");
                 else if (Install()) Services.AppLog.Info("hotkey", $"hook re-installed after {after}");
@@ -380,31 +396,94 @@ public sealed class HotkeyMonitor
         if (_threadId != 0) Win32.PostThreadMessage(_threadId, WM_REINSTALL, afterUnlock ? 2 : 1, 0);
     }
 
-    /// <summary>
-    /// Hook thread: a hotkey still marked down whose key isn't held any more had its release missed (the hook was gone
-    /// for a while): it's let go of now, with its release, or the recording would go on as if the key were held. A
-    /// modifier on its own goes through to the system, so <c>GetAsyncKeyState</c> knows it; a key combination's key is
-    /// swallowed, so its auto-repeats tell (<see cref="HeldKeys"/>). They stop when another key is pressed with it: the
-    /// <paramref name="routine"/> check doesn't end a recording for that (F5 held, and 2 pressed to pick a mode).
-    /// </summary>
-    private void ClearStaleDown(bool routine = false)
+    /// <summary>When the keys marked down are looked at.</summary>
+    private enum Check
     {
-        if (!_isDown) return;
-        var hotkey = _hotkey;
-        var records = DictationRun is ModeDigits.Run.Held or ModeDigits.Run.HandsFree;
-        var held = routine && records ? HotkeyMayBeHeld(hotkey)
-            : hotkey.IsModifierOnly ? (Win32.GetAsyncKeyState(hotkey.KeyCode) & 0x8000) != 0
-            : _held.IsHeld(hotkey.KeyCode, unchecked((uint)Environment.TickCount));
-        if (held) return;
-        _isDown = false;
-        _swallowedKeys.Remove(hotkey.KeyCode);
-        Services.AppLog.Info("hotkey", "release missed while the hook was off, released now");
-        FireRelease(HotkeyPress.TickTime(unchecked((uint)Environment.TickCount), Environment.TickCount64), Presser.Hotkey);
+        /// <summary>Every 1.5 s while one is held.</summary>
+        WhileHeld,
+        /// <summary>Every minute.</summary>
+        Routine,
+        /// <summary>The PC woke or was unlocked.</summary>
+        AfterAway,
     }
+
+    /// <summary>A key is marked as held, and it's one of the keyboard's: a mouse button's release can't be looked up (below).</summary>
+    private static bool IsKey(int held) => held >= 0 && !MouseButtons.IsMouse(held);
+
+    /// <summary>Hook thread: a key held to dictate, to ask or for a mode went down, so it's looked at from now on.</summary>
+    private void WatchHeld()
+    {
+        if (_heldTimer == 0) _heldTimer = Win32.SetTimer(0, 0, HeldCheckIntervalMs, 0);
+    }
+
+    /// <summary>
+    /// Hook thread: a key still marked down that isn't held any more had its release missed: the hook was gone for a while,
+    /// or a UAC prompt or an administrator's window had the keyboard. It's let go of now, with its release, or the recording
+    /// would go on as if the key were held. The hotkey, the other way to dictate, Ask's key and a mode's alike.
+    /// <para>
+    /// A modifier on its own goes through to the system, so <c>GetAsyncKeyState</c> knows it, unless a virtual machine's
+    /// own hook keeps it for its guest: its auto-repeats count too. Any other key is swallowed, so only its auto-repeats
+    /// tell (<see cref="HeldKeys"/>). They stop when another key is pressed with it: only
+    /// <see cref="Check.AfterAway"/> ends a recording for that (F5 held, and 2 pressed to pick a mode). And
+    /// <see cref="Check.WhileHeld"/> goes only by a key that had been repeating: one sent by a mouse's own software never does.
+    /// </para>
+    /// <para>
+    /// Nothing tells of a mouse button: its press was swallowed, so the system never heard of it, and it doesn't repeat. Its
+    /// next click ends what it holds; only after the PC was away is it taken to have been let go of.
+    /// </para>
+    /// </summary>
+    private void ClearStaleDown(Check check)
+    {
+        var ticks = unchecked((uint)Environment.TickCount);
+        var time = HotkeyPress.TickTime(ticks, Environment.TickCount64);
+        if (_isDown && !IsHotkeyHeld(_hotkey, check, ticks))
+        {
+            _isDown = false;
+            _swallowedKeys.Remove(_hotkey.KeyCode);
+            AppLog.Info("hotkey", "release missed while the hook was off, released now");
+            FireRelease(time, Presser.Hotkey);
+        }
+        foreach (var key in new[] { _dictateHeldKey, _askHeldKey, _modeHeldKey })
+        {
+            if (!IsKey(key) || IsActionKeyHeld(key, check, ticks)) continue;
+            AppLog.Info("hotkey", "a shortcut's release missed while the hook was off, released now");
+            _swallowedKeys.Remove(key);
+            LetGo(key, time);
+        }
+        // A mode chord's modifier (Shift, to translate) still taken to be down keeps every other key from the app in front.
+        _swallowedKeys.RemoveWhere(key => IsModifier(key) && !(check == Check.AfterAway ? _held.IsHeld(key, ticks) : _held.MayBeHeld(key, ticks)));
+        if (check != Check.AfterAway) return;
+        foreach (var button in _buttons.Lost(MouseButtonTracker.Source.System)) LetGo(button, time);
+        if (_swallowedButtons.Count == 0) return;
+        _swallowedButtons.Clear();
+        UpdateMouseHook();
+    }
+
+    /// <summary>Whether the hotkey, marked down, is still held, as <see cref="ClearStaleDown"/> goes by.</summary>
+    private bool IsHotkeyHeld(Hotkey hotkey, Check check, uint now)
+    {
+        if (hotkey.IsModifierOnly) return IsModifierHeld(hotkey.KeyCode, check, now);
+        if (check == Check.WhileHeld) return !_held.StoppedRepeating(hotkey.KeyCode, now);
+        var records = DictationRun is ModeDigits.Run.Held or ModeDigits.Run.HandsFree;
+        return check == Check.Routine && records ? _held.MayBeHeld(hotkey.KeyCode, now) : _held.IsHeld(hotkey.KeyCode, now);
+    }
+
+    /// <summary>The same for the key of an action that's held: each only records while it is, so the routine check is as careful as the quick one.</summary>
+    private bool IsActionKeyHeld(int key, Check check, uint now)
+    {
+        if (IsModifier(key)) return IsModifierHeld(key, check, now);
+        return check == Check.AfterAway ? _held.IsHeld(key, now) : !_held.StoppedRepeating(key, now);
+    }
+
+    private bool IsModifierHeld(int key, Check check, uint now) =>
+        IsDown(key) || (check == Check.WhileHeld ? _held.MayBeHeld(key, now) : _held.IsHeld(key, now));
+
+    /// <summary>Whether the system has <paramref name="vk"/> down.</summary>
+    private static bool IsDown(int vk) => (Win32.GetAsyncKeyState(vk) & 0x8000) != 0;
 
     /// <summary>Whether the hotkey's key is down as far as the system or the hook can tell (see <see cref="HeldKeys.MayBeHeld"/>).</summary>
     private bool HotkeyMayBeHeld(Hotkey hotkey) => hotkey.IsModifierOnly
-        ? (Win32.GetAsyncKeyState(hotkey.KeyCode) & 0x8000) != 0
+        ? IsDown(hotkey.KeyCode)
         : _held.MayBeHeld(hotkey.KeyCode, unchecked((uint)Environment.TickCount));
 
     private bool Install()
@@ -442,7 +521,7 @@ public sealed class HotkeyMonitor
                 if (_cardWatcher is { } card && (int)wParam is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN && !IsModifier((int)info.vkCode))
                 {
                     var key = new CardInput((int)info.vkCode, false, 0, 0);
-                    _dispatcher?.TryEnqueue(() => card(key));
+                    _dispatcher?.TryRun("hotkey.card", () => card(key));
                 }
             }
         }
@@ -475,20 +554,20 @@ public sealed class HotkeyMonitor
         {
             var info = Marshal.PtrToStructure<Win32.MSLLHOOKSTRUCT>(lParam);
             var button = new MouseButton((int)wParam, info.pt.X, info.pt.Y, info.time);
-            _dispatcher?.TryEnqueue(() => onClick(button));
+            _dispatcher?.TryRun("hotkey.click", () => onClick(button));
         }
         if (nCode >= 0 && (int)wParam is Win32.WM_LBUTTONDOWN or Win32.WM_RBUTTONDOWN or Win32.WM_MBUTTONDOWN && _cardWatcher is { } card)
         {
             var point = Marshal.PtrToStructure<Win32.MSLLHOOKSTRUCT>(lParam).pt;
             var click = new CardInput(0, true, point.X, point.Y);
-            _dispatcher?.TryEnqueue(() => card(click));
+            _dispatcher?.TryRun("hotkey.card", () => card(click));
         }
         // A wheel or a trackpad scroll (WO-90): over the card, it counts as reading it. Only observed, as the clicks are.
         if (nCode >= 0 && (int)wParam is Win32.WM_MOUSEWHEEL or Win32.WM_MOUSEHWHEEL && _cardWatcher is { } reader)
         {
             var point = Marshal.PtrToStructure<Win32.MSLLHOOKSTRUCT>(lParam).pt;
             var wheel = new CardInput(0, false, point.X, point.Y, IsWheel: true);
-            _dispatcher?.TryEnqueue(() => reader(wheel));
+            _dispatcher?.TryRun("hotkey.card", () => reader(wheel));
         }
         return Win32.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
     }
@@ -559,6 +638,7 @@ public sealed class HotkeyMonitor
             if (down && _askHeldKey != vk)
             {
                 _askHeldKey = vk;
+                WatchHeld();
                 HotkeyLog.Debug($"ask key down{(injected ? " (injected)" : "")}");
                 Services.AppLog.Info("hotkey", "ask press");
                 // Alt and Win act on their own release (menu bar / Start menu): masked as the hotkey's are (see above).
@@ -579,6 +659,7 @@ public sealed class HotkeyMonitor
             if (down && _modeHeldKey != vk)
             {
                 _modeHeldKey = vk;
+                WatchHeld();
                 _modeHeldSlot = modeSlot;
                 Services.AppLog.Info("hotkey", $"mode {modeSlot} press");
                 if (modeHotkey.NeedsMenuMask) Win32.PostThreadMessage(_threadId, WM_SEND_MENU_MASK, 0, 0);
@@ -767,12 +848,14 @@ public sealed class HotkeyMonitor
         {
             // Held like the hotkey: its release is followed too.
             _askHeldKey = key;
+            WatchHeld();
             Fire(OnAskPress, time, "shortcut.ask.press");
         }
         else if (action.CustomSlot() is { } slot)
         {
             // A custom mode's key: held as Ask's is (WO-124).
             _modeHeldKey = key;
+            WatchHeld();
             _modeHeldSlot = slot;
             Fire(OnModePress, slot, time, "shortcut.mode.press");
         }
@@ -935,6 +1018,13 @@ public sealed class HotkeyMonitor
         return false;
     }
 
+    /// <summary>
+    /// The same for Ctrl, Alt, Shift and Win alone: what a paste waits for when it can't be told which key, if any, is still
+    /// held from the recording. Another key held changes nothing about a Ctrl+V.
+    /// </summary>
+    public Task<bool> WaitForModifiers(TimeSpan timeout, CancellationToken cancellationToken) =>
+        WaitForRelease(new Hotkey(0, HotkeyModifiers.None, true), timeout, cancellationToken: cancellationToken);
+
     /// <summary>The scan code of the Left Ctrl that AltGr layouts send along with Right Alt.</summary>
     private const uint AltGrControlScanCode = 0x21D;
 
@@ -988,6 +1078,7 @@ public sealed class HotkeyMonitor
     private void FirePress(double time, Presser by)
     {
         if (_dispatcher is not { } dispatcher) return;
+        WatchHeld();
         if (_presser != Presser.None)
         {
             Services.AppLog.Info("hotkey", "ignored: already held the other way");
@@ -1012,48 +1103,34 @@ public sealed class HotkeyMonitor
 
     private void Fire(Action? callback, string step)
     {
-        if (callback == null) return;
-        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
-        {
-            using (Services.AppLog.During(step)) callback();
-        });
+        if (callback != null) Deliver(step, callback);
     }
 
     private void Fire(Action<double>? callback, double time, string step)
     {
-        if (callback == null) return;
-        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
-        {
-            using (Services.AppLog.During(step)) callback(time);
-        });
+        if (callback != null) Deliver(step, () => callback(time));
     }
 
     private void Fire(Action<int, double>? callback, int key, double time)
     {
-        if (callback == null) return;
-        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
-        {
-            using (Services.AppLog.During("hotkey.other-key")) callback(key, time);
-        });
+        if (callback != null) Deliver("hotkey.other-key", () => callback(key, time));
     }
 
     private void Fire(Action<int, double>? callback, int slot, double time, string step)
     {
-        if (callback == null) return;
-        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
-        {
-            using (Services.AppLog.During(step)) callback(slot, time);
-        });
+        if (callback != null) Deliver(step, () => callback(slot, time));
     }
 
     private void Fire(Action<ShortcutAction>? callback, ShortcutAction action)
     {
-        if (callback == null) return;
-        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
-        {
-            using (Services.AppLog.During("shortcut." + action.RawValue())) callback(action);
-        });
+        if (callback != null) Deliver("shortcut." + action.RawValue(), () => callback(action));
     }
+
+    /// <summary>A press that fails (a full disk as the recording starts, say) is logged, and the next one still works.</summary>
+    private void Deliver(string step, Action callback) => _dispatcher?.TryRun(step, () =>
+    {
+        using (AppLog.During(step)) callback();
+    }, DispatcherQueuePriority.High);
 }
 
 /// <summary>Debug log of hotkey events (see <see cref="Services.AppLog"/>).</summary>

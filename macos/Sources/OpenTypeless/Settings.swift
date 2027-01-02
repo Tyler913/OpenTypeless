@@ -188,10 +188,19 @@ final class AppSettings: ObservableObject {
     /// (`finishCustomMode`), so quitting leaves nothing behind and the sync folder never sees it.
     private var unfinishedCustomMode: String?
 
+    /// The keys changed while the saved ones couldn't be read or written ("" for one cleared), to go on top of those (see
+    /// `saveKeys`); nil when what's here is what's saved.
+    private var unsavedKeys: [String: String]?
+    private var keysRetry: Task<Void, Never>?
+    /// The saved keys couldn't be read yet, so that one seems missing says nothing.
+    var keysAreUnread: Bool { unsavedKeys != nil }
+
     private init() {
         // Loaded even when OPENROUTER_API_KEY is set: it only stands in for the OpenRouter key, and the app launched
         // with it still needs the others (and must not save over them when one is edited).
-        apiKeys = Credentials.load()
+        let savedKeys = Credentials.load()
+        apiKeys = savedKeys ?? [:]
+        unsavedKeys = savedKeys == nil ? [:] : nil
         baseURLs = (UserDefaults.standard.dictionary(forKey: "baseURLs") as? [String: String]) ?? [:]
         addedProviders = UserDefaults.standard.stringArray(forKey: "addedProviders") ?? []
         learnedTerms = UserDefaults.standard.data(forKey: "learnedVocabulary")
@@ -540,11 +549,39 @@ final class AppSettings: ObservableObject {
     func setAPIKey(_ key: String, for id: ProviderID) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard apiKeys[id.rawValue, default: ""] != trimmed else { return }
-        // On top of what the file holds now, not only what was read at launch, so a key never read here isn't erased.
-        var keys = apiKeys.merging(Credentials.saved()) { current, _ in current }
-        keys[id.rawValue] = trimmed.isEmpty ? nil : trimmed
-        apiKeys = keys
-        Credentials.save(keys)
+        apiKeys[id.rawValue] = trimmed.isEmpty ? nil : trimmed
+        unsavedKeys = (unsavedKeys ?? [:]).merging([id.rawValue: trimmed]) { _, new in new }
+        if !saveKeys() { retryKeys() }
+    }
+
+    /// Saves the keys changed since the last time that worked, on top of what the file holds now, not only what was read at
+    /// launch, so a key never read here isn't erased. False, and nothing written, when the file can't be read, or when it
+    /// couldn't be written.
+    @discardableResult
+    func saveKeys() -> Bool {
+        guard let changes = unsavedKeys else { return true }
+        guard let saved = Credentials.saved(attempts: 1) else { return false }
+        let keys = LateRead.keys(saved, changes: changes).merging(apiKeys) { _, current in current }
+        if keys != apiKeys { apiKeys = keys }
+        guard changes.isEmpty || Credentials.save(keys) else { return false }
+        unsavedKeys = nil
+        return true
+    }
+
+    /// Reads and saves the keys again, until both work: called at launch, and after a change that couldn't be saved.
+    func retryKeys() {
+        guard unsavedKeys != nil, keysRetry == nil else { return }
+        keysRetry = Task { @MainActor [weak self] in
+            var tries = 0
+            while let self, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(LateRead.delay(after: tries)))
+                tries += 1
+                if self.saveKeys() { break }
+                // Not a moment's trouble any more, and a key would be lost.
+                if tries == 3, self.unsavedKeys?.isEmpty == false { AppDataWrites.onCantSave?() }
+            }
+            self?.keysRetry = nil
+        }
     }
 
     func baseURL(for id: ProviderID) -> String {
@@ -1295,49 +1332,63 @@ enum Credentials {
 
     private static let movedFromKeychainKey = "credentialsMovedFromKeychain"
 
-    static func load() -> [String: String] {
-        var keys = saved()
+    /// The saved keys; nil when the file is there but can't be read, after `attempts` tries a moment apart.
+    static func load(attempts: Int = 4) -> [String: String]? {
+        guard var keys = saved(attempts: attempts) else { return nil }
         // Earlier versions kept the keys in the keychain: read them there once (the last prompt) and move them. Only a
         // read that worked, or found nothing, counts: after Deny, or with the keychain still locked at login, it's
         // tried again next launch.
         if !UserDefaults.standard.bool(forKey: movedFromKeychainKey), let legacy = LegacyKeychain.load() {
             if !legacy.isEmpty {
                 keys = legacy.merging(keys) { _, saved in saved }
-                save(keys)
+                // Not saved: moved next time.
+                guard save(keys) else { return keys }
             }
             UserDefaults.standard.set(true, forKey: movedFromKeychainKey)
         }
         return keys
     }
 
-    /// What the file holds. One that can't be read is moved aside (see SafeFile), so the next save doesn't overwrite it.
-    static func saved() -> [String: String] {
+    /// What the file holds. A damaged one is moved aside (see SafeFile), so the next save doesn't overwrite it; nil for one
+    /// that can't be read, which may be fine and stays where it is.
+    static func saved(attempts: Int) -> [String: String]? {
         let url = file
-        guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
-        protect(url)
-        if let data = try? Data(contentsOf: url), let keys = try? JSONDecoder().decode([String: String].self, from: data) {
-            return keys
+        for attempt in 1...max(attempts, 1) {
+            guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
+            protect(url)
+            if let data = try? Data(contentsOf: url) {
+                if let keys = try? JSONDecoder().decode([String: String].self, from: data) { return keys }
+                SafeFile.moveAside(url)
+                return [:]
+            }
+            if attempt < attempts { Thread.sleep(forTimeInterval: 0.1 * Double(attempt)) }
         }
-        SafeFile.moveAside(url)
-        return [:]
+        return nil
     }
 
-    static func save(_ keys: [String: String]) {
-        guard !keys.isEmpty, let data = try? JSONEncoder().encode(keys) else {
-            try? FileManager.default.removeItem(at: file)
-            return
-        }
+    /// False when the file is as it was: it couldn't be written, or can't be read, and replacing it would lose the keys this
+    /// run couldn't read.
+    static func save(_ keys: [String: String]) -> Bool {
         let url = file
-        // There but unreadable: replacing it would lose the keys this run couldn't read.
-        if FileManager.default.fileExists(atPath: url.path), (try? Data(contentsOf: url)) == nil { return }
+        guard !keys.isEmpty, let data = try? JSONEncoder().encode(keys) else {
+            try? FileManager.default.removeItem(at: url)
+            return !FileManager.default.fileExists(atPath: url.path)
+        }
+        if FileManager.default.fileExists(atPath: url.path), (try? Data(contentsOf: url)) == nil { return false }
         // Created owner-only (0600) from the start, then swapped in whole.
         let temporary = url.deletingLastPathComponent().appendingPathComponent(".credentials-\(UUID().uuidString)")
         guard FileManager.default.createFile(atPath: temporary.path, contents: data,
-                                             attributes: [.posixPermissions: 0o600]) else { return }
-        if (try? FileManager.default.replaceItemAt(url, withItemAt: temporary)) == nil {
+                                             attributes: [.posixPermissions: 0o600]) else {
+            // A full disk can leave a part of it.
             try? FileManager.default.removeItem(at: temporary)
+            return false
+        }
+        guard (try? FileManager.default.replaceItemAt(url, withItemAt: temporary)) != nil else {
+            try? FileManager.default.removeItem(at: temporary)
+            return false
         }
         protect(url)
+        return true
     }
 
     /// Owner-only again, in case a copy or a restore loosened it, and left out of backups, which would carry the keys

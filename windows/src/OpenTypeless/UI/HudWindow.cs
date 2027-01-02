@@ -172,6 +172,7 @@ public sealed class HudController
         HudPhase.Learned learned => L("已加入词汇表：", "Added to vocabulary: ") + learned.Terms,
         HudPhase.Answer answer => L("答案已复制：", "Answer copied: ") + answer.Text,
         HudPhase.Spending spending => spending.Reminder.Message,
+        HudPhase.Recovered recovered => AutoRetry.Message(recovered.Count),
         HudPhase.Check check => check.Note,
         HudPhase.Error error => error.Message,
         _ => null,
@@ -640,6 +641,10 @@ public sealed class HudWindow : Window
                 row.Children.Add(Ui.Icon(Glyphs.Message, 14, Palette.Theme("AccentTextFillColorPrimaryBrush"), filled: true));
                 row.Children.Add(Notice(HudController.Message(phase) ?? ""));
                 break;
+            case HudPhase.Recovered:
+                row.Children.Add(Ui.Icon(Glyphs.History, 14, Palette.Theme("AccentTextFillColorPrimaryBrush"), filled: true));
+                row.Children.Add(Notice(HudController.Message(phase) ?? ""));
+                break;
             case HudPhase.Spending spending:
                 var tint = spending.Reminder.Level == SpendLimit.Level.Reached ? Tint.Red : Tint.Orange;
                 row.Children.Add(Ui.Icon(Glyphs.Money, 14, Palette.Brush(tint), filled: true));
@@ -1055,6 +1060,7 @@ public sealed class HudWindow : Window
         HudPhase.Learned l => Math.Min(372, 150 + l.Terms.Length * 9),
         HudPhase.Answer a => Math.Min(372, 150 + a.Text.Length * 13),
         HudPhase.Spending s => Math.Min(372, 40 + s.Reminder.Message.Length * 13),
+        HudPhase.Recovered => 372,
         HudPhase.Check c => Math.Min(MaxWidthDips, 120 + c.Note.Length * 13),
         HudPhase.Error e => Math.Min(372, 40 + e.Message.Length * 13),
         _ => 120,

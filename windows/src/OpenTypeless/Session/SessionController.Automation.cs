@@ -205,6 +205,7 @@ public sealed partial class SessionController
             return;
         }
         if (_redoRuns.Start() is not { } run) return;
+        if (_recovery?.Id == saved.Id) StopRecovery("the user redoes it");
         Note($"redo {saved.Id} → {choice}");
         _ = Run();
 
@@ -348,9 +349,11 @@ public sealed partial class SessionController
         record.InsertedText = expanded == (record.PolishedText == null ? written : text) ? null : layout.Around(expanded);
         if (!string.Equals(earlier.Text, record.OutputText, StringComparison.Ordinal)) record.Keep(earlier);
         _history.Update(record);
-        TextInserter.CopyToClipboard(expanded);
-        Note($"redo {saved.Id} → copied");
-        ShowRedoNotice(new HudPhase.Copied());
+        var copied = await TextInserter.Copy(expanded, () => _redoRuns.IsCurrent(run));
+        // Stopped while another app held the clipboard: the capsule has said so.
+        if (!_redoRuns.IsCurrent(run)) return;
+        Note($"redo {saved.Id} → {(copied ? "copied" : "not copied: another app holds the clipboard")}");
+        ShowRedoNotice(CopiedOrNot(copied));
         // WO-205, WO-165: as after a dictation in the mode.
         if (redoMode != null && result != null) TellAbout(result, redoMode, record.Id);
     }
@@ -375,6 +378,7 @@ public sealed partial class SessionController
     {
         // A redo still out would write over it when its answer comes.
         if (Redoing) return;
+        if (_recovery?.Id == saved.Id) StopRecovery("the user chose a version");
         if (_history.Records.FirstOrDefault(r => r.Id == saved.Id) is not { } found) return;
         var record = found.Copy();
         var dictation = _settings.DictationSettingsForProfile(record.ProfileId, record.Recommendation);
@@ -384,9 +388,9 @@ public sealed partial class SessionController
         record.EarlierVersions = used.Versions;
         record.RedoneFrom = null;
         _history.Update(record);
-        TextInserter.CopyToClipboard(record.OutputText);
-        Note($"version {index + 1} of {record.Id} put back → copied");
-        ShowRedoNotice(new HudPhase.Copied());
+        var copied = TextInserter.CopyToClipboard(record.OutputText);
+        Note($"version {index + 1} of {record.Id} put back → {(copied ? "copied" : "not copied: another app holds the clipboard")}");
+        ShowRedoNotice(CopiedOrNot(copied));
     }
 
     private void ShowRedoNotice(HudPhase phase)

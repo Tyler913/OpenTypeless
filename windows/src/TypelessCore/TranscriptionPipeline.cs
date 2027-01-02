@@ -50,9 +50,12 @@ public sealed class PipelineFailure : Exception
     public string PartialText { get; }
     public IReadOnlyList<int> FailedChunks { get; }
     public string Underlying { get; }
+    /// <summary>What each of them failed with, for whether time can mend it (see <see cref="AutoRetry"/>).</summary>
+    public IReadOnlyList<ApiException> Errors { get; }
 
-    public PipelineFailure(string partialText, IReadOnlyList<int> failedChunks, string underlying)
+    public PipelineFailure(string partialText, IReadOnlyList<int> failedChunks, string underlying, IReadOnlyList<ApiException>? errors = null)
     {
+        Errors = errors ?? [];
         PartialText = partialText;
         FailedChunks = failedChunks;
         Underlying = underlying;
@@ -108,6 +111,10 @@ public sealed class TranscriptionPipeline
     private readonly HashSet<int> _refusals = new();
     /// <summary>Chunks whose last failure was the provider's rate limit: Finish's last round sends each just once more.</summary>
     private readonly HashSet<int> _rateLimited = new();
+    /// <summary>What a chunk last failed with (one transcribed since may still be in here).</summary>
+    private readonly Dictionary<int, ApiException> _lastErrors = new();
+    /// <summary>Chunks that waited for the provider's rate limit: how long they took says nothing about how fast it answers.</summary>
+    private readonly HashSet<int> _heldBack = new();
     private readonly Dictionary<int, Task> _tasks = new();
     /// <summary>Usage of every successful request, retries of the same chunk included (each one was billed).</summary>
     private readonly List<RequestUsage> _usages = new();
@@ -391,7 +398,7 @@ public sealed class TranscriptionPipeline
         if (IsCancelled) throw ApiException.Cancelled();
 
         var (text, stillFailed, lastError) = Snapshot();
-        if (stillFailed.Count > 0) throw new PipelineFailure(text, stillFailed, lastError ?? "unknown");
+        if (stillFailed.Count > 0) throw new PipelineFailure(text, stillFailed, lastError ?? "unknown", ErrorsOf(stillFailed));
         return text;
     }
 
@@ -476,7 +483,7 @@ public sealed class TranscriptionPipeline
     {
         Cancel();
         var (text, failed, lastError) = Snapshot();
-        return new PipelineFailure(text, failed, lastError ?? "unknown");
+        return new PipelineFailure(text, failed, lastError ?? "unknown", ErrorsOf(failed));
     }
 
     /// <summary>How many chunks' audio is still held (to be sent, or sent again in Finish's last round).</summary>
@@ -825,6 +832,7 @@ public sealed class TranscriptionPipeline
             {
                 if (apiError.RefusesEveryRequest) _refusals.Add(chunk.Index);
                 if (apiError.IsRateLimit) _rateLimited.Add(chunk.Index); else _rateLimited.Remove(chunk.Index);
+                if (!apiError.IsCancelled) _lastErrors[chunk.Index] = apiError;
             }
             return new Outcome(new ChunkState.Failed(apiError.Message), Permanent: !apiError.IsRetryable);
         }
@@ -917,6 +925,7 @@ public sealed class TranscriptionPipeline
                 {
                     Console.Error.WriteLine($"  chunk {chunk.Index} attempt {attempt} failed: {error}");
                 }
+                if (error.IsRateLimit) NoteHeldBack(chunk);
                 if (report) _observer?.Invoke(chunk.Index, new ChunkState.Transcribing(attempt + 1));
             },
             cancellationToken: token);
@@ -982,10 +991,11 @@ public sealed class TranscriptionPipeline
                                                                                                  bool once)
     {
         var clock = Stopwatch.StartNew();
+        if (_client.IsHeldBack(_options)) NoteHeldBack(chunk);
         if (_backup is not { } backup)
         {
             var only = await Attempt(_client, _options, chunk, token, report, once: once).ConfigureAwait(false);
-            _latency.Record(clock.Elapsed.TotalSeconds, chunk.Duration);
+            RecordLatency(clock.Elapsed.TotalSeconds, chunk);
             return (only, Answerer.Primary);
         }
         using var race = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -1011,7 +1021,7 @@ public sealed class TranscriptionPipeline
                 {
                     if (primary.IsCompletedSuccessfully)
                     {
-                        _latency.Record(clock.Elapsed.TotalSeconds, chunk.Duration);
+                        RecordLatency(clock.Elapsed.TotalSeconds, chunk);
                         return (primary.Result, Answerer.Primary);
                     }
                     var error = primary.Exception?.InnerException ?? ApiException.Cancelled();
@@ -1054,10 +1064,24 @@ public sealed class TranscriptionPipeline
     /// <summary>
     /// How long the primary route has for a chunk before the backup is asked too: nothing for a short chunk sent once the
     /// recording has ended (see <see cref="RaceSeconds"/>), or while the key that ends it is down (the backup is asked at the
-    /// release then, see <see cref="Late"/>), else until it's late.
+    /// release then, see <see cref="Late"/>), or while its provider has asked to be left alone, else until it's late.
     /// </summary>
     private double HedgeDelay(AudioChunk chunk) =>
-        IsEnding && chunk.Duration <= RaceSeconds ? 0 : _latency.HedgeDelay(chunk.Duration);
+        (IsEnding && chunk.Duration <= RaceSeconds) || _client.IsHeldBack(_options) ? 0 : _latency.HedgeDelay(chunk.Duration);
+
+    private void NoteHeldBack(AudioChunk chunk)
+    {
+        lock (_lock) _heldBack.Add(chunk.Index);
+    }
+
+    private void RecordLatency(double seconds, AudioChunk chunk)
+    {
+        lock (_lock)
+        {
+            if (_heldBack.Contains(chunk.Index)) return;
+        }
+        _latency.Record(seconds, chunk.Duration);
+    }
 
     private async Task WaitForAll()
     {
@@ -1097,6 +1121,12 @@ public sealed class TranscriptionPipeline
         {
             return _results.Where(r => r.Value is ChunkState.Failed).Select(r => r.Key).Order().ToList();
         }
+    }
+
+    private List<ApiException> ErrorsOf(List<int> failed)
+    {
+        // One that isn't known is as good as one that can't be mended.
+        lock (_lock) return failed.Select(index => _lastErrors.GetValueOrDefault(index) ?? ApiException.BadResponse("unknown")).ToList();
     }
 
     private (string Text, List<int> Failed, string? LastError) Snapshot()

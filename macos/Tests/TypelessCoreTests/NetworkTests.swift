@@ -192,6 +192,24 @@ extension PipelineTests {
         #expect(calls.value == 5)
     }
 
+    @Test func theTimeARateLimitTookIsNotTheProvidersSpeed() async throws {
+        let calls = NetworkClock(0)
+        MockOpenRouter.headers = { $0 == 429 ? ["Retry-After": "0.2"] : [:] }
+        defer { MockOpenRouter.headers = nil }
+        MockOpenRouter.handler = { _, _ in
+            MockOpenRouter.lock.withLock { calls.value += 1 }
+            return calls.value == 1 ? (429, Self.limited) : (200, Data(#"{"text":"ok"}"#.utf8))
+        }
+        let latency = TranscriptionLatency()
+        for timed in [0, 1] {
+            let pipeline = TranscriptionPipeline(client: limitedClient(), options: .init(model: "m"),
+                                                 policy: RetryPolicy(maxAttempts: 3, baseDelay: 0.01), latency: latency, speculate: false)
+            pipeline.append(tone(seconds: 2))
+            #expect(try await pipeline.finish() == "ok")
+            #expect(latency.samples == timed)
+        }
+    }
+
     @Test func nothingIsSentAheadWhileHeldBack() async throws {
         let calls = NetworkClock(0)
         MockOpenRouter.handler = { _, _ in

@@ -222,5 +222,10 @@ import Testing
         notes.capture("Would replace it.", day: "2026-11-07")
         #expect(!notes.save(to: file))
         #expect(try Data(contentsOf: file) == original)
+        // Readable by now: read, and the new note joins the saved one.
+        let joined = notes.joinSaved(at: file)
+        #expect(joined)
+        #expect(notes.save(to: file))
+        #expect(Scratchpad.load(from: file).entries.map(\.text) == ["Mine", "Would replace it."])
     }
 }

@@ -156,6 +156,9 @@ final class KeepAliveServer: URLProtocol {
             #expect(failure.partialText == "第一段")
             #expect(chunkCount >= 2 && failure.failedChunks == Array(1..<chunkCount))
             #expect(pipeline.completedTranscripts() == [0: "第一段"])
+            // What each of them failed with, for sending it again by itself (see `AutoRetry`).
+            #expect(failure.errors.count == failure.failedChunks.count)
+            #expect(AutoRetry.mark(errors: failure.errors, before: nil, now: Date())?.cause == "server")
         }
     }
 
@@ -169,7 +172,8 @@ final class KeepAliveServer: URLProtocol {
         let pipeline = TranscriptionPipeline(client: client, options: .init(model: "m"),
                                              policy: RetryPolicy(maxAttempts: 4, baseDelay: 0.01))
         pipeline.append(speech(seconds: 5))
-        await #expect(throws: PipelineFailure.self) { try await pipeline.finish() }
+        let failure = await #expect(throws: PipelineFailure.self) { try await pipeline.finish() }
+        #expect(AutoRetry.mark(errors: failure?.errors ?? [], before: nil, now: Date()) == nil)
         // Permanent errors are neither retried nor re-sent in the final round.
         #expect(calls == 1)
     }

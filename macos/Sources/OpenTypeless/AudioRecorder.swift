@@ -387,13 +387,13 @@ final class AudioRecorder {
         watchTimer = timer
     }
 
-    /// The dictation has its audio. True when the microphone went on dropping some of it after it was opened again.
+    /// The dictation has its audio. True when the microphone dropped some of it and opening it again hadn't helped by now.
     func endWatch() -> Bool {
         watchTimer?.cancel()
         watchTimer = nil
         return lock.withLock { () -> Bool in
             defer { watch = nil }
-            return watch?.isIncomplete ?? false
+            return watch?.missesSome(lastBlock: lastBlock) ?? false
         }
     }
 

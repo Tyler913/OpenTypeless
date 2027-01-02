@@ -33,10 +33,14 @@ public struct PartRequest: Sendable {
         return route.client.endpoint.id.rawValue + " " + route.client.endpoint.baseURL.absoluteString + "\u{0}" + json
     }
 
+    /// How a dictation's part is tried again.
+    public static let dictationPolicy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false,
+                                                    longestWait: RetryPolicy.cleanUpLongestWait,
+                                                    stopsEarly: { $0.networkFailure == .noConnection })
+
     /// `meter`: told what each request is billed at (see `RequestMeter`).
-    public func send(meter: RequestMeter? = nil, onPartial: (@Sendable (String) -> Void)? = nil) async throws -> HedgedPolishResult {
-        let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false, longestWait: RetryPolicy.cleanUpLongestWait,
-                                 stopsEarly: { $0.networkFailure == .noConnection })
+    public func send(policy: RetryPolicy = PartRequest.dictationPolicy, meter: RequestMeter? = nil,
+                     onPartial: (@Sendable (String) -> Void)? = nil) async throws -> HedgedPolishResult {
         let request = self
         return try await policy.run { _ in
             try await HedgedPolish.run(transcript: request.text, primary: request.primary, backup: request.backup, meter: meter,

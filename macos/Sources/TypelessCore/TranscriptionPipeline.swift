@@ -84,13 +84,16 @@ public struct ChunkCounts: Equatable, Sendable {
     public var refused: Int
     /// How many chunks failed since the last one that was transcribed, in the order their answers came.
     public var failureStreak: Int
+    /// Of the failed ones, those the provider's rate limit kept out for longer than the policy waits.
+    public var limited: Int
 
-    public init(answered: Int, failed: Int, outstanding: Int, refused: Int = 0, failureStreak: Int = 0) {
+    public init(answered: Int, failed: Int, outstanding: Int, refused: Int = 0, failureStreak: Int = 0, limited: Int = 0) {
         self.answered = answered
         self.failed = failed
         self.outstanding = outstanding
         self.refused = refused
         self.failureStreak = failureStreak
+        self.limited = limited
     }
 }
 
@@ -459,10 +462,12 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     public func chunkCounts() -> ChunkCounts {
         lock.withLock {
             var counts = ChunkCounts(answered: 0, failed: 0, outstanding: 0, refused: refusals.count, failureStreak: failureStreak)
-            for state in results.values {
+            for (index, state) in results {
                 switch state {
                 case .done, .skippedSilence: counts.answered += 1
-                case .failed: counts.failed += 1
+                case .failed:
+                    counts.failed += 1
+                    if rateLimited.contains(index) { counts.limited += 1 }
                 case .queued, .transcribing: counts.outstanding += 1
                 }
             }
@@ -837,7 +842,10 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private func attempt(_ route: any SpeechToTextRoute, _ options: APIClient.TranscriptionOptions, _ chunk: AudioChunk,
                          policy: RetryPolicy? = nil, report: Bool, once: Bool = false) async throws -> APIClient.TranscriptionResult {
         var policy = policy ?? providerPolicy
-        if once { policy.maxAttempts = 1 }
+        if once {
+            policy.maxAttempts = 1
+            policy.waitsOutLimits = false
+        }
         return try await route.transcribeDetailedWithRetry(
             samples: chunk.samples, options: options, policy: policy,
             onRetry: { [weak self, observer] attempt, error in
@@ -918,10 +926,16 @@ public final class TranscriptionPipeline: @unchecked Sendable {
             return (result, .primary)
         }
         let delay = hedgeDelay(for: chunk)
+        // With another route to ask, no rate limit of this one's is waited out longer than a dictation's.
+        var policy = providerPolicy
+        if policy.waitsOutLimits {
+            policy.waitsOutLimits = false
+            policy.longestWait = min(policy.longestWait, RetryPolicy().longestWait)
+        }
         return try await withThrowingTaskGroup(of: Attempt.self) { group in
-            group.addTask {
-                do { return .primary(.success(try await self.attempt(self.client, self.options, chunk, report: report,
-                                                                          once: once))) }
+            group.addTask { [policy] in
+                do { return .primary(.success(try await self.attempt(self.client, self.options, chunk, policy: policy,
+                                                                          report: report, once: once))) }
                 catch { return .primary(.failure(error)) }
             }
             group.addTask {

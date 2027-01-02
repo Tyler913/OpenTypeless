@@ -30,6 +30,8 @@
     {"name": "one segment the provider won't take: never", "errors": [{"kind": "timeout"}, {"kind": "http400"}], "before": null, "expected": null},
     {"name": "several: what takes longest to pass", "errors": [{"kind": "network"}, {"kind": "http429", "retryAfter": 10}, {"kind": "http503", "retryAfter": 40}], "before": null, "expected": {"cause": "busy", "tries": 0, "notBefore": 40}},
     {"name": "the attempts it has had stay counted", "errors": [{"kind": "http500"}], "before": {"cause": "network", "failedAt": 5, "tries": 3}, "expected": {"cause": "server", "tries": 3}},
+    {"name": "a file that got further has its attempts anew", "errors": [{"kind": "http500"}], "before": {"cause": "network", "failedAt": 5, "tries": 3}, "gained": true, "expected": {"cause": "server", "tries": 0}},
+    {"name": "further, then something time can't mend", "errors": [{"kind": "http401"}], "before": {"cause": "network", "failedAt": 5, "tries": 3}, "gained": true, "expected": null},
     {"name": "a Retry-After from before is over", "errors": [{"kind": "network"}], "before": {"cause": "busy", "failedAt": 5, "notBefore": 900, "tries": 1}, "expected": {"cause": "network", "tries": 1}}
   ],
   "next": [

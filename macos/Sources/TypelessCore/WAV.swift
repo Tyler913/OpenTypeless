@@ -18,6 +18,7 @@ public enum WAV {
     /// 44-byte canonical RIFF header followed by little-endian PCM16 samples.
     public static func encode(samples: [Int16], sampleRate: Int = AudioFormat.sampleRate) -> Data {
         var data = header(dataByteCount: samples.count * 2, sampleRate: sampleRate)
+        data.reserveCapacity(44 + samples.count * 2)
         samples.withUnsafeBufferPointer { buffer in
             // Apple Silicon and Intel are both little-endian, so the raw buffer is already in WAV order.
             data.append(UnsafeBufferPointer(start: UnsafeRawPointer(buffer.baseAddress!)
@@ -32,9 +33,9 @@ public enum WAV {
         let byteRate = UInt32(sampleRate) * UInt32(channels) * UInt32(bitsPerSample) / 8
         let blockAlign = channels * bitsPerSample / 8
 
-        var data = Data(capacity: 44 + dataByteCount)
+        var data = Data(capacity: 44)
         data.append(contentsOf: Array("RIFF".utf8))
-        data.appendLE(UInt32(36 + dataByteCount))
+        data.appendLE(size(36 + dataByteCount))
         data.append(contentsOf: Array("WAVE".utf8))
         data.append(contentsOf: Array("fmt ".utf8))
         data.appendLE(UInt32(16))
@@ -45,8 +46,21 @@ public enum WAV {
         data.appendLE(blockAlign)
         data.appendLE(bitsPerSample)
         data.append(contentsOf: Array("data".utf8))
-        data.appendLE(UInt32(dataByteCount))
+        data.appendLE(size(dataByteCount))
         return data
+    }
+
+    /// `bytes` as a WAV's header can say it: past 4 GB (37 hours) it can't, and 0xFFFFFFFF stands for "the rest of the file",
+    /// as streaming writers put it.
+    static func size(_ bytes: Int) -> UInt32 { UInt32(clamping: bytes) }
+
+    /// How many bytes of samples there are from `body` on in a file of `fileSize` whose header says `declared`: that many,
+    /// or the rest of the file where the header can't be right. It says 0 in a recording that was never finalized (the app
+    /// quit or crashed mid-way), 0xFFFFFFFF from a streaming writer, more than there is in a file that was cut off, and in
+    /// one past 4 GB what was left over when the number started again from 0.
+    static func soundBytes(declared: UInt32, from body: Int, fileSize: Int) -> Int {
+        let isKnown = declared != 0 && declared != UInt32.max && body + Int(declared) <= fileSize && fileSize <= Int(UInt32.max)
+        return isKnown ? Int(declared) : fileSize - body
     }
 
     /// Reads PCM16 mono samples back out of a canonical WAV (as written by `encode` / `WAVFileWriter`).
@@ -62,11 +76,7 @@ public enum WAV {
             let size = Int(declared)
             let body = offset + 8
             if id == Data("data".utf8) {
-                // A recording that was never finalized (the app quit or crashed mid-way) still says 0 here, streaming
-                // writers put 0xFFFFFFFF, and a cut-off file says more than it has: then the audio is the rest of the file.
-                let unknown = declared == 0 || declared == UInt32.max || body + size > data.count
-                let end = unknown ? data.count : body + size
-                let count = (end - body) / 2
+                let count = soundBytes(declared: declared, from: body, fileSize: data.count) / 2
                 var samples = [Int16](repeating: 0, count: count)
                 _ = samples.withUnsafeMutableBytes { dest in
                     data.copyBytes(to: dest, from: body..<(body + count * 2))
@@ -156,9 +166,9 @@ public final class WAVFileWriter {
         guard let handle else { return }
         do {
             try handle.seek(toOffset: 4)
-            try handle.write(contentsOf: Data(le: UInt32(36 + dataBytes)))
+            try handle.write(contentsOf: Data(le: WAV.size(36 + dataBytes)))
             try handle.seek(toOffset: 40)
-            try handle.write(contentsOf: Data(le: UInt32(dataBytes)))
+            try handle.write(contentsOf: Data(le: WAV.size(dataBytes)))
             try handle.seekToEnd()
         } catch {
             // The header keeps saying 0 bytes, which `WAV.decodeSamples` reads as "to the end of the file".
@@ -222,10 +232,7 @@ public final class WAVFileReader {
                     // 1 = PCM; 0xFFFE = WAVE_FORMAT_EXTENSIBLE, which some writers use for plain PCM too.
                     formatOK = (tag == 1 || tag == 0xFFFE) && channels == 1 && rate == UInt32(AudioFormat.sampleRate) && bits == 16
                 } else if header.prefix(4) == Data("data".utf8) {
-                    // Never finalized (the app quit mid-way), written by a streaming writer, or cut off: then the audio
-                    // is the rest of the file (as `WAV.decodeSamples` reads it).
-                    let unknown = declared == 0 || declared == UInt32.max || body + Int(declared) > fileSize
-                    dataBytes = unknown ? fileSize - body : Int(declared)
+                    dataBytes = WAV.soundBytes(declared: declared, from: body, fileSize: fileSize)
                     break
                 }
                 offset = body + Int(declared) + Int(declared % 2)
